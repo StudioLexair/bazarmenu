@@ -509,7 +509,7 @@ function PortfolioCard({ item }: { item: (typeof PORTFOLIO)[number] }) {
   return (
     <article className="card card--project">
       <div className="project-shot">
-        <img src="/portfolio/carimarshow-desktop.jpg" alt="Captura de la página principal de CarimarShow en computadora" width={1280} height={800} loading="lazy" />
+        <img src={item.image} alt={item.imageAlt} width={1280} height={800} loading="lazy" />
       </div>
       <div className="project-body">
         <p className="badge">{item.category}</p>

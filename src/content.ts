@@ -301,5 +301,18 @@ export const PORTFOLIO = [
     url: 'https://carimarshow.vercel.app/',
     status: 'Proyecto terminado',
     note: 'Presentado como referencia externa. La relación de autoría con Studio Lexair no está confirmada en este sitio.',
+    image: '/portfolio/carimarshow-desktop.jpg',
+    imageAlt: 'Captura de la página principal de CarimarShow en computadora',
+  },
+  {
+    id: 'lexiai',
+    title: 'LexiAi',
+    category: 'Aplicación web',
+    description: 'Aplicación web de LexiAi con acceso mediante cuenta de Google.',
+    url: 'https://lexiai-web.vercel.app/',
+    status: 'Proyecto de Studio Lexair',
+    note: 'Descripción y alcance pendientes de completar con el responsable del proyecto.',
+    image: '/portfolio/lexiai-desktop.jpg',
+    imageAlt: 'Captura de la página de inicio de sesión de LexiAi',
   },
 ] as const;

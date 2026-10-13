@@ -96,9 +96,12 @@ describe('formulario de contacto', () => {
 describe('portafolio', () => {
   it('enlaza CarimarShow en una pestaña nueva de forma segura', () => {
     renderAt('/portafolio');
-    const link = screen.getByRole('link', { name: /Ver proyecto/ });
-    expect(link).toHaveAttribute('href', 'https://carimarshow.vercel.app/');
+    const links = screen.getAllByRole('link', { name: /Ver proyecto/ });
+    const link = links.find((l) => l.getAttribute('href') === 'https://carimarshow.vercel.app/');
+    expect(link).toBeDefined();
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByRole('img', { name: /CarimarShow/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ver proyecto.*LexiAi/ })).toHaveAttribute('href', 'https://lexiai-web.vercel.app/');
   });
 });

@@ -73,6 +73,12 @@ describe('contenido comercial (documentos oficiales)', () => {
     expect(cs?.note).toMatch(/no está confirmada|no están confirmadas/);
   });
 
+  it('LexiAi enlaza a su URL pública y aparece en el portafolio', () => {
+    const lx = PORTFOLIO.find((p) => p.id === 'lexiai');
+    expect(lx?.url).toBe('https://lexiai-web.vercel.app/');
+    expect(lx?.status).toBe('Proyecto de Studio Lexair');
+  });
+
   it('el enlace de WhatsApp usa el número documentado y codifica el mensaje', () => {
     expect(BRAND.whatsappDisplay).toBe('+53 52678747');
     const url = whatsappLink('Hola, ¿cuánto cuesta? 100%');
