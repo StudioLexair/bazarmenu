@@ -1,25 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND, COMPARISON_PUBLIC, COMPARISON_MANAGEMENT, EXTRA_COSTS, FAQ_ITEMS, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, whatsappLink } from './content';
+import { BRAND, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC, EXTRA_COSTS, FAQ_ITEMS, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, whatsappLink } from './content';
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-const amount = (text: string) => Number(text.replace(/[^\d]/g, ''));
+const percent = (text: string) => Number(text.replace(/[^\d]/g, ''));
 
 describe('contenido comercial (documentos oficiales)', () => {
-  it('mantiene los precios de los documentos 01 y 02', () => {
-    expect(PLANS.find((p) => p.id === 'basico')?.price).toBe('7.500 CUP');
-    expect(PLANS.find((p) => p.id === 'premium')?.price).toBe('12.000 CUP');
+  it('usa los precios actualizados: Básico desde 160 USD y Premium desde 220 USD', () => {
+    expect(PLANS.find((p) => p.id === 'basico')?.price).toBe('160 USD');
+    expect(PLANS.find((p) => p.id === 'basico')?.priceValue).toBe(160);
+    expect(PLANS.find((p) => p.id === 'premium')?.price).toBe('220 USD');
+    expect(PLANS.find((p) => p.id === 'premium')?.priceValue).toBe(220);
   });
 
-  it('los pagos de cada plan suman exactamente el precio', () => {
+  it('los porcentajes de pago de cada plan suman el 100 %', () => {
     for (const plan of PLANS) {
-      expect(sum(plan.payments.map((p) => amount(p.amount)))).toBe(plan.priceValue);
+      expect(sum(plan.payments.map((p) => percent(p.share)))).toBe(100);
     }
   });
 
-  it('el porcentaje de cada pago es 40, 40 y 20', () => {
+  it('el reparto de pagos es 40, 40 y 20 por ciento', () => {
     for (const plan of PLANS) {
       expect(plan.payments.map((p) => p.share)).toEqual(['40 %', '40 %', '20 %']);
     }
+  });
+
+  it('no quedan importes fijos en CUP en el contenido comercial', () => {
+    const text = JSON.stringify({ PLANS, EXTRA_COSTS, FAQ_ITEMS, COMPARISON_PUBLIC, COMPARISON_MANAGEMENT });
+    expect(text).not.toMatch(/CUP/);
   });
 
   it('el Básico tiene 6 secciones y 60 fichas; el Premium, 10 secciones y 300 fichas', () => {
@@ -55,10 +62,10 @@ describe('contenido comercial (documentos oficiales)', () => {
     expect(faq?.a).toMatch(/^No\./);
   });
 
-  it('los costos adicionales incluyen la ampliación y el mantenimiento documentados', () => {
+  it('los costos adicionales se cotizan según lo solicitado, sin cifras fijas en CUP', () => {
     const text = EXTRA_COSTS.map((c) => c.item + ' ' + c.cost).join(' ');
-    expect(text).toMatch(/1\.000 CUP al mes/);
-    expect(text).toMatch(/800 CUP/);
+    expect(text).toMatch(/Se cotiza/);
+    expect(text).not.toMatch(/CUP/);
   });
 
   it('CarimarShow enlaza a la URL verificada y no se atribuye a Studio Lexair', () => {

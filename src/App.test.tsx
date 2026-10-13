@@ -21,8 +21,8 @@ describe('navegación y páginas', () => {
 
   it('muestra la página de planes con precios', () => {
     renderAt('/planes');
-    expect(screen.getAllByText('7.500 CUP').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('12.000 CUP').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/160 USD/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/220 USD/).length).toBeGreaterThan(0);
   });
 
   it('muestra la página 404 para rutas desconocidas', () => {

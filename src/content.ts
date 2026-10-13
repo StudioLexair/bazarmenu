@@ -1,7 +1,9 @@
 // Contenido comercial de Studio Lexair.
 // Fuente principal: documentos oficiales del ZIP "documentacion studiolexair.zip"
 // (01 Plan Básico, 02 Plan Premium, 03 Comparación, 04 Fases, 05 Alcance y condiciones,
-// 06 Formulario inicial, 07 Resumen comercial). Precios vigentes hasta el 31/12/2026.
+// 06 Formulario inicial, 07 Resumen comercial).
+// Precios comerciales actualizados por el responsable: Plan Básico desde 160 USD y Plan Premium desde 220 USD.
+// El precio final depende de lo que solicite cada cliente y se confirma por escrito.
 // Cuando un dato no aparece en los documentos, no se publica.
 
 export const BRAND = {
@@ -11,7 +13,6 @@ export const BRAND = {
   siteUrl: 'https://studio-lexair.vercel.app',
   whatsappNumber: '5352678747',
   whatsappDisplay: '+53 52678747',
-  priceValidUntil: '31 de diciembre de 2026',
 } as const;
 
 export const WHATSAPP_BASE = `https://wa.me/${BRAND.whatsappNumber}`;
@@ -52,7 +53,7 @@ export interface Plan {
   tagline: string;
   price: string;
   priceValue: number;
-  payments: { moment: string; amount: string; share: string }[];
+  payments: { moment: string; share: string }[];
   included: string[];
   notIncluded: string[];
 }
@@ -62,12 +63,12 @@ export const PLANS: Plan[] = [
     id: 'basico',
     name: 'Plan Básico',
     tagline: 'Digital · Que tu negocio exista en el teléfono de tus clientes',
-    price: '7.500 CUP',
-    priceValue: 7500,
+    price: '160 USD',
+    priceValue: 160,
     payments: [
-      { moment: 'Al confirmar', amount: '3.000 CUP', share: '40 %' },
-      { moment: 'Al aprobar la revisión', amount: '3.000 CUP', share: '40 %' },
-      { moment: 'En la entrega', amount: '1.500 CUP', share: '20 %' },
+      { moment: 'Al confirmar', share: '40 %' },
+      { moment: 'Al aprobar la revisión', share: '40 %' },
+      { moment: 'En la entrega', share: '20 %' },
     ],
     included: [
       'Sitio web a medida de hasta 6 secciones: Inicio, Servicios, Catálogo, Sobre el negocio, Contacto y Ubicación.',
@@ -89,19 +90,19 @@ export const PLANS: Plan[] = [
     notIncluded: [
       'Panel de administración (el contenido lo actualiza Studio Lexair; con el plan de mantenimiento o por lotes).',
       'Cobros en línea, pasarelas de pago o carrito de compra.',
-      'Producción de contenido: fotografía, redacción comercial, diseño de logotipo (1.500 CUP aparte) o gestión de redes.',
+      'Producción de contenido: fotografía, redacción comercial, diseño de logotipo (se cotiza aparte) o gestión de redes.',
     ],
   },
   {
     id: 'premium',
     name: 'Plan Premium',
     tagline: 'Sistema Completo · Tu negocio, administrado por ti',
-    price: '12.000 CUP',
-    priceValue: 12000,
+    price: '220 USD',
+    priceValue: 220,
     payments: [
-      { moment: 'Al confirmar', amount: '4.800 CUP', share: '40 %' },
-      { moment: 'Al aprobar la revisión', amount: '4.800 CUP', share: '40 %' },
-      { moment: 'En la entrega', amount: '2.400 CUP', share: '20 %' },
+      { moment: 'Al confirmar', share: '40 %' },
+      { moment: 'Al aprobar la revisión', share: '40 %' },
+      { moment: 'En la entrega', share: '20 %' },
     ],
     included: [
       'Todo lo del Plan Básico, ampliado.',
@@ -118,9 +119,9 @@ export const PLANS: Plan[] = [
       'Soporte ampliado con manual; tres hitos de vista previa.',
     ],
     notIncluded: [
-      'Cobros en línea (se puede añadir por 3.500 CUP si existe una vía de cobro viable).',
+      'Cobros en línea (se puede añadir si existe una vía de cobro viable, con costo aparte).',
       'Facturación fiscal o contabilidad: registra la operación, pero no sustituye a un contador.',
-      'Producción de contenido: fotografía, redacción comercial o logotipo (1.500 CUP aparte).',
+      'Producción de contenido: fotografía, redacción comercial o logotipo (se cotiza aparte).',
     ],
   },
 ];
@@ -146,7 +147,7 @@ export const COMPARISON_PUBLIC: ComparisonRow[] = [
   { feature: 'Formulario de contacto', basico: 'Abre WhatsApp', premium: 'Se guarda y abre WhatsApp' },
   { feature: 'Consulta pública de estado por código', basico: 'No', premium: 'Sí' },
   { feature: 'Posicionamiento en buscadores', basico: 'Configuración inicial', premium: 'Inicial y por ficha' },
-  { feature: 'Costo mensual de alojamiento', basico: '0 CUP', premium: '0 CUP' },
+  { feature: 'Costo mensual de alojamiento', basico: '0 USD', premium: '0 USD' },
 ];
 
 export const COMPARISON_MANAGEMENT: ComparisonRow[] = [
@@ -170,10 +171,7 @@ export const COMPARISON_CONDITIONS: ComparisonRow[] = [
 ];
 
 export const UPGRADE_COST = {
-  basicToPremiumTotal: '13.000 CUP',
-  difference: '1.000 CUP más',
-  upgradeFee: '5.500 CUP',
-  note: 'Incluye la base de datos, los 8 módulos del panel, la migración de todo el contenido publicado y la capacitación.',
+  note: 'Si empiezas con el Básico y luego quieres el Premium, la ampliación se cotiza según el alcance. Incluye la base de datos, los 8 módulos del panel, la migración del contenido ya publicado y la capacitación.',
 } as const;
 
 // ---------- Fases (documento 04) ----------
@@ -186,7 +184,7 @@ export const PROCESS_STEPS = [
       'Revisión del formulario inicial y preguntas que falten.',
       'Análisis de cómo funciona hoy tu negocio y qué te quita más tiempo.',
       'Mapa de pantallas; en el Plan Premium, diseño de la base de datos.',
-      'Acuerdo escrito con alcance, precio, pagos, soporte y estimación de entrega.',
+      'Acuerdo escrito con alcance, precio confirmado, pagos, soporte y estimación de entrega.',
     ],
     advancesWhen: 'Apruebas el alcance.',
   },
@@ -246,7 +244,7 @@ export const NEVER_INCLUDED = [
   'Pasarelas de pago y cobros en línea.',
   'Facturación fiscal y contabilidad.',
   'Sesiones de fotografía y redacción de textos comerciales.',
-  'Diseño de logotipo (1.500 CUP aparte).',
+  'Diseño de logotipo (se cotiza aparte).',
   'Gestión de redes sociales y publicidad.',
   'Compra de dominio propio (unos 12 USD al año, pagados por el cliente).',
   'Soporte para equipos, impresoras o redes del local.',
@@ -260,13 +258,14 @@ export const CHANGE_TYPES = [
 ];
 
 export const EXTRA_COSTS = [
-  { item: 'Ajustes adicionales', cost: '800 CUP por lote de hasta 10' },
-  { item: 'Mantenimiento mensual (opcional)', cost: '1.000 CUP al mes' },
-  { item: 'Módulo nuevo', cost: 'Desde 1.500 CUP' },
-  { item: 'Rediseño visual (misma base de datos y funciones)', cost: '2.500 CUP' },
-  { item: 'Usuario adicional del panel (más de 3)', cost: '400 CUP, pago único por cuenta' },
-  { item: 'Reactivar un proyecto detenido', cost: '1.000 CUP' },
-  { item: 'Logotipo, si no tienes', cost: '1.500 CUP' },
+  { item: 'Ajustes fuera de las rondas incluidas', cost: 'Se cotizan según lo solicitado' },
+  { item: 'Mantenimiento mensual (opcional)', cost: 'Se cotiza según lo solicitado' },
+  { item: 'Módulo o función nueva', cost: 'Se cotiza según el alcance' },
+  { item: 'Rediseño visual (misma base de datos y funciones)', cost: 'Se cotiza según el alcance' },
+  { item: 'Usuario adicional del panel (más de 3)', cost: 'Pago único por cuenta, según lo solicitado' },
+  { item: 'Reactivar un proyecto detenido', cost: 'Se cotiza según el caso' },
+  { item: 'Logotipo, si no tienes', cost: 'Se cotiza aparte' },
+  { item: 'Dominio propio .com', cost: 'Unos 12 USD al año, pagados por el cliente' },
 ];
 
 export const CANCELLATION = [
@@ -287,8 +286,9 @@ export const FAQ_ITEMS = [
   { q: '¿El sitio es mío?', a: 'Sí. Al pago final recibes todas las claves a tu nombre.' },
   { q: '¿Tengo que pagar algo cada mes?', a: 'No. El alojamiento no tiene costo mensual. Solo el dominio propio, si lo quieres: unos 12 USD al año.' },
   { q: '¿La aplicación estará en Play Store o App Store?', a: 'No. Se instala desde tu propio sitio web: en Android descargando el archivo de instalación y en iPhone como aplicación web instalable (PWA). Publicar en esas tiendas exige cuentas de desarrollador de pago anual que no se pueden contratar con tarjetas cubanas.' },
-  { q: '¿Y si después quiero cambiar cosas?', a: 'Durante el soporte, los ajustes son sin costo. Después: 800 CUP por lote de hasta 10 cambios, o 1.000 CUP al mes con mantenimiento.' },
-  { q: '¿Puedo pasar del Básico al Premium después?', a: 'Sí. La ampliación cuesta 5.500 CUP e incluye migrar todo el contenido ya publicado.' },
+  { q: '¿Y si después quiero cambiar cosas?', a: 'Durante el soporte, los ajustes son sin costo. Después se cotizan según lo solicitado. El mantenimiento mensual es opcional.' },
+  { q: '¿Puedo pasar del Básico al Premium después?', a: 'Sí. La ampliación se cotiza según el alcance e incluye migrar todo el contenido ya publicado.' },
+  { q: '¿Cuánto cuesta mi proyecto exacto?', a: 'Depende de lo que necesites. Con tus respuestas al formulario inicial se define el alcance y el precio, y se confirma por escrito antes de empezar.' },
   { q: '¿Cuánto tarda un proyecto?', a: 'Depende del proyecto y, sobre todo, de la rapidez con que llegue tu material y revises cada avance. La estimación se escribe en el acuerdo al terminar la Fase 1; no se publican plazos genéricos.' },
   { q: '¿Qué pasa si cancelo?', a: 'Depende de la fase. Si cancelas en la Fase 1 se devuelve el 70 % del primer pago. Consulta la sección de cancelación de las condiciones.' },
   { q: '¿Qué necesito para empezar?', a: 'Escribir por WhatsApp y llenar el formulario inicial del negocio. No hace falta responderlo todo de una vez.' },

@@ -63,7 +63,7 @@ export function HomePage() {
               Tu presencia digital, <span className="accent">en serio.</span>
             </h1>
             <p className="lead">
-              Sitios web, aplicaciones y sistemas a medida para tu negocio. Un alcance escrito antes de empezar, precio cerrado y soporte incluido.
+              Sitios web, aplicaciones y sistemas a medida para tu negocio. Un alcance escrito antes de empezar, precio confirmado por escrito y soporte incluido.
             </p>
             <div className="btn-row">
               <Link to="/planes" className="btn btn--primary">Ver planes y precios</Link>
@@ -89,14 +89,14 @@ export function HomePage() {
 
       <section className="section">
         <div className="container">
-          <h2 className="section-title">Dos planes, precios cerrados</h2>
+          <h2 className="section-title">Dos planes para empezar</h2>
           <p className="lead center narrow-center">Ambos incluyen sitio web, aplicación instalable, publicación y soporte. La diferencia es si necesitas administrar tu negocio desde un panel propio.</p>
           <div className="grid grid-2 mt">
             {PLANS.map((plan) => (
               <article key={plan.id} className={`plan ${plan.id === 'premium' ? 'plan--featured' : ''}`}>
                 <h3 className="h3">{plan.name}</h3>
                 <p className="muted small">{plan.tagline}</p>
-                <p className="price">{plan.price}</p>
+                <p className="price"><span className="price__from">Desde </span>{plan.price}</p>
                 <ul className="check-list">
                   {plan.included.slice(0, 4).map((f) => <li key={f}><Icon name="check" size={16} /> {f}</li>)}
                 </ul>
@@ -124,7 +124,7 @@ export function HomePage() {
             {[
               ['Me escribes por WhatsApp', 'Cuéntame qué hace tu negocio y qué quieres resolver. Sin tecnicismos y sin compromiso.'],
               ['Llenamos el formulario inicial', 'Con tus respuestas preparo una propuesta real, no genérica.'],
-              ['Te propongo un plan y un alcance', 'Con el mapa de pantallas y el precio cerrado. Si te conviene el plan más barato, te lo digo.'],
+              ['Te propongo un plan y un alcance', 'Con el mapa de pantallas y el precio según lo que necesites. Si te conviene el plan más barato, te lo digo.'],
               ['Firmamos y desarrollo por fases', 'Con avances que puedes abrir y probar. Ninguna fase avanza sin tu aprobación.'],
               ['Revisas, ajustamos y entrego', 'Pruebas, capacitación, publicación y traspaso de todas las claves a tu nombre.'],
             ].map(([title, text], i) => (
@@ -142,7 +142,7 @@ export function HomePage() {
           <h2 className="section-title">Cuatro razones para confiar el trabajo</h2>
           <div className="grid grid-4">
             <Card icon="shield" title="Todo por escrito" text="Alcance, precio, fechas, pagos y soporte quedan en un acuerdo firmado antes de que pagues." />
-            <Card icon="check" title="Precio cerrado" text="No cambia durante el proyecto. Cualquier trabajo adicional se cotiza y se aprueba antes de hacerse." />
+            <Card icon="check" title="Precio según alcance" text="Depende de lo que necesites y se confirma por escrito. Cualquier trabajo adicional se cotiza y se aprueba antes de hacerse." />
             <Card icon="cloud" title="El sistema es tuyo" text="Al pago final recibes el código y todas las claves a tu nombre." />
             <Card icon="devices" title="Respondo" text="El mismo día o al siguiente, durante el proyecto y durante todo el período de soporte." />
           </div>
@@ -187,13 +187,13 @@ export function ServicesPage() {
 
 // ---------- Planes ----------
 function PlanDetail({ plan }: { plan: (typeof PLANS)[number] }) {
-  const message = `Hola, me interesa el ${plan.name} (${plan.price}). Quiero conocer el alcance.`;
+  const message = `Hola, me interesa el ${plan.name} (desde ${plan.price}). Quiero conocer el alcance.`;
   return (
     <article className={`plan-detail ${plan.id === 'premium' ? 'plan-detail--featured' : ''}`} aria-labelledby={`plan-${plan.id}`}>
       <div className="plan-detail__head">
         <h2 id={`plan-${plan.id}`} className="h2">{plan.name}</h2>
         <p className="muted">{plan.tagline}</p>
-        <p className="price">{plan.price}</p>
+        <p className="price"><span className="price__from">Desde </span>{plan.price}</p>
         <a className="btn btn--primary" href={whatsappLink(message)} target="_blank" rel="noopener noreferrer">Quiero este plan</a>
       </div>
       <div className="plan-detail__body">
@@ -209,10 +209,10 @@ function PlanDetail({ plan }: { plan: (typeof PLANS)[number] }) {
         <div className="table-wrap">
           <table className="compare compare--simple">
             <caption className="sr-only">Pagos del {plan.name}</caption>
-            <thead><tr><th scope="col">Momento</th><th scope="col">Importe</th><th scope="col">Porcentaje</th></tr></thead>
+            <thead><tr><th scope="col">Momento</th><th scope="col">Porcentaje del total acordado</th></tr></thead>
             <tbody>
               {plan.payments.map((p) => (
-                <tr key={p.moment}><th scope="row">{p.moment}</th><td>{p.amount}</td><td>{p.share}</td></tr>
+                <tr key={p.moment}><th scope="row">{p.moment}</th><td>{p.share}</td></tr>
               ))}
             </tbody>
           </table>
@@ -225,8 +225,8 @@ function PlanDetail({ plan }: { plan: (typeof PLANS)[number] }) {
 export function PlansPage() {
   return (
     <>
-      <Hero eyebrow="Planes y precios" title="Dos planes," highlight="precios cerrados">
-        <p className="lead">Precios en pesos cubanos (CUP), vigentes hasta el {BRAND.priceValidUntil}. Los pagos se hacen por fases y cada pago se acompaña de un recibo firmado.</p>
+      <Hero eyebrow="Planes y precios" title="Dos planes," highlight="precio según alcance">
+        <p className="lead">Precios en dólares estadounidenses (USD). El precio final depende de lo que solicites y se confirma por escrito antes de empezar. Los pagos se hacen por fases y cada pago se acompaña de un recibo firmado.</p>
       </Hero>
       <section className="section">
         <div className="container stack">
@@ -291,7 +291,7 @@ export function ComparisonPage() {
         <div className="container stack">
           <div>
             <h2 className="h2">La base: lo que ven tus clientes</h2>
-            <CompareTable id="pub" caption="Entregables de la parte pública" rows={COMPARISON_PUBLIC} basicoLabel="Básico · 7.500 CUP" premiumLabel="Premium · 12.000 CUP" />
+            <CompareTable id="pub" caption="Entregables de la parte pública" rows={COMPARISON_PUBLIC} basicoLabel="Básico · desde 160 USD" premiumLabel="Premium · desde 220 USD" />
           </div>
           <div>
             <h2 className="h2">La gestión: lo que usas tú</h2>
@@ -304,9 +304,7 @@ export function ComparisonPage() {
           </div>
           <div className="notice notice--info">
             <p>
-              <strong>¿Y si empiezo con el Básico y luego quiero el Premium?</strong> Se puede. Contratar Premium directamente cuesta {PLANS[1].price}.
-              Básico y ampliar después suma {UPGRADE_COST.basicToPremiumTotal} ({UPGRADE_COST.difference}), porque la migración y la reconstrucción de la base de datos son trabajo adicional.
-              La ampliación cuesta {UPGRADE_COST.upgradeFee}. {UPGRADE_COST.note}
+              <strong>¿Y si empiezo con el Básico y luego quiero el Premium?</strong> {UPGRADE_COST.note}
             </p>
           </div>
         </div>
