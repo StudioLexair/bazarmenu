@@ -2,8 +2,8 @@
 // Fuente principal: documentos oficiales del ZIP "documentacion studiolexair.zip"
 // (01 Plan Básico, 02 Plan Premium, 03 Comparación, 04 Fases, 05 Alcance y condiciones,
 // 06 Formulario inicial, 07 Resumen comercial).
-// Precios comerciales actualizados por el responsable: Plan Básico desde 160 USD y Plan Premium desde 220 USD.
-// El precio final depende de lo que solicite cada cliente y se confirma por escrito.
+// Los planes no muestran cifras de precio: el precio depende de lo que solicite cada cliente
+// y se confirma por escrito antes de empezar.
 // Cuando un dato no aparece en los documentos, no se publica.
 
 export const BRAND = {
@@ -51,8 +51,7 @@ export interface Plan {
   id: 'basico' | 'premium';
   name: string;
   tagline: string;
-  price: string;
-  priceValue: number;
+  priceLabel: string;
   payments: { moment: string; share: string }[];
   included: string[];
   notIncluded: string[];
@@ -63,8 +62,7 @@ export const PLANS: Plan[] = [
     id: 'basico',
     name: 'Plan Básico',
     tagline: 'Digital · Que tu negocio exista en el teléfono de tus clientes',
-    price: '160 USD',
-    priceValue: 160,
+    priceLabel: 'Precio según alcance',
     payments: [
       { moment: 'Al confirmar', share: '40 %' },
       { moment: 'Al aprobar la revisión', share: '40 %' },
@@ -97,8 +95,7 @@ export const PLANS: Plan[] = [
     id: 'premium',
     name: 'Plan Premium',
     tagline: 'Sistema Completo · Tu negocio, administrado por ti',
-    price: '220 USD',
-    priceValue: 220,
+    priceLabel: 'Precio según alcance',
     payments: [
       { moment: 'Al confirmar', share: '40 %' },
       { moment: 'Al aprobar la revisión', share: '40 %' },

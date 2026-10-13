@@ -96,7 +96,7 @@ export function HomePage() {
               <article key={plan.id} className={`plan ${plan.id === 'premium' ? 'plan--featured' : ''}`}>
                 <h3 className="h3">{plan.name}</h3>
                 <p className="muted small">{plan.tagline}</p>
-                <p className="price"><span className="price__from">Desde </span>{plan.price}</p>
+                <p className="price price--label">{plan.priceLabel}</p>
                 <ul className="check-list">
                   {plan.included.slice(0, 4).map((f) => <li key={f}><Icon name="check" size={16} /> {f}</li>)}
                 </ul>
@@ -187,13 +187,13 @@ export function ServicesPage() {
 
 // ---------- Planes ----------
 function PlanDetail({ plan }: { plan: (typeof PLANS)[number] }) {
-  const message = `Hola, me interesa el ${plan.name} (desde ${plan.price}). Quiero conocer el alcance.`;
+  const message = `Hola, me interesa el ${plan.name}. Quiero conocer el alcance y el precio.`;
   return (
     <article className={`plan-detail ${plan.id === 'premium' ? 'plan-detail--featured' : ''}`} aria-labelledby={`plan-${plan.id}`}>
       <div className="plan-detail__head">
         <h2 id={`plan-${plan.id}`} className="h2">{plan.name}</h2>
         <p className="muted">{plan.tagline}</p>
-        <p className="price"><span className="price__from">Desde </span>{plan.price}</p>
+        <p className="price price--label">{plan.priceLabel}</p>
         <a className="btn btn--primary" href={whatsappLink(message)} target="_blank" rel="noopener noreferrer">Quiero este plan</a>
       </div>
       <div className="plan-detail__body">
@@ -225,8 +225,8 @@ function PlanDetail({ plan }: { plan: (typeof PLANS)[number] }) {
 export function PlansPage() {
   return (
     <>
-      <Hero eyebrow="Planes y precios" title="Dos planes," highlight="precio según alcance">
-        <p className="lead">Precios en dólares estadounidenses (USD). El precio final depende de lo que solicites y se confirma por escrito antes de empezar. Los pagos se hacen por fases y cada pago se acompaña de un recibo firmado.</p>
+      <Hero eyebrow="Planes" title="Dos planes," highlight="y su alcance">
+        <p className="lead">Cada plan incluye un conjunto de entregables. El precio depende de lo que solicites y se confirma por escrito antes de empezar. Los pagos se hacen por fases y cada pago se acompaña de un recibo firmado.</p>
       </Hero>
       <section className="section">
         <div className="container stack">
@@ -291,7 +291,7 @@ export function ComparisonPage() {
         <div className="container stack">
           <div>
             <h2 className="h2">La base: lo que ven tus clientes</h2>
-            <CompareTable id="pub" caption="Entregables de la parte pública" rows={COMPARISON_PUBLIC} basicoLabel="Básico · desde 160 USD" premiumLabel="Premium · desde 220 USD" />
+            <CompareTable id="pub" caption="Entregables de la parte pública" rows={COMPARISON_PUBLIC} basicoLabel="Básico" premiumLabel="Premium" />
           </div>
           <div>
             <h2 className="h2">La gestión: lo que usas tú</h2>

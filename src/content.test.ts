@@ -5,11 +5,10 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const percent = (text: string) => Number(text.replace(/[^\d]/g, ''));
 
 describe('contenido comercial (documentos oficiales)', () => {
-  it('usa los precios actualizados: Básico desde 160 USD y Premium desde 220 USD', () => {
-    expect(PLANS.find((p) => p.id === 'basico')?.price).toBe('160 USD');
-    expect(PLANS.find((p) => p.id === 'basico')?.priceValue).toBe(160);
-    expect(PLANS.find((p) => p.id === 'premium')?.price).toBe('220 USD');
-    expect(PLANS.find((p) => p.id === 'premium')?.priceValue).toBe(220);
+  it('los planes no muestran cifras: el precio se indica como según alcance', () => {
+    for (const plan of PLANS) {
+      expect(plan.priceLabel).toBe('Precio según alcance');
+    }
   });
 
   it('los porcentajes de pago de cada plan suman el 100 %', () => {

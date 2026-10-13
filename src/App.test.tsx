@@ -21,8 +21,8 @@ describe('navegación y páginas', () => {
 
   it('muestra la página de planes con precios', () => {
     renderAt('/planes');
-    expect(screen.getAllByText(/160 USD/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/220 USD/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Precio según alcance').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/160 USD|220 USD|7\.500|12\.000/)).not.toBeInTheDocument();
   });
 
   it('muestra la página 404 para rutas desconocidas', () => {
