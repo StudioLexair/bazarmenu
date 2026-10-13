@@ -368,3 +368,41 @@ p { margin: 0 0 var(--space-3); }
 /* Movimiento moderado en el logotipo y tarjetas. */
 .hero-visual .glow-card { animation: float 6s ease-in-out infinite; }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+/* ===== Ajustes visuales v2 ===== */
+.price--label {
+  display: inline-flex; align-items: center; width: fit-content; max-width: 100%;
+  font-size: 1rem; font-weight: 700; letter-spacing: 0.01em; color: var(--white);
+  padding: 0.5rem 1rem; border-radius: 999px;
+  border: 1px solid rgba(18, 189, 244, 0.45); background: rgba(18, 189, 244, 0.1);
+}
+.plan__more { margin-top: auto; padding-top: var(--space-2); }
+
+.hero-photo { margin: 0; display: grid; gap: var(--space-3); justify-items: center; width: 100%; }
+.hero-photo img {
+  width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--border);
+  box-shadow: var(--shadow), var(--glow);
+}
+.hero-photo figcaption { color: var(--muted); font-size: 0.9rem; }
+
+.project-shot { aspect-ratio: 16 / 10; overflow: hidden; background: var(--navy-3); border-bottom: 1px solid var(--border); }
+.project-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+
+.svc-tabs { display: grid; gap: var(--space-6); margin-top: var(--space-8); }
+.svc-tabs__list { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: center; }
+.svc-tab {
+  display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--muted); background: transparent;
+  border: 1px solid var(--border); border-radius: 999px; padding: 0.6rem 1.1rem;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+.svc-tab:hover { color: var(--white); border-color: var(--cyan); }
+.svc-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.svc-tab--on { color: var(--white); border-color: var(--cyan); background: rgba(8, 104, 215, 0.35); box-shadow: var(--glow); }
+.svc-panel {
+  max-width: 720px; width: 100%; justify-self: center; display: grid; gap: var(--space-3);
+  padding: var(--space-8); text-align: center; border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--card), #081a31); border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.svc-panel p { color: var(--muted); margin: 0; }
+.svc-panel .text-link { justify-self: center; }

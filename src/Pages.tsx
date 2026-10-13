@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AccordionItem } from './components/Accordion';
 import { ContactForm } from './components/ContactForm';
@@ -19,6 +19,36 @@ function Hero({ eyebrow, title, highlight, children }: { eyebrow?: string; title
         {children}
       </div>
     </section>
+  );
+}
+
+function ServiceTabs() {
+  const [active, setActive] = useState(0);
+  const current = SERVICES[active];
+  return (
+    <div className="svc-tabs">
+      <div className="svc-tabs__list" role="tablist" aria-label="Servicios">
+        {SERVICES.map((s, i) => (
+          <button
+            key={s.id}
+            type="button"
+            role="tab"
+            id={`svc-tab-${s.id}`}
+            aria-selected={i === active}
+            aria-controls="svc-panel"
+            className={`svc-tab ${i === active ? 'svc-tab--on' : ''}`}
+            onClick={() => setActive(i)}
+          >
+            <Icon name={s.icon} size={18} /> {s.title}
+          </button>
+        ))}
+      </div>
+      <div className="svc-panel" id="svc-panel" role="tabpanel" aria-labelledby={`svc-tab-${current.id}`}>
+        <h3 className="h3">{current.title}</h3>
+        <p>{current.description}</p>
+        <Link to="/contacto" className="text-link">Consultar este servicio →</Link>
+      </div>
+    </div>
   );
 }
 
@@ -79,10 +109,10 @@ export function HomePage() {
             </ul>
           </div>
           <div className="hero-visual" aria-hidden="true">
-            <div className="glow-card">
-              <img src="/brand/logo-square-256.png" alt="" width={200} height={200} />
-              <p>Desarrollo digital a tu medida</p>
-            </div>
+            <figure className="hero-photo">
+              <img src="/brand/hero-devices.png" alt="" width={1024} height={640} />
+              <figcaption>Desarrollo digital a tu medida</figcaption>
+            </figure>
           </div>
         </div>
       </section>
@@ -100,7 +130,7 @@ export function HomePage() {
                 <ul className="check-list">
                   {plan.included.slice(0, 4).map((f) => <li key={f}><Icon name="check" size={16} /> {f}</li>)}
                 </ul>
-                <Link to="/planes" className="text-link">Ver todo lo que incluye →</Link>
+                <Link to="/planes" className="text-link plan__more">Ver todo lo que incluye →</Link>
               </article>
             ))}
           </div>
@@ -110,9 +140,7 @@ export function HomePage() {
       <section className="section section--alt">
         <div className="container">
           <h2 className="section-title">Qué desarrollamos</h2>
-          <div className="grid grid-4">
-            {SERVICES.slice(0, 4).map((s) => <Card key={s.id} icon={s.icon} title={s.title} text={s.description} />)}
-          </div>
+          <ServiceTabs />
           <div className="center mt"><Link to="/servicios" className="btn btn--ghost">Ver todos los servicios</Link></div>
         </div>
       </section>
@@ -500,8 +528,8 @@ export function ContactPage() {
 function PortfolioCard({ item }: { item: (typeof PORTFOLIO)[number] }) {
   return (
     <article className="card card--project">
-      <div className="project-thumb" aria-hidden="true">
-        <span>{item.title}</span>
+      <div className="project-shot">
+        <img src="/portfolio/carimarshow-desktop.jpg" alt="Captura de la página principal de CarimarShow en computadora" width={1280} height={800} loading="lazy" />
       </div>
       <div className="project-body">
         <p className="badge">{item.category}</p>
