@@ -15,14 +15,14 @@ function renderAt(path: string) {
 describe('navegación y páginas', () => {
   it('muestra el inicio con el lema de marca', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: /Ideas que se convierten/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Tu presencia digital/ })).toBeInTheDocument();
     expect(screen.getAllByText('Desarrollo digital a tu medida').length).toBeGreaterThan(0);
   });
 
   it('muestra la página de planes con precios', () => {
     renderAt('/planes');
-    expect(screen.getByText('7.500 CUP')).toBeInTheDocument();
-    expect(screen.getByText('12.000 CUP')).toBeInTheDocument();
+    expect(screen.getAllByText('7.500 CUP').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('12.000 CUP').length).toBeGreaterThan(0);
   });
 
   it('muestra la página 404 para rutas desconocidas', () => {
@@ -32,8 +32,9 @@ describe('navegación y páginas', () => {
 
   it('la tabla de comparación tiene encabezados accesibles', () => {
     renderAt('/comparacion');
-    const table = screen.getByRole('table');
-    expect(within(table).getAllByRole('columnheader').length).toBe(3);
+    const tables = screen.getAllByRole('table');
+    expect(tables.length).toBeGreaterThan(0);
+    expect(within(tables[0]).getAllByRole('columnheader').length).toBe(3);
   });
 });
 
@@ -61,7 +62,7 @@ describe('acordeón de preguntas frecuentes', () => {
   it('abre y cierra una respuesta con el teclado', async () => {
     const user = userEvent.setup();
     renderAt('/faq');
-    const trigger = screen.getByRole('button', { name: /¿Puedo solicitar cambios después de la entrega\?/ });
+    const trigger = screen.getByRole('button', { name: /¿Y si después quiero cambiar cosas\?/ });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     trigger.focus();
     await user.keyboard('{Enter}');

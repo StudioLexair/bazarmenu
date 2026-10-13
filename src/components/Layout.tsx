@@ -18,7 +18,7 @@ const NAV_ITEMS = [
 export function Logo() {
   return (
     <Link to="/" className="brand" aria-label={`${BRAND.name}, ir al inicio`}>
-      <img src="/icons/logo-icon-guia.png" alt="" width={34} height={30} className="brand__icon" />
+      <img src="/brand/logo-square-256.png" alt="" width={40} height={40} className="brand__icon" />
       <span className="brand__text">
         STUDIO <strong>LEXAIR</strong>
       </span>
@@ -95,16 +95,14 @@ export function Layout() {
             <p>
               WhatsApp: <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">{BRAND.whatsappDisplay}</a>
             </p>
-            <p>
-              Correo: <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
-            </p>
-            <p className="muted">{BRAND.location}</p>
+            <p className="muted">Respuesta el mismo día o al siguiente.</p>
           </div>
           <div>
             <h2 className="footer-title">Explorar</h2>
             <ul className="footer-links">
               <li><Link to="/servicios">Servicios</Link></li>
               <li><Link to="/planes">Planes y precios</Link></li>
+              <li><Link to="/faq">Preguntas frecuentes</Link></li>
               <li><Link to="/condiciones">Condiciones</Link></li>
               <li><Link to="/privacidad">Aviso de privacidad</Link></li>
             </ul>

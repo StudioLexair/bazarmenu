@@ -7,3 +7,6 @@ coverage/
 *.log
 .DS_Store
 .vercel/
+
+# Documentación interna (no se publica)
+documentacion studiolexair.zip

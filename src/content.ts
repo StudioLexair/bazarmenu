@@ -1,6 +1,8 @@
 // Contenido comercial de Studio Lexair.
-// Fuente: "Guía Visual de Studio Lexair" (imagen de referencia).
-// PENDIENTE: contrastar con "documentacion studiolexair.zip" (no disponible en el entorno).
+// Fuente principal: documentos oficiales del ZIP "documentacion studiolexair.zip"
+// (01 Plan Básico, 02 Plan Premium, 03 Comparación, 04 Fases, 05 Alcance y condiciones,
+// 06 Formulario inicial, 07 Resumen comercial). Precios vigentes hasta el 31/12/2026.
+// Cuando un dato no aparece en los documentos, no se publica.
 
 export const BRAND = {
   name: 'Studio Lexair',
@@ -9,9 +11,7 @@ export const BRAND = {
   siteUrl: 'https://studio-lexair.vercel.app',
   whatsappNumber: '5352678747',
   whatsappDisplay: '+53 52678747',
-  email: 'studiolexair@gmail.com',
-  location: 'Cuba · Trabajamos de forma remota',
-  responseTime: 'Respondemos en menos de 24 h',
+  priceValidUntil: '31 de diciembre de 2026',
 } as const;
 
 export const WHATSAPP_BASE = `https://wa.me/${BRAND.whatsappNumber}`;
@@ -20,119 +20,289 @@ export function whatsappLink(message?: string): string {
   return message ? `${WHATSAPP_BASE}?text=${encodeURIComponent(message)}` : WHATSAPP_BASE;
 }
 
+// ---------- Servicios (documento 07) ----------
 export interface Service {
   id: string;
   title: string;
   description: string;
   icon: string;
-  benefits: string[];
 }
 
 export const SERVICES: Service[] = [
-  { id: 'web', title: 'Desarrollo Web', icon: 'globe', description: 'Páginas web modernas, rápidas y seguras.', benefits: ['Diseño responsivo', 'Carga rápida', 'Base para SEO'] },
-  { id: 'android', title: 'Aplicaciones Android', icon: 'phone', description: 'Apps nativas y híbridas para Android.', benefits: ['Kotlin y tecnologías modernas', 'Pensadas para el usuario móvil', 'Preparadas para publicación'] },
-  { id: 'web-apps', title: 'Aplicaciones Web', icon: 'layers', description: 'Apps instalables (PWA) y progresivas.', benefits: ['Funcionan en cualquier navegador', 'Instalables desde el navegador', 'Sin depender de una tienda'] },
-  { id: 'windows', title: 'Software para Windows', icon: 'monitor', description: 'Aplicaciones de escritorio a medida.', benefits: ['Herramientas internas', 'Automatización de procesos', 'Interfaz clara y sencilla'] },
-  { id: 'systems', title: 'Sistemas Completos', icon: 'grid', description: 'ERP, CRM, plataformas y soluciones integrales.', benefits: ['Módulos a medida', 'Integración de procesos', 'Crecimiento por fases'] },
-  { id: 'data', title: 'Bases de Datos y APIs', icon: 'database', description: 'Diseño, integración y optimización de datos.', benefits: ['Modelado de datos', 'APIs documentadas', 'Optimización de consultas'] },
-  { id: 'security', title: 'Autenticación y Seguridad', icon: 'shield', description: 'Protección de datos y usuarios.', benefits: ['Acceso por roles', 'Buenas prácticas de seguridad', 'Gestión segura de credenciales'] },
-  { id: 'admin', title: 'Paneles Administrativos', icon: 'panel', description: 'Control total de tu proyecto.', benefits: ['Gestión de contenidos', 'Reportes y control de usuarios', 'Interfaz para tu equipo'] },
-  { id: 'publish', title: 'Publicación de Proyectos', icon: 'cloud', description: 'Despliegue y escalamiento en la nube.', benefits: ['Despliegue en la nube', 'Dominio y hosting', 'Mantenimiento posterior'] },
+  { id: 'android', title: 'Aplicaciones Android', icon: 'phone', description: 'Aplicaciones nativas o híbridas, con interfaces fluidas y datos en tiempo real.' },
+  { id: 'windows', title: 'Aplicaciones Windows', icon: 'monitor', description: 'Programas de escritorio, herramientas internas y sistemas de gestión con instalador.' },
+  { id: 'web', title: 'Páginas y aplicaciones web', icon: 'globe', description: 'Sitios rápidos, adaptados a móvil, tablet y computadora, y preparados para buscadores.' },
+  { id: 'systems', title: 'Sistemas completos', icon: 'grid', description: 'Interfaz, servidor y base de datos, con una arquitectura pensada para crecer.' },
+  { id: 'data', title: 'Bases de datos y APIs', icon: 'database', description: 'Modelado de datos, servicios REST e integración con sistemas externos.' },
+  { id: 'users', title: 'Sistemas de usuarios', icon: 'shield', description: 'Registro, inicio de sesión, recuperación de cuenta, roles y permisos.' },
+  { id: 'admin', title: 'Paneles administrativos', icon: 'panel', description: 'Cuadros de mando con métricas, tablas, informes y control total del contenido.' },
+  { id: 'publish', title: 'Publicación y mantenimiento', icon: 'cloud', description: 'Puesta en línea, dominio, monitoreo y mejoras posteriores al lanzamiento.' },
 ];
+
+// ---------- Planes (documentos 01, 02 y 03) ----------
+export interface Deliverable {
+  item: string;
+  basico: string;
+  premium: string;
+}
 
 export interface Plan {
   id: 'basico' | 'premium';
   name: string;
+  tagline: string;
   price: string;
   priceValue: number;
-  currency: 'CUP';
-  features: string[];
+  payments: { moment: string; amount: string; share: string }[];
+  included: string[];
+  notIncluded: string[];
 }
 
 export const PLANS: Plan[] = [
   {
     id: 'basico',
     name: 'Plan Básico',
+    tagline: 'Digital · Que tu negocio exista en el teléfono de tus clientes',
     price: '7.500 CUP',
     priceValue: 7500,
-    currency: 'CUP',
-    features: [
-      'Sitio web informativo',
-      'Diseño responsivo',
-      'Optimización básica SEO',
-      'Soporte por WhatsApp',
-      'Entrega en tiempo estimado',
+    payments: [
+      { moment: 'Al confirmar', amount: '3.000 CUP', share: '40 %' },
+      { moment: 'Al aprobar la revisión', amount: '3.000 CUP', share: '40 %' },
+      { moment: 'En la entrega', amount: '1.500 CUP', share: '20 %' },
+    ],
+    included: [
+      'Sitio web a medida de hasta 6 secciones: Inicio, Servicios, Catálogo, Sobre el negocio, Contacto y Ubicación.',
+      'Botón de instalación en tu web, con instrucciones según el teléfono del visitante.',
+      'Aplicación para Android: archivo de instalación descargable desde tu sitio.',
+      'Aplicación para iPhone: aplicación web instalable (PWA) a pantalla completa.',
+      'Catálogo de hasta 60 fichas (foto, nombre, descripción de hasta 300 caracteres, precio y categoría).',
+      'Optimización de hasta 80 imágenes.',
+      'Contacto directo: botón de WhatsApp con mensaje redactado, botón de llamada y hasta 5 redes sociales.',
+      'Formulario de contacto que, al enviarse, abre WhatsApp con los datos escritos.',
+      'Ubicación con dirección, referencia visual y enlace al mapa del teléfono.',
+      'Diseño adaptable, verificado en teléfono, tablet y computadora.',
+      'Posicionamiento inicial en buscadores (título, descripción, icono y mapa del sitio).',
+      'Publicación con certificado de seguridad y alojamiento sin costo mensual.',
+      'Una sesión de capacitación en vivo.',
+      'Una ronda de ajustes con hasta 10 cambios.',
+      'Soporte de puesta en marcha: corrección de errores y ajustes de texto o precio sin costo tras la entrega.',
+    ],
+    notIncluded: [
+      'Panel de administración (el contenido lo actualiza Studio Lexair; con el plan de mantenimiento o por lotes).',
+      'Cobros en línea, pasarelas de pago o carrito de compra.',
+      'Producción de contenido: fotografía, redacción comercial, diseño de logotipo (1.500 CUP aparte) o gestión de redes.',
     ],
   },
   {
     id: 'premium',
     name: 'Plan Premium',
+    tagline: 'Sistema Completo · Tu negocio, administrado por ti',
     price: '12.000 CUP',
     priceValue: 12000,
-    currency: 'CUP',
-    features: [
-      'Todo lo del Plan Básico',
-      'Tienda online / eCommerce',
-      'Panel administrativo',
-      'Integraciones y APIs',
-      'Soporte prioritario',
-      'Mantenimiento por 3 meses',
+    payments: [
+      { moment: 'Al confirmar', amount: '4.800 CUP', share: '40 %' },
+      { moment: 'Al aprobar la revisión', amount: '4.800 CUP', share: '40 %' },
+      { moment: 'En la entrega', amount: '2.400 CUP', share: '20 %' },
+    ],
+    included: [
+      'Todo lo del Plan Básico, ampliado.',
+      'Sitio de hasta 10 secciones, con secciones adicionales como Ofertas, Preguntas frecuentes, Galería o Blog.',
+      'Catálogo de hasta 300 fichas, con buscador y filtros por categoría y precio.',
+      'Hasta 5 imágenes por ficha, con galería deslizable, y hasta 400 imágenes optimizadas.',
+      'Panel de administración privado con 8 módulos: resumen, productos, solicitudes, registros de operación, clientes, estadísticas, contenido del sitio y usuarios.',
+      'Base de datos propia (PostgreSQL) con respaldo semanal durante el primer año.',
+      'Formulario que guarda la solicitud en la base de datos y además abre WhatsApp.',
+      'Consulta pública de estado por código, para que el cliente siga su pedido o servicio.',
+      'Hasta 3 usuarios con acceso, en dos niveles: administrador y operador.',
+      'Dos rondas de ajustes, con hasta 15 cambios cada una.',
+      'Dos sesiones de capacitación y manual de uso en PDF.',
+      'Soporte ampliado con manual; tres hitos de vista previa.',
+    ],
+    notIncluded: [
+      'Cobros en línea (se puede añadir por 3.500 CUP si existe una vía de cobro viable).',
+      'Facturación fiscal o contabilidad: registra la operación, pero no sustituye a un contador.',
+      'Producción de contenido: fotografía, redacción comercial o logotipo (1.500 CUP aparte).',
     ],
   },
 ];
 
-// Filas de la tabla comparativa de la guía visual (true = incluido).
-export const COMPARISON_ROWS: { feature: string; basico: boolean; premium: boolean }[] = [
-  { feature: 'Sitio web informativo', basico: true, premium: true },
-  { feature: 'Diseño responsivo', basico: true, premium: true },
-  { feature: 'Optimización SEO', basico: true, premium: true },
-  { feature: 'Aplicación móvil / PWA', basico: false, premium: true },
-  { feature: 'Panel administrativo', basico: false, premium: true },
-  { feature: 'Integraciones y APIs', basico: false, premium: true },
-  { feature: 'Soporte por WhatsApp', basico: true, premium: true },
-  { feature: 'Soporte prioritario', basico: false, premium: true },
-  { feature: 'Mantenimiento', basico: false, premium: true },
+// ---------- Comparación (documento 03) ----------
+export interface ComparisonRow {
+  feature: string;
+  basico: string;
+  premium: string;
+}
+
+export const COMPARISON_PUBLIC: ComparisonRow[] = [
+  { feature: 'Sitio web a medida', basico: 'Hasta 6 secciones', premium: 'Hasta 10 secciones' },
+  { feature: 'Botón de instalación en tu web', basico: 'Incluido', premium: 'Incluido' },
+  { feature: 'App para Android', basico: 'Archivo de instalación', premium: 'Archivo de instalación' },
+  { feature: 'App para iPhone', basico: 'PWA instalable', premium: 'PWA instalable' },
+  { feature: 'Publicación en App Store y Play', basico: 'No: se instala desde tu web', premium: 'No: se instala desde tu web' },
+  { feature: 'Fichas de catálogo', basico: 'Hasta 60', premium: 'Hasta 300' },
+  { feature: 'Fotos por ficha', basico: '1', premium: 'Hasta 5, con galería' },
+  { feature: 'Imágenes optimizadas', basico: 'Hasta 80', premium: 'Hasta 400' },
+  { feature: 'Buscador y filtros en el catálogo', basico: 'No', premium: 'Sí' },
+  { feature: 'WhatsApp, llamada y redes', basico: 'Sí', premium: 'Sí' },
+  { feature: 'Formulario de contacto', basico: 'Abre WhatsApp', premium: 'Se guarda y abre WhatsApp' },
+  { feature: 'Consulta pública de estado por código', basico: 'No', premium: 'Sí' },
+  { feature: 'Posicionamiento en buscadores', basico: 'Configuración inicial', premium: 'Inicial y por ficha' },
+  { feature: 'Costo mensual de alojamiento', basico: '0 CUP', premium: '0 CUP' },
 ];
 
-export const ADDITIONAL_SERVICES = [
-  { title: 'Dominio y hosting', description: 'Gestión del dominio y del alojamiento.' },
-  { title: 'Mantenimiento', description: 'Actualizaciones y ajustes tras la entrega.' },
-  { title: 'Asesoría técnica', description: 'Orientación para decidir tu solución.' },
+export const COMPARISON_MANAGEMENT: ComparisonRow[] = [
+  { feature: 'Panel de administración', basico: 'No incluido', premium: 'Sí, 8 módulos' },
+  { feature: 'Base de datos propia', basico: 'No', premium: 'PostgreSQL' },
+  { feature: 'Editar precios y productos tú mismo', basico: 'No', premium: 'Sí, desde el teléfono' },
+  { feature: 'Bandeja de solicitudes con estados', basico: 'No', premium: 'Sí' },
+  { feature: 'Registros de operación (pedidos, órdenes o citas)', basico: 'No', premium: 'Sí' },
+  { feature: 'Fichas de clientes con historial', basico: 'No', premium: 'Sí' },
+  { feature: 'Estadísticas y exportación a Excel', basico: 'No', premium: 'Sí' },
+  { feature: 'Editar textos y horario sin programar', basico: 'No', premium: 'Sí' },
+  { feature: 'Usuarios con contraseña', basico: 'No', premium: '3 cuentas, 2 niveles' },
+  { feature: 'Respaldo automático', basico: 'No aplica', premium: 'Semanal, primer año' },
 ];
 
+export const COMPARISON_CONDITIONS: ComparisonRow[] = [
+  { feature: 'Rondas de ajustes', basico: '1 ronda, 10 cambios', premium: '2 rondas, 15 cambios cada una' },
+  { feature: 'Capacitación', basico: '1 sesión en vivo', premium: '2 sesiones y manual PDF' },
+  { feature: 'Soporte incluido', basico: 'De puesta en marcha', premium: 'Ampliado, con manual' },
+  { feature: 'Hitos de vista previa', basico: '2', premium: '3' },
+];
+
+export const UPGRADE_COST = {
+  basicToPremiumTotal: '13.000 CUP',
+  difference: '1.000 CUP más',
+  upgradeFee: '5.500 CUP',
+  note: 'Incluye la base de datos, los 8 módulos del panel, la migración de todo el contenido publicado y la capacitación.',
+} as const;
+
+// ---------- Fases (documento 04) ----------
 export const PROCESS_STEPS = [
-  { title: 'Análisis y Planificación', description: 'Reunimos tus necesidades y definimos el mejor plan de trabajo.' },
-  { title: 'Diseño y Desarrollo', description: 'Creamos la propuesta visual y desarrollamos la solución.' },
-  { title: 'Pruebas y Ajustes', description: 'Verificamos el funcionamiento y realizamos los ajustes necesarios.' },
-  { title: 'Entrega y Soporte', description: 'Te entregamos el proyecto y brindamos soporte continuo.' },
+  {
+    title: 'Análisis y definición',
+    payment: '40 % al confirmar',
+    what: 'Mapa de pantallas y acuerdo escrito firmado por ambas partes.',
+    details: [
+      'Revisión del formulario inicial y preguntas que falten.',
+      'Análisis de cómo funciona hoy tu negocio y qué te quita más tiempo.',
+      'Mapa de pantallas; en el Plan Premium, diseño de la base de datos.',
+      'Acuerdo escrito con alcance, precio, pagos, soporte y estimación de entrega.',
+    ],
+    advancesWhen: 'Apruebas el alcance.',
+  },
+  {
+    title: 'Desarrollo',
+    payment: 'Sin pago en esta fase',
+    what: 'Vistas previas que puedes abrir y probar desde el teléfono (hitos 1 a 3).',
+    details: [
+      'Hito 1 · Diseño con tu identidad: colores, tipografía, portada y estructura.',
+      'Hito 2 · Panel de administración funcionando (solo Plan Premium).',
+      'Hito 3 · Sistema completo con tu contenido real y la aplicación instalable desde tu sitio.',
+      'En el Premium, primero se construye la base de datos y el panel; después la parte pública.',
+    ],
+    advancesWhen: 'Das el visto bueno a cada avance.',
+  },
+  {
+    title: 'Revisión y capacitación',
+    payment: '40 % al aprobar la revisión',
+    what: 'Sistema completo revisado, capacitación y manual.',
+    details: [
+      'Cada botón, enlace y formulario, comprobado contra el mapa de pantallas acordado.',
+      'Pruebas en teléfono, tablet y computadora, con Chrome, Safari y el navegador de Android.',
+      'Pruebas con datos móviles y con red lenta.',
+      'Medición con Google Lighthouse, con objetivo mínimo de 90 sobre 100 en rendimiento.',
+      'Revisión de ortografía, precios, teléfonos y dirección contra tu material.',
+      'Ronda de ajustes: Básico, una con hasta 10 cambios; Premium, dos con hasta 15 cada una.',
+    ],
+    advancesWhen: 'Apruebas el resultado.',
+  },
+  {
+    title: 'Entrega y cierre',
+    payment: '20 % en la entrega',
+    what: 'Sistema publicado, claves, manual y acta firmada.',
+    details: [
+      'Publicación en la dirección definitiva, con certificado de seguridad activo.',
+      'Instalación de la aplicación en tu teléfono y comprobación del botón de instalación.',
+      'Traspaso de todas las claves a tu nombre.',
+      'Acta de entrega firmada y comienzo del soporte.',
+    ],
+    advancesWhen: 'Proyecto cerrado.',
+  },
 ];
 
-export const CONDITIONS = [
-  { title: 'Forma de pago', text: '50 % al iniciar y 50 % al finalizar.' },
-  { title: 'Tiempos de entrega', text: 'Varían según la complejidad del proyecto.' },
-  { title: 'Modificaciones', text: 'Las modificaciones adicionales se cotizan por separado.' },
-  { title: 'Soporte', text: '3 meses de soporte incluido (según plan).' },
-  { title: 'Propiedad del código', text: 'El código fuente pertenece al cliente una vez completado el pago.' },
+// ---------- Condiciones (documento 05) ----------
+export const INCLUDED_ALWAYS = [
+  'Diseño original para tu negocio, con tu logotipo y tus colores. No se usan plantillas compradas.',
+  'Código propio y documentado, para que otro desarrollador pueda continuarlo.',
+  'Publicación y puesta en marcha: el sistema se entrega funcionando en internet.',
+  'Instalación en el teléfono: en Android, archivo de instalación; en iPhone, aplicación web instalable (PWA).',
+  'Pruebas en dispositivos reales, con conexión buena y con conexión lenta.',
+  'Al menos una sesión de capacitación en vivo.',
+  'Traspaso completo: todas las claves a tu nombre al pago final.',
+];
+
+export const NEVER_INCLUDED = [
+  'Publicación en App Store o Google Play.',
+  'Pasarelas de pago y cobros en línea.',
+  'Facturación fiscal y contabilidad.',
+  'Sesiones de fotografía y redacción de textos comerciales.',
+  'Diseño de logotipo (1.500 CUP aparte).',
+  'Gestión de redes sociales y publicidad.',
+  'Compra de dominio propio (unos 12 USD al año, pagados por el cliente).',
+  'Soporte para equipos, impresoras o redes del local.',
+  'Migración de datos desde otro sistema existente.',
+];
+
+export const CHANGE_TYPES = [
+  { type: 'Ajuste', cost: 'Incluido en las rondas', examples: 'Corregir un texto o un precio, cambiar un color, sustituir una foto, mover una sección.' },
+  { type: 'Corrección de error', cost: 'Sin costo, en cualquier momento', examples: 'Un botón que no funciona, una imagen que no carga, un formulario que no envía.' },
+  { type: 'Función nueva', cost: 'Se cotiza aparte', examples: 'Un módulo que no estaba en el acuerdo, un sistema de pagos, una sección adicional, integrar un servicio externo.' },
+];
+
+export const EXTRA_COSTS = [
+  { item: 'Ajustes adicionales', cost: '800 CUP por lote de hasta 10' },
+  { item: 'Mantenimiento mensual (opcional)', cost: '1.000 CUP al mes' },
+  { item: 'Módulo nuevo', cost: 'Desde 1.500 CUP' },
+  { item: 'Rediseño visual (misma base de datos y funciones)', cost: '2.500 CUP' },
+  { item: 'Usuario adicional del panel (más de 3)', cost: '400 CUP, pago único por cuenta' },
+  { item: 'Reactivar un proyecto detenido', cost: '1.000 CUP' },
+  { item: 'Logotipo, si no tienes', cost: '1.500 CUP' },
+];
+
+export const CANCELLATION = [
+  { who: 'El cliente, en la Fase 1', result: 'Se devuelve el 70 % del primer pago. Se retiene el 30 % por el análisis ya realizado.' },
+  { who: 'El cliente, en la Fase 2 o posterior', result: 'No hay devolución de los pagos realizados, pero se entrega el trabajo hecho hasta ese punto, funcionando y con sus claves.' },
+  { who: 'Studio Lexair, por cualquier causa', result: 'Se devuelve el 100 % de lo pagado y se entrega sin costo todo el trabajo realizado.' },
+];
+
+export const CLIENT_MATERIAL = [
+  'Identidad: nombre exacto del negocio, logotipo en la mejor calidad disponible y colores de la marca si existen.',
+  'Catálogo: productos o servicios con nombre, descripción, precio y categoría.',
+  'Fotografías del local, los trabajos y los productos (tomadas con el teléfono son suficientes).',
+  'Datos de contacto: teléfonos, WhatsApp, horario por día, dirección con referencia y redes sociales.',
+  'Textos propios sobre el negocio, si los tienes.',
 ];
 
 export const FAQ_ITEMS = [
-  { q: '¿Cuánto tarda en completarse un proyecto?', a: 'Depende de la complejidad del proyecto. Te indicamos un plazo estimado tras el análisis inicial.' },
-  { q: '¿Qué necesito para iniciar?', a: 'Una descripción de lo que necesitas y, si ya la tienes, la información de tu negocio. Podemos orientarte por WhatsApp.' },
-  { q: '¿Puedo solicitar cambios después de la entrega?', a: 'Sí. Las modificaciones adicionales se cotizan por separado.' },
-  { q: '¿Ofrecen soporte técnico?', a: 'Sí. Incluye 3 meses de soporte según el plan contratado.' },
-  { q: '¿Trabajan con empresas y negocios?', a: 'Sí. Desarrollamos soluciones para negocios y proyectos de distinto tamaño.' },
-  { q: '¿Qué métodos de pago aceptan?', a: 'Los métodos de pago se confirman en la propuesta. Consúltanos por WhatsApp.' },
-  { q: '¿Puedo solicitar la publicación en la tienda de apps?', a: 'Podemos preparar la aplicación para su publicación. Los requisitos de cada tienda se revisan caso por caso.' },
+  { q: '¿El sitio es mío?', a: 'Sí. Al pago final recibes todas las claves a tu nombre.' },
+  { q: '¿Tengo que pagar algo cada mes?', a: 'No. El alojamiento no tiene costo mensual. Solo el dominio propio, si lo quieres: unos 12 USD al año.' },
+  { q: '¿La aplicación estará en Play Store o App Store?', a: 'No. Se instala desde tu propio sitio web: en Android descargando el archivo de instalación y en iPhone como aplicación web instalable (PWA). Publicar en esas tiendas exige cuentas de desarrollador de pago anual que no se pueden contratar con tarjetas cubanas.' },
+  { q: '¿Y si después quiero cambiar cosas?', a: 'Durante el soporte, los ajustes son sin costo. Después: 800 CUP por lote de hasta 10 cambios, o 1.000 CUP al mes con mantenimiento.' },
+  { q: '¿Puedo pasar del Básico al Premium después?', a: 'Sí. La ampliación cuesta 5.500 CUP e incluye migrar todo el contenido ya publicado.' },
+  { q: '¿Cuánto tarda un proyecto?', a: 'Depende del proyecto y, sobre todo, de la rapidez con que llegue tu material y revises cada avance. La estimación se escribe en el acuerdo al terminar la Fase 1; no se publican plazos genéricos.' },
+  { q: '¿Qué pasa si cancelo?', a: 'Depende de la fase. Si cancelas en la Fase 1 se devuelve el 70 % del primer pago. Consulta la sección de cancelación de las condiciones.' },
+  { q: '¿Qué necesito para empezar?', a: 'Escribir por WhatsApp y llenar el formulario inicial del negocio. No hace falta responderlo todo de una vez.' },
 ];
 
+// ---------- Portafolio ----------
 export const PORTFOLIO = [
   {
     id: 'carimarshow',
     title: 'CarimarShow',
     category: 'Aplicación web',
-    description: 'Catálogo de películas y series para descubrir títulos, seguir actores y guardar tu próxima historia.',
+    description: 'Catálogo de películas y series para descubrir títulos, seguir actores y guardar tu próxima historia. Disponible como aplicación web, Android y Windows.',
     url: 'https://carimarshow.vercel.app/',
     status: 'Proyecto terminado',
-    note: 'Presentado como referencia externa. Su titularidad y autoría no están confirmadas en este sitio.',
+    note: 'Presentado como referencia externa. La relación de autoría con Studio Lexair no está confirmada en este sitio.',
   },
 ] as const;
