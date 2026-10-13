@@ -117,27 +117,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="section">
-        <div className="container">
-          <h2 className="section-title">Dos planes para empezar</h2>
-          <p className="lead center narrow-center">Ambos incluyen sitio web, aplicación instalable, publicación y soporte. La diferencia es si necesitas administrar tu negocio desde un panel propio.</p>
-          <div className="grid grid-2 mt">
-            {PLANS.map((plan) => (
-              <article key={plan.id} className={`plan ${plan.id === 'premium' ? 'plan--featured' : ''}`}>
-                <h3 className="h3">{plan.name}</h3>
-                <p className="muted small">{plan.tagline}</p>
-                <p className="price price--label">{plan.priceLabel}</p>
-                <ul className="check-list">
-                  {plan.included.slice(0, 4).map((f) => <li key={f}><Icon name="check" size={16} /> {f}</li>)}
-                </ul>
-                <Link to="/planes" className="text-link plan__more">Ver todo lo que incluye →</Link>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section section--alt">
+            <section className="section section--alt">
         <div className="container">
           <h2 className="section-title">Qué desarrollamos</h2>
           <ServiceTabs />
