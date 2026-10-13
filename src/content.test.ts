@@ -73,10 +73,10 @@ describe('contenido comercial (documentos oficiales)', () => {
     expect(cs?.note).toMatch(/no está confirmada|no están confirmadas/);
   });
 
-  it('LexiAi enlaza a su URL pública y aparece en el portafolio', () => {
+  it('LexiAI enlaza a su página oficial y aparece en el portafolio', () => {
     const lx = PORTFOLIO.find((p) => p.id === 'lexiai');
-    expect(lx?.url).toBe('https://lexiai-web.vercel.app/');
-    expect(lx?.status).toBe('Proyecto de Studio Lexair');
+    expect(lx?.url).toBe('https://lexiai-web-studio.vercel.app/');
+    expect(lx?.title).toBe('LexiAI');
   });
 
   it('el enlace de WhatsApp usa el número documentado y codifica el mensaje', () => {

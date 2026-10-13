@@ -102,6 +102,6 @@ describe('portafolio', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByRole('img', { name: /CarimarShow/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Ver proyecto.*LexiAi/ })).toHaveAttribute('href', 'https://lexiai-web.vercel.app/');
+    expect(screen.getByRole('link', { name: /Ver proyecto.*LexiAI/ })).toHaveAttribute('href', 'https://lexiai-web-studio.vercel.app/');
   });
 });
