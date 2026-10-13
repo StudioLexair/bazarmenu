@@ -1,0 +1,49 @@
+import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import {
+  ComparisonPage, ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
+  PlansPage, PortfolioPage, PrivacyPage, ProcessPage, ServicesPage,
+} from './Pages';
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo) {
+    // Sin envío de datos a terceros: solo registro en consola para depuración.
+    console.error('Error de interfaz', error, info.componentStack);
+  }
+
+  override render() {
+    if (this.state.failed) {
+      return <ErrorState onRetry={() => this.setState({ failed: false })} />;
+    }
+    return this.props.children;
+  }
+}
+
+export function AppRoutes() {
+  return (
+    <ErrorBoundary>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<HomePage />} />
+          <Route path="servicios" element={<ServicesPage />} />
+          <Route path="planes" element={<PlansPage />} />
+          <Route path="comparacion" element={<ComparisonPage />} />
+          <Route path="proceso" element={<ProcessPage />} />
+          <Route path="condiciones" element={<ConditionsPage />} />
+          <Route path="faq" element={<FaqPage />} />
+          <Route path="contacto" element={<ContactPage />} />
+          <Route path="portafolio" element={<PortfolioPage />} />
+          <Route path="privacidad" element={<PrivacyPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </ErrorBoundary>
+  );
+}
