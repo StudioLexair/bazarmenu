@@ -132,8 +132,9 @@ function CtaBanner() {
 export function HomePage() {
   return (
     <>
-      <section className="hero">
-        <div className="container hero-grid">
+      <section className="hero hero--banner" aria-label="Presentación">
+        <div className="hero-banner__bg" role="img" aria-label="Laptop y teléfono mostrando interfaces de Studio Lexair" />
+        <div className="container hero-grid hero-grid--banner">
           <div>
             <p className="eyebrow">{BRAND.claim}</p>
             <h1>
@@ -156,10 +157,7 @@ export function HomePage() {
             </ul>
           </div>
           <div className="hero-visual" aria-hidden="true">
-            <figure className="hero-photo">
-              <img src="/brand/hero-devices.png" alt="" width={1024} height={640} />
-              <figcaption>Desarrollo digital a tu medida</figcaption>
-            </figure>
+
           </div>
         </div>
       </section>

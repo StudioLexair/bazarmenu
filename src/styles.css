@@ -447,3 +447,21 @@ p { margin: 0 0 var(--space-3); }
 
 /* Número de los pasos fijo en pantallas pequeñas (antes se estiraba) */
 .step__num { flex: none; width: 56px; }
+
+/* ===== Portada: imagen de laptop y teléfono como banner de ancho completo ===== */
+.hero--banner { position: relative; overflow: hidden; isolation: isolate; padding: var(--space-16) 0 var(--space-16); min-height: min(78vh, 680px); display: flex; align-items: center; }
+.hero-banner__bg {
+  position: absolute; inset: 0; z-index: -2;
+  background: url('/brand/hero-devices.png') right center / cover no-repeat;
+}
+.hero--banner::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, rgba(6, 22, 41, 0.97) 0%, rgba(6, 22, 41, 0.88) 38%, rgba(6, 22, 41, 0.35) 70%, rgba(6, 22, 41, 0.15) 100%);
+}
+.hero-grid--banner { grid-template-columns: minmax(0, 1fr); max-width: 680px; }
+.hero--banner .lead { max-width: 58ch; }
+@media (max-width: 760px) {
+  .hero--banner { min-height: 0; padding: var(--space-12) 0; }
+  .hero-banner__bg { background-position: 70% center; }
+  .hero--banner::before { background: linear-gradient(180deg, rgba(6, 22, 41, 0.82) 0%, rgba(6, 22, 41, 0.9) 100%); }
+}
