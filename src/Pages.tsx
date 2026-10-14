@@ -22,6 +22,53 @@ function Hero({ eyebrow, title, highlight, children }: { eyebrow?: string; title
   );
 }
 
+const START_STEPS: [string, string][] = [
+  ['Me escribes por WhatsApp', 'Cuéntame qué hace tu negocio y qué quieres resolver. Sin tecnicismos y sin compromiso.'],
+  ['Llenamos el formulario inicial', 'Con tus respuestas preparo una propuesta real, no genérica.'],
+  ['Te propongo un plan y un alcance', 'Con el mapa de pantallas y el precio según lo que necesites. Si te conviene el plan más barato, te lo digo.'],
+  ['Firmamos y desarrollo por fases', 'Con avances que puedes abrir y probar. Ninguna fase avanza sin tu aprobación.'],
+  ['Revisas, ajustamos y entrego', 'Pruebas, capacitación, publicación y traspaso de todas las claves a tu nombre.'],
+];
+
+function StartStepper() {
+  const [active, setActive] = useState(0);
+  const last = START_STEPS.length - 1;
+  const [title, text] = START_STEPS[active];
+  return (
+    <div className="stepper">
+      <div className="stepper__track" role="tablist" aria-label="Pasos para empezar">
+        {START_STEPS.map(([name], i) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            id={`step-tab-${i}`}
+            aria-selected={i === active}
+            aria-controls="step-panel"
+            className={`stepper__dot ${i <= active ? 'is-done' : ''} ${i === active ? 'is-on' : ''}`}
+            onClick={() => setActive(i)}
+          >
+            <span className="stepper__num">{String(i + 1).padStart(2, '0')}</span>
+            <span className="stepper__name">{name}</span>
+          </button>
+        ))}
+      </div>
+      <div className="stepper__bar" aria-hidden="true"><span style={{ width: `${((active + 1) / START_STEPS.length) * 100}%` }} /></div>
+      <div className="stepper__panel" id="step-panel" role="tabpanel" aria-labelledby={`step-tab-${active}`} aria-live="polite">
+        <p className="eyebrow">Paso {active + 1} de {START_STEPS.length}</p>
+        <h3>{title}</h3>
+        <p>{text}</p>
+        <div className="btn-row">
+          <button type="button" className="btn btn--ghost" disabled={active === 0} onClick={() => setActive((a) => Math.max(0, a - 1))}>Anterior</button>
+          {active < last
+            ? <button type="button" className="btn btn--primary" onClick={() => setActive((a) => Math.min(last, a + 1))}>Siguiente</button>
+            : <a className="btn btn--whatsapp" href={whatsappLink('Hola, quiero empezar un proyecto con Studio Lexair.')} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ServiceTabs() {
   const [active, setActive] = useState(0);
   const current = SERVICES[active];
@@ -128,20 +175,7 @@ export function HomePage() {
       <section className="section">
         <div className="container">
           <h2 className="section-title">Cómo empezamos</h2>
-          <ol className="steps">
-            {[
-              ['Me escribes por WhatsApp', 'Cuéntame qué hace tu negocio y qué quieres resolver. Sin tecnicismos y sin compromiso.'],
-              ['Llenamos el formulario inicial', 'Con tus respuestas preparo una propuesta real, no genérica.'],
-              ['Te propongo un plan y un alcance', 'Con el mapa de pantallas y el precio según lo que necesites. Si te conviene el plan más barato, te lo digo.'],
-              ['Firmamos y desarrollo por fases', 'Con avances que puedes abrir y probar. Ninguna fase avanza sin tu aprobación.'],
-              ['Revisas, ajustamos y entrego', 'Pruebas, capacitación, publicación y traspaso de todas las claves a tu nombre.'],
-            ].map(([title, text], i) => (
-              <li key={title} className="step">
-                <span className="step__num">{String(i + 1).padStart(2, '0')}</span>
-                <div><h3>{title}</h3><p>{text}</p></div>
-              </li>
-            ))}
-          </ol>
+          <StartStepper />
         </div>
       </section>
 
@@ -159,8 +193,10 @@ export function HomePage() {
 
       <section className="section">
         <div className="container">
-          <h2 className="section-title">Proyecto de referencia</h2>
-          <PortfolioCard item={PORTFOLIO[0]} />
+          <h2 className="section-title">Proyectos de referencia</h2>
+          <div className="grid grid-2">
+            {PORTFOLIO.map((item) => <PortfolioCard key={item.id} item={item} />)}
+          </div>
         </div>
       </section>
 
