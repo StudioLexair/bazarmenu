@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AccordionItem } from './components/Accordion';
 import { ContactForm } from './components/ContactForm';
@@ -128,11 +128,26 @@ function CtaBanner() {
   );
 }
 
+// Inclinación 3D del banner según la posición del ratón (solo en dispositivos con ratón).
+function tiltBanner(e: ReactPointerEvent<HTMLElement>) {
+  if (e.pointerType !== 'mouse') return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5;
+  const y = (e.clientY - r.top) / r.height - 0.5;
+  e.currentTarget.style.setProperty('--rx', (x * 6).toFixed(2));
+  e.currentTarget.style.setProperty('--ry', (-y * 4).toFixed(2));
+}
+function resetBanner(e: ReactPointerEvent<HTMLElement>) {
+  e.currentTarget.style.setProperty('--rx', '0');
+  e.currentTarget.style.setProperty('--ry', '0');
+}
+
 // ---------- Inicio ----------
 export function HomePage() {
   return (
     <>
-      <section className="hero hero--banner" aria-label="Presentación">
+      <section className="hero hero--banner" aria-label="Presentación" onPointerMove={tiltBanner} onPointerLeave={resetBanner}>
         <div className="hero-banner__bg" role="img" aria-label="Laptop y teléfono mostrando interfaces de Studio Lexair" />
         <div className="container hero-grid hero-grid--banner">
           <div>
