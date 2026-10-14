@@ -1,4 +1,4 @@
-import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AccordionItem } from './components/Accordion';
 import { ContactForm } from './components/ContactForm';
@@ -128,27 +128,103 @@ function CtaBanner() {
   );
 }
 
-// Inclinación 3D del banner según la posición del ratón (solo en dispositivos con ratón).
+function reducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// Ratón con movimiento y sin "reducir movimiento": activa vídeo, paralaje e inclinación.
+function useWideMotion(): boolean {
+  const [ok, setOk] = useState(
+    () => window.matchMedia('(min-width: 761px)').matches && !reducedMotion(),
+  );
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 761px)');
+    const rm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setOk(wide.matches && !rm.matches);
+    wide.addEventListener('change', update);
+    rm.addEventListener('change', update);
+    return () => {
+      wide.removeEventListener('change', update);
+      rm.removeEventListener('change', update);
+    };
+  }, []);
+  return ok;
+}
+
+// Banner: inclinación 3D, halo que sigue al cursor (solo con ratón).
 function tiltBanner(e: ReactPointerEvent<HTMLElement>) {
-  if (e.pointerType !== 'mouse') return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = e.currentTarget.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width - 0.5;
-  const y = (e.clientY - r.top) / r.height - 0.5;
-  e.currentTarget.style.setProperty('--rx', (x * 6).toFixed(2));
-  e.currentTarget.style.setProperty('--ry', (-y * 4).toFixed(2));
+  if (e.pointerType !== 'mouse' || reducedMotion()) return;
+  const el = e.currentTarget;
+  const r = el.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  const y = (e.clientY - r.top) / r.height;
+  el.style.setProperty('--rx', ((x - 0.5) * 6).toFixed(2));
+  el.style.setProperty('--ry', ((0.5 - y) * 4).toFixed(2));
+  el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+  el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+}
+function enterBanner(e: ReactPointerEvent<HTMLElement>) {
+  if (e.pointerType === 'mouse') e.currentTarget.style.setProperty('--glow-on', '1');
 }
 function resetBanner(e: ReactPointerEvent<HTMLElement>) {
+  const el = e.currentTarget;
+  el.style.setProperty('--rx', '0');
+  el.style.setProperty('--ry', '0');
+  el.style.setProperty('--glow-on', '0');
+}
+
+// Tarjetas de proyecto: inclinación 3D al pasar el ratón.
+function tiltCard(e: ReactPointerEvent<HTMLElement>) {
+  if (e.pointerType !== 'mouse' || reducedMotion()) return;
+  const el = e.currentTarget;
+  const r = el.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5;
+  const y = (e.clientY - r.top) / r.height - 0.5;
+  el.style.setProperty('--rx', (x * 10).toFixed(2));
+  el.style.setProperty('--ry', (-y * 8).toFixed(2));
+}
+function resetCard(e: ReactPointerEvent<HTMLElement>) {
   e.currentTarget.style.setProperty('--rx', '0');
   e.currentTarget.style.setProperty('--ry', '0');
 }
 
 // ---------- Inicio ----------
 export function HomePage() {
+  const wide = useWideMotion();
+
+  // Paralaje: la imagen se mueve más despacio que el texto (máx. 77 px en los primeros 220 px de scroll).
+  useEffect(() => {
+    if (!wide) return;
+    const el = document.querySelector<HTMLElement>('.hero--banner');
+    if (!el) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      el.style.setProperty('--py', (Math.min(window.scrollY, 220) * 0.35).toFixed(1));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+      el.style.removeProperty('--py');
+    };
+  }, [wide]);
+
   return (
     <>
-      <section className="hero hero--banner" aria-label="Presentación" onPointerMove={tiltBanner} onPointerLeave={resetBanner}>
-        <div className="hero-banner__bg" role="img" aria-label="Laptop y teléfono mostrando interfaces de Studio Lexair" />
+      <section className="hero hero--banner" aria-label="Presentación" onPointerEnter={enterBanner} onPointerMove={tiltBanner} onPointerLeave={resetBanner}>
+        <div className="hero-banner__bg" role="img" aria-label="Laptop y teléfono mostrando interfaces de Studio Lexair">
+          {wide && (
+            <video className="hero-banner__video" autoPlay muted loop playsInline preload="auto" poster="/brand/hero-devices-1280.webp" aria-hidden="true">
+              <source src="/brand/hero-devices-loop.webm" type="video/webm" />
+              <source src="/brand/hero-devices-loop.mp4" type="video/mp4" />
+            </video>
+          )}
+        </div>
         <div className="container hero-grid hero-grid--banner">
           <div>
             <p className="eyebrow">{BRAND.claim}</p>
@@ -556,7 +632,7 @@ export function ContactPage() {
 // ---------- Portafolio ----------
 function PortfolioCard({ item }: { item: (typeof PORTFOLIO)[number] }) {
   return (
-    <article className="card card--project">
+    <article className="card card--project" onPointerMove={tiltCard} onPointerLeave={resetCard}>
       <div className="project-shot">
         <img src={item.image} alt={item.imageAlt} width={1280} height={800} loading="lazy" />
       </div>

@@ -4,6 +4,13 @@ import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './App';
 import './styles.css';
 
+try {
+  const savedTheme = localStorage.getItem('lexair-theme');
+  if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
+} catch {
+  /* almacenamiento no disponible: se usa el modo oscuro */
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

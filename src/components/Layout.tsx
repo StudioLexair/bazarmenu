@@ -28,6 +28,13 @@ export function Logo() {
 
 export function Layout() {
   const [open, setOpen] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'));
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('lexair-theme', next); } catch { /* sin persistencia */ }
+  };
   const location = useLocation();
 
   // Cierra el menú móvil al navegar.
@@ -77,6 +84,17 @@ export function Layout() {
           </nav>
         </div>
       </header>
+
+      <button
+        type="button"
+        className="theme-toggle"
+        onClick={toggleTheme}
+        aria-pressed={theme === 'light'}
+        aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+        title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+      >
+        <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
+      </button>
 
       <PwaStatus />
 
