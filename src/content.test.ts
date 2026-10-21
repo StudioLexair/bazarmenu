@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND, COMMUNITY_LINKS, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC, EXTRA_COSTS, FAQ_ITEMS, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, whatsappLink } from './content';
+import { BRAND, CANCELLATION, COMMUNITY_LINKS, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC, EXTRA_COSTS, FAQ_ITEMS, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, whatsappLink } from './content';
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const percent = (text: string) => Number(text.replace(/[^\d]/g, ''));
@@ -97,5 +97,11 @@ describe('contenido comercial (documentos oficiales)', () => {
     const url = whatsappLink('Hola, ¿cuánto cuesta? 100%');
     expect(url.startsWith('https://wa.me/5352678747?text=')).toBe(true);
     expect(decodeURIComponent(url.split('text=')[1])).toBe('Hola, ¿cuánto cuesta? 100%');
+  });
+
+  it('la cancelación no tiene devolución en ninguna fase del proyecto', () => {
+    const cliente = CANCELLATION.find((c) => c.who.startsWith('El cliente'));
+    expect(cliente?.result).toMatch(/No hay devolución/);
+    expect(JSON.stringify(CANCELLATION)).not.toMatch(/70 %/);
   });
 });

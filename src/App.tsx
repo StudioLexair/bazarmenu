@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { FormPage, ResumenPage } from './SalesPages';
 import {
   ComparisonPage, ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
   PlansPage, PortfolioPage, PrivacyPage, ProcessPage, ServicesPage,
@@ -41,6 +42,8 @@ export function AppRoutes() {
           <Route path="contacto" element={<ContactPage />} />
           <Route path="portafolio" element={<PortfolioPage />} />
           <Route path="privacidad" element={<PrivacyPage />} />
+          <Route path="resumen" element={<ResumenPage />} />
+          <Route path="formulario" element={<FormPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

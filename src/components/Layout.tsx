@@ -126,6 +126,8 @@ export function Layout() {
             <ul className="footer-links">
               <li><Link to="/servicios">Servicios</Link></li>
               <li><Link to="/planes">Planes y precios</Link></li>
+              <li><Link to="/resumen">Resumen comercial</Link></li>
+              <li><Link to="/formulario">Formulario inicial</Link></li>
               <li><Link to="/faq">Preguntas frecuentes</Link></li>
               <li><Link to="/condiciones">Condiciones</Link></li>
               <li><Link to="/privacidad">Aviso de privacidad</Link></li>

@@ -559,3 +559,41 @@ p { margin: 0 0 var(--space-3); }
     linear-gradient(90deg, rgb(var(--overlay-rgb) / 0.96) 0%, rgb(var(--overlay-rgb) / 0.85) 36%, rgb(var(--overlay-rgb) / 0.3) 60%, rgb(var(--overlay-rgb) / 0) 100%),
     linear-gradient(0deg, rgb(var(--overlay-rgb) / 0.85) 0%, rgb(var(--overlay-rgb) / 0) 28%);
 }
+
+/* ---------- Formulario inicial y resumen comercial ---------- */
+.btn-row--center { justify-content: center; }
+.form-progress-wrap { margin-bottom: var(--space-6); }
+.form-progress { height: 8px; border-radius: 999px; background: var(--input-bg); border: 1px solid var(--border); overflow: hidden; margin: var(--space-2) 0 var(--space-4); }
+.form-progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--blue), var(--cyan)); transition: width 0.3s ease; }
+.form-steps { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.form-step-btn, .how-tab, .doc-tab, .theme-switch button {
+  min-height: 40px; min-width: 40px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card); color: var(--text); font: inherit; cursor: pointer; padding: 0.4rem 0.9rem;
+}
+.form-step-btn.is-current, .how-tab.is-active, .doc-tab.is-active, .theme-switch button.is-active {
+  background: linear-gradient(135deg, var(--blue), var(--cyan)); color: var(--navy); border-color: transparent;
+}
+.form-block { display: grid; gap: var(--space-4); }
+.form-block legend.h3 { padding: 0; }
+.field-group { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.field-group legend { font-weight: 600; margin-bottom: var(--space-2); }
+.choice-row, .choice-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.choice { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.8rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--input-bg); cursor: pointer; }
+.choice input { width: 18px; height: 18px; accent-color: var(--cyan); }
+.form-nav { justify-content: space-between; }
+.form-result { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; }
+.stat-card { text-align: center; display: grid; gap: var(--space-1); }
+.stat-value { font-size: 2.2rem; color: var(--cyan); line-height: 1; }
+.how-tabs, .doc-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; margin: var(--space-4) 0; }
+.how-panel { margin-top: var(--space-4); }
+.how-panel p { margin: 0; }
+.doc-viewer { display: grid; gap: var(--space-4); }
+.doc-viewer__head { display: flex; flex-wrap: wrap; gap: var(--space-4); justify-content: space-between; align-items: flex-start; }
+.doc-viewer__head p { margin: var(--space-1) 0 0; }
+.doc-actions { margin-top: 0; align-items: center; }
+.theme-switch { display: inline-flex; gap: var(--space-1); }
+.theme-switch button { min-height: 36px; padding: 0.3rem 0.8rem; font-size: 0.9rem; }
+.pdf-preview { width: 100%; height: min(80vh, 900px); min-height: 480px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: #fff; }
+.project-figure { margin: 0; padding: var(--space-4); display: grid; gap: var(--space-3); }
+.project-figure img { width: 100%; height: auto; border-radius: var(--radius-sm); }
+.project-figure figcaption { display: grid; gap: 2px; }

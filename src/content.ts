@@ -272,8 +272,7 @@ export const EXTRA_COSTS = [
 ];
 
 export const CANCELLATION = [
-  { who: 'El cliente, en la Fase 1', result: 'Se devuelve el 70 % del primer pago. Se retiene el 30 % por el análisis ya realizado.' },
-  { who: 'El cliente, en la Fase 2 o posterior', result: 'No hay devolución de los pagos realizados, pero se entrega el trabajo hecho hasta ese punto, funcionando y con sus claves.' },
+  { who: 'El cliente, en cualquier fase', result: 'No hay devolución de los pagos realizados. Se entrega el trabajo hecho hasta ese punto, funcionando y con sus claves.' },
   { who: 'Studio Lexair, por cualquier causa', result: 'Se devuelve el 100 % de lo pagado y se entrega sin costo todo el trabajo realizado.' },
 ];
 
@@ -293,7 +292,7 @@ export const FAQ_ITEMS = [
   { q: '¿Puedo pasar del Básico al Premium después?', a: 'Sí. La ampliación se cotiza según el alcance e incluye migrar todo el contenido ya publicado.' },
   { q: '¿Cuánto cuesta mi proyecto exacto?', a: 'Depende de lo que necesites. Con tus respuestas al formulario inicial se define el alcance y el precio, y se confirma por escrito antes de empezar.' },
   { q: '¿Cuánto tarda un proyecto?', a: 'Depende del proyecto y, sobre todo, de la rapidez con que llegue tu material y revises cada avance. La estimación se escribe en el acuerdo al terminar la Fase 1; no se publican plazos genéricos.' },
-  { q: '¿Qué pasa si cancelo?', a: 'Depende de la fase. Si cancelas en la Fase 1 se devuelve el 70 % del primer pago. Consulta la sección de cancelación de las condiciones.' },
+  { q: '¿Qué pasa si cancelo?', a: 'Si cancelas en cualquier fase del proyecto, no hay devolución de los pagos realizados. Se entrega el trabajo hecho hasta ese punto. Consulta la sección de cancelación de las condiciones.' },
   { q: '¿Qué necesito para empezar?', a: 'Escribir por WhatsApp y llenar el formulario inicial del negocio. No hace falta responderlo todo de una vez.' },
 ];
 

@@ -8,7 +8,7 @@ import {
   COMMUNITY_LINKS, EXTRA_COSTS, FAQ_ITEMS, INCLUDED_ALWAYS, NEVER_INCLUDED, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, UPGRADE_COST, whatsappLink,
 } from './content';
 
-function Hero({ eyebrow, title, highlight, children }: { eyebrow?: string; title: string; highlight?: string; children?: ReactNode }) {
+export function Hero({ eyebrow, title, highlight, children }: { eyebrow?: string; title: string; highlight?: string; children?: ReactNode }) {
   return (
     <section className="page-hero">
       <div className="container">
@@ -359,7 +359,7 @@ export function PlansPage() {
   return (
     <>
       <Hero eyebrow="Planes" title="Dos planes," highlight="y su alcance">
-        <p className="lead">Cada plan incluye un conjunto de entregables. El precio depende de lo que solicites y se confirma por escrito antes de empezar. Los pagos se hacen por fases y cada pago se acompaña de un recibo firmado.</p>
+        <p className="lead">Cada plan incluye un conjunto de entregables. El precio depende mucho de las características que necesitas y se confirma por escrito antes de empezar. Los planes se renuevan mensual o anualmente, a tu elección: no es un pago único, porque el soporte y las actualizaciones continúan. Los pagos se hacen por fases y cada pago se acompaña de un recibo firmado.</p>
       </Hero>
       <section className="section">
         <div className="container stack">
