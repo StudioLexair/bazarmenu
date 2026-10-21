@@ -5,7 +5,7 @@ import { ContactForm } from './components/ContactForm';
 import { Icon } from './components/Icon';
 import {
   BRAND, CANCELLATION, CHANGE_TYPES, CLIENT_MATERIAL, COMPARISON_CONDITIONS, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC,
-  EXTRA_COSTS, FAQ_ITEMS, INCLUDED_ALWAYS, NEVER_INCLUDED, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, UPGRADE_COST, whatsappLink,
+  COMMUNITY_LINKS, EXTRA_COSTS, FAQ_ITEMS, INCLUDED_ALWAYS, NEVER_INCLUDED, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, UPGRADE_COST, whatsappLink,
 } from './content';
 
 function Hero({ eyebrow, title, highlight, children }: { eyebrow?: string; title: string; highlight?: string; children?: ReactNode }) {
@@ -615,6 +615,20 @@ export function ContactPage() {
                 <div>
                   <strong>Web</strong><br />
                   <a href={BRAND.siteUrl} target="_blank" rel="noopener noreferrer">studio-lexair.vercel.app</a>
+                </div>
+              </li>
+              <li>
+                <Icon name="whatsapp" />
+                <div>
+                  <strong>Canal de WhatsApp</strong><br />
+                  <a href={COMMUNITY_LINKS.channel} target="_blank" rel="noopener noreferrer">Seguir el canal</a>
+                </div>
+              </li>
+              <li>
+                <Icon name="whatsapp" />
+                <div>
+                  <strong>Comunidad de WhatsApp</strong><br />
+                  <a href={COMMUNITY_LINKS.community} target="_blank" rel="noopener noreferrer">Unirme a la comunidad</a>
                 </div>
               </li>
             </ul>

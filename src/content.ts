@@ -17,6 +17,12 @@ export const BRAND = {
 
 export const WHATSAPP_BASE = `https://wa.me/${BRAND.whatsappNumber}`;
 
+// Canal y comunidad de WhatsApp de Studio Lexair
+export const COMMUNITY_LINKS = {
+  channel: 'https://whatsapp.com/channel/0029Vb9PaTD4SpkOE8b7pB22',
+  community: 'https://chat.whatsapp.com/HhGol4z61wsERYx472Y3mz',
+} as const;
+
 export function whatsappLink(message?: string): string {
   return message ? `${WHATSAPP_BASE}?text=${encodeURIComponent(message)}` : WHATSAPP_BASE;
 }

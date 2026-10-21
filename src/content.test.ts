@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC, EXTRA_COSTS, FAQ_ITEMS, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, whatsappLink } from './content';
+import { BRAND, COMMUNITY_LINKS, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC, EXTRA_COSTS, FAQ_ITEMS, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, whatsappLink } from './content';
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const percent = (text: string) => Number(text.replace(/[^\d]/g, ''));
@@ -79,6 +79,11 @@ describe('contenido comercial (documentos oficiales)', () => {
     expect(sd?.url).toBe('https://stockdesk-lexair.vercel.app/');
     expect(sd?.status).toMatch(/destacado/i);
     expect(sd?.image).toBe('/portfolio/stockdesk-desktop.jpg');
+  });
+
+  it('enlaza el canal y la comunidad de WhatsApp con las URL exactas', () => {
+    expect(COMMUNITY_LINKS.channel).toBe('https://whatsapp.com/channel/0029Vb9PaTD4SpkOE8b7pB22');
+    expect(COMMUNITY_LINKS.community).toBe('https://chat.whatsapp.com/HhGol4z61wsERYx472Y3mz');
   });
 
   it('LexiAI enlaza a su página oficial y aparece en el portafolio', () => {

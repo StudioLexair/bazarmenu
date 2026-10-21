@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BRAND, whatsappLink } from '../content';
+import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { PwaStatus } from './PwaStatus';
 
 const NAV_ITEMS = [
@@ -114,6 +114,12 @@ export function Layout() {
               WhatsApp: <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">{BRAND.whatsappDisplay}</a>
             </p>
             <p className="muted">Respuesta el mismo día o al siguiente.</p>
+            <p>
+              <a href={COMMUNITY_LINKS.channel} target="_blank" rel="noopener noreferrer">Canal de WhatsApp</a>
+            </p>
+            <p>
+              <a href={COMMUNITY_LINKS.community} target="_blank" rel="noopener noreferrer">Comunidad de WhatsApp</a>
+            </p>
           </div>
           <div>
             <h2 className="footer-title">Explorar</h2>
