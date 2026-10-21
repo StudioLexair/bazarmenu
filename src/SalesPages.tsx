@@ -205,6 +205,17 @@ function FieldInput({
   );
 }
 
+const FUNCTION_OPTIONS = FORM_STEPS.find((s) => s.id === 'funciones')?.fields.find((f) => f.key === 'funciones')?.options ?? [];
+
+function selectionText(picked: string[]): string {
+  return `Hola, quiero cotizar un proyecto con Studio Lexair. Funciones que necesito:\n- ${picked.join('\n- ')}`;
+}
+
+function mailtoSelection(picked: string[]): string {
+  const subject = 'Cotización de proyecto - selección de funciones';
+  return `mailto:${STUDIO_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(selectionText(picked))}`;
+}
+
 // ---------- Resumen comercial (documento 07, sin planes) y alcance ----------
 
 const DOWNLOADS = [
@@ -230,6 +241,7 @@ const STATS = [
 
 export function ResumenPage() {
   const [howStep, setHowStep] = useState(0);
+  const [picked, setPicked] = useState<string[]>([]);
   const [doc, setDoc] = useState<(typeof DOWNLOADS)[number]['id']>('comparacion');
   const [theme, setTheme] = useState<'oscuro' | 'claro'>('oscuro');
   const docInfo = DOWNLOADS.find((d) => d.id === doc) ?? DOWNLOADS[0];
@@ -367,6 +379,47 @@ export function ResumenPage() {
             ))}
           </div>
           <p className="muted small center mt">Ver todos en <Link to="/portafolio">Portafolio</Link>.</p>
+        </div>
+      </section>
+
+      <section className="section section--alt">
+        <div className="container narrow-center">
+          <h2 className="section-title">Arma tu proyecto</h2>
+          <p className="muted center">Marca lo que quieres que haga el sistema. No muestro cifras: el precio depende de las características y se confirma por escrito. Tu selección se envía tal cual.</p>
+          <div className="choice-list mt" role="group" aria-label="Funciones del proyecto">
+            {FUNCTION_OPTIONS.map((o) => (
+              <label key={o} className="choice">
+                <input
+                  type="checkbox"
+                  checked={picked.includes(o)}
+                  onChange={(e) => setPicked((prev) => (e.target.checked ? [...prev, o] : prev.filter((x) => x !== o)))}
+                />
+                <span>{o}</span>
+              </label>
+            ))}
+          </div>
+          <div className="card mt" aria-live="polite">
+            <h3 className="h3">Tu selección ({picked.length})</h3>
+            {picked.length === 0 ? (
+              <p className="muted">Todavía no has marcado nada.</p>
+            ) : (
+              <ul className="check-list">
+                {picked.map((o) => <li key={o}>{o}</li>)}
+              </ul>
+            )}
+            <div className="btn-row">
+              <a
+                className={`btn btn--whatsapp ${picked.length === 0 ? 'is-disabled' : ''}`}
+                aria-disabled={picked.length === 0}
+                href={whatsappLink(selectionText(picked))}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Pedir precio por WhatsApp
+              </a>
+              <a className="btn btn--ghost" aria-disabled={picked.length === 0} href={mailtoSelection(picked)}>Pedir precio por correo</a>
+            </div>
+          </div>
         </div>
       </section>
 

@@ -597,3 +597,4 @@ p { margin: 0 0 var(--space-3); }
 .project-figure { margin: 0; padding: var(--space-4); display: grid; gap: var(--space-3); }
 .project-figure img { width: 100%; height: auto; border-radius: var(--radius-sm); }
 .project-figure figcaption { display: grid; gap: 2px; }
+.btn.is-disabled, .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
