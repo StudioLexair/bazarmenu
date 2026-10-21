@@ -294,6 +294,17 @@ export const FAQ_ITEMS = [
 // ---------- Portafolio ----------
 export const PORTFOLIO = [
   {
+    id: 'stockdesk',
+    title: 'Stock Desk 2',
+    category: 'Sistema de inventario y punto de venta',
+    description: 'Punto de venta, inventario con kardex, finanzas, facturación e inteligencia artificial en una sola aplicación. Sigue vendiendo aunque se caiga internet.',
+    url: 'https://stockdesk-lexair.vercel.app/',
+    status: 'Proyecto destacado · Versión 2 en acceso anticipado',
+    note: 'Demo funcional en el navegador, sin registro. Las apps para Windows y Android están en desarrollo.',
+    image: '/portfolio/stockdesk-desktop.jpg',
+    imageAlt: 'Captura de la página oficial de Stock Desk 2',
+  },
+  {
     id: 'carimarshow',
     title: 'CarimarShow',
     category: 'Aplicación web',

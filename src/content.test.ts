@@ -73,6 +73,14 @@ describe('contenido comercial (documentos oficiales)', () => {
     expect(cs?.note).toMatch(/no está confirmada|no están confirmadas/);
   });
 
+  it('Stock Desk 2 es el proyecto destacado y enlaza a su web oficial', () => {
+    expect(PORTFOLIO[0]?.id).toBe('stockdesk');
+    const sd = PORTFOLIO.find((p) => p.id === 'stockdesk');
+    expect(sd?.url).toBe('https://stockdesk-lexair.vercel.app/');
+    expect(sd?.status).toMatch(/destacado/i);
+    expect(sd?.image).toBe('/portfolio/stockdesk-desktop.jpg');
+  });
+
   it('LexiAI enlaza a su página oficial y aparece en el portafolio', () => {
     const lx = PORTFOLIO.find((p) => p.id === 'lexiai');
     expect(lx?.url).toBe('https://lexiai-web-studio.vercel.app/');
