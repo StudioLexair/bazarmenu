@@ -110,4 +110,11 @@ describe('contenido comercial (documentos oficiales)', () => {
     expect(fa?.url).toBe('https://forgeapk.vercel.app/');
     expect(fa?.image).toBe('/portfolio/forgeapk-desktop.jpg');
   });
+
+  it('Cataloga aparece en el portafolio con su página oficial y su captura, sin cifras ni precios copiados', () => {
+    const c = PORTFOLIO.find((p) => p.id === 'cataloga');
+    expect(c?.url).toBe('https://getcataloga.vercel.app/');
+    expect(c?.image).toBe('/portfolio/cataloga-desktop.jpg');
+    expect(JSON.stringify(c)).not.toMatch(/CUP|reseñas|\+38%/);
+  });
 });

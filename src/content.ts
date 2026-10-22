@@ -342,4 +342,15 @@ export const PORTFOLIO = [
     image: '/portfolio/forgeapk-desktop.jpg',
     imageAlt: 'Captura de la página oficial de ForgeAPK',
   },
+  {
+    id: 'cataloga',
+    title: 'Cataloga',
+    category: 'Catálogos digitales interactivos',
+    description: 'Catálogos digitales interactivos para mostrar tus productos, recibir pedidos por WhatsApp y ver cuántas personas los visitan. Un solo enlace y un código QR.',
+    url: 'https://getcataloga.vercel.app/',
+    status: 'Nuevo en 2026',
+    note: 'Página oficial del proyecto, con catálogo de referencia y planes.',
+    image: '/portfolio/cataloga-desktop.jpg',
+    imageAlt: 'Captura de la página oficial de Cataloga',
+  },
 ] as const;
