@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AccordionItem } from './components/Accordion';
 import { ContactForm } from './components/ContactForm';
 import { Icon } from './components/Icon';
+import { ProjectShowcase } from './components/ProjectShowcase';
 import {
   BRAND, CANCELLATION, CHANGE_TYPES, CLIENT_MATERIAL, COMPARISON_CONDITIONS, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC,
   COMMUNITY_LINKS, EXTRA_COSTS, FAQ_ITEMS, INCLUDED_ALWAYS, NEVER_INCLUDED, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, UPGRADE_COST, whatsappLink,
@@ -174,19 +175,6 @@ function resetBanner(e: ReactPointerEvent<HTMLElement>) {
 }
 
 // Tarjetas de proyecto: inclinación 3D al pasar el ratón.
-function tiltCard(e: ReactPointerEvent<HTMLElement>) {
-  if (e.pointerType !== 'mouse' || reducedMotion()) return;
-  const el = e.currentTarget;
-  const r = el.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width - 0.5;
-  const y = (e.clientY - r.top) / r.height - 0.5;
-  el.style.setProperty('--rx', (x * 10).toFixed(2));
-  el.style.setProperty('--ry', (-y * 8).toFixed(2));
-}
-function resetCard(e: ReactPointerEvent<HTMLElement>) {
-  e.currentTarget.style.setProperty('--rx', '0');
-  e.currentTarget.style.setProperty('--ry', '0');
-}
 
 // ---------- Inicio ----------
 export function HomePage() {
@@ -283,9 +271,7 @@ export function HomePage() {
       <section className="section">
         <div className="container">
           <h2 className="section-title">Proyectos de referencia</h2>
-          <div className="grid grid-2">
-            {PORTFOLIO.map((item) => <PortfolioCard key={item.id} item={item} />)}
-          </div>
+          <ProjectShowcase projects={PORTFOLIO} />
         </div>
       </section>
 
@@ -644,32 +630,13 @@ export function ContactPage() {
 }
 
 // ---------- Portafolio ----------
-function PortfolioCard({ item }: { item: (typeof PORTFOLIO)[number] }) {
-  return (
-    <article className="card card--project" onPointerMove={tiltCard} onPointerLeave={resetCard}>
-      <div className="project-shot">
-        <img src={item.image} alt={item.imageAlt} width={1280} height={800} loading="lazy" />
-      </div>
-      <div className="project-body">
-        <p className="badge">{item.category}</p>
-        <h3>{item.title}</h3>
-        <p>{item.description}</p>
-        <p className="muted small">{item.status}. {item.note}</p>
-        <a className="btn btn--primary btn--small" href={item.url} target="_blank" rel="noopener noreferrer">
-          Ver proyecto<span className="sr-only"> {item.title} (se abre en otra pestaña)</span>
-        </a>
-      </div>
-    </article>
-  );
-}
-
 export function PortfolioPage() {
   return (
     <>
       <Hero eyebrow="Portafolio" title="Proyectos" highlight="publicados" />
       <section className="section">
-        <div className="container grid grid-2">
-          {PORTFOLIO.map((item) => <PortfolioCard key={item.id} item={item} />)}
+        <div className="container">
+          <ProjectShowcase projects={PORTFOLIO} />
         </div>
         <p className="muted small center mt">Se muestran solo proyectos verificados. Cada enlace lleva al sitio real del proyecto.</p>
       </section>

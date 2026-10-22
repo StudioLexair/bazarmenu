@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -96,12 +96,18 @@ describe('formulario de contacto', () => {
 describe('portafolio', () => {
   it('enlaza CarimarShow en una pestaña nueva de forma segura', () => {
     renderAt('/portafolio');
-    const links = screen.getAllByRole('link', { name: /Ver proyecto/ });
-    const link = links.find((l) => l.getAttribute('href') === 'https://carimarshow.vercel.app/');
-    expect(link).toBeDefined();
+    fireEvent.click(screen.getByRole('tab', { name: 'CarimarShow' }));
+    const link = screen.getByRole('link', { name: /Ver proyecto.*CarimarShow/ });
+    expect(link).toHaveAttribute('href', 'https://carimarshow.vercel.app/');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByRole('img', { name: /CarimarShow/ })).toBeInTheDocument();
+  });
+
+  it('la vitrina muestra la galería del proyecto elegido y enlaza LexiAI', () => {
+    renderAt('/portafolio');
+    fireEvent.click(screen.getByRole('tab', { name: 'LexiAI' }));
     expect(screen.getByRole('link', { name: /Ver proyecto.*LexiAI/ })).toHaveAttribute('href', 'https://lexiai-web-studio.vercel.app/');
+    expect(screen.getByRole('group', { name: /Galería de LexiAI/ })).toBeInTheDocument();
   });
 });

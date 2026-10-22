@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AccordionItem } from './components/Accordion';
 import { Icon } from './components/Icon';
+import { ProjectShowcase } from './components/ProjectShowcase';
 import {
   BRAND, CANCELLATION, CHANGE_TYPES, CLIENT_MATERIAL, INCLUDED_ALWAYS, NEVER_INCLUDED, PORTFOLIO, SERVICES, whatsappLink,
 } from './content';
@@ -367,17 +368,7 @@ export function ResumenPage() {
       <section className="section section--alt">
         <div className="container">
           <h2 className="section-title">Proyectos que ya construí</h2>
-          <div className="grid grid-3">
-            {PORTFOLIO.map((p) => (
-              <figure key={p.id} className="card project-figure">
-                <img src={p.image} alt={p.imageAlt} loading="lazy" width={1280} height={800} />
-                <figcaption>
-                  <strong>{p.title}</strong>
-                  <span className="muted small">{p.category}</span>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
+          <ProjectShowcase projects={PORTFOLIO} />
           <p className="muted small center mt">Ver todos en <Link to="/portafolio">Portafolio</Link>.</p>
         </div>
       </section>

@@ -308,6 +308,11 @@ export const PORTFOLIO = [
     note: 'Página oficial del producto. Los planes están en preparación: consulta con ventas antes de contratar.',
     image: '/portfolio/stockdesk-desktop.jpg',
     imageAlt: 'Captura de la página oficial de Stock Desk',
+    gallery: [
+      { src: '/portfolio/stockdesk-desktop.jpg', alt: 'Portada de Stock Desk con el mensaje de control local' },
+      { src: '/portfolio/gal/stockdesk-b.jpg', alt: 'Áreas de gestión: inventario, kardex, punto de venta, finanzas, compras y reportes' },
+    ],
+    links: [{ label: 'Abrir la aplicación', url: 'https://stockdesk-app-lexair.vercel.app/' }],
   },
   {
     id: 'carimarshow',
@@ -319,6 +324,15 @@ export const PORTFOLIO = [
     note: 'Presentado como referencia externa. La relación de autoría con Studio Lexair no está confirmada en este sitio.',
     image: '/portfolio/carimarshow-desktop.jpg',
     imageAlt: 'Captura de la página principal de CarimarShow en computadora',
+    gallery: [
+      { src: '/portfolio/carimarshow-desktop.jpg', alt: 'Portada de CarimarShow: tu próxima historia empieza aquí' },
+      { src: '/portfolio/gal/carimarshow-b.jpg', alt: 'Secciones de CarimarShow: descubre, hazla tuya y llévala contigo' },
+      { src: '/portfolio/gal/carimarshow-c.jpg', alt: 'Vista de la aplicación CarimarShow con su catálogo' },
+    ],
+    links: [
+      { label: 'Descargar para Android', url: 'https://carimarshow.vercel.app/api/download-apk' },
+      { label: 'Descargar para Windows', url: 'https://github.com/StudioLexair/CarimarShow-Native/releases/latest/download/CarimarShow-Windows-x64-Setup.exe' },
+    ],
   },
   {
     id: 'lexiai',
@@ -330,6 +344,12 @@ export const PORTFOLIO = [
     note: 'Página oficial del proyecto, con la descarga de la app para Android.',
     image: '/portfolio/lexiai-desktop.jpg',
     imageAlt: 'Captura de la página oficial de LexiAI',
+    gallery: [
+      { src: '/portfolio/lexiai-desktop.jpg', alt: 'Portada de LexiAI: tu IA local, siempre contigo' },
+      { src: '/portfolio/gal/lexiai-b.jpg', alt: 'Características de LexiAI: herramientas, permisos y privacidad' },
+      { src: '/portfolio/gal/lexiai-c.jpg', alt: 'Descarga de LexiAI para Android' },
+    ],
+    links: [{ label: 'Descargar APK', url: 'https://github.com/StudioLexair/lexiai-releases/releases/latest/download/LexiAI.apk' }],
   },
   {
     id: 'forgeapk',
@@ -337,10 +357,19 @@ export const PORTFOLIO = [
     category: 'Aplicación de escritorio para Windows',
     description: 'Convierte proyectos Flutter, web, React o Vue en un APK o AAB de Android desde Windows, sin usar la línea de comandos. Gratis y de código abierto.',
     url: 'https://forgeapk.vercel.app/',
-    status: 'Versión 0.2.0',
+    status: 'Versión 0.3.1',
     note: 'Página oficial del proyecto, con la descarga para Windows.',
     image: '/portfolio/forgeapk-desktop.jpg',
     imageAlt: 'Captura de la página oficial de ForgeAPK',
+    gallery: [
+      { src: '/portfolio/forgeapk-desktop.jpg', alt: 'Portada de ForgeAPK: compila tu proyecto a APK sin salir de Windows' },
+      { src: '/portfolio/gal/forgeapk-b.jpg', alt: 'Características de ForgeAPK: modo offline, toolchain automático y firma' },
+      { src: '/portfolio/gal/forgeapk-c.jpg', alt: 'Sección de descarga de ForgeAPK para Windows' },
+    ],
+    links: [
+      { label: 'Descargar instalador (.exe)', url: 'https://github.com/StudioLexair/forgeapk-downloads/releases/download/v0.3.1/ForgeAPK-Setup-0.3.1.exe' },
+      { label: 'Versión portable (.zip)', url: 'https://github.com/StudioLexair/forgeapk-downloads/releases/download/v0.3.1/ForgeAPK-0.3.1-portable.zip' },
+    ],
   },
   {
     id: 'cataloga',
@@ -352,5 +381,11 @@ export const PORTFOLIO = [
     note: 'Página oficial del proyecto, con catálogo de referencia y planes.',
     image: '/portfolio/cataloga-desktop.jpg',
     imageAlt: 'Captura de la página oficial de Cataloga',
+    gallery: [
+      { src: '/portfolio/cataloga-desktop.jpg', alt: 'Portada de Cataloga: catálogos digitales que venden por ti' },
+      { src: '/portfolio/gal/cataloga-b.jpg', alt: 'Resultados de Cataloga en la página oficial' },
+      { src: '/portfolio/gal/cataloga-c.jpg', alt: 'Catálogo de referencia de Casa Lum' },
+    ],
+    links: [{ label: 'Ver catálogo de referencia', url: 'https://getcataloga.vercel.app/catalogo' }],
   },
 ] as const;
