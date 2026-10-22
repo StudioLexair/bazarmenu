@@ -331,4 +331,15 @@ export const PORTFOLIO = [
     image: '/portfolio/lexiai-desktop.jpg',
     imageAlt: 'Captura de la página oficial de LexiAI',
   },
+  {
+    id: 'forgeapk',
+    title: 'ForgeAPK',
+    category: 'Aplicación de escritorio para Windows',
+    description: 'Convierte proyectos Flutter, web, React o Vue en un APK o AAB de Android desde Windows, sin usar la línea de comandos. Gratis y de código abierto.',
+    url: 'https://forgeapk.vercel.app/',
+    status: 'Versión 0.2.0',
+    note: 'Página oficial del proyecto, con la descarga para Windows.',
+    image: '/portfolio/forgeapk-desktop.jpg',
+    imageAlt: 'Captura de la página oficial de ForgeAPK',
+  },
 ] as const;

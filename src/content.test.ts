@@ -104,4 +104,10 @@ describe('contenido comercial (documentos oficiales)', () => {
     expect(cliente?.result).toMatch(/No hay devolución/);
     expect(JSON.stringify(CANCELLATION)).not.toMatch(/70 %/);
   });
+
+  it('ForgeAPK aparece en el portafolio con su página oficial y su captura', () => {
+    const fa = PORTFOLIO.find((p) => p.id === 'forgeapk');
+    expect(fa?.url).toBe('https://forgeapk.vercel.app/');
+    expect(fa?.image).toBe('/portfolio/forgeapk-desktop.jpg');
+  });
 });
