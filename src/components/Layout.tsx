@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { Icon } from './Icon';
 import { PwaStatus } from './PwaStatus';
+import { Preloader } from './Preloader';
 
 // Seis enlaces principales; el resto va en «Más» para no saturar la cabecera.
 const NAV_ITEMS = [
@@ -116,6 +117,7 @@ export function Layout() {
 
   return (
     <div className="app-shell">
+      <Preloader />
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
         <div className="container header-inner">

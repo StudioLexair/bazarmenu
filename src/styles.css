@@ -820,3 +820,72 @@ p { max-width: 70ch; }
     }
   }
 }
+
+/* =====================================================================
+   Pantalla de carga de la primera visita de la sesión
+   ===================================================================== */
+.preloader {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; justify-items: center; gap: 1.6rem;
+  background:
+    radial-gradient(640px 420px at 50% 42%, rgba(8, 104, 215, 0.28), transparent 70%),
+    var(--navy);
+  cursor: pointer; overflow: hidden;
+  transition: opacity 0.6s var(--ease-out), visibility 0.6s;
+}
+.preloader.is-leaving { opacity: 0; visibility: hidden; }
+.preloader.is-leaving .preloader__stage { transform: scale(1.12); opacity: 0; transition: transform 0.7s var(--ease-out), opacity 0.5s; }
+.preloader.is-leaving .preloader__word,
+.preloader.is-leaving .preloader__bar,
+.preloader.is-leaving .preloader__hint { opacity: 0; transition: opacity 0.4s; }
+
+/* Halo que respira detrás de la marca */
+.preloader__glow {
+  position: absolute; left: 50%; top: 42%; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(18, 189, 244, 0.22), transparent 62%);
+  animation: preloader-breathe 2.2s ease-in-out infinite; pointer-events: none;
+}
+@keyframes preloader-breathe { 0%, 100% { transform: scale(0.85); opacity: 0.55; } 50% { transform: scale(1.05); opacity: 1; } }
+
+/* Marca: anillo que se dibuja y logotipo que aparece */
+.preloader__stage { position: relative; width: 150px; height: 150px; display: grid; place-items: center; transition: transform 0.7s var(--ease-out), opacity 0.5s; }
+.preloader__ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.preloader__ring circle { fill: none; stroke-width: 1.5; }
+.preloader__track { stroke: rgba(18, 189, 244, 0.14); }
+.preloader__draw {
+  stroke: var(--cyan); stroke-linecap: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: preloader-draw 1.3s var(--ease-out) 0.1s forwards;
+  filter: drop-shadow(0 0 6px rgba(18, 189, 244, 0.7));
+}
+@keyframes preloader-draw { to { stroke-dashoffset: 0; } }
+.preloader__logo {
+  width: 76px; height: 76px; border-radius: 18px; object-fit: cover;
+  box-shadow: 0 0 40px rgba(18, 189, 244, 0.35);
+  opacity: 0; transform: scale(0.7);
+  animation: preloader-logo 0.9s var(--ease-out) 0.35s forwards;
+}
+@keyframes preloader-logo { to { opacity: 1; transform: none; } }
+
+/* Nombre: cada letra sube desde una máscara */
+.preloader__word {
+  margin: 0; display: flex; font-size: 0.95rem; font-weight: 600; letter-spacing: 0.42em;
+  color: var(--text); white-space: pre;
+}
+.preloader__word span {
+  display: inline-block; opacity: 0; transform: translate3d(0, 110%, 0);
+  animation: preloader-letter 0.7s var(--ease-out) forwards;
+  animation-delay: calc(0.7s + var(--i) * 55ms);
+}
+.preloader__word span:nth-child(n + 8) { color: var(--cyan); font-weight: 800; }
+@keyframes preloader-letter { to { opacity: 1; transform: none; } }
+
+/* Barra de progreso fina */
+.preloader__bar { width: min(220px, 60vw); height: 2px; border-radius: 2px; background: rgba(18, 189, 244, 0.14); overflow: hidden; }
+.preloader__bar span {
+  display: block; height: 100%; transform-origin: left;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  transform: scaleX(0); animation: preloader-bar 1.5s var(--ease-out) 0.2s forwards;
+}
+@keyframes preloader-bar { to { transform: scaleX(1); } }
+
+.preloader__hint { margin: 0; font-size: 0.78rem; letter-spacing: 0.08em; color: var(--muted); opacity: 0; animation: preloader-letter 0.6s ease 1s forwards; }
