@@ -898,14 +898,14 @@ p { max-width: 70ch; }
 .carousel__slide { flex: 0 0 100%; min-width: 0; padding: 2px; }
 .carousel__slide .showcase-panel { height: 100%; }
 .carousel__arrow {
-  position: absolute; top: 42%; transform: translateY(-50%); z-index: 2;
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
   width: 46px; height: 46px; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--border); background: rgba(6, 22, 41, 0.78); color: var(--text);
   font-size: 1.6rem; line-height: 1; transition: background 0.2s, border-color 0.2s;
 }
 .carousel__arrow:hover { background: rgba(18, 189, 244, 0.25); border-color: var(--cyan); }
-.carousel__arrow--prev { left: 0.6rem; }
-.carousel__arrow--next { right: 0.6rem; }
+.carousel__arrow--prev { left: -58px; }
+.carousel__arrow--next { right: -58px; }
 .carousel__dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.25rem; margin-top: var(--space-4); }
 .carousel__dot {
   box-sizing: content-box; width: 12px; height: 12px; padding: 7px; margin: 0; border: 0; cursor: pointer;
@@ -914,8 +914,13 @@ p { max-width: 70ch; }
 }
 .carousel__dot:hover { background-color: rgba(18, 189, 244, 0.6); }
 .carousel__dot[aria-current='true'] { width: 28px; background-color: var(--cyan); }
+@media (max-width: 1180px) {
+  .carousel__arrow--prev { left: -10px; }
+  .carousel__arrow--next { right: -10px; }
+}
+/* En móvil las flechas taparían la imagen: se usan los puntos y el deslizamiento táctil. */
 @media (max-width: 760px) {
-  .carousel__arrow { width: 40px; height: 40px; font-size: 1.3rem; top: 30%; }
+  .carousel__arrow { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .carousel__dot { transition: none; }
