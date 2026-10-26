@@ -15,8 +15,9 @@ export function shouldShowPreloader(): boolean {
 }
 
 const WORD = 'STUDIO LEXAIR';
-const LEAVE_AFTER_MS = 1800;
-const REMOVE_AFTER_MS = 2400;
+// Duración mínima de 4 s: empieza a desvanecerse a los 3,4 s y desaparece a los 4 s.
+const LEAVE_AFTER_MS = 3400;
+const REMOVE_AFTER_MS = 4000;
 
 export function Preloader() {
   const [visible, setVisible] = useState(shouldShowPreloader);
@@ -41,14 +42,11 @@ export function Preloader() {
 
   if (!visible) return null;
 
-  const skip = () => setLeaving(true);
-
   return (
     <div
       className={`preloader ${leaving ? 'is-leaving' : ''}`}
       role="status"
       aria-label="Cargando Studio Lexair"
-      onClick={skip}
     >
       <div className="preloader__glow" aria-hidden="true" />
       <div className="preloader__stage" aria-hidden="true">
@@ -56,7 +54,7 @@ export function Preloader() {
           <circle className="preloader__track" cx="60" cy="60" r="56" pathLength={1} />
           <circle className="preloader__draw" cx="60" cy="60" r="56" pathLength={1} />
         </svg>
-        <img className="preloader__logo" src="/brand/logo-square-256.png" alt="" width={76} height={76} />
+        <img className="preloader__logo" src="/brand/logo-square-256.webp" alt="" width={76} height={76} />
       </div>
       <p className="preloader__word" aria-hidden="true">
         {Array.from(WORD).map((letter, i) => (
@@ -64,7 +62,6 @@ export function Preloader() {
         ))}
       </p>
       <div className="preloader__bar" aria-hidden="true"><span /></div>
-      <p className="preloader__hint" aria-hidden="true">Toca para continuar</p>
     </div>
   );
 }

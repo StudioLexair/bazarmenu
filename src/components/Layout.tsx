@@ -25,7 +25,7 @@ const MORE_ITEMS = [
 export function Logo() {
   return (
     <Link to="/" className="brand" aria-label={`${BRAND.name}, ir al inicio`}>
-      <img src="/brand/logo-square-256.png" alt="" width={40} height={40} className="brand__icon" />
+      <img src="/brand/logo-square-256.webp" alt="" width={40} height={40} className="brand__icon" />
       <span className="brand__text">
         STUDIO <strong>LEXAIR</strong>
       </span>

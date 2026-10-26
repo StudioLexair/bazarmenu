@@ -24,12 +24,17 @@ describe('Preloader', () => {
     expect(screen.queryByRole('status', { name: 'Cargando Studio Lexair' })).not.toBeInTheDocument();
   });
 
-  it('se retira tras la animación y se puede saltar con un clic', () => {
+  it('dura al menos 4 segundos y no se puede saltar con un clic', () => {
     const { container } = render(<Preloader />);
+    const overlay = container.querySelector('.preloader');
     fireEvent.click(screen.getByRole('status', { name: 'Cargando Studio Lexair' }));
-    expect(container.querySelector('.preloader')).toHaveClass('is-leaving');
     act(() => {
-      vi.advanceTimersByTime(2500);
+      vi.advanceTimersByTime(3900);
+    });
+    // A los 3,9 s ya se desvanece, pero sigue en el DOM hasta los 4 s.
+    expect(container.querySelector('.preloader')).toBe(overlay);
+    act(() => {
+      vi.advanceTimersByTime(200);
     });
     expect(container.querySelector('.preloader')).toBeNull();
   });
