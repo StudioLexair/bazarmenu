@@ -12,3 +12,6 @@ if (!window.matchMedia) {
     addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
   }) as MediaQueryList;
 }
+
+// jsdom no implementa scrollTo; la cabecera lo llama al cambiar de página.
+window.scrollTo = (() => undefined) as typeof window.scrollTo;

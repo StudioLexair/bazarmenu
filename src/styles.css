@@ -635,3 +635,186 @@ p { margin: 0 0 var(--space-3); }
   .showcase-thumbs { grid-row: 2; }
   .showcase-info { grid-row: 3; }
 }
+
+/* =====================================================================
+   v3 · Sistema premium: tipografía, ritmo, navegación y movimiento
+   ===================================================================== */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --section-y: clamp(4.5rem, 9vw, 7.5rem);
+  --header-h: 72px;
+}
+body { line-height: 1.7; }
+h1 { letter-spacing: -0.03em; line-height: 1.06; }
+h2 { letter-spacing: -0.02em; line-height: 1.15; }
+h3 { letter-spacing: -0.01em; }
+.lead { font-size: clamp(1.02rem, 1.4vw, 1.18rem); line-height: 1.7; }
+p { max-width: 70ch; }
+.eyebrow { display: inline-flex; align-items: center; gap: 0.7rem; }
+.eyebrow::before {
+  content: ''; width: 26px; height: 2px; border-radius: 2px; flex: none;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+}
+[id] { scroll-margin-top: calc(var(--header-h) + 24px); }
+
+/* Secciones: más aire y ritmo constante */
+.section { padding: var(--section-y) 0; }
+.section-head { display: grid; justify-items: center; text-align: center; gap: var(--space-3); margin-bottom: var(--space-12); }
+.section-head .eyebrow { justify-content: center; }
+.section-head .lead { margin: 0 auto; }
+.section-head .section-title { margin: 0; }
+.section-title { margin-bottom: var(--space-8); }
+.page-hero {
+  position: relative; overflow: hidden; padding: clamp(3.5rem, 8vw, 6rem) 0 clamp(2.5rem, 5vw, 3.5rem);
+  border-bottom: 0;
+  background:
+    radial-gradient(900px 380px at 85% -20%, rgba(8, 104, 215, 0.28), transparent 70%),
+    radial-gradient(700px 300px at 0% 120%, rgba(18, 189, 244, 0.1), transparent 70%);
+}
+.page-hero::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent); opacity: 0.45;
+}
+.page-hero h1 { max-width: 22ch; }
+
+/* Cabecera: más limpia, con sombra al desplazarse */
+.site-header { transition: background 0.3s, box-shadow 0.3s, border-color 0.3s; }
+.site-header.is-scrolled {
+  background: rgb(var(--overlay-rgb) / 0.96); border-bottom-color: rgba(18, 189, 244, 0.3);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.header-inner { min-height: var(--header-h); }
+.site-nav ul { gap: 2px; }
+.site-nav ul a { position: relative; border-radius: 0; padding: var(--space-2) var(--space-3); font-weight: 500; }
+.site-nav ul a:hover { background: transparent; color: var(--cyan); }
+.site-nav ul a.active { background: transparent; color: var(--cyan); }
+.site-nav ul a.active::after {
+  content: ''; position: absolute; left: 50%; bottom: -2px; width: 18px; height: 2px; border-radius: 2px;
+  transform: translateX(-50%); background: var(--cyan);
+}
+.site-nav__cta { margin-left: var(--space-2); }
+
+.more { position: relative; }
+.more__btn {
+  display: inline-flex; align-items: center; gap: 0.3rem; min-height: 36px; padding: var(--space-2) var(--space-3);
+  background: transparent; border: 0; color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 500; cursor: pointer;
+}
+.more__btn:hover, .more__btn[aria-expanded='true'], .more__btn.is-current { color: var(--cyan); }
+.more__btn .icon { transition: transform 0.2s; }
+.more__btn[aria-expanded='true'] .icon { transform: rotate(180deg); }
+.more__panel {
+  position: absolute; top: calc(100% + 12px); right: 0; min-width: 260px; display: grid; gap: 2px; padding: var(--space-2);
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.more__panel[hidden] { display: none; }
+.more__panel a { display: grid; gap: 2px; padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); color: var(--text); text-decoration: none; }
+.more__panel a:hover, .more__panel a.active { background: rgba(18, 189, 244, 0.1); color: var(--text); }
+.more__label { font-weight: 600; }
+.more__hint { font-size: 0.82rem; color: var(--muted); }
+
+/* Botones: respuesta táctil y movimiento sutil */
+.btn { transition: transform 0.2s var(--ease-out), box-shadow 0.3s, background 0.3s, border-color 0.3s, color 0.3s; }
+.btn--primary:hover { transform: translateY(-2px); }
+.btn--ghost { border-color: rgba(18, 189, 244, 0.55); }
+.btn--ghost:hover { border-color: var(--cyan); transform: translateY(-2px); }
+.btn--whatsapp:hover { transform: translateY(-2px); }
+.btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Tarjetas: línea superior que se dibuja al pasar el ratón */
+.card { position: relative; overflow: hidden; }
+.card:not(.card--project)::before {
+  content: ''; position: absolute; inset: 0 0 auto 0; height: 2px;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+  transform: scaleX(0); transform-origin: left; transition: transform 0.5s var(--ease-out);
+}
+.card:not(.card--project):hover { transform: translateY(-4px); box-shadow: var(--shadow), 0 18px 40px rgba(0, 0, 0, 0.22); }
+.card:not(.card--project):hover::before { transform: scaleX(1); }
+.card__icon { transition: transform 0.3s var(--ease-out), background 0.3s; }
+.card:hover .card__icon { transform: scale(1.06); background: rgba(8, 104, 215, 0.32); }
+
+/* Planes: índice de salto y cabecera fija al desplazarse */
+.plan-jump { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-6); }
+.plan-jump a {
+  padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--border); color: var(--text);
+  text-decoration: none; font-weight: 600; font-size: 0.92rem; transition: border-color 0.2s, background 0.2s;
+}
+.plan-jump a:hover { border-color: var(--cyan); background: rgba(18, 189, 244, 0.08); }
+@media (min-width: 861px) {
+  .plan-detail__head { position: sticky; top: calc(var(--header-h) + 24px); align-self: start; }
+}
+
+/* Pie: jerarquía más clara */
+.footer-title { text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.78rem; color: var(--cyan); }
+.footer-cta { margin-top: var(--space-3); }
+.footer-links a { display: inline-block; padding: 2px 0; transition: color 0.2s, transform 0.2s; }
+.footer-links a:hover { transform: translateX(3px); }
+
+/* Botón flotante de WhatsApp (solo móvil) */
+.wa-float { display: none; }
+
+/* Aparición al hacer scroll (sin efecto con «reducir movimiento») */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal { opacity: 0; transform: translate3d(0, 28px, 0); transition: opacity 0.9s var(--ease-out) var(--d, 0ms), transform 0.9s var(--ease-out) var(--d, 0ms); }
+  .reveal.is-in { opacity: 1; transform: none; }
+}
+
+/* Banner de inicio: capa oscura a la izquierda para que el texto se lea siempre */
+@media (min-width: 761px) {
+  .hero--banner::before {
+    background:
+      linear-gradient(90deg, rgb(var(--overlay-rgb) / 0.97) 0%, rgb(var(--overlay-rgb) / 0.92) 40%, rgb(var(--overlay-rgb) / 0.5) 56%, rgb(var(--overlay-rgb) / 0) 76%),
+      linear-gradient(0deg, rgb(var(--overlay-rgb) / 0.85) 0%, rgb(var(--overlay-rgb) / 0) 28%);
+  }
+  .hero-banner__bg { background-size: auto 70%; background-position: 100% 42%; }
+  .hero-grid--banner { width: min(480px, 100% - 2.5rem); }
+  .hero--banner h1 { font-size: clamp(2.4rem, 4.6vw, 3.8rem); }
+}
+
+/* Menú móvil: panel completo con objetivos táctiles grandes */
+@media (max-width: 860px) {
+  .site-nav { top: var(--header-h); }
+  .site-nav ul a { min-height: 48px; display: flex; align-items: center; font-size: 1.02rem; }
+  .site-nav ul a.active::after { display: none; }
+  .site-nav ul a.active { color: var(--cyan); font-weight: 700; }
+  .site-nav .site-nav__cta { margin: var(--space-4) var(--space-6) 0; justify-content: center; }
+  .more { width: 100%; }
+  .more__btn { width: 100%; min-height: 48px; padding: var(--space-3) var(--space-4); font-size: 1.02rem; justify-content: space-between; }
+  .more__panel {
+    position: static; min-width: 0; box-shadow: none; border: 0; background: transparent; padding: 0 0 0 var(--space-4);
+  }
+  .more__panel a { padding: 0.7rem var(--space-4); }
+  .more__hint { display: none; }
+  .pwa-bar { top: var(--header-h); }
+  .wa-float {
+    display: inline-flex; align-items: center; gap: 0.5rem; position: fixed; left: 1rem; bottom: 1rem; z-index: 55;
+    min-height: 48px; padding: 0.6rem 1.1rem; border-radius: 999px; background: #0a5c99; color: #ffffff;
+    border: 1px solid var(--cyan); font-weight: 700; text-decoration: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  }
+  .wa-float:hover { color: #ffffff; }
+  .app-shell:has(.site-nav.is-open) .wa-float { display: none; }
+  .site-footer { padding-bottom: 4.5rem; }
+  .section-head { margin-bottom: var(--space-8); }
+}
+@media (max-width: 600px) {
+  .page-hero { padding-top: var(--space-12); }
+  .section-head { margin-bottom: var(--space-6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:not(.card--project):hover, .btn:hover, .footer-links a:hover { transform: none; }
+}
+
+/* Secciones internas: aparición al bajar, solo donde el navegador lo soporta */
+@keyframes section-in {
+  from { opacity: 0.25; transform: translate3d(0, 36px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    main > section:not(.hero):not(.page-hero):not(.cta-banner) {
+      animation: section-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}

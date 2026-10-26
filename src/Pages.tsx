@@ -4,6 +4,7 @@ import { AccordionItem } from './components/Accordion';
 import { ContactForm } from './components/ContactForm';
 import { Icon } from './components/Icon';
 import { ProjectShowcase } from './components/ProjectShowcase';
+import { Reveal, SectionHead } from './components/Reveal';
 import {
   BRAND, CANCELLATION, CHANGE_TYPES, CLIENT_MATERIAL, COMPARISON_CONDITIONS, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC,
   COMMUNITY_LINKS, EXTRA_COSTS, FAQ_ITEMS, INCLUDED_ALWAYS, NEVER_INCLUDED, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, UPGRADE_COST, whatsappLink,
@@ -235,43 +236,48 @@ export function HomePage() {
               <li><Icon name="monitor" /> Windows</li>
             </ul>
           </div>
-          <div className="hero-visual" aria-hidden="true">
-
-          </div>
-        </div>
-      </section>
-
-            <section className="section section--alt">
-        <div className="container">
-          <h2 className="section-title">Qué desarrollamos</h2>
-          <ServiceTabs />
-          <div className="center mt"><Link to="/servicios" className="btn btn--ghost">Ver todos los servicios</Link></div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <h2 className="section-title">Cómo empezamos</h2>
-          <StartStepper />
         </div>
       </section>
 
       <section className="section section--alt">
         <div className="container">
-          <h2 className="section-title">Cuatro razones para confiar el trabajo</h2>
-          <div className="grid grid-4">
-            <Card icon="shield" title="Todo por escrito" text="Alcance, precio, fechas, pagos y soporte quedan en un acuerdo firmado antes de que pagues." />
-            <Card icon="check" title="Precio según alcance" text="Depende de lo que necesites y se confirma por escrito. Cualquier trabajo adicional se cotiza y se aprueba antes de hacerse." />
-            <Card icon="cloud" title="El sistema es tuyo" text="Al pago final recibes el código y todas las claves a tu nombre." />
-            <Card icon="devices" title="Respondo" text="El mismo día o al siguiente, durante el proyecto y durante todo el período de soporte." />
-          </div>
+          <Reveal>
+            <SectionHead eyebrow="Servicios" title="Qué desarrollamos" />
+            <ServiceTabs />
+            <div className="center mt"><Link to="/servicios" className="btn btn--ghost">Ver todos los servicios</Link></div>
+          </Reveal>
         </div>
       </section>
 
       <section className="section">
         <div className="container">
-          <h2 className="section-title">Proyectos de referencia</h2>
-          <ProjectShowcase projects={PORTFOLIO} />
+          <Reveal>
+            <SectionHead eyebrow="Proceso" title="Cómo empezamos" lead="Cinco pasos claros, con aprobación tuya antes de cada avance." />
+            <StartStepper />
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="section section--alt">
+        <div className="container">
+          <Reveal>
+            <SectionHead eyebrow="Por qué confiar" title="Cuatro razones para confiar el trabajo" />
+            <div className="grid grid-4">
+              <Card icon="shield" title="Todo por escrito" text="Alcance, precio, fechas, pagos y soporte quedan en un acuerdo firmado antes de que pagues." />
+              <Card icon="check" title="Precio según alcance" text="Depende de lo que necesites y se confirma por escrito. Cualquier trabajo adicional se cotiza y se aprueba antes de hacerse." />
+              <Card icon="cloud" title="El sistema es tuyo" text="Al pago final recibes el código y todas las claves a tu nombre." />
+              <Card icon="devices" title="Respondo" text="El mismo día o al siguiente, durante el proyecto y durante todo el período de soporte." />
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="container">
+          <Reveal>
+            <SectionHead eyebrow="Portafolio" title="Proyectos de referencia" lead="Algunos trabajos reales, para que veas el nivel antes de hablar." />
+            <ProjectShowcase projects={PORTFOLIO} />
+          </Reveal>
         </div>
       </section>
 
@@ -346,6 +352,10 @@ export function PlansPage() {
     <>
       <Hero eyebrow="Planes" title="Dos planes," highlight="y su alcance">
         <p className="lead">Cada plan incluye un conjunto de entregables. El precio depende mucho de las características que necesitas y se confirma por escrito antes de empezar. Los planes se renuevan mensual o anualmente, a tu elección: no es un pago único, porque el soporte y las actualizaciones continúan. Los pagos se hacen por fases y cada pago se acompaña de un recibo firmado.</p>
+              <nav className="plan-jump" aria-label="Ir a una sección de planes">
+          {PLANS.map((plan) => <a key={plan.id} href={`#plan-${plan.id}`}>{plan.name}</a>)}
+          <a href="#costos">Costos adicionales</a>
+        </nav>
       </Hero>
       <section className="section">
         <div className="container stack">
@@ -354,7 +364,7 @@ export function PlansPage() {
       </section>
       <section className="section section--alt">
         <div className="container">
-          <h2 className="section-title">Costos adicionales</h2>
+          <h2 id="costos" className="section-title">Costos adicionales</h2>
           <p className="muted center narrow-center">Solo se cobran si los pides. Cualquier trabajo adicional se cotiza y se aprueba por escrito antes de hacerse.</p>
           <div className="table-wrap mt">
             <table className="compare compare--simple">

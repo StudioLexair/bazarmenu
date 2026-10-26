@@ -1,6 +1,7 @@
 // Iconos SVG propios, con trazo cian, para mantener una iconografía coherente.
 const PATHS: Record<string, string> = {
   globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 0c3 3 3 17 0 20m0-20c-3 3-3 17 0 20M2 12h20',
+  chevron: 'm6 9 6 6 6-6',
   phone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm4 17h.01',
   layers: 'M12 3 2 8l10 5 10-5-10-5Zm-10 9 10 5 10-5m-20 4 10 5 10-5',
   monitor: 'M3 4h18v12H3zM8 20h8m-4-4v4',

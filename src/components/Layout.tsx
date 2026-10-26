@@ -1,18 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
+import { Icon } from './Icon';
 import { PwaStatus } from './PwaStatus';
 
+// Seis enlaces principales; el resto va en «Más» para no saturar la cabecera.
 const NAV_ITEMS = [
-  { to: '/', label: 'Inicio', end: true },
   { to: '/servicios', label: 'Servicios' },
   { to: '/portafolio', label: 'Portafolio' },
   { to: '/planes', label: 'Planes' },
-  { to: '/comparacion', label: 'Comparación' },
   { to: '/proceso', label: 'Proceso' },
-  { to: '/condiciones', label: 'Condiciones' },
-  { to: '/faq', label: 'FAQ' },
+  { to: '/faq', label: 'Preguntas' },
   { to: '/contacto', label: 'Contacto' },
+];
+
+const MORE_ITEMS = [
+  { to: '/comparacion', label: 'Comparación', hint: 'Básico frente a Premium' },
+  { to: '/condiciones', label: 'Condiciones', hint: 'Pagos, cancelación y soporte' },
+  { to: '/resumen', label: 'Resumen comercial', hint: 'Marca lo que necesitas' },
+  { to: '/formulario', label: 'Formulario inicial', hint: 'Cuéntanos tu proyecto' },
 ];
 
 export function Logo() {
@@ -26,8 +32,55 @@ export function Logo() {
   );
 }
 
+function MoreMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLLIElement>(null);
+  const location = useLocation();
+  const current = MORE_ITEMS.some((item) => location.pathname === item.to);
+
+  // Cierra al cambiar de página, al pulsar Escape o al hacer clic fuera.
+  useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClick);
+    };
+  }, [open]);
+
+  return (
+    <li className="more" ref={ref}>
+      <button
+        type="button"
+        className={`more__btn ${current ? 'is-current' : ''}`}
+        aria-expanded={open}
+        aria-controls="more-menu"
+        onClick={() => setOpen((v) => !v)}
+      >
+        Más
+        <Icon name="chevron" size={14} />
+      </button>
+      <div id="more-menu" className="more__panel" hidden={!open}>
+        {MORE_ITEMS.map((item) => (
+          <NavLink key={item.to} to={item.to} onClick={() => setOpen(false)}>
+            <span className="more__label">{item.label}</span>
+            <span className="more__hint">{item.hint}</span>
+          </NavLink>
+        ))}
+      </div>
+    </li>
+  );
+}
+
 export function Layout() {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'));
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -37,10 +90,19 @@ export function Layout() {
   };
   const location = useLocation();
 
-  // Cierra el menú móvil al navegar.
+  // Cierra el menú móvil al navegar y lleva la vista arriba (salvo que haya ancla).
   useEffect(() => {
     setOpen(false);
-  }, [location.pathname]);
+    if (!location.hash) window.scrollTo(0, 0);
+  }, [location.pathname, location.hash]);
+
+  // La cabecera gana fondo y sombra al bajar.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Cierra el menú con la tecla Escape.
   useEffect(() => {
@@ -55,7 +117,7 @@ export function Layout() {
   return (
     <div className="app-shell">
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-      <header className="site-header">
+      <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
         <div className="container header-inner">
           <Logo />
           <button
@@ -72,13 +134,12 @@ export function Layout() {
             <ul>
               {NAV_ITEMS.map((item) => (
                 <li key={item.to}>
-                  <NavLink to={item.to} end={item.end}>
-                    {item.label}
-                  </NavLink>
+                  <NavLink to={item.to}>{item.label}</NavLink>
                 </li>
               ))}
+              <MoreMenu />
             </ul>
-            <a className="btn btn--whatsapp btn--small" href={whatsappLink()} target="_blank" rel="noopener noreferrer">
+            <a className="btn btn--whatsapp btn--small site-nav__cta" href={whatsappLink()} target="_blank" rel="noopener noreferrer">
               WhatsApp
             </a>
           </nav>
@@ -96,6 +157,16 @@ export function Layout() {
         <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
       </button>
 
+      <a
+        className="wa-float"
+        href={whatsappLink('Hola, quiero información sobre un proyecto con Studio Lexair.')}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Escribir a Studio Lexair por WhatsApp"
+      >
+        <Icon name="phone" size={18} /> Escribir
+      </a>
+
       <PwaStatus />
 
       <main id="contenido" tabIndex={-1}>
@@ -107,6 +178,7 @@ export function Layout() {
           <div>
             <Logo />
             <p className="muted">{BRAND.claim}</p>
+            <Link className="btn btn--whatsapp btn--small footer-cta" to="/contacto">Hablemos de tu proyecto</Link>
           </div>
           <div>
             <h2 className="footer-title">Contacto</h2>
@@ -125,6 +197,7 @@ export function Layout() {
             <h2 className="footer-title">Explorar</h2>
             <ul className="footer-links">
               <li><Link to="/servicios">Servicios</Link></li>
+              <li><Link to="/portafolio">Portafolio</Link></li>
               <li><Link to="/planes">Planes y precios</Link></li>
               <li><Link to="/resumen">Resumen comercial</Link></li>
               <li><Link to="/formulario">Formulario inicial</Link></li>
