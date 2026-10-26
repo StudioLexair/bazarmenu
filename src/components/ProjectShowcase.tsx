@@ -1,16 +1,49 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { PORTFOLIO } from '../content';
 
 type Project = (typeof PORTFOLIO)[number];
+
+// Cambio automático de proyecto cada 3 s. Se detiene para siempre en cuanto el visitante interactúa.
+const AUTO_MS = 3000;
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 // Vitrina de proyectos: un proyecto a la vez, con su galería y sus enlaces.
 export function ProjectShowcase({ projects }: { projects: readonly Project[] }) {
   const [active, setActive] = useState(0);
   const [slide, setSlide] = useState(0);
+  const [autoplay, setAutoplay] = useState(() => !prefersReducedMotion());
+  const [inView, setInView] = useState(true);
+  const rootRef = useRef<HTMLDivElement>(null);
   const uid = useId();
   const project = projects[active];
   const count = project.gallery.length;
   const current = project.gallery[slide] ?? project.gallery[0];
+
+  // Avanza solo mientras la vitrina está en pantalla y el visitante no ha tocado nada.
+  useEffect(() => {
+    if (!autoplay || !inView || projects.length < 2) return;
+    const id = window.setInterval(() => {
+      setActive((a) => (a + 1) % projects.length);
+      setSlide(0);
+    }, AUTO_MS);
+    return () => window.clearInterval(id);
+  }, [autoplay, inView, projects.length]);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.4 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // Cualquier clic o tecla dentro de la vitrina (proyecto, flecha, miniatura, enlace) lo detiene.
+  function stopAutoplay() {
+    setAutoplay(false);
+  }
 
   function select(i: number) {
     setActive(i);
@@ -27,7 +60,7 @@ export function ProjectShowcase({ projects }: { projects: readonly Project[] }) 
   }
 
   return (
-    <div className="showcase">
+    <div className="showcase" ref={rootRef} onClickCapture={stopAutoplay} onKeyDownCapture={stopAutoplay}>
       <div className="showcase-tabs" role="tablist" aria-label="Elige un proyecto">
         {projects.map((p, i) => (
           <button
@@ -54,7 +87,7 @@ export function ProjectShowcase({ projects }: { projects: readonly Project[] }) 
             <>
               <button type="button" className="showcase-nav showcase-prev" aria-label="Imagen anterior" onClick={() => go(-1)}>‹</button>
               <button type="button" className="showcase-nav showcase-next" aria-label="Imagen siguiente" onClick={() => go(1)}>›</button>
-              <p className="showcase-count" aria-live="polite">{slide + 1} / {count}</p>
+              <p className="showcase-count">{slide + 1} / {count}</p>
             </>
           )}
         </div>
