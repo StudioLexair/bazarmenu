@@ -914,12 +914,8 @@ p { max-width: 70ch; }
 }
 .carousel__dot:hover { background-color: rgba(18, 189, 244, 0.6); }
 .carousel__dot[aria-current='true'] { width: 28px; background-color: var(--cyan); }
+/* Con pantalla estrecha las flechas taparían la imagen o el texto: se usan los puntos y el deslizamiento. */
 @media (max-width: 1180px) {
-  .carousel__arrow--prev { left: -10px; }
-  .carousel__arrow--next { right: -10px; }
-}
-/* En móvil las flechas taparían la imagen: se usan los puntos y el deslizamiento táctil. */
-@media (max-width: 760px) {
   .carousel__arrow { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
