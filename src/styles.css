@@ -891,9 +891,9 @@ p { max-width: 70ch; }
 /* =====================================================================
    Carrusel de proyectos: diapositivas en fila, desplazamiento de derecha a izquierda
    ===================================================================== */
-.showcase { position: relative; display: grid; gap: var(--space-6); }
-.carousel { position: relative; }
-.carousel__viewport { overflow: hidden; border-radius: var(--radius); }
+.showcase { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+.carousel { position: relative; min-width: 0; width: 100%; }
+.carousel__viewport { overflow: hidden; border-radius: var(--radius); contain: inline-size; }
 .carousel__track { display: flex; will-change: transform; }
 .carousel__slide { flex: 0 0 100%; min-width: 0; padding: 2px; }
 .carousel__slide .showcase-panel { height: 100%; }
