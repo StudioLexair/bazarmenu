@@ -79,8 +79,34 @@ function MoreMenu() {
   );
 }
 
+// Título y descripción propios de cada página (para buscadores y para las pestañas abiertas).
+const PAGE_META: Record<string, { title: string; description?: string }> = {
+  '/': { title: 'Desarrollo digital a tu medida', description: 'Studio Lexair desarrolla páginas web, aplicaciones y sistemas a medida. Planes claros, condiciones transparentes y contacto directo por WhatsApp.' },
+  '/servicios': { title: 'Servicios', description: 'Aplicaciones Android y Windows, páginas web, sistemas completos y mantenimiento, con alcance acordado por escrito.' },
+  '/planes': { title: 'Planes', description: 'Planes renovables mensual o anual. El precio depende de las características y se confirma por escrito.' },
+  '/comparacion': { title: 'Comparación de planes', description: 'Compara los planes de Studio Lexair por funciones, soporte y plazos.' },
+  '/proceso': { title: 'Proceso de trabajo', description: 'Cinco pasos claros, con aprobación tuya antes de cada avance.' },
+  '/condiciones': { title: 'Condiciones', description: 'Condiciones de contratación, cancelación, pagos y soporte de Studio Lexair.' },
+  '/faq': { title: 'Preguntas frecuentes', description: 'Respuestas a las preguntas más comunes sobre proyectos, planes y soporte.' },
+  '/contacto': { title: 'Contacto', description: 'Escribe a Studio Lexair por WhatsApp y cuéntanos tu proyecto.' },
+  '/portafolio': { title: 'Portafolio', description: 'Proyectos publicados por Studio Lexair: Stock Desk, CarimarShow, LexiAI, ForgeAPK, Cataloga y Meñi\'s Cake.' },
+  '/privacidad': { title: 'Política de privacidad', description: 'Cómo Studio Lexair trata los datos que compartes en su sitio.' },
+  '/resumen': { title: 'Resumen comercial', description: 'Marca las funciones que necesitas y recibe un resumen para revisar con Studio Lexair.' },
+  '/formulario': { title: 'Formulario inicial', description: 'Cuéntanos tu proyecto en pocos pasos y genera el mensaje para enviarlo.' },
+};
+
 export function Layout() {
   const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const meta = PAGE_META[pathname];
+    const title = meta ? meta.title : 'Página no encontrada';
+    document.title = pathname === '/' ? `Studio Lexair · ${title}` : `${title} · Studio Lexair`;
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc && (meta?.description || pathname !== '/')) {
+      desc.setAttribute('content', meta?.description ?? 'Página no encontrada en Studio Lexair.');
+    }
+  }, [pathname]);
   const [scrolled, setScrolled] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'));
   const toggleTheme = () => {

@@ -157,7 +157,9 @@ p { margin: 0 0 var(--space-3); }
 }
 .card p { color: var(--muted); margin: 0; }
 .card--service .check-list { margin: var(--space-4) 0; }
-.text-link { font-weight: 700; text-decoration: none; }
+.text-link { font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; min-height: 24px; }
+[data-theme="light"] .btn--primary { background: linear-gradient(135deg, #0757b8, #076aa6); color: #ffffff; }
+[data-theme="light"] .btn--primary:hover { color: #ffffff; }
 
 .icon { flex: none; }
 .check-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
@@ -293,7 +295,10 @@ p { margin: 0 0 var(--space-3); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ===== Pie ===== */
+.site-footer a { display: inline-flex; align-items: center; min-height: 24px; }
 .site-footer { background: #040f1d; border-top: 1px solid var(--border); padding-top: var(--space-12); margin-top: var(--space-16); }
+/* El pie es oscuro en ambos temas: sus colores de texto no siguen al tema claro. */
+[data-theme="light"] .site-footer { color: #e8f1fb; --text: #e8f1fb; --muted: #9fb3c9; --cyan: #12bdf4; }
 .footer-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: var(--space-8); }
 .footer-title { font-size: 1rem; margin-bottom: var(--space-3); }
 .footer-links { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
@@ -457,7 +462,7 @@ p { margin: 0 0 var(--space-3); }
 [data-theme="light"] {
   --navy: #f4f8fd; --navy-2: #e6eff9; --navy-3: #d6e4f4; --card: #ffffff; --surface-2: #eef5fd;
   --input-bg: #ffffff; --sky: #dcecff; --overlay-rgb: 244 248 253;
-  --text: #0b1f3a; --muted: #4d6179; --cyan: #0a7fc4; --border: rgba(8, 104, 215, 0.28);
+  --text: #0b1f3a; --muted: #4d6179; --cyan: #076aa6; --border: rgba(8, 104, 215, 0.28);
   --shadow: 0 10px 30px rgba(11, 31, 58, 0.12); --glow: 0 0 22px rgba(8, 104, 215, 0.18);
   color-scheme: light;
 }
@@ -746,7 +751,7 @@ p { max-width: 70ch; }
 /* Pie: jerarquía más clara */
 .footer-title { text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.78rem; color: var(--cyan); }
 .footer-cta { margin-top: var(--space-3); }
-.footer-links a { display: inline-block; padding: 2px 0; transition: color 0.2s, transform 0.2s; }
+.footer-links a { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 0; transition: color 0.2s, transform 0.2s; }
 .footer-links a:hover { transform: translateX(3px); }
 
 /* Botón flotante de WhatsApp (solo móvil) */
@@ -788,8 +793,9 @@ p { max-width: 70ch; }
   .more__hint { display: none; }
   .pwa-bar { top: var(--header-h); }
   .wa-float {
-    display: inline-flex; align-items: center; gap: 0.5rem; position: fixed; left: 1rem; bottom: 1rem; z-index: 55;
-    min-height: 48px; padding: 0.6rem 1.1rem; border-radius: 999px; background: #0a5c99; color: #ffffff;
+    display: inline-flex; align-items: center; justify-content: center; position: fixed; left: 1rem; bottom: 1rem; z-index: 55;
+    width: 52px; height: 52px; min-height: 52px; padding: 0; border-radius: 999px; background: #0a5c99; color: #ffffff;
+    font-size: 0; overflow: hidden;
     border: 1px solid var(--cyan); font-weight: 700; text-decoration: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
   }
   .wa-float:hover { color: #ffffff; }
