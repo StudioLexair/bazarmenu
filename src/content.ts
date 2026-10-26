@@ -357,7 +357,7 @@ export const PORTFOLIO = [
     category: 'Aplicación de escritorio para Windows',
     description: 'Convierte proyectos Flutter, web, React o Vue en un APK o AAB de Android desde Windows, sin usar la línea de comandos. Gratis y de código abierto.',
     url: 'https://forgeapk.vercel.app/',
-    status: 'Versión 0.3.1',
+    status: 'Versión 0.3.5',
     note: 'Página oficial del proyecto, con la descarga para Windows.',
     image: '/portfolio/forgeapk-desktop.jpg',
     imageAlt: 'Captura de la página oficial de ForgeAPK',
@@ -367,8 +367,8 @@ export const PORTFOLIO = [
       { src: '/portfolio/gal/forgeapk-c.jpg', alt: 'Sección de descarga de ForgeAPK para Windows' },
     ],
     links: [
-      { label: 'Descargar instalador (.exe)', url: 'https://github.com/StudioLexair/forgeapk-downloads/releases/download/v0.3.1/ForgeAPK-Setup-0.3.1.exe' },
-      { label: 'Versión portable (.zip)', url: 'https://github.com/StudioLexair/forgeapk-downloads/releases/download/v0.3.1/ForgeAPK-0.3.1-portable.zip' },
+      { label: 'Descargar instalador (.exe)', url: 'https://github.com/StudioLexair/forgeapk-downloads/releases/download/v0.3.5/ForgeAPK-Setup-0.3.5.exe' },
+      { label: 'Versión portable (.zip)', url: 'https://github.com/StudioLexair/forgeapk-downloads/releases/download/v0.3.5/ForgeAPK-0.3.5-portable.zip' },
     ],
   },
   {
@@ -387,5 +387,27 @@ export const PORTFOLIO = [
       { src: '/portfolio/gal/cataloga-c.jpg', alt: 'Catálogo de referencia de Casa Lum' },
     ],
     links: [{ label: 'Ver catálogo de referencia', url: 'https://getcataloga.vercel.app/catalogo' }],
+  },
+  {
+    id: 'menis-cake',
+    title: "Meñi's Cake",
+    category: 'Repostería artesanal',
+    description: 'Repostería artesanal en La Habana con catálogo oficial de cakes: sabores, formatos de 1 a 3 pisos y encargos personalizados con domicilio.',
+    url: 'https://menis-cake.vercel.app/',
+    status: 'Catálogo oficial en línea',
+    note: 'Página oficial del proyecto, con la carta de sabores y el armado de cakes a medida.',
+    image: '/portfolio/menis-cake-desktop.jpg',
+    imageAlt: "Cake artesanal de Meñi's Cake sobre pedestal de mármol",
+    gallery: [
+      { src: '/portfolio/menis-cake-desktop.jpg', alt: "Cake artesanal de Meñi's Cake sobre pedestal de mármol" },
+      { src: '/portfolio/gal/menis-b.jpg', alt: 'Cake de nata y tres leches de Meñi\'s Cake' },
+      { src: '/portfolio/gal/menis-c.jpg', alt: 'Cake con crema vela de pistacho y speculoos' },
+      { src: '/portfolio/gal/menis-d.jpg', alt: 'Cakes cubanos de dulce de leche y guayaba' },
+      { src: '/portfolio/gal/menis-e.jpg', alt: 'Cake capuchino con caramelo' },
+    ],
+    links: [
+      { label: 'Explorar catálogo', url: 'https://menis-cake.vercel.app/#coleccion' },
+      { label: 'Armar mi cake a medida', url: 'https://menis-cake.vercel.app/#atelier' },
+    ],
   },
 ] as const;

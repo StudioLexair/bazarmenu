@@ -117,4 +117,11 @@ describe('contenido comercial (documentos oficiales)', () => {
     expect(c?.image).toBe('/portfolio/cataloga-desktop.jpg');
     expect(JSON.stringify(c)).not.toMatch(/CUP|reseñas|\+38%/);
   });
+
+  it("Meñi's Cake aparece en el portafolio sin precios copiados", () => {
+    const m = PORTFOLIO.find((p) => p.id === 'menis-cake');
+    expect(m?.url).toBe('https://menis-cake.vercel.app/');
+    expect(m?.gallery.length).toBeGreaterThanOrEqual(2);
+    expect(JSON.stringify(m)).not.toMatch(/CUP|\$\d/);
+  });
 });
