@@ -770,7 +770,9 @@ p { max-width: 70ch; }
       linear-gradient(90deg, rgb(var(--overlay-rgb) / 0.97) 0%, rgb(var(--overlay-rgb) / 0.92) 40%, rgb(var(--overlay-rgb) / 0.5) 56%, rgb(var(--overlay-rgb) / 0) 76%),
       linear-gradient(0deg, rgb(var(--overlay-rgb) / 0.85) 0%, rgb(var(--overlay-rgb) / 0) 28%);
   }
-  .hero-banner__bg { background-size: auto 70%; background-position: 100% 42%; }
+  .hero-banner__bg { background-size: auto 60%; background-position: 100% 42%; }
+  .hero-banner__video { height: 60%; }
+  [data-theme="light"] .hero-banner__bg { background-size: auto 60%; background-position: 100% 42%; }
   .hero-grid--banner { width: min(520px, 100% - 2.5rem); }
   .hero--banner h1 { font-size: clamp(2.2rem, 4vw, 3.4rem); }
   .hero--banner h1 .accent { white-space: nowrap; }
