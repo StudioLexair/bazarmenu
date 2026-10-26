@@ -1,15 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 
-// Clave de sesión: la pantalla de carga aparece una sola vez por pestaña.
-export const PRELOADER_KEY = 'lexair-intro-seen';
-
-// Solo se muestra en la primera carga de la sesión y sin «reducir movimiento».
+// Se muestra en cada visita. Se omite solo si el visitante pide reducir movimiento.
 export function shouldShowPreloader(): boolean {
-  try {
-    if (sessionStorage.getItem(PRELOADER_KEY)) return false;
-  } catch {
-    /* sin almacenamiento de sesión: se muestra una vez por carga */
-  }
   if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   return true;
 }
@@ -25,11 +17,6 @@ export function Preloader() {
 
   useEffect(() => {
     if (!visible) return;
-    try {
-      sessionStorage.setItem(PRELOADER_KEY, '1');
-    } catch {
-      /* sin persistencia */
-    }
     const leave = window.setTimeout(() => setLeaving(true), LEAVE_AFTER_MS);
     const remove = window.setTimeout(() => setVisible(false), REMOVE_AFTER_MS);
     return () => {
@@ -43,11 +30,7 @@ export function Preloader() {
   if (!visible) return null;
 
   return (
-    <div
-      className={`preloader ${leaving ? 'is-leaving' : ''}`}
-      role="status"
-      aria-label="Cargando Studio Lexair"
-    >
+    <div className={`preloader ${leaving ? 'is-leaving' : ''}`} role="status" aria-label="Cargando Studio Lexair">
       <div className="preloader__glow" aria-hidden="true" />
       <div className="preloader__stage" aria-hidden="true">
         <svg className="preloader__ring" viewBox="0 0 120 120">
