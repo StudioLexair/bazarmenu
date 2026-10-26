@@ -887,3 +887,36 @@ p { max-width: 70ch; }
 }
 @keyframes preloader-bar { to { transform: scaleX(1); } }
 
+
+/* =====================================================================
+   Carrusel de proyectos: diapositivas en fila, desplazamiento de derecha a izquierda
+   ===================================================================== */
+.showcase { position: relative; display: grid; gap: var(--space-6); }
+.carousel { position: relative; }
+.carousel__viewport { overflow: hidden; border-radius: var(--radius); }
+.carousel__track { display: flex; will-change: transform; }
+.carousel__slide { flex: 0 0 100%; min-width: 0; padding: 2px; }
+.carousel__slide .showcase-panel { height: 100%; }
+.carousel__arrow {
+  position: absolute; top: 42%; transform: translateY(-50%); z-index: 2;
+  width: 46px; height: 46px; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: rgba(6, 22, 41, 0.78); color: var(--text);
+  font-size: 1.6rem; line-height: 1; transition: background 0.2s, border-color 0.2s;
+}
+.carousel__arrow:hover { background: rgba(18, 189, 244, 0.25); border-color: var(--cyan); }
+.carousel__arrow--prev { left: 0.6rem; }
+.carousel__arrow--next { right: 0.6rem; }
+.carousel__dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.25rem; margin-top: var(--space-4); }
+.carousel__dot {
+  box-sizing: content-box; width: 12px; height: 12px; padding: 7px; margin: 0; border: 0; cursor: pointer;
+  border-radius: 999px; background: rgba(18, 189, 244, 0.32); background-clip: content-box;
+  transition: width 0.5s var(--ease-out), background 0.5s;
+}
+.carousel__dot:hover { background-color: rgba(18, 189, 244, 0.6); }
+.carousel__dot[aria-current='true'] { width: 28px; background-color: var(--cyan); }
+@media (max-width: 760px) {
+  .carousel__arrow { width: 40px; height: 40px; font-size: 1.3rem; top: 30%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carousel__dot { transition: none; }
+}

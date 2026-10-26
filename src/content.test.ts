@@ -78,7 +78,7 @@ describe('contenido comercial (documentos oficiales)', () => {
     const sd = PORTFOLIO.find((p) => p.id === 'stockdesk');
     expect(sd?.url).toBe('https://stockdesk-lexair.vercel.app/');
     expect(sd?.status).toMatch(/destacado/i);
-    expect(sd?.image).toBe('/portfolio/stockdesk-desktop.jpg');
+    expect(sd?.image).toBe('/portfolio/stockdesk-desktop.webp');
   });
 
   it('enlaza el canal y la comunidad de WhatsApp con las URL exactas', () => {
@@ -108,13 +108,13 @@ describe('contenido comercial (documentos oficiales)', () => {
   it('ForgeAPK aparece en el portafolio con su página oficial y su captura', () => {
     const fa = PORTFOLIO.find((p) => p.id === 'forgeapk');
     expect(fa?.url).toBe('https://forgeapk.vercel.app/');
-    expect(fa?.image).toBe('/portfolio/forgeapk-desktop.jpg');
+    expect(fa?.image).toBe('/portfolio/forgeapk-desktop.webp');
   });
 
   it('Cataloga aparece en el portafolio con su página oficial y su captura, sin cifras ni precios copiados', () => {
     const c = PORTFOLIO.find((p) => p.id === 'cataloga');
     expect(c?.url).toBe('https://getcataloga.vercel.app/');
-    expect(c?.image).toBe('/portfolio/cataloga-desktop.jpg');
+    expect(c?.image).toBe('/portfolio/cataloga-desktop.webp');
     expect(JSON.stringify(c)).not.toMatch(/CUP|reseñas|\+38%/);
   });
 

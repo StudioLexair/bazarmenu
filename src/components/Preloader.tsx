@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { preloadImages, siteImageUrls } from '../imagePreload';
 
 // Se muestra en cada visita. Se omite solo si el visitante pide reducir movimiento.
 export function shouldShowPreloader(): boolean {
@@ -7,25 +8,42 @@ export function shouldShowPreloader(): boolean {
 }
 
 const WORD = 'STUDIO LEXAIR';
-// Duración mínima de 4 s: empieza a desvanecerse a los 3,4 s y desaparece a los 4 s.
-const LEAVE_AFTER_MS = 3400;
-const REMOVE_AFTER_MS = 4000;
+// Se queda al menos 4 s y hasta que cargan todas las imágenes; tope de 10 s por si la conexión es muy lenta.
+const MIN_MS = 4000;
+const MAX_MS = 10000;
+const FADE_MS = 600;
 
 export function Preloader() {
   const [visible, setVisible] = useState(shouldShowPreloader);
+  const [minDone, setMinDone] = useState(false);
+  const [imagesDone, setImagesDone] = useState(false);
+  const [capped, setCapped] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const ready = (minDone && imagesDone) || capped;
 
   useEffect(() => {
     if (!visible) return;
-    const leave = window.setTimeout(() => setLeaving(true), LEAVE_AFTER_MS);
-    const remove = window.setTimeout(() => setVisible(false), REMOVE_AFTER_MS);
+    let alive = true;
+    const min = window.setTimeout(() => setMinDone(true), MIN_MS);
+    const cap = window.setTimeout(() => setCapped(true), MAX_MS);
+    preloadImages(siteImageUrls()).then(() => {
+      if (alive) setImagesDone(true);
+    });
     return () => {
-      window.clearTimeout(leave);
-      window.clearTimeout(remove);
+      alive = false;
+      window.clearTimeout(min);
+      window.clearTimeout(cap);
     };
-    // Solo se decide al montar: el temporizador no debe reiniciarse.
+    // Solo se decide al montar: los temporizadores no deben reiniciarse.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!ready || !visible) return;
+    setLeaving(true);
+    const remove = window.setTimeout(() => setVisible(false), FADE_MS);
+    return () => window.clearTimeout(remove);
+  }, [ready, visible]);
 
   if (!visible) return null;
 
