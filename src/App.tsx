@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { FormPage, ResumenPage } from './SalesPages';
+import { AdminPage } from './AdminPage';
 import {
   ComparisonPage, ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
   PlansPage, PortfolioPage, PrivacyPage, ProcessPage, ServicesPage,
@@ -31,6 +32,8 @@ export function AppRoutes() {
   return (
     <ErrorBoundary>
       <Routes>
+        {/* Panel privado: sin cabecera ni pie públicos y sin indexar. */}
+        <Route path="admin" element={<AdminPage />} />
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="servicios" element={<ServicesPage />} />

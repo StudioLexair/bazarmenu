@@ -156,7 +156,7 @@ export function Layout() {
             aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
             onClick={() => setOpen((v) => !v)}
           >
-            <span aria-hidden="true">{open ? '✕' : '☰'}</span>
+            <Icon name={open ? 'close' : 'menu'} size={22} />
           </button>
           <nav id="site-nav" className={`site-nav ${open ? 'is-open' : ''}`} aria-label="Principal">
             <ul>
@@ -182,7 +182,7 @@ export function Layout() {
         aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
         title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
       >
-        <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
+        <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={20} />
       </button>
 
       <a

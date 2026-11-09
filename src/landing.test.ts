@@ -1,21 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { LANDING_PLANS, planLink, planMessage } from './landing';
+import { FALLBACK_PLANS, formatCup, planLink, planMessage } from './data/repo';
+import { LANDING_RUBROS, GENERIC_LINK } from './landing';
 
-describe('landing: planes y WhatsApp', () => {
+describe('planes de respaldo', () => {
   it('tiene cuatro planes con los precios del brief', () => {
-    expect(LANDING_PLANS.map((p) => p.price)).toEqual(['26.000 CUP', '34.000 CUP', '46.000 CUP', '56.000 CUP']);
-    expect(LANDING_PLANS.filter((p) => p.featured).map((p) => p.number)).toEqual([2]);
+    expect(FALLBACK_PLANS.map((p) => formatCup(p.price_cup))).toEqual(['26.000 CUP', '34.000 CUP', '46.000 CUP', '56.000 CUP']);
+    expect(FALLBACK_PLANS.filter((p) => p.badge).map((p) => p.position)).toEqual([2]);
+  });
+
+  it('cada plan tiene como máximo tres puntos cortos', () => {
+    for (const plan of FALLBACK_PLANS) expect(plan.points.length).toBeLessThanOrEqual(3);
   });
 
   it('el mensaje de cada plan incluye número, nombre y precio', () => {
-    expect(planMessage(LANDING_PLANS[1])).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 34.000 CUP para mi negocio');
+    expect(planMessage(FALLBACK_PLANS[1])).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 34.000 CUP para mi negocio');
   });
 
   it('cada botón abre WhatsApp con su mensaje', () => {
-    for (const plan of LANDING_PLANS) {
+    for (const plan of FALLBACK_PLANS) {
       const url = new URL(planLink(plan));
       expect(url.origin + url.pathname).toBe('https://wa.me/5352678747');
       expect(url.searchParams.get('text')).toBe(planMessage(plan));
     }
+  });
+});
+
+describe('textos de la portada', () => {
+  it('el enlace general abre WhatsApp', () => {
+    expect(GENERIC_LINK.startsWith('https://wa.me/5352678747')).toBe(true);
+  });
+  it('los rubros no usan emojis ni símbolos decorativos', () => {
+    const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/u;
+    for (const r of LANDING_RUBROS) expect(emoji.test(r.title)).toBe(false);
   });
 });

@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from './App';
+
+// Pruebas sin red: la capa de datos usa los datos de respaldo.
+vi.mock('./lib/supabase', () => ({ getSupabase: () => null, SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY: '' }));
 
 function renderAt(path: string) {
   return render(
@@ -18,6 +21,17 @@ describe('navegación y páginas', () => {
     expect(screen.getByRole('heading', { level: 1, name: /Multiplica las ventas de tu negocio/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver Planes y Precios' })).toHaveAttribute('href', '#precios');
     expect(screen.getByRole('link', { name: 'Hablar con Yolexis por WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/5352678747'));
+  });
+
+  it('muestra el repositorio con los proyectos actuales', () => {
+    renderAt('/');
+    expect(screen.getByRole('heading', { name: /Pruébalo antes de elegir/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(6);
+  });
+
+  it('muestra los cuatro planes en la portada', () => {
+    renderAt('/');
+    expect(screen.getAllByRole('link', { name: 'Solicitar este plan' }).length).toBe(4);
   });
 
   it('muestra la página de planes con precios', () => {
@@ -36,6 +50,13 @@ describe('navegación y páginas', () => {
     const tables = screen.getAllByRole('table');
     expect(tables.length).toBeGreaterThan(0);
     expect(within(tables[0]).getAllByRole('columnheader').length).toBe(3);
+  });
+});
+
+describe('panel privado', () => {
+  it('pide el acceso sin sesión y no muestra el panel', async () => {
+    renderAt('/admin');
+    expect(await screen.findByRole('heading', { name: 'Panel no configurado' })).toBeInTheDocument();
   });
 });
 

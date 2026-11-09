@@ -1,0 +1,224 @@
+// Repositorio de proyectos y planes. Lee de Supabase (tablas web_*) y, si la base
+// no responde o está vacía, usa los datos de respaldo de abajo (los proyectos actuales del sitio).
+import { getSupabase } from '../lib/supabase';
+import { BRAND, whatsappLink } from '../content';
+
+export const PROJECT_CATEGORIES = [
+  'Web Básica',
+  'Catálogo Avanzado',
+  'Web + Bot',
+  'Sistema BD / PWA',
+  'Herramienta Digital',
+] as const;
+export type ProjectCategory = (typeof PROJECT_CATEGORIES)[number];
+
+export type RepoProject = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  project_url: string;
+  image_url: string | null;
+  category: ProjectCategory;
+  tags: string[];
+  note: string | null;
+  embeddable: boolean;
+  featured: boolean;
+  active: boolean;
+  sort_order: number;
+};
+
+export type PlanCode = 'basica' | 'avanzada' | 'bots' | 'sistema';
+export type RepoPlan = {
+  code: PlanCode;
+  position: number;
+  name: string;
+  subtitle: string;
+  price_cup: number;
+  badge: string | null;
+  points: string[];
+  active: boolean;
+};
+
+export const MODULES = [
+  { id: 'pwa', label: 'PWA Instalable', icon: 'phone' },
+  { id: 'inventario', label: 'Inventario y Ventas', icon: 'panel' },
+  { id: 'roles', label: 'Multi-Usuarios y Roles', icon: 'shield' },
+  { id: 'ia', label: 'IA Avanzada', icon: 'bolt' },
+  { id: 'pagos', label: 'Pagos y Delivery', icon: 'pin' },
+] as const;
+
+// ---------- Respaldo (datos actuales del sitio) ----------
+export const FALLBACK_PROJECTS: RepoProject[] = [
+  {
+    id: 'fb-stock-desk', slug: 'stock-desk', title: 'Stock Desk',
+    description: 'Inventario, ventas, caja, compras y reportes en un mismo lugar. Funciona en el equipo de tu negocio.',
+    project_url: 'https://stockdesk-lexair.vercel.app/', image_url: '/portfolio/stockdesk-desktop.webp',
+    category: 'Sistema BD / PWA', tags: ['Inventario', 'Ventas', 'Base de Datos'],
+    note: 'Página oficial del producto. Los planes están en preparación.', embeddable: false, featured: true, active: true, sort_order: 1,
+  },
+  {
+    id: 'fb-carimarshow', slug: 'carimarshow', title: 'CarimarShow',
+    description: 'Catálogo informativo de películas, series y personas para descubrir títulos y guardar tu lista. Disponible como aplicación web, Android y Windows.',
+    project_url: 'https://carimarshow.vercel.app/', image_url: '/portfolio/carimarshow-desktop.webp',
+    category: 'Catálogo Avanzado', tags: ['PWA', 'Catálogo', 'Android', 'Windows'],
+    note: 'Presentado como referencia externa. La relación de autoría no está confirmada en este sitio.', embeddable: true, featured: true, active: true, sort_order: 2,
+  },
+  {
+    id: 'fb-lexiai', slug: 'lexiai', title: 'LexiAI',
+    description: 'Asistente de IA para Android que funciona en el teléfono: los modelos se ejecutan localmente, sin cuentas ni nube.',
+    project_url: 'https://lexiai-web-studio.vercel.app/', image_url: '/portfolio/lexiai-desktop.webp',
+    category: 'Web + Bot', tags: ['IA local', 'Android', 'Sin nube'],
+    note: 'Página oficial del proyecto, con la descarga para Android.', embeddable: true, featured: true, active: true, sort_order: 3,
+  },
+  {
+    id: 'fb-forgeapk', slug: 'forgeapk', title: 'ForgeAPK',
+    description: 'Convierte proyectos Flutter, web, React o Vue en un APK o AAB de Android desde Windows, sin usar la línea de comandos.',
+    project_url: 'https://forgeapk.vercel.app/', image_url: '/portfolio/forgeapk-desktop.webp',
+    category: 'Herramienta Digital', tags: ['Windows', 'Android', 'Código abierto'],
+    note: 'Página oficial del proyecto, con la descarga para Windows.', embeddable: false, featured: false, active: true, sort_order: 4,
+  },
+  {
+    id: 'fb-cataloga', slug: 'cataloga', title: 'Cataloga',
+    description: 'Catálogos digitales interactivos para mostrar tus productos, recibir pedidos por WhatsApp y ver cuántas personas los visitan.',
+    project_url: 'https://getcataloga.vercel.app/', image_url: '/portfolio/cataloga-desktop.webp',
+    category: 'Catálogo Avanzado', tags: ['Pedidos por WhatsApp', 'QR', 'Estadísticas'],
+    note: 'Página oficial del proyecto, con catálogo de referencia y planes.', embeddable: true, featured: true, active: true, sort_order: 5,
+  },
+  {
+    id: 'fb-menis-cake', slug: 'menis-cake', title: "Meñi's Cake",
+    description: 'Repostería artesanal en La Habana con catálogo oficial de cakes: sabores, formatos de 1 a 3 pisos y encargos personalizados.',
+    project_url: 'https://menis-cake.vercel.app/', image_url: '/portfolio/menis-cake-desktop.webp',
+    category: 'Catálogo Avanzado', tags: ['Catálogo', 'Encargos', 'Domicilio'],
+    note: 'Página oficial del proyecto, con la carta de sabores y el armado de cakes a medida.', embeddable: true, featured: false, active: true, sort_order: 6,
+  },
+];
+
+const PRICE = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} CUP`;
+
+export const FALLBACK_PLANS: RepoPlan[] = [
+  { code: 'basica', position: 1, name: 'Web Básica', subtitle: 'Presencia profesional en Internet.', price_cup: 26000, badge: null,
+    points: ['Diseño único personalizado', 'Presentación visual', 'Contacto directo'], active: true },
+  { code: 'avanzada', position: 2, name: 'Web Avanzada', subtitle: 'Catálogo dinámico e interactivo.', price_cup: 34000, badge: 'Más popular',
+    points: ['Catálogo con identidad propia', 'Animaciones y pedidos directos', 'Pensada para vender'], active: true },
+  { code: 'bots', position: 3, name: 'Web con Bots', subtitle: 'Atención al cliente automatizada 24/7.', price_cup: 46000, badge: null,
+    points: ['Diseño exclusivo', 'Asistente inteligente 24/7', 'Atención y ventas automatizadas'], active: true },
+  { code: 'sistema', position: 4, name: 'Web + Sistema de Gestión y Base de Datos', subtitle: 'Control y administración total de tu negocio.', price_cup: 56000, badge: null,
+    points: ['Web o PWA completa', 'Panel de administración privado', 'Base de datos propia en vivo'], active: true },
+];
+
+export function formatCup(n: number): string {
+  return PRICE(n);
+}
+
+export function planMessage(plan: Pick<RepoPlan, 'position' | 'name' | 'price_cup'>): string {
+  return `Hola Yolexis, me interesa el PLAN ${plan.position} - ${plan.name} de ${formatCup(plan.price_cup)} para mi negocio`;
+}
+
+export function planLink(plan: RepoPlan): string {
+  return whatsappLink(planMessage(plan));
+}
+
+export function projectLink(project: Pick<RepoProject, 'title'>): string {
+  return whatsappLink(`Hola Yolexis, vi el proyecto ${project.title} en la web y quiero un sistema único como este para mi negocio.`);
+}
+
+export function configuratorLink(modules: string[], phone: string, idea: string): string {
+  const lines = [
+    'Hola Yolexis, quiero cotizar una aplicación a medida.',
+    modules.length ? `Módulos: ${modules.join(', ')}.` : 'Módulos: por definir.',
+    phone ? `Mi número: ${phone}.` : '',
+    idea ? `Idea: ${idea}` : '',
+  ].filter(Boolean);
+  return whatsappLink(lines.join(' '));
+}
+
+const TIMEOUT_MS = 6000;
+
+function withTimeout<T>(p: PromiseLike<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS);
+    Promise.resolve(p).then(
+      (v) => { clearTimeout(t); resolve(v); },
+      (e) => { clearTimeout(t); reject(e); },
+    );
+  });
+}
+
+export type LoadResult<T> = { data: T; source: 'supabase' | 'respaldo' };
+
+export async function loadProjects(): Promise<LoadResult<RepoProject[]>> {
+  const sb = getSupabase();
+  if (!sb) return { data: FALLBACK_PROJECTS, source: 'respaldo' };
+  try {
+    const { data, error } = await withTimeout(
+      sb.from('web_projects').select('*').eq('active', true).order('sort_order', { ascending: true }),
+    );
+    if (error || !data || data.length === 0) return { data: FALLBACK_PROJECTS, source: 'respaldo' };
+    return { data: data as RepoProject[], source: 'supabase' };
+  } catch {
+    return { data: FALLBACK_PROJECTS, source: 'respaldo' };
+  }
+}
+
+export async function loadPlans(): Promise<LoadResult<RepoPlan[]>> {
+  const sb = getSupabase();
+  if (!sb) return { data: FALLBACK_PLANS, source: 'respaldo' };
+  try {
+    const { data, error } = await withTimeout(
+      sb.from('web_plans').select('*').eq('active', true).order('position', { ascending: true }),
+    );
+    if (error || !data || data.length !== 4) return { data: FALLBACK_PLANS, source: 'respaldo' };
+    return { data: data as RepoPlan[], source: 'supabase' };
+  } catch {
+    return { data: FALLBACK_PLANS, source: 'respaldo' };
+  }
+}
+
+export type LeadInput = {
+  source: 'plan' | 'configurador' | 'repositorio';
+  name?: string;
+  phone?: string;
+  email?: string;
+  business?: string;
+  plan_code?: PlanCode;
+  modules?: string[];
+  message?: string;
+};
+
+// Validación mínima antes de enviar (la base también limita longitudes).
+export function validateLead(input: LeadInput): string | null {
+  const phone = (input.phone ?? '').trim();
+  if (phone && !/^[+()\d\s-]{6,25}$/.test(phone)) return 'Revisa el número de WhatsApp.';
+  const email = (input.email ?? '').trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'Revisa el correo electrónico.';
+  if ((input.message ?? '').length > 1000) return 'El mensaje es demasiado largo.';
+  return null;
+}
+
+// Guarda el prospecto. Devuelve false si no se pudo guardar; el llamador sigue
+// abriendo WhatsApp igualmente para no perder la oportunidad.
+export async function saveLead(input: LeadInput): Promise<boolean> {
+  const sb = getSupabase();
+  if (!sb || validateLead(input)) return false;
+  try {
+    const row = {
+      source: input.source,
+      name: input.name?.trim() || null,
+      phone: input.phone?.trim() || null,
+      email: input.email?.trim() || null,
+      business: input.business?.trim() || null,
+      plan_code: input.plan_code ?? null,
+      modules: input.modules ?? [],
+      message: input.message?.trim() || null,
+      status: 'nuevo',
+    };
+    // Sin select: la alta pública no tiene permiso de lectura (RLS).
+    const { error } = await withTimeout(sb.from('web_leads').insert(row));
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export const CONTACT_EMAIL = BRAND.email;

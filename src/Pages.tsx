@@ -62,7 +62,7 @@ export function ServicesPage() {
               <div className="card__icon"><Icon name={s.icon} /></div>
               <h2 className="h3">{s.title}</h2>
               <p>{s.description}</p>
-              <Link className="text-link" to="/contacto">Consultar este servicio →</Link>
+              <Link className="text-link" to="/contacto">Consultar este servicio <Icon name="arrow" size={14} /></Link>
             </article>
           ))}
         </div>
