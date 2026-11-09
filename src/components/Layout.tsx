@@ -16,10 +16,9 @@ const NAV_ITEMS = [
 ];
 
 const MORE_ITEMS = [
-  { to: '/comparacion', label: 'Comparación', hint: 'Básico frente a Premium' },
-  { to: '/condiciones', label: 'Condiciones', hint: 'Pagos, cancelación y soporte' },
-  { to: '/resumen', label: 'Resumen comercial', hint: 'Marca lo que necesitas' },
-  { to: '/formulario', label: 'Formulario inicial', hint: 'Cuéntanos tu proyecto' },
+  { to: '/condiciones', label: 'Condiciones', hint: 'Pagos, garantía y propiedad' },
+  { to: '/resumen', label: 'Resumen comercial', hint: 'Todo en una sola página' },
+  { to: '/formulario', label: 'Formulario inicial', hint: 'Cuéntanos tu negocio' },
 ];
 
 export function Logo() {
@@ -81,18 +80,17 @@ function MoreMenu() {
 
 // Título y descripción propios de cada página (para buscadores y para las pestañas abiertas).
 const PAGE_META: Record<string, { title: string; description?: string }> = {
-  '/': { title: 'Desarrollo digital a tu medida', description: 'Studio Lexair desarrolla páginas web, aplicaciones y sistemas a medida. Planes claros, condiciones transparentes y contacto directo por WhatsApp.' },
-  '/servicios': { title: 'Servicios', description: 'Aplicaciones Android y Windows, páginas web, sistemas completos y mantenimiento, con alcance acordado por escrito.' },
-  '/planes': { title: 'Planes', description: 'Planes renovables mensual o anual. El precio depende de las características y se confirma por escrito.' },
-  '/comparacion': { title: 'Comparación de planes', description: 'Compara los planes de Studio Lexair por funciones, soporte y plazos.' },
-  '/proceso': { title: 'Proceso de trabajo', description: 'Cinco pasos claros, con aprobación tuya antes de cada avance.' },
+  '/': { title: 'Desarrollo digital a tu medida', description: 'Studio Lexair crea páginas web, catálogos, bots con IA y sistemas de gestión únicos para tu negocio. Planes con precio claro en CUP y contacto directo por WhatsApp.' },
+  '/servicios': { title: 'Servicios', description: 'Catálogos y tiendas únicas, webs con bots e IA 24/7, sistemas de gestión con base de datos y apps instalables (PWA), Android y Windows.' },
+  '/planes': { title: 'Planes', description: 'Cuatro planes con precio claro en CUP: Web Básica, Web Avanzada, Web con Bots y Web + Sistema de Gestión. Compara y solicita el tuyo.' },
+  '/proceso': { title: 'Proceso de trabajo', description: 'Cuatro fases con tu aprobación en cada una: análisis, desarrollo, revisión y entrega llave en mano.' },
   '/condiciones': { title: 'Condiciones', description: 'Condiciones de contratación, cancelación, pagos y soporte de Studio Lexair.' },
-  '/faq': { title: 'Preguntas frecuentes', description: 'Respuestas a las preguntas más comunes sobre proyectos, planes y soporte.' },
+  '/faq': { title: 'Preguntas frecuentes', description: 'Respuestas sobre precios, escalar de un plan a otro, propiedad del sistema y funcionamiento en conexiones lentas.' },
   '/contacto': { title: 'Contacto', description: 'Escribe a Studio Lexair por WhatsApp y cuéntanos tu proyecto.' },
-  '/portafolio': { title: 'Portafolio', description: 'Proyectos publicados por Studio Lexair: Stock Desk, CarimarShow, LexiAI, ForgeAPK, Cataloga y Meñi\'s Cake.' },
+  '/portafolio': { title: 'Portafolio', description: 'Proyectos publicados por Studio Lexair, con vista previa en vivo para celular, tableta y PC.' },
   '/privacidad': { title: 'Política de privacidad', description: 'Cómo Studio Lexair trata los datos que compartes en su sitio.' },
-  '/resumen': { title: 'Resumen comercial', description: 'Marca las funciones que necesitas y recibe un resumen para revisar con Studio Lexair.' },
-  '/formulario': { title: 'Formulario inicial', description: 'Cuéntanos tu proyecto en pocos pasos y genera el mensaje para enviarlo.' },
+  '/resumen': { title: 'Resumen comercial', description: 'Servicios, proyectos en vivo, planes, condiciones y documentos descargables de Studio Lexair en una sola página.' },
+  '/formulario': { title: 'Formulario inicial', description: 'Cuéntanos tu negocio en pocos pasos. Se guarda y se envía por WhatsApp.' },
 };
 
 export function Layout() {

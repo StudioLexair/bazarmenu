@@ -1,32 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CategoryArt } from './Art';
 import { Icon } from './Icon';
 import { RepoViewer } from './RepoViewer';
-import {
-  FALLBACK_PROJECTS,
-  PROJECT_CATEGORIES,
-  loadProjects,
-  type ProjectCategory,
-  type RepoProject,
-} from '../data/repo';
+import { PROJECT_CATEGORIES, type ProjectCategory, type RepoProject } from '../data/repo';
+import { useProjects } from '../data/useRepoData';
 
 type Filter = 'Todos' | ProjectCategory;
 
 // Repositorio en vivo: tarjetas de proyectos desde Supabase (con respaldo) y visor integrado.
-export function Repository() {
-  const [projects, setProjects] = useState<RepoProject[]>(FALLBACK_PROJECTS);
+// compact: vista resumida (solo destacados, sin filtros) para el resumen comercial.
+export function Repository({ compact = false, showHeader = true }: { compact?: boolean; showHeader?: boolean }) {
+  const all = useProjects();
+  const projects = compact ? all.filter((p) => p.featured) : all;
   const [filter, setFilter] = useState<Filter>('Todos');
   const [open, setOpen] = useState<RepoProject | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    loadProjects().then((r) => {
-      if (alive) setProjects(r.data);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const categories = useMemo(
     () => PROJECT_CATEGORIES.filter((c) => projects.some((p) => p.category === c)),
@@ -36,8 +23,9 @@ export function Repository() {
   const close = () => setOpen(null);
 
   return (
-    <section id="repositorio" className="section section--repo" aria-labelledby="repo-title">
+    <section id="repositorio" className={`section section--repo${compact ? ' section--compact' : ''}`} aria-labelledby="repo-title">
       <div className="container">
+        {showHeader && (
         <header className="section-head section-head--center">
           <span className="eyebrow-pill">
             <Icon name="grid" size={14} /> Repositorio en vivo
@@ -47,7 +35,9 @@ export function Repository() {
           </h2>
           <p className="lead">Abre cualquier proyecto aquí mismo y cambia entre celular, tableta y PC.</p>
         </header>
+        )}
 
+        {!compact && (
         <div className="repo-filters" role="group" aria-label="Filtrar por tipo">
           <button type="button" className="repo-filter" aria-pressed={filter === 'Todos'} onClick={() => setFilter('Todos')}>
             Todos
@@ -58,6 +48,7 @@ export function Repository() {
             </button>
           ))}
         </div>
+        )}
 
         <ul className="repo-grid">
           {visible.map((p) => (

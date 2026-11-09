@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://studiolexair-web.vercel.app/</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/servicios</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/planes</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/comparacion</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/proceso</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/condiciones</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/faq</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/contacto</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/portafolio</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/privacidad</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/resumen</loc></url>
-  <url><loc>https://studiolexair-web.vercel.app/formulario</loc></url>
+  <url><loc>https://studiolexair.ddns.net/</loc></url>
+  <url><loc>https://studiolexair.ddns.net/servicios</loc></url>
+  <url><loc>https://studiolexair.ddns.net/planes</loc></url>
+  <url><loc>https://studiolexair.ddns.net/proceso</loc></url>
+  <url><loc>https://studiolexair.ddns.net/condiciones</loc></url>
+  <url><loc>https://studiolexair.ddns.net/faq</loc></url>
+  <url><loc>https://studiolexair.ddns.net/contacto</loc></url>
+  <url><loc>https://studiolexair.ddns.net/portafolio</loc></url>
+  <url><loc>https://studiolexair.ddns.net/privacidad</loc></url>
+  <url><loc>https://studiolexair.ddns.net/resumen</loc></url>
+  <url><loc>https://studiolexair.ddns.net/formulario</loc></url>
 </urlset>

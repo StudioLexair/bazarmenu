@@ -36,7 +36,8 @@ export function registerServiceWorker() {
   if (!import.meta.env.PROD) return;
   if (!('serviceWorker' in navigator)) return;
 
-  window.addEventListener('load', () => {
+  // React monta esta función después del evento load en algunos casos: si la página ya cargó, registra enseguida.
+  const start = () => {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then((reg) => {
@@ -62,5 +63,7 @@ export function registerServiceWorker() {
       reloaded = true;
       window.location.reload();
     });
-  });
+  };
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
 }

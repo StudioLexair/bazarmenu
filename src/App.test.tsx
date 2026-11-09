@@ -1,16 +1,22 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from './App';
 
 // Pruebas sin red: la capa de datos usa los datos de respaldo.
 vi.mock('./lib/supabase', () => ({ getSupabase: () => null, SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY: '' }));
 
+function Where() {
+  const loc = useLocation();
+  return <span data-testid="where">{loc.pathname + loc.hash}</span>;
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <AppRoutes />
+      <Where />
     </MemoryRouter>,
   );
 }
@@ -34,10 +40,26 @@ describe('navegación y páginas', () => {
     expect(screen.getAllByRole('link', { name: 'Solicitar este plan' }).length).toBe(4);
   });
 
-  it('muestra la página de planes con precios', () => {
+  it('la página de planes muestra los cuatro planes con precio en CUP', () => {
     renderAt('/planes');
-    expect(screen.getAllByText('Precio según alcance').length).toBeGreaterThan(0);
-    expect(screen.queryByText(/160 USD|220 USD|7\.500|12\.000/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Elige tu plan/ })).toBeInTheDocument();
+    for (const price of ['26.000 CUP', '34.000 CUP', '46.000 CUP', '56.000 CUP']) {
+      expect(screen.getAllByText(price).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText(/Precio según alcance|Básico|Premium/)).not.toBeInTheDocument();
+  });
+
+  it('la comparativa de planes es una tabla con cuatro planes y estados accesibles', () => {
+    renderAt('/planes');
+    const table = screen.getByRole('table', { name: /Comparativa visual/ });
+    expect(within(table).getAllByRole('columnheader').length).toBe(5);
+    expect(within(table).getAllByText('Incluido').length).toBeGreaterThan(0);
+  });
+
+  it('/comparacion redirige a la comparativa dentro de planes', async () => {
+    renderAt('/comparacion');
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/planes#comparativa'));
+    expect(screen.getByRole('heading', { level: 1, name: /Elige tu plan/ })).toBeInTheDocument();
   });
 
   it('muestra la página 404 para rutas desconocidas', () => {
@@ -45,11 +67,23 @@ describe('navegación y páginas', () => {
     expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
   });
 
-  it('la tabla de comparación tiene encabezados accesibles', () => {
-    renderAt('/comparacion');
-    const tables = screen.getAllByRole('table');
-    expect(tables.length).toBeGreaterThan(0);
-    expect(within(tables[0]).getAllByRole('columnheader').length).toBe(3);
+  it('los servicios estrella aparecen con su arte', () => {
+    renderAt('/servicios');
+    expect(screen.getByRole('heading', { name: 'Catálogos y tiendas interactivas únicas' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Webs con bots e IA 24/7' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Sistemas de gestión y base de datos/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Aplicaciones web instalables/ })).toBeInTheDocument();
+  });
+
+  it('el proceso tiene cuatro fases en línea de tiempo', () => {
+    renderAt('/proceso');
+    expect(screen.getAllByRole('heading', { level: 2 }).filter((h) => /Análisis|Desarrollo|Revisión|Entrega/.test(h.textContent ?? '')).length).toBe(4);
+  });
+
+  it('el resumen comercial muestra el configurador y el portafolio en vivo', () => {
+    renderAt('/resumen');
+    expect(screen.getByRole('heading', { name: /Una aplicación grande/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBeGreaterThan(0);
   });
 });
 
@@ -80,11 +114,11 @@ describe('menú móvil', () => {
   });
 });
 
-describe('acordeón de preguntas frecuentes', () => {
+describe('preguntas frecuentes', () => {
   it('abre y cierra una respuesta con el teclado', async () => {
     const user = userEvent.setup();
     renderAt('/faq');
-    const trigger = screen.getByRole('button', { name: /¿Y si después quiero cambiar cosas\?/ });
+    const trigger = screen.getByRole('button', { name: /¿Qué pasa si cancelo\?/ });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     trigger.focus();
     await user.keyboard('{Enter}');
@@ -92,44 +126,62 @@ describe('acordeón de preguntas frecuentes', () => {
     await user.keyboard(' ');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('la primera pregunta compara los cuatro precios en CUP', () => {
+    renderAt('/faq');
+    expect(screen.getByText(/Web Básica 26\.000 CUP/)).toBeInTheDocument();
+  });
 });
 
 describe('formulario de contacto', () => {
   it('muestra errores si los datos son inválidos y no abre WhatsApp', async () => {
     const user = userEvent.setup();
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     renderAt('/contacto');
-    await user.click(screen.getByRole('button', { name: 'Preparar mensaje en WhatsApp' }));
+    await user.click(screen.getByRole('button', { name: 'Enviar por WhatsApp' }));
     expect(screen.getByText('Revisa los campos marcados antes de continuar.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).not.toBeInTheDocument();
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
   });
 
-  it('prepara el enlace de WhatsApp cuando los datos son válidos', async () => {
+  it('abre WhatsApp con el mensaje cuando los datos son válidos', async () => {
     const user = userEvent.setup();
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     renderAt('/contacto');
     await user.type(screen.getByLabelText(/Nombre/), 'Ana');
     await user.type(screen.getByLabelText(/Describe tu proyecto/), 'Quiero una web para mi negocio.');
-    await user.click(screen.getByRole('button', { name: 'Preparar mensaje en WhatsApp' }));
-    const link = screen.getByRole('link', { name: 'Abrir WhatsApp' });
-    expect(link).toHaveAttribute('href', expect.stringMatching(/^https:\/\/wa\.me\/5352678747\?text=/));
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await user.click(screen.getByRole('button', { name: 'Enviar por WhatsApp' }));
+    expect(open).toHaveBeenCalledTimes(1);
+    const url = new URL(String(open.mock.calls[0][0]));
+    expect(url.origin + url.pathname).toBe('https://wa.me/5352678747');
+    expect(url.searchParams.get('text')).toContain('Ana');
+    expect(open.mock.calls[0][1]).toBe('_blank');
+    open.mockRestore();
   });
 });
 
-describe('portafolio', () => {
-  it('enlaza CarimarShow en una pestaña nueva de forma segura', () => {
+describe('portafolio conectado', () => {
+  it('abre el visor integrado al pulsar Ver en vivo, sin salir de la web', async () => {
     renderAt('/portafolio');
-    fireEvent.click(screen.getByRole('button', { name: 'Ir a CarimarShow' }));
-    const link = screen.getByRole('link', { name: /Ver proyecto.*CarimarShow/ });
-    expect(link).toHaveAttribute('href', 'https://carimarshow.vercel.app/');
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(screen.getByRole('img', { name: /CarimarShow/ })).toBeInTheDocument();
+    const cards = screen.getAllByRole('button', { name: 'Ver en vivo' });
+    expect(cards.length).toBe(6);
+    fireEvent.click(cards[1]);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByTitle('Vista en vivo de CarimarShow')).toHaveAttribute('src', 'https://carimarshow.vercel.app/');
+    expect(within(dialog).getByRole('button', { name: 'PC' })).toBeInTheDocument();
   });
 
-  it('la vitrina muestra la galería del proyecto elegido y enlaza LexiAI', () => {
+  it('un sitio que no permite iframe muestra su captura y un enlace de respaldo', () => {
     renderAt('/portafolio');
-    fireEvent.click(screen.getByRole('button', { name: 'Ir a LexiAI' }));
-    expect(screen.getByRole('link', { name: /Ver proyecto.*LexiAI/ })).toHaveAttribute('href', 'https://lexiai-web-studio.vercel.app/');
-    expect(screen.getByRole('group', { name: /Galería de LexiAI/ })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver en vivo' })[0]);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/no permite verse dentro de otra página/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Abrir el sitio en una pestaña nueva' })).toHaveAttribute('target', '_blank');
+  });
+
+  it('filtra por categoría', () => {
+    renderAt('/portafolio');
+    fireEvent.click(screen.getByRole('button', { name: 'Herramienta Digital' }));
+    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(1);
   });
 });

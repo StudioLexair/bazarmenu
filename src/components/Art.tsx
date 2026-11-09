@@ -1,8 +1,8 @@
 // Ilustraciones SVG propias (sin imágenes externas ni emojis).
 // Cada SVG usa gradientes y brillo (glow) con ids únicos por instancia.
 import { useId } from 'react';
-import type { PlanCode, ProjectCategory } from '../data/repo';
-import { Icon } from './Icon';
+import type { FeatureState, PlanCode, ProjectCategory } from '../data/repo';
+import { Icon, iconPath } from './Icon';
 
 const CATEGORY_ICON: Record<ProjectCategory, string> = {
   'Web Básica': 'globe',
@@ -222,4 +222,111 @@ export function ComparisonVisual() {
 export function DeviceGlyph({ mode }: { mode: 'movil' | 'tablet' | 'pc' }) {
   const name = mode === 'movil' ? 'phone' : mode === 'tablet' ? 'tablet' : 'monitor';
   return <Icon name={name} size={18} />;
+}
+
+// ---------- Iconos con degradado (servicios y tarjetas) ----------
+const TONES = {
+  cyan: ['#38bdf8', '#0868d7'],
+  violet: ['#c4b5fd', '#7c3aed'],
+  blue: ['#7dd3fc', '#2563eb'],
+  mint: ['#6ee7b7', '#12bdf4'],
+} as const;
+
+export type GlyphTone = keyof typeof TONES;
+
+export function GlyphTile({ name, tone = 'cyan', size = 26 }: { name: string; tone?: GlyphTone; size?: number }) {
+  const id = useId().replace(/:/g, '');
+  const [from, to] = TONES[tone];
+  return (
+    <span className={`glyph glyph--${tone}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width={size} height={size} fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+        <defs>
+          <linearGradient id={`gl-${id}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor={from} />
+            <stop offset="1" stopColor={to} />
+          </linearGradient>
+        </defs>
+        <path d={iconPath(name)} stroke={`url(#gl-${id})`} />
+      </svg>
+    </span>
+  );
+}
+
+// ---------- Ilustraciones de las 4 fases del proceso ----------
+export function PhaseArt({ index }: { index: number }) {
+  const id = useId().replace(/:/g, '');
+  const stroke = `url(#ph-${id})`;
+  return (
+    <svg className="phase-art" viewBox="0 0 240 140" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={`ph-${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#38bdf8" />
+          <stop offset="1" stopColor="#a78bfa" />
+        </linearGradient>
+        <filter id={`phf-${id}`} x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="3" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      <g filter={`url(#phf-${id})`} fill="none" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        {index === 0 && (
+          <>
+            <rect x="40" y="26" width="98" height="88" rx="10" />
+            <path d="M56 50h66M56 68h66M56 86h40" />
+            <circle cx="168" cy="82" r="22" />
+            <path d="m184 98 14 14" />
+          </>
+        )}
+        {index === 1 && (
+          <>
+            <rect x="34" y="20" width="62" height="100" rx="11" />
+            <rect x="144" y="42" width="62" height="78" rx="11" />
+            <path d="M118 62l-10 10 10 10M122 84l10-10-10-10" />
+            <path d="M46 40h38M46 104h38" opacity="0.6" />
+          </>
+        )}
+        {index === 2 && (
+          <>
+            <rect x="60" y="22" width="120" height="96" rx="12" />
+            <path d="M80 50l6 6 12-12M80 80l6 6 12-12M108 50h40M108 80h40" />
+            <circle cx="180" cy="36" r="16" />
+            <path d="m173 36 5 5 9-10" />
+          </>
+        )}
+        {index === 3 && (
+          <>
+            <path d="M120 16c26 16 34 44 30 74l-30 20-30-20c-4-30 4-58 30-74Z" />
+            <circle cx="120" cy="60" r="11" />
+            <path d="M104 110l-12 14M136 110l12 14M120 112v16" />
+          </>
+        )}
+      </g>
+    </svg>
+  );
+}
+
+// ---------- Estado en la comparativa: incluido, se puede sumar o no incluido ----------
+export function StateIcon({ state }: { state: FeatureState }) {
+  if (state === 'si') {
+    return (
+      <span className="pc-state pc-state--si">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l5 5L20 7" /></svg>
+        <span className="sr-only">Incluido</span>
+      </span>
+    );
+  }
+  if (state === 'extra') {
+    return (
+      <span className="pc-state pc-state--extra">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+        <span className="sr-only">Se puede sumar después</span>
+      </span>
+    );
+  }
+  return (
+    <span className="pc-state pc-state--no">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" /></svg>
+      <span className="sr-only">No incluido</span>
+    </span>
+  );
 }

@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AccordionItem } from './components/Accordion';
+import { GlyphTile, type GlyphTone } from './components/Art';
+import { Configurator } from './components/Configurator';
 import { Icon } from './components/Icon';
-import { ProjectShowcase } from './components/ProjectShowcase';
-import {
-  BRAND, CANCELLATION, CHANGE_TYPES, CLIENT_MATERIAL, INCLUDED_ALWAYS, NEVER_INCLUDED, PORTFOLIO, SERVICES, whatsappLink,
-} from './content';
+import { Repository } from './components/Repository';
+import { BRAND, STAR_SERVICES, whatsappLink } from './content';
 import {
   FORM_STEPS, STUDIO_EMAIL, buildFormText, mailtoLink, missingRequired, whatsappFormLink,
   type FormAnswers, type FormField,
 } from './formText';
+import { submitLead, validateLead, type SubmitResult } from './lib/leads';
 import { Hero } from './Pages';
 
 // ---------- Formulario inicial interactivo (documento 06) ----------
@@ -20,6 +20,7 @@ export function FormPage() {
   const [result, setResult] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
   const [copied, setCopied] = useState<'ok' | 'error' | null>(null);
+  const [saved, setSaved] = useState<SubmitResult | 'pending'>('pending');
 
   const current = FORM_STEPS[step];
   const isLast = step === FORM_STEPS.length - 1;
@@ -41,7 +42,20 @@ export function FormPage() {
     }
     const faltan = missingRequired(answers);
     setMissing(faltan);
-    if (faltan.length === 0) setResult(true);
+    if (faltan.length === 0) {
+      setResult(true);
+      // Guarda el prospecto una sola vez; si no hay red, la cola lo envía después.
+      const text_ = buildFormText(answers).slice(0, 4000);
+      const phoneText = typeof answers.whatsapp === 'string' ? answers.whatsapp.trim() : '';
+      const phoneOk = !validateLead({ source: 'formulario', phone: phoneText });
+      void submitLead({
+        source: 'formulario',
+        name: typeof answers.contacto === 'string' ? answers.contacto : undefined,
+        business: typeof answers.negocio === 'string' ? answers.negocio : undefined,
+        phone: phoneOk ? phoneText : undefined,
+        message: text_,
+      }).then(setSaved);
+    }
   }
 
   async function copy() {
@@ -57,25 +71,42 @@ export function FormPage() {
     return (
       <>
         <Hero eyebrow="Formulario inicial" title="Listo," highlight="elige cómo enviarlo">
-          <p className="lead">Este texto recoge tus respuestas. Por correo es la vía normal; puede que tarde un poco más en contestar. Por WhatsApp respondo el mismo día o al siguiente.</p>
+          <p className="lead">
+            {saved === 'queued'
+              ? 'Sin conexión ahora: guardamos tu formulario y se enviará solo al volver la red.'
+              : 'Tu formulario quedó registrado. Ahora puedes enviarlo también por WhatsApp.'}
+          </p>
         </Hero>
         <section className="section">
           <div className="container narrow">
-            <label className="field">
-              <span>Texto del formulario</span>
-              <textarea className="form-result" readOnly rows={18} value={text} aria-describedby="form-result-help" />
-            </label>
-            <p id="form-result-help" className="muted small">Si el correo no muestra todo el texto, usa «Copiar texto» y pégalo en el mensaje.</p>
-            <div className="btn-row">
-              <a className="btn btn--primary" href={mailtoLink(answers)}>Enviar por correo a {STUDIO_EMAIL}</a>
-              <a className="btn btn--whatsapp" href={whatsappFormLink(answers)} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
-              <button type="button" className="btn btn--ghost" onClick={copy}>Copiar texto</button>
-              <button type="button" className="btn btn--ghost" onClick={() => setResult(false)}>Volver a editar</button>
+            <div className="btn-row form-send">
+              <a className="btn btn--whatsapp btn--lg" href={whatsappFormLink(answers)} target="_blank" rel="noopener noreferrer">
+                <Icon name="whatsapp" size={18} /> Enviar por WhatsApp
+              </a>
+              <a className="btn btn--ghost" href={mailtoLink(answers)}>Enviar por correo a {STUDIO_EMAIL}</a>
             </div>
-            <p role="status" className="muted small mt">
-              {copied === 'ok' && 'Texto copiado.'}
-              {copied === 'error' && 'No se pudo copiar automáticamente. Selecciona el texto y cópialo.'}
-            </p>
+            <details className="acc mt">
+              <summary>
+                <GlyphTile name="doc" tone="cyan" size={20} />
+                <span>Ver el texto del formulario</span>
+                <Icon name="chevron" size={18} />
+              </summary>
+              <div className="acc__body">
+                <label className="field">
+                  <span>Texto del formulario</span>
+                  <textarea className="form-result" readOnly rows={14} value={text} aria-describedby="form-result-help" />
+                </label>
+                <p id="form-result-help" className="muted small">Si el correo no muestra todo el texto, usa «Copiar texto» y pégalo en el mensaje.</p>
+                <div className="btn-row">
+                  <button type="button" className="btn btn--ghost btn--small" onClick={copy}>Copiar texto</button>
+                  <button type="button" className="btn btn--ghost btn--small" onClick={() => setResult(false)}>Volver a editar</button>
+                </div>
+                <p role="status" className="muted small mt">
+                  {copied === 'ok' && 'Texto copiado.'}
+                  {copied === 'error' && 'No se pudo copiar automáticamente. Selecciona el texto y cópialo.'}
+                </p>
+              </div>
+            </details>
           </div>
         </section>
       </>
@@ -85,7 +116,7 @@ export function FormPage() {
   return (
     <>
       <Hero eyebrow="Formulario inicial" title="Cuéntame tu negocio" highlight="paso a paso">
-        <p className="lead">Es el primer paso del proyecto. No hace falta responderlo todo ni con perfección: lo que no sepas lo dejas en blanco y lo conversamos. No es un contrato ni un compromiso de compra.</p>
+        <p className="lead">Lo que no sepas lo dejas en blanco y lo conversamos. No es un contrato ni un compromiso de compra.</p>
       </Hero>
       <section className="section">
         <div className="container narrow">
@@ -206,43 +237,38 @@ function FieldInput({
   );
 }
 
-const FUNCTION_OPTIONS = FORM_STEPS.find((s) => s.id === 'funciones')?.fields.find((f) => f.key === 'funciones')?.options ?? [];
 
-function selectionText(picked: string[]): string {
-  return `Hola, quiero cotizar un proyecto con Studio Lexair. Funciones que necesito:\n- ${picked.join('\n- ')}`;
-}
-
-function mailtoSelection(picked: string[]): string {
-  const subject = 'Cotización de proyecto - selección de funciones';
-  return `mailto:${STUDIO_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(selectionText(picked))}`;
-}
-
-// ---------- Resumen comercial (documento 07, sin planes) y alcance ----------
+// ---------- Resumen comercial (una sola página, con datos en vivo) ----------
 
 const DOWNLOADS = [
-  { id: 'comparacion', title: 'Comparación de planes', desc: 'Las dos opciones línea por línea, con sus límites y condiciones.' },
-  { id: 'fases', title: 'Fases del proyecto', desc: 'Qué pasa en cada fase, qué recibes y cuándo se aprueba.' },
-  { id: 'alcance-condiciones', title: 'Alcance y condiciones', desc: 'Qué se incluye, qué no, cambios, pagos, garantía y cancelación.' },
+  { id: 'comparacion', title: 'Comparación de planes', desc: 'Los cuatro planes y los contratos a medida, línea por línea.' },
+  { id: 'fases', title: 'Fases del proyecto', desc: 'Qué recibes en cada fase y cuándo apruebas.' },
+  { id: 'alcance-condiciones', title: 'Alcance y condiciones', desc: 'Qué incluye, qué no, pagos, garantía, cancelación y propiedad.' },
 ] as const;
 
 const HOW_WE_START = [
-  { title: 'Me escribes por WhatsApp', text: 'Me cuentas qué hace tu negocio y qué te gustaría resolver. Sin tecnicismos y sin compromiso.' },
-  { title: 'Llenamos el formulario inicial', text: 'Es el formulario de esta misma página. Sirve para entender tu negocio y proponerte algo real, no genérico.' },
-  { title: 'Te propongo un alcance', text: 'Con el mapa de pantallas y el precio confirmado por escrito. Si te conviene una opción más sencilla, te lo digo.' },
-  { title: 'Firmamos y desarrollo por fases', text: 'Con avances que puedes abrir y probar. Ninguna fase avanza sin que tú la apruebes.' },
+  { title: 'Me escribes por WhatsApp', text: 'Cuéntame qué hace tu negocio y qué quieres resolver. Sin tecnicismos y sin compromiso.' },
+  { title: 'Llenamos el formulario inicial', text: 'Es el de esta misma página. Sirve para entender tu negocio y proponerte algo real, no genérico.' },
+  { title: 'Te propongo un alcance', text: 'Con el mapa de pantallas y el precio confirmado por escrito. Si te conviene algo más sencillo, te lo digo.' },
+  { title: 'Firmamos y desarrollo por fases', text: 'Con avances que puedes abrir y probar. Ninguna fase avanza sin tu aprobación.' },
   { title: 'Revisas, ajustamos y entrego', text: 'Pruebas, capacitación, publicación y traspaso de todas las claves a tu nombre.' },
 ];
 
 const STATS = [
-  { value: '4', label: 'Plataformas' },
-  { value: '8', label: 'Servicios' },
-  { value: '12', label: 'Tecnologías' },
+  { value: '6', label: 'Proyectos publicados' },
+  { value: '4', label: 'Planes claros' },
   { value: '4', label: 'Fases con tu visto bueno' },
+  { value: '100 %', label: 'Diseño propio' },
+];
+
+const TIES: { title: string; text: string; icon: string; tone: GlyphTone; to: string }[] = [
+  { title: 'Pagos por fases', text: '40 % al confirmar, 40 % al aprobar la revisión y 20 % en la entrega.', icon: 'pin', tone: 'violet', to: '/condiciones' },
+  { title: 'Propiedad al pago final', text: 'El sistema, el código y las claves pasan a tu nombre.', icon: 'lock', tone: 'cyan', to: '/condiciones' },
+  { title: 'Cancelación clara', text: 'Lo que pasa en cada fase, por escrito y sin letra pequeña.', icon: 'cross', tone: 'blue', to: '/condiciones' },
 ];
 
 export function ResumenPage() {
   const [howStep, setHowStep] = useState(0);
-  const [picked, setPicked] = useState<string[]>([]);
   const [doc, setDoc] = useState<(typeof DOWNLOADS)[number]['id']>('comparacion');
   const [theme, setTheme] = useState<'oscuro' | 'claro'>('oscuro');
   const docInfo = DOWNLOADS.find((d) => d.id === doc) ?? DOWNLOADS[0];
@@ -250,15 +276,13 @@ export function ResumenPage() {
 
   return (
     <>
-      <Hero eyebrow="Resumen comercial" title="Tu proyecto," highlight="mi código">
-        <p className="lead">Quién soy, qué construyo y cómo trabajo. Una hoja de ruta rápida antes de entrar en detalles.</p>
+      <Hero eyebrow="Resumen comercial" title="Tu proyecto," highlight="en una sola página">
+        <p className="lead">Qué construimos, cómo trabajamos y cuánto cuesta empezar. Todo lo importante, sin vueltas.</p>
       </Hero>
 
       <section className="section">
         <div className="container">
-          <h2 className="section-title">Quién está detrás</h2>
-          <p className="muted center narrow-center">Yolexis, desarrollador Full Stack. Trabajo bajo la marca Studio Lexair y desarrollo aplicaciones, páginas web y sistemas completos, ocupándome tanto de lo que el usuario ve como de lo que ocurre por detrás: el servidor, la base de datos y la publicación.</p>
-          <ul className="grid grid-4 mt" aria-label="Cifras de Studio Lexair">
+          <ul className="grid grid-4 stat-row" aria-label="Cifras de Studio Lexair">
             {STATS.map((s) => (
               <li key={s.label} className="card stat-card">
                 <strong className="stat-value">{s.value}</strong>
@@ -266,28 +290,37 @@ export function ResumenPage() {
               </li>
             ))}
           </ul>
+          <p className="muted center narrow-center mt">Yolexis, desarrollador Full Stack. Creo páginas, aplicaciones y sistemas completos: lo que ve tu cliente, el servidor y la base de datos.</p>
         </div>
       </section>
 
       <section className="section section--alt">
         <div className="container">
-          <h2 className="section-title">Qué desarrollo</h2>
-          <div className="grid grid-4">
-            {SERVICES.map((s) => (
-              <article key={s.id} className="card card--service">
-                <div className="card__icon"><Icon name={s.icon} /></div>
-                <h3 className="h3">{s.title}</h3>
-                <p>{s.description}</p>
-              </article>
+          <header className="section-head section-head--center">
+            <h2 className="section-title section-title--sm">Qué desarrollo</h2>
+          </header>
+          <ul className="resumen-services">
+            {STAR_SERVICES.map((s) => (
+              <li key={s.id} className="resumen-service">
+                <GlyphTile name={s.glyph} tone={s.tone} size={24} />
+                <span>{s.title}</span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
+      <Repository compact />
+      <div className="center mt-s">
+        <Link className="btn btn--ghost" to="/portafolio">Ver todo el portafolio</Link>
+      </div>
+
       <section className="section">
         <div className="container narrow-center">
-          <h2 className="section-title">Cómo empezamos</h2>
-          <p className="muted center">Toca cada paso para ver qué pasa.</p>
+          <header className="section-head section-head--center">
+            <h2 className="section-title section-title--sm">Cómo empezamos</h2>
+            <p className="muted">Toca cada paso para ver qué pasa.</p>
+          </header>
           <div className="how-tabs" role="tablist" aria-label="Pasos para empezar">
             {HOW_WE_START.map((s, i) => (
               <button
@@ -311,25 +344,29 @@ export function ResumenPage() {
 
       <section className="section section--alt">
         <div className="container">
-          <h2 className="section-title">Alcance y condiciones</h2>
-          <p className="muted center narrow-center">Lenguaje claro: qué se incluye, qué no, cómo se piden cambios y qué pasa si el proyecto se cancela.</p>
-          <div className="mt">
-            <AccordionItem question="Qué está siempre incluido" answer={INCLUDED_ALWAYS.join(' ')} defaultOpen />
-            <AccordionItem question="Qué nunca está incluido sin cotización aparte" answer={NEVER_INCLUDED.join(' ')} />
-            <AccordionItem question="Cambios durante el proyecto" answer={CHANGE_TYPES.map((c) => `${c.type}: ${c.cost}. ${c.examples}`).join(' ')} />
-            <AccordionItem question="Material que debes entregar" answer={CLIENT_MATERIAL.join(' ')} />
-            <AccordionItem question="De quién es cada cosa" answer="Hasta el pago final, el código es propiedad de Studio Lexair. Al pago final, el sistema completo, el código fuente, la base de datos, las imágenes y todas las cuentas y contraseñas pasan a tu nombre." />
-            <AccordionItem question="Pagos y garantía" answer="Los pagos son 40 % al confirmar, 40 % al aprobar la revisión y 20 % en la entrega. Durante el período de soporte fijado en tu acuerdo se corrigen sin costo los errores del sistema." />
-            <AccordionItem question="Cancelación" answer={CANCELLATION.map((c) => `${c.who}: ${c.result}`).join(' ')} />
-          </div>
-          <p className="muted small mt">Las condiciones completas están en <Link to="/condiciones">Condiciones</Link>.</p>
+          <header className="section-head section-head--center">
+            <h2 className="section-title section-title--sm">Condiciones en claro</h2>
+          </header>
+          <ul className="ties-grid">
+            {TIES.map((t) => (
+              <li key={t.title}>
+                <Link to={t.to} className="card tie-card">
+                  <GlyphTile name={t.icon} tone={t.tone} size={24} />
+                  <h3 className="h3">{t.title}</h3>
+                  <p className="muted small">{t.text}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
       <section className="section">
         <div className="container">
-          <h2 className="section-title">Documentos para descargar</h2>
-          <p className="muted center narrow-center">Cada documento sale en versión oscura y clara. Elige uno para verlo aquí mismo.</p>
+          <header className="section-head section-head--center">
+            <h2 className="section-title section-title--sm">Documentos para descargar</h2>
+            <p className="muted">Cada documento sale en versión oscura y clara.</p>
+          </header>
           <div className="doc-tabs" role="tablist" aria-label="Documentos">
             {DOWNLOADS.map((d) => (
               <button
@@ -365,65 +402,7 @@ export function ResumenPage() {
         </div>
       </section>
 
-      <section className="section section--alt">
-        <div className="container">
-          <h2 className="section-title">Proyectos que ya construí</h2>
-          <ProjectShowcase projects={PORTFOLIO} />
-          <p className="muted small center mt">Ver todos en <Link to="/portafolio">Portafolio</Link>.</p>
-        </div>
-      </section>
-
-      <section className="section section--alt">
-        <div className="container narrow-center">
-          <h2 className="section-title">Arma tu proyecto</h2>
-          <p className="muted center">Marca lo que quieres que haga el sistema. No muestro cifras: el precio depende de las características y se confirma por escrito. Tu selección se envía tal cual.</p>
-          <div className="choice-list mt" role="group" aria-label="Funciones del proyecto">
-            {FUNCTION_OPTIONS.map((o) => (
-              <label key={o} className="choice">
-                <input
-                  type="checkbox"
-                  checked={picked.includes(o)}
-                  onChange={(e) => setPicked((prev) => (e.target.checked ? [...prev, o] : prev.filter((x) => x !== o)))}
-                />
-                <span>{o}</span>
-              </label>
-            ))}
-          </div>
-          <div className="card mt" aria-live="polite">
-            <h3 className="h3">Tu selección ({picked.length})</h3>
-            {picked.length === 0 ? (
-              <p className="muted">Todavía no has marcado nada.</p>
-            ) : (
-              <ul className="check-list">
-                {picked.map((o) => <li key={o}>{o}</li>)}
-              </ul>
-            )}
-            <div className="btn-row">
-              <a
-                className={`btn btn--whatsapp ${picked.length === 0 ? 'is-disabled' : ''}`}
-                aria-disabled={picked.length === 0}
-                href={whatsappLink(selectionText(picked))}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Pedir precio por WhatsApp
-              </a>
-              <a className="btn btn--ghost" aria-disabled={picked.length === 0} href={mailtoSelection(picked)}>Pedir precio por correo</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container center">
-          <h2 className="section-title">¿Empezamos?</h2>
-          <p className="muted narrow-center">Llena el formulario inicial y envíalo por correo o WhatsApp. Respondo para entender tu negocio y proponerte algo real.</p>
-          <div className="btn-row btn-row--center">
-            <Link className="btn btn--primary" to="/formulario">Llenar el formulario</Link>
-            <a className="btn btn--whatsapp" href={whatsappLink('Hola, quiero información sobre un proyecto con Studio Lexair.')} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>
-          </div>
-        </div>
-      </section>
+      <Configurator />
     </>
   );
 }

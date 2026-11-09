@@ -54,10 +54,10 @@ create table if not exists public.web_leads (
   phone       text check (char_length(phone) <= 40),
   email       text check (char_length(email) <= 160),
   business    text check (char_length(business) <= 120),
-  source      text not null check (source in ('plan', 'configurador', 'repositorio')),
+  source      text not null check (source in ('plan', 'configurador', 'repositorio', 'contacto', 'formulario')),
   plan_code   text references public.web_plans(code),
   modules     text[] not null default '{}' check (cardinality(modules) <= 10),
-  message     text check (char_length(message) <= 1000),
+  message     text check (char_length(message) <= 4000),
   status      text not null default 'nuevo' check (status in ('nuevo', 'contactado', 'cerrado')),
   created_at  timestamptz not null default now()
 );

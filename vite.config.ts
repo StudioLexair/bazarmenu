@@ -1,8 +1,58 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
+import type { Plugin } from 'vite';
+
+// Tras el build, escribe en dist/sw.js la lista de archivos a precargar y un identificador
+// de compilación (cambia en cada despliegue, así la caché antigua se elimina sola).
+function serviceWorkerPrecache(): Plugin {
+  let root = process.cwd();
+  let outDir = 'dist';
+  return {
+    name: 'lexair-service-worker-precache',
+    apply: 'build',
+    configResolved(config) {
+      root = config.root;
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      const dir = resolve(root, outDir);
+      const walk = (d: string): string[] =>
+        readdirSync(d).flatMap((name) => {
+          const full = join(d, name);
+          return statSync(full).isDirectory() ? walk(full) : [full];
+        });
+      const files = walk(dir).map((f) => '/' + relative(dir, f).split(sep).join('/'));
+      const precache = files
+        .filter((f) => f !== '/sw.js')
+        .filter(
+          (f) =>
+            f === '/index.html' ||
+            f === '/manifest.webmanifest' ||
+            f.startsWith('/assets/') ||
+            f.startsWith('/icons/') ||
+            (f.startsWith('/brand/') && f.endsWith('.webp')),
+        )
+        .sort();
+      const hash = createHash('sha1');
+      for (const f of precache) hash.update(f + statSync(join(dir, f)).size);
+      const buildId = hash.digest('hex').slice(0, 12);
+      const swPath = join(dir, 'sw.js');
+      const source = readFileSync(swPath, 'utf-8');
+      const out = source
+        .replace("'__BUILD_ID__'", JSON.stringify(buildId))
+        .replace(/const PRECACHE = \/\*__PRECACHE__\*\/ \[\];/, `const PRECACHE = ${JSON.stringify(['/', ...precache])};`);
+      if (!out.includes(buildId) || out === source) throw new Error('No se pudo preparar sw.js');
+      writeFileSync(swPath, out);
+    },
+  };
+}
+
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorkerPrecache()],
   // Solo afecta a `vite preview` (revisión local). El build de producción no depende de esto.
   preview: {
     host: '0.0.0.0',

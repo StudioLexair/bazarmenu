@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { ComparisonVisual } from './components/Art';
+import { CarePlan, PlanCards } from './components/Plans';
 import { Configurator } from './components/Configurator';
 import { Icon } from './components/Icon';
 import { Repository } from './components/Repository';
@@ -9,21 +9,11 @@ import {
   GENERIC_LINK,
   LANDING_BADGE,
   LANDING_BENEFITS,
-  LANDING_RECURRING,
   LANDING_RUBROS,
   LANDING_SUBTITLE,
   LANDING_TITLE,
 } from './landing';
-import {
-  FALLBACK_PLANS,
-  formatCup,
-  loadPlans,
-  planLink,
-  saveLead,
-  type PlanCode,
-  type RepoPlan,
-} from './data/repo';
-import { PlanArt } from './components/Art';
+import { usePlans } from './data/useRepoData';
 
 // Hero: impacto inmediato, sin muros de texto.
 function Hero() {
@@ -105,46 +95,8 @@ function Rubros() {
   );
 }
 
-function PlanCard({ plan }: { plan: RepoPlan }) {
-  const featured = Boolean(plan.badge);
-  return (
-    <article className={`plan${featured ? ' plan--featured' : ''}`} aria-labelledby={`plan-${plan.code}`}>
-      {plan.badge && <span className="plan__badge">{plan.badge}</span>}
-      <PlanArt code={plan.code as PlanCode} />
-      <p className="plan__number">Plan {plan.position}</p>
-      <h3 id={`plan-${plan.code}`}>{plan.name}</h3>
-      <p className="plan__price">{formatCup(plan.price_cup)}</p>
-      <p className="plan__subtitle">{plan.subtitle}</p>
-      <ul className="plan__list">
-        {plan.points.slice(0, 3).map((p) => (
-          <li key={p}>
-            <Icon name="check" size={16} />
-            <span>{p}</span>
-          </li>
-        ))}
-      </ul>
-      <a
-        className={`btn ${featured ? 'btn--primary' : 'btn--ghost'} plan__cta`}
-        href={planLink(plan)}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => void saveLead({ source: 'plan', plan_code: plan.code })}
-      >
-        Solicitar este plan
-      </a>
-    </article>
-  );
-}
-
 function Plans() {
-  const [plans, setPlans] = useState<RepoPlan[]>(FALLBACK_PLANS);
-  useEffect(() => {
-    let alive = true;
-    loadPlans().then((r) => alive && setPlans(r.data));
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const plans = usePlans();
   return (
     <section id="precios" className="section" aria-labelledby="precios-title">
       <div className="container">
@@ -156,33 +108,10 @@ function Plans() {
             Elige el plan que se ajusta a tu negocio
           </h2>
         </header>
-        <Reveal>
-          <div className="plans">
-            {plans.map((p) => (
-              <PlanCard key={p.code} plan={p} />
-            ))}
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-function Recurring() {
-  return (
-    <section className="section section--tight" aria-label="Mantenimiento mensual opcional">
-      <div className="container">
-        <Reveal>
-          <aside className="care">
-            <span className="care__icon">
-              <Icon name="shield" size={28} />
-            </span>
-            <div>
-              <h2>¿No tienes tiempo para administrar tu web?</h2>
-              <p>{LANDING_RECURRING}</p>
-            </div>
-          </aside>
-        </Reveal>
+        <PlanCards plans={plans} />
+        <div className="mt">
+          <CarePlan />
+        </div>
       </div>
     </section>
   );
@@ -223,7 +152,6 @@ export function LandingPage() {
       <Comparison />
       <Rubros />
       <Plans />
-      <Recurring />
       <Configurator />
       <FinalCta />
     </>

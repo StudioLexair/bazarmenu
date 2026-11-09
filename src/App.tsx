@@ -1,10 +1,10 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { FormPage, ResumenPage } from './SalesPages';
 import { AdminPage } from './AdminPage';
 import {
-  ComparisonPage, ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
+  ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
   PlansPage, PortfolioPage, PrivacyPage, ProcessPage, ServicesPage,
 } from './Pages';
 
@@ -38,7 +38,8 @@ export function AppRoutes() {
           <Route index element={<HomePage />} />
           <Route path="servicios" element={<ServicesPage />} />
           <Route path="planes" element={<PlansPage />} />
-          <Route path="comparacion" element={<ComparisonPage />} />
+          {/* La comparativa vive ahora en la página de planes. */}
+          <Route path="comparacion" element={<Navigate to="/planes#comparativa" replace />} />
           <Route path="proceso" element={<ProcessPage />} />
           <Route path="condiciones" element={<ConditionsPage />} />
           <Route path="faq" element={<FaqPage />} />

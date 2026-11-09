@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Icon } from './Icon';
-import { MODULES, configuratorLink, saveLead, validateLead } from '../data/repo';
+import { MODULES, configuratorLink } from '../data/repo';
+import { submitLead, validateLead } from '../lib/leads';
 
 // Configurador de apps a medida: el cliente elige módulos, escribe su idea y se abre WhatsApp con la solicitud lista.
 export function Configurator() {
@@ -29,7 +30,7 @@ export function Configurator() {
     // El guardado en la base va después y no impide la solicitud si falla.
     window.open(configuratorLink(picked, phone.trim(), idea.trim()), '_blank', 'noopener,noreferrer');
     setBusy(true);
-    await saveLead({ source: 'configurador', phone, modules: picked, message: idea });
+    await submitLead({ source: 'configurador', phone, modules: picked, message: idea });
     setBusy(false);
   };
 

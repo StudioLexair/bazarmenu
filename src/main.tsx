@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './App';
+import { startLeadSync } from './lib/leads';
 import './styles.css';
 
 try {
@@ -10,6 +11,9 @@ try {
 } catch {
   /* almacenamiento no disponible: se usa el modo oscuro */
 }
+
+// Reenvía los prospectos guardados sin conexión cuando vuelve la red.
+startLeadSync();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

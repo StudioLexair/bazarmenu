@@ -3,14 +3,18 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../lib/supabase', () => ({ getSupabase: () => null, SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY: '' }));
 
 import {
+  FALLBACK_PLANS,
   FALLBACK_PROJECTS,
   PROJECT_CATEGORIES,
   configuratorLink,
   formatCup,
+  isPlanList,
+  isProjectList,
+  loadPlans,
   loadProjects,
+  planLink,
+  planMessage,
   projectLink,
-  saveLead,
-  validateLead,
 } from './repo';
 
 describe('proyectos de respaldo', () => {
@@ -33,9 +37,20 @@ describe('proyectos de respaldo', () => {
   });
 
   it('sin base de datos devuelve el respaldo', async () => {
-    const r = await loadProjects();
-    expect(r.source).toBe('respaldo');
-    expect(r.data).toEqual(FALLBACK_PROJECTS);
+    const projects = await loadProjects();
+    expect(projects.source).toBe('respaldo');
+    expect(projects.data).toEqual(FALLBACK_PROJECTS);
+    const plans = await loadPlans();
+    expect(plans.source).toBe('respaldo');
+    expect(plans.data).toEqual(FALLBACK_PLANS);
+  });
+
+  it('valida las listas que llegan de la caché o de la red', () => {
+    expect(isProjectList(FALLBACK_PROJECTS)).toBe(true);
+    expect(isProjectList([])).toBe(false);
+    expect(isProjectList([{ nombre: 'x' }])).toBe(false);
+    expect(isPlanList(FALLBACK_PLANS)).toBe(true);
+    expect(isPlanList(FALLBACK_PLANS.slice(0, 3))).toBe(false);
   });
 });
 
@@ -44,6 +59,13 @@ describe('formato y enlaces', () => {
     expect(formatCup(56000)).toBe('56.000 CUP');
     expect(formatCup(1000)).toBe('1.000 CUP');
     expect(formatCup(999)).toBe('999 CUP');
+  });
+
+  it('el mensaje de plan usa número, nombre y precio', () => {
+    const basica = FALLBACK_PLANS.find((p) => p.code === 'avanzada')!;
+    expect(planMessage(basica)).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 34.000 CUP para mi negocio');
+    const url = new URL(planLink(basica));
+    expect(url.searchParams.get('text')).toBe(planMessage(basica));
   });
 
   it('el enlace de proyecto abre WhatsApp con el nombre del proyecto', () => {
@@ -58,20 +80,5 @@ describe('formato y enlaces', () => {
     expect(text).toContain('PWA Instalable, Inventario y Ventas');
     expect(text).toContain('+53 5555555');
     expect(text).toContain('Una tienda');
-  });
-});
-
-describe('validación de prospectos', () => {
-  it('acepta un prospecto válido', () => {
-    expect(validateLead({ source: 'plan', phone: '+53 52678747', email: 'a@b.co' })).toBeNull();
-  });
-  it('rechaza un número sin formato', () => {
-    expect(validateLead({ source: 'configurador', phone: 'hola' })).toBe('Revisa el número de WhatsApp.');
-  });
-  it('rechaza un correo incorrecto', () => {
-    expect(validateLead({ source: 'plan', email: 'no-es-correo' })).toBe('Revisa el correo electrónico.');
-  });
-  it('sin base de datos no guarda y devuelve false', async () => {
-    expect(await saveLead({ source: 'plan', plan_code: 'basica' })).toBe(false);
   });
 });

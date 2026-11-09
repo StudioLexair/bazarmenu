@@ -1,127 +1,102 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND, CANCELLATION, COMMUNITY_LINKS, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC, EXTRA_COSTS, FAQ_ITEMS, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, whatsappLink } from './content';
+import {
+  CANCELLATION, FAQ_ITEMS, OWNERSHIP, PAYMENT_SPLIT, PROCESS_STEPS, STAR_SERVICES, WARRANTY, BRAND, whatsappLink,
+} from './content';
+import { FALLBACK_PLANS, FALLBACK_PROJECTS, PLAN_FEATURES, formatCup } from './data/repo';
+import { FORM_STEPS } from './formText';
+import { LANDING_RECURRING } from './landing';
 
-const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-const percent = (text: string) => Number(text.replace(/[^\d]/g, ''));
+const ALL_COPY = JSON.stringify({
+  content: { STAR_SERVICES, PROCESS_STEPS, FAQ_ITEMS, OWNERSHIP, WARRANTY, CANCELLATION },
+  plans: FALLBACK_PLANS,
+  features: PLAN_FEATURES,
+  projects: FALLBACK_PROJECTS,
+  form: FORM_STEPS,
+  recurring: LANDING_RECURRING,
+});
 
-describe('contenido comercial (documentos oficiales)', () => {
-  it('los planes no muestran cifras: el precio se indica como según alcance', () => {
-    for (const plan of PLANS) {
-      expect(plan.priceLabel).toBe('Precio según alcance');
+describe('planes oficiales', () => {
+  it('hay cuatro planes con los precios del brief en CUP', () => {
+    expect(FALLBACK_PLANS.map((p) => p.price_cup)).toEqual([26000, 34000, 46000, 56000]);
+    expect(FALLBACK_PLANS.map((p) => formatCup(p.price_cup))).toEqual(['26.000 CUP', '34.000 CUP', '46.000 CUP', '56.000 CUP']);
+  });
+
+  it('el plan Web Avanzada es el más popular', () => {
+    expect(FALLBACK_PLANS.find((p) => p.badge)?.code).toBe('avanzada');
+  });
+
+  it('cada plan tiene como máximo tres puntos cortos', () => {
+    for (const p of FALLBACK_PLANS) expect(p.points.length).toBeLessThanOrEqual(3);
+  });
+
+  it('la comparativa tiene una fila por función y un estado para cada plan', () => {
+    expect(PLAN_FEATURES.length).toBeGreaterThanOrEqual(6);
+    for (const row of PLAN_FEATURES) {
+      expect(Object.keys(row.states).sort()).toEqual(['avanzada', 'basica', 'bots', 'sistema']);
     }
   });
 
-  it('los porcentajes de pago de cada plan suman el 100 %', () => {
-    for (const plan of PLANS) {
-      expect(sum(plan.payments.map((p) => percent(p.share)))).toBe(100);
+  it('el panel y la base de datos solo vienen completos en el plan de sistema', () => {
+    const panel = PLAN_FEATURES.find((r) => r.label.startsWith('Panel privado'))!;
+    const db = PLAN_FEATURES.find((r) => r.label.startsWith('Base de datos'))!;
+    for (const row of [panel, db]) {
+      expect(row.states.sistema).toBe('si');
+      expect(row.states.basica).toBe('no');
     }
   });
+});
 
-  it('el reparto de pagos es 40, 40 y 20 por ciento', () => {
-    for (const plan of PLANS) {
-      expect(plan.payments.map((p) => p.share)).toEqual(['40 %', '40 %', '20 %']);
-    }
+describe('servicios y proceso', () => {
+  it('hay cuatro servicios estrella con textos cortos', () => {
+    expect(STAR_SERVICES.length).toBe(4);
+    expect(new Set(STAR_SERVICES.map((s) => s.id)).size).toBe(4);
+    for (const s of STAR_SERVICES) expect(s.bullets.length).toBeLessThanOrEqual(3);
   });
 
-  it('no quedan importes fijos en CUP en el contenido comercial', () => {
-    const text = JSON.stringify({ PLANS, EXTRA_COSTS, FAQ_ITEMS, COMPARISON_PUBLIC, COMPARISON_MANAGEMENT });
-    expect(text).not.toMatch(/CUP/);
+  it('el proceso tiene cuatro fases y los pagos suman 100 %', () => {
+    expect(PROCESS_STEPS.length).toBe(4);
+    expect(PAYMENT_SPLIT.reduce((s, p) => s + p.share, 0)).toBe(100);
+  });
+});
+
+describe('preguntas frecuentes', () => {
+  it('explica precios, escalado, exclusividad, conexiones lentas y propiedad', () => {
+    const text = FAQ_ITEMS.map((i) => `${i.q} ${i.a}`).join(' ');
+    expect(text).toMatch(/plantilla/);
+    expect(text).toMatch(/conexi[oó]n(es)? lenta/);
+    expect(text).toMatch(/Al pago final/);
+    expect(FAQ_ITEMS.some((i) => /subir de nivel/.test(i.q))).toBe(true);
   });
 
-  it('el Básico tiene 6 secciones y 60 fichas; el Premium, 10 secciones y 300 fichas', () => {
-    const basico = PLANS.find((p) => p.id === 'basico')!;
-    const premium = PLANS.find((p) => p.id === 'premium')!;
-    expect(basico.included.join(' ')).toMatch(/hasta 6 secciones/);
-    expect(basico.included.join(' ')).toMatch(/hasta 60 fichas/);
-    expect(premium.included.join(' ')).toMatch(/hasta 10 secciones/);
-    expect(premium.included.join(' ')).toMatch(/hasta 300 fichas/);
+  it('la cancelación no tiene devolución en ninguna fase del cliente', () => {
+    expect(CANCELLATION[0].result).toMatch(/No hay devolución/);
+  });
+});
+
+describe('textos de la web', () => {
+  it('no quedan referencias a los planes antiguos ni a precios por alcance', () => {
+    expect(ALL_COPY).not.toMatch(/Básico|Premium|Precio según alcance|dos planes|Dos planes/);
   });
 
-  it('el panel del Premium tiene 8 módulos y el Básico no incluye panel', () => {
-    const premium = PLANS.find((p) => p.id === 'premium')!;
-    const basico = PLANS.find((p) => p.id === 'basico')!;
-    expect(premium.included.join(' ')).toMatch(/8 módulos/);
-    expect(basico.notIncluded.join(' ')).toMatch(/Panel de administración/);
+  it('no hay emojis ni símbolos pictográficos en el contenido', () => {
+    expect(ALL_COPY).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
-  it('la tabla de comparación de gestión es coherente con el plan Básico', () => {
-    const panel = COMPARISON_MANAGEMENT.find((r) => r.feature === 'Panel de administración');
-    expect(panel).toEqual({ feature: 'Panel de administración', basico: 'No incluido', premium: 'Sí, 8 módulos' });
-    expect(COMPARISON_PUBLIC.length).toBeGreaterThan(0);
+  it('el formulario no muestra cifras de precio', () => {
+    expect(JSON.stringify(FORM_STEPS)).not.toMatch(/\d\.\d{3} CUP|\d{4,} CUP/);
   });
 
-  it('hay 8 servicios y 4 fases documentadas', () => {
-    expect(SERVICES).toHaveLength(8);
-    expect(PROCESS_STEPS).toHaveLength(4);
-    expect(PROCESS_STEPS[0].title).toBe('Análisis y definición');
+  it('el mantenimiento se describe como opcional', () => {
+    expect(LANDING_RECURRING).toMatch(/opcional/);
   });
 
-  it('las FAQ no mencionan publicación en tiendas como posibilidad', () => {
-    const faq = FAQ_ITEMS.find((f) => f.q.includes('Play Store'));
-    expect(faq?.a).toMatch(/^No\./);
-  });
-
-  it('los costos adicionales se cotizan según lo solicitado, sin cifras fijas en CUP', () => {
-    const text = EXTRA_COSTS.map((c) => c.item + ' ' + c.cost).join(' ');
-    expect(text).toMatch(/Se cotiza/);
-    expect(text).not.toMatch(/CUP/);
-  });
-
-  it('CarimarShow enlaza a la URL verificada y no se atribuye a Studio Lexair', () => {
-    const cs = PORTFOLIO.find((p) => p.id === 'carimarshow');
-    expect(cs?.url).toBe('https://carimarshow.vercel.app/');
-    expect(cs?.note).toMatch(/no está confirmada|no están confirmadas/);
-  });
-
-  it('Stock Desk 2 es el proyecto destacado y enlaza a su web oficial', () => {
-    expect(PORTFOLIO[0]?.id).toBe('stockdesk');
-    const sd = PORTFOLIO.find((p) => p.id === 'stockdesk');
-    expect(sd?.url).toBe('https://stockdesk-lexair.vercel.app/');
-    expect(sd?.status).toMatch(/destacado/i);
-    expect(sd?.image).toBe('/portfolio/stockdesk-desktop.webp');
-  });
-
-  it('enlaza el canal y la comunidad de WhatsApp con las URL exactas', () => {
-    expect(COMMUNITY_LINKS.channel).toBe('https://whatsapp.com/channel/0029Vb9PaTD4SpkOE8b7pB22');
-    expect(COMMUNITY_LINKS.community).toBe('https://chat.whatsapp.com/HhGol4z61wsERYx472Y3mz');
-  });
-
-  it('LexiAI enlaza a su página oficial y aparece en el portafolio', () => {
-    const lx = PORTFOLIO.find((p) => p.id === 'lexiai');
-    expect(lx?.url).toBe('https://lexiai-web-studio.vercel.app/');
-    expect(lx?.title).toBe('LexiAI');
-  });
-
-  it('el enlace de WhatsApp usa el número documentado y codifica el mensaje', () => {
+  it('el WhatsApp de contacto es el documentado y codifica el mensaje', () => {
     expect(BRAND.whatsappDisplay).toBe('+53 52678747');
-    const url = whatsappLink('Hola, ¿cuánto cuesta? 100%');
-    expect(url.startsWith('https://wa.me/5352678747?text=')).toBe(true);
-    expect(decodeURIComponent(url.split('text=')[1])).toBe('Hola, ¿cuánto cuesta? 100%');
+    expect(whatsappLink('Hola, ¿cuánto cuesta? 100%')).toBe('https://wa.me/5352678747?text=Hola%2C%20%C2%BFcu%C3%A1nto%20cuesta%3F%20100%25');
   });
 
-  it('la cancelación no tiene devolución en ninguna fase del proyecto', () => {
-    const cliente = CANCELLATION.find((c) => c.who.startsWith('El cliente'));
-    expect(cliente?.result).toMatch(/No hay devolución/);
-    expect(JSON.stringify(CANCELLATION)).not.toMatch(/70 %/);
-  });
-
-  it('ForgeAPK aparece en el portafolio con su página oficial y su captura', () => {
-    const fa = PORTFOLIO.find((p) => p.id === 'forgeapk');
-    expect(fa?.url).toBe('https://forgeapk.vercel.app/');
-    expect(fa?.image).toBe('/portfolio/forgeapk-desktop.webp');
-  });
-
-  it('Cataloga aparece en el portafolio con su página oficial y su captura, sin cifras ni precios copiados', () => {
-    const c = PORTFOLIO.find((p) => p.id === 'cataloga');
-    expect(c?.url).toBe('https://getcataloga.vercel.app/');
-    expect(c?.image).toBe('/portfolio/cataloga-desktop.webp');
-    expect(JSON.stringify(c)).not.toMatch(/CUP|reseñas|\+38%/);
-  });
-
-  it("Meñi's Cake aparece en el portafolio sin precios copiados", () => {
-    const m = PORTFOLIO.find((p) => p.id === 'menis-cake');
-    expect(m?.url).toBe('https://menis-cake.vercel.app/');
-    expect(m?.gallery.length).toBeGreaterThanOrEqual(2);
-    expect(JSON.stringify(m)).not.toMatch(/CUP|\$\d/);
+  it('la garantía y la propiedad son explícitas', () => {
+    expect(WARRANTY.covers).toMatch(/sin costo/);
+    expect(OWNERSHIP[0].text).toMatch(/código fuente/);
   });
 });

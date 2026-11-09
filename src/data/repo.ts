@@ -133,27 +133,22 @@ export function configuratorLink(modules: string[], phone: string, idea: string)
   return whatsappLink(lines.join(' '));
 }
 
-const TIMEOUT_MS = 6000;
 
-function withTimeout<T>(p: PromiseLike<T>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS);
-    Promise.resolve(p).then(
-      (v) => { clearTimeout(t); resolve(v); },
-      (e) => { clearTimeout(t); reject(e); },
-    );
-  });
-}
+// Tiempo máximo de espera de la red. Pasado este tiempo se usa lo guardado en el navegador.
+export const NETWORK_TIMEOUT_MS = 4000;
 
 export type LoadResult<T> = { data: T; source: 'supabase' | 'respaldo' };
 
-export async function loadProjects(): Promise<LoadResult<RepoProject[]>> {
+export async function loadProjects(signal?: AbortSignal): Promise<LoadResult<RepoProject[]>> {
   const sb = getSupabase();
   if (!sb) return { data: FALLBACK_PROJECTS, source: 'respaldo' };
   try {
-    const { data, error } = await withTimeout(
-      sb.from('web_projects').select('*').eq('active', true).order('sort_order', { ascending: true }),
-    );
+    const { data, error } = await sb
+      .from('web_projects')
+      .select('*')
+      .eq('active', true)
+      .order('sort_order', { ascending: true })
+      .abortSignal(signal ?? new AbortController().signal);
     if (error || !data || data.length === 0) return { data: FALLBACK_PROJECTS, source: 'respaldo' };
     return { data: data as RepoProject[], source: 'supabase' };
   } catch {
@@ -161,13 +156,16 @@ export async function loadProjects(): Promise<LoadResult<RepoProject[]>> {
   }
 }
 
-export async function loadPlans(): Promise<LoadResult<RepoPlan[]>> {
+export async function loadPlans(signal?: AbortSignal): Promise<LoadResult<RepoPlan[]>> {
   const sb = getSupabase();
   if (!sb) return { data: FALLBACK_PLANS, source: 'respaldo' };
   try {
-    const { data, error } = await withTimeout(
-      sb.from('web_plans').select('*').eq('active', true).order('position', { ascending: true }),
-    );
+    const { data, error } = await sb
+      .from('web_plans')
+      .select('*')
+      .eq('active', true)
+      .order('position', { ascending: true })
+      .abortSignal(signal ?? new AbortController().signal);
     if (error || !data || data.length !== 4) return { data: FALLBACK_PLANS, source: 'respaldo' };
     return { data: data as RepoPlan[], source: 'supabase' };
   } catch {
@@ -175,50 +173,26 @@ export async function loadPlans(): Promise<LoadResult<RepoPlan[]>> {
   }
 }
 
-export type LeadInput = {
-  source: 'plan' | 'configurador' | 'repositorio';
-  name?: string;
-  phone?: string;
-  email?: string;
-  business?: string;
-  plan_code?: PlanCode;
-  modules?: string[];
-  message?: string;
-};
-
-// Validación mínima antes de enviar (la base también limita longitudes).
-export function validateLead(input: LeadInput): string | null {
-  const phone = (input.phone ?? '').trim();
-  if (phone && !/^[+()\d\s-]{6,25}$/.test(phone)) return 'Revisa el número de WhatsApp.';
-  const email = (input.email ?? '').trim();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'Revisa el correo electrónico.';
-  if ((input.message ?? '').length > 1000) return 'El mensaje es demasiado largo.';
-  return null;
+export function isProjectList(v: unknown): v is RepoProject[] {
+  return Array.isArray(v) && v.length > 0 && v.every((p) => p && typeof p.slug === 'string' && typeof p.title === 'string');
 }
 
-// Guarda el prospecto. Devuelve false si no se pudo guardar; el llamador sigue
-// abriendo WhatsApp igualmente para no perder la oportunidad.
-export async function saveLead(input: LeadInput): Promise<boolean> {
-  const sb = getSupabase();
-  if (!sb || validateLead(input)) return false;
-  try {
-    const row = {
-      source: input.source,
-      name: input.name?.trim() || null,
-      phone: input.phone?.trim() || null,
-      email: input.email?.trim() || null,
-      business: input.business?.trim() || null,
-      plan_code: input.plan_code ?? null,
-      modules: input.modules ?? [],
-      message: input.message?.trim() || null,
-      status: 'nuevo',
-    };
-    // Sin select: la alta pública no tiene permiso de lectura (RLS).
-    const { error } = await withTimeout(sb.from('web_leads').insert(row));
-    return !error;
-  } catch {
-    return false;
-  }
+export function isPlanList(v: unknown): v is RepoPlan[] {
+  return Array.isArray(v) && v.length === 4 && v.every((p) => p && typeof p.code === 'string' && typeof p.price_cup === 'number');
 }
 
 export const CONTACT_EMAIL = BRAND.email;
+
+// ---------- Qué incluye cada plan (matriz de la comparativa) ----------
+// si = incluido · extra = se puede sumar después · no = no incluido
+export type FeatureState = 'si' | 'extra' | 'no';
+export const PLAN_FEATURES: { label: string; states: Record<PlanCode, FeatureState> }[] = [
+  { label: 'Diseño único, sin plantillas', states: { basica: 'si', avanzada: 'si', bots: 'si', sistema: 'si' } },
+  { label: 'Se adapta a móvil, tableta y PC', states: { basica: 'si', avanzada: 'si', bots: 'si', sistema: 'si' } },
+  { label: 'Instalable como PWA y rápida con conexión lenta', states: { basica: 'si', avanzada: 'si', bots: 'si', sistema: 'si' } },
+  { label: 'Botón de WhatsApp con mensaje listo', states: { basica: 'si', avanzada: 'si', bots: 'si', sistema: 'si' } },
+  { label: 'Catálogo dinámico y pedidos', states: { basica: 'no', avanzada: 'si', bots: 'si', sistema: 'si' } },
+  { label: 'Asistente con IA 24/7', states: { basica: 'no', avanzada: 'extra', bots: 'si', sistema: 'extra' } },
+  { label: 'Panel privado de administración', states: { basica: 'no', avanzada: 'extra', bots: 'extra', sistema: 'si' } },
+  { label: 'Base de datos propia en vivo', states: { basica: 'no', avanzada: 'extra', bots: 'extra', sistema: 'si' } },
+];

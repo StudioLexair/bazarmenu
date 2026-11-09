@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { BRAND, whatsappLink } from '../content';
+import { submitLead } from '../lib/leads';
 
 export interface ContactData {
   name: string;
@@ -32,12 +33,14 @@ export function buildWhatsappMessage(data: ContactData): string {
   return lines.join('\n');
 }
 
-type Status = 'idle' | 'invalid' | 'ready';
+type Status = 'idle' | 'invalid' | 'sent';
+type Saved = 'pending' | 'saved' | 'queued' | 'rejected';
 
 export function ContactForm() {
   const [data, setData] = useState<ContactData>({ name: '', email: '', phone: '', message: '' });
   const [errors, setErrors] = useState<ContactErrors>({});
   const [status, setStatus] = useState<Status>('idle');
+  const [saved, setSaved] = useState<Saved>('pending');
   const [link, setLink] = useState('');
 
   const update = (field: keyof ContactData) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -52,8 +55,20 @@ export function ContactForm() {
       setStatus('invalid');
       return;
     }
-    setLink(whatsappLink(buildWhatsappMessage(data)));
-    setStatus('ready');
+    const url = whatsappLink(buildWhatsappMessage(data));
+    setLink(url);
+    setStatus('sent');
+    // WhatsApp se abre dentro del gesto del usuario (el navegador no lo bloquea).
+    // El guardado va después: si no hay red, queda en la cola y se envía sola al volver la conexión.
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setSaved('pending');
+    void submitLead({
+      source: 'contacto',
+      name: data.name,
+      email: data.email,
+      phone: data.phone,
+      message: data.message,
+    }).then((r) => setSaved(r === 'saved' ? 'saved' : r === 'queued' ? 'queued' : 'rejected'));
   };
 
   return (
@@ -73,21 +88,24 @@ export function ContactForm() {
         <textarea id="cf-message" name="message" rows={5} value={data.message} onChange={update('message')} aria-invalid={!!errors.message} aria-describedby={errors.message ? 'cf-message-err' : undefined} />
       </Field>
 
-      <button type="submit" className="btn btn--primary">Preparar mensaje en WhatsApp</button>
+      <button type="submit" className="btn btn--whatsapp btn--lg contact-form__submit">
+        Enviar por WhatsApp
+      </button>
 
       <div role="status" aria-live="polite" className="form-status">
         {status === 'invalid' && <p className="notice notice--error">Revisa los campos marcados antes de continuar.</p>}
-        {status === 'ready' && (
+        {status === 'sent' && (
           <p className="notice notice--success">
-            Tu mensaje está listo. Pulsa el botón para enviarlo por WhatsApp a {BRAND.whatsappDisplay}.{' '}
-            <a className="btn btn--whatsapp btn--small" href={link} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+            WhatsApp se abrió con tu mensaje para {BRAND.whatsappDisplay}.{' '}
+            <a href={link} target="_blank" rel="noopener noreferrer">Abrir de nuevo</a>
+            {saved === 'queued' && ' Sin conexión ahora: guardamos tu consulta y se enviará sola cuando vuelva la red.'}
+            {saved === 'saved' && ' Tu consulta también quedó registrada.'}
           </p>
         )}
       </div>
 
       <p id="contact-privacy" className="muted small">
-        Este formulario no guarda datos en ningún servidor: al pulsar el botón se abre WhatsApp con tu mensaje.
-        Usa solo los datos necesarios para tu consulta. Consulta el <a href="/privacidad">aviso de privacidad</a>.
+        Tus datos se usan solo para responder tu consulta. Consulta el <a href="/privacidad">aviso de privacidad</a>.
       </p>
     </form>
   );

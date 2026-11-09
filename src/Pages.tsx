@@ -1,13 +1,20 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AccordionItem } from './components/Accordion';
+import { Configurator } from './components/Configurator';
 import { ContactForm } from './components/ContactForm';
+import { GlyphTile, PhaseArt, type GlyphTone } from './components/Art';
 import { Icon } from './components/Icon';
-import { ProjectShowcase } from './components/ProjectShowcase';
+import { CarePlan, PlanCards, PlanCompare } from './components/Plans';
+import { Repository } from './components/Repository';
+import { Reveal } from './components/Reveal';
 import {
-  BRAND, CANCELLATION, CHANGE_TYPES, CLIENT_MATERIAL, COMPARISON_CONDITIONS, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC,
-  COMMUNITY_LINKS, EXTRA_COSTS, FAQ_ITEMS, INCLUDED_ALWAYS, NEVER_INCLUDED, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, UPGRADE_COST, whatsappLink,
+  BRAND, CANCELLATION, CHANGE_TYPES, CLIENT_MATERIAL, COMMUNITY_LINKS, EXTRA_COSTS, FAQ_ITEMS, INCLUDED_ALWAYS,
+  NEVER_INCLUDED, OWNERSHIP, PAYMENT_SPLIT, PROCESS_STEPS, SCOPE_NOTE, SERVICES, STAR_SERVICES, WARRANTY, whatsappLink,
 } from './content';
+import { formatCup, type RepoPlan } from './data/repo';
+import { usePlans } from './data/useRepoData';
+import { LandingPage } from './LandingPage';
 
 export function Hero({ eyebrow, title, highlight, children }: { eyebrow?: string; title: string; highlight?: string; children?: ReactNode }) {
   return (
@@ -29,42 +36,114 @@ function CtaBanner() {
       <div className="container cta-inner">
         <div>
           <h2>¿Empezamos?</h2>
-          <p>Escríbeme por WhatsApp. En la misma conversación definimos tu alcance y te envío el acuerdo por escrito.</p>
+          <p>Escríbenos por WhatsApp y en la misma conversación definimos tu proyecto.</p>
         </div>
         <div className="btn-row">
           <a className="btn btn--whatsapp" href={whatsappLink('Hola, quiero información sobre un proyecto con Studio Lexair.')} target="_blank" rel="noopener noreferrer">
             Escribir por WhatsApp
           </a>
-          <Link to="/contacto" className="btn btn--ghost">Enviar mensaje</Link>
+          <Link to="/planes" className="btn btn--ghost">Ver planes</Link>
         </div>
       </div>
     </section>
   );
 }
 
-// Ratón con movimiento y sin "reducir movimiento": activa vídeo, paralaje e inclinación.
-// Banner: inclinación 3D, halo que sigue al cursor (solo con ratón).
-// Tarjetas de proyecto: inclinación 3D al pasar el ratón.
+// Bloque desplegable con icono: lista larga sin muro de texto.
+function Disclosure({ title, tone = 'cyan', icon, open = false, children }: { title: string; tone?: GlyphTone; icon: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="acc" open={open}>
+      <summary>
+        <GlyphTile name={icon} tone={tone} size={20} />
+        <span>{title}</span>
+        <Icon name="chevron" size={18} />
+      </summary>
+      <div className="acc__body">{children}</div>
+    </details>
+  );
+}
 
-// ---------- Inicio ----------
-export { LandingPage as HomePage } from './LandingPage';
+function CheckList({ items }: { items: readonly string[] }) {
+  return (
+    <ul className="check-list">
+      {items.map((i) => (
+        <li key={i}>
+          <Icon name="check" size={16} /> {i}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ---------- Inicio (portada) ----------
+export { LandingPage as HomePage };
+
+// ---------- Servicios ----------
+const SERVICE_PROMISES: { title: string; text: string; icon: string; tone: GlyphTone }[] = [
+  { title: 'Diseño 100 % único', text: 'Ninguna plantilla repetida: tu marca, tus colores y tu forma de vender.', icon: 'sparkle', tone: 'violet' },
+  { title: 'Rápido en mala conexión', text: 'Pensado para datos móviles lentos. Lo esencial carga primero y sigue disponible sin conexión.', icon: 'bolt', tone: 'cyan' },
+  { title: 'Control total', text: 'Tus datos en tu propia base de datos. Tú decides quién ve y cambia cada cosa.', icon: 'shield', tone: 'mint' },
+];
 
 export function ServicesPage() {
   return (
     <>
-      <Hero eyebrow="Servicios" title="Qué" highlight="desarrollamos">
-        <p className="lead">Servicios del resumen comercial de Studio Lexair. El alcance exacto de cada proyecto se define por escrito en la Fase 1.</p>
+      <Hero eyebrow="Servicios" title="Lo que tu negocio" highlight="gana con nosotros">
+        <p className="lead">Cuatro soluciones pensadas para vender más, atender sin esperas y tener el control.</p>
       </Hero>
+
       <section className="section">
-        <div className="container grid grid-3">
-          {SERVICES.map((s) => (
-            <article key={s.id} className="card card--service">
-              <div className="card__icon"><Icon name={s.icon} /></div>
-              <h2 className="h3">{s.title}</h2>
-              <p>{s.description}</p>
-              <Link className="text-link" to="/contacto">Consultar este servicio <Icon name="arrow" size={14} /></Link>
-            </article>
-          ))}
+        <div className="container">
+          <ul className="svc-grid">
+            {STAR_SERVICES.map((s) => (
+              <li key={s.id} className={`svc-card svc-card--${s.tone}`}>
+                <GlyphTile name={s.glyph} tone={s.tone} size={30} />
+                <h2 className="h3">{s.title}</h2>
+                <p className="svc-card__pitch">{s.pitch}</p>
+                <ul className="svc-card__list">
+                  {s.bullets.map((b) => (
+                    <li key={b}>
+                      <Icon name="check" size={16} /> {b}
+                    </li>
+                  ))}
+                </ul>
+                <Link className="text-link" to="/contacto">
+                  Quiero algo así <Icon name="arrow" size={14} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="section section--alt">
+        <div className="container">
+          <header className="section-head section-head--center">
+            <h2 className="section-title section-title--sm">Lo que hace diferente cada proyecto</h2>
+          </header>
+          <ul className="promise-grid">
+            {SERVICE_PROMISES.map((p) => (
+              <li key={p.title}>
+                <Reveal>
+                  <div className="promise">
+                    <GlyphTile name={p.icon} tone={p.tone} size={26} />
+                    <h3 className="h3">{p.title}</h3>
+                    <p>{p.text}</p>
+                  </div>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+          <div className="more-services">
+            <p className="eyebrow-pill">También hacemos</p>
+            <ul className="chips-list">
+              {SERVICES.map((s) => (
+                <li key={s.id} className="chip">
+                  <Icon name={s.icon} size={14} /> {s.title}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
       <CtaBanner />
@@ -73,133 +152,41 @@ export function ServicesPage() {
 }
 
 // ---------- Planes ----------
-function PlanDetail({ plan }: { plan: (typeof PLANS)[number] }) {
-  const message = `Hola, me interesa el ${plan.name}. Quiero conocer el alcance y el precio.`;
-  return (
-    <article className={`plan-detail ${plan.id === 'premium' ? 'plan-detail--featured' : ''}`} aria-labelledby={`plan-${plan.id}`}>
-      <div className="plan-detail__head">
-        <h2 id={`plan-${plan.id}`} className="h2">{plan.name}</h2>
-        <p className="muted">{plan.tagline}</p>
-        <p className="price price--label">{plan.priceLabel}</p>
-        <a className="btn btn--primary" href={whatsappLink(message)} target="_blank" rel="noopener noreferrer">Quiero este plan</a>
-      </div>
-      <div className="plan-detail__body">
-        <h3 className="h3">Qué recibes</h3>
-        <ul className="check-list">
-          {plan.included.map((f) => <li key={f}><Icon name="check" size={16} /> {f}</li>)}
-        </ul>
-        <h3 className="h3 mt-s">No incluido en este plan</h3>
-        <ul className="muted-list">
-          {plan.notIncluded.map((f) => <li key={f}>{f}</li>)}
-        </ul>
-        <h3 className="h3 mt-s">Forma de pago</h3>
-        <div className="table-wrap">
-          <table className="compare compare--simple">
-            <caption className="sr-only">Pagos del {plan.name}</caption>
-            <thead><tr><th scope="col">Momento</th><th scope="col">Porcentaje del total acordado</th></tr></thead>
-            <tbody>
-              {plan.payments.map((p) => (
-                <tr key={p.moment}><th scope="row">{p.moment}</th><td>{p.share}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </article>
-  );
-}
-
 export function PlansPage() {
+  const plans = usePlans();
   return (
     <>
-      <Hero eyebrow="Planes" title="Dos planes," highlight="y su alcance">
-        <p className="lead">Cada plan incluye un conjunto de entregables. El precio depende mucho de las características que necesitas y se confirma por escrito antes de empezar. Los planes se renuevan mensual o anualmente, a tu elección: no es un pago único, porque el soporte y las actualizaciones continúan. Los pagos se hacen por fases y cada pago se acompaña de un recibo firmado.</p>
-              <nav className="plan-jump" aria-label="Ir a una sección de planes">
-          {PLANS.map((plan) => <a key={plan.id} href={`#plan-${plan.id}`}>{plan.name}</a>)}
-          <a href="#costos">Costos adicionales</a>
-        </nav>
+      <Hero eyebrow="Planes" title="Elige tu plan," highlight="con precio claro en CUP">
+        <p className="lead">Cuatro niveles para empezar pequeño o crecer sin cambiar de proveedor. Puedes subir de nivel cuando quieras.</p>
       </Hero>
-      <section className="section">
-        <div className="container stack">
-          {PLANS.map((plan) => <PlanDetail key={plan.id} plan={plan} />)}
-        </div>
-      </section>
-      <section className="section section--alt">
+
+      <section className="section" aria-label="Los cuatro planes">
         <div className="container">
-          <h2 id="costos" className="section-title">Costos adicionales</h2>
-          <p className="muted center narrow-center">Solo se cobran si los pides. Cualquier trabajo adicional se cotiza y se aprueba por escrito antes de hacerse.</p>
-          <div className="table-wrap mt">
-            <table className="compare compare--simple">
-              <caption className="sr-only">Costos adicionales</caption>
-              <thead><tr><th scope="col">Concepto</th><th scope="col">Costo</th></tr></thead>
-              <tbody>
-                {EXTRA_COSTS.map((c) => <tr key={c.item}><th scope="row">{c.item}</th><td>{c.cost}</td></tr>)}
-              </tbody>
-            </table>
-          </div>
-          <p className="muted small center mt">Alojamiento sin costo mensual en ambos planes. El dominio propio .com es opcional.</p>
+          <PlanCards plans={plans} />
         </div>
       </section>
-      <CtaBanner />
-    </>
-  );
-}
 
-// ---------- Comparación ----------
-function CompareTable({ id, caption, rows, basicoLabel, premiumLabel }: { id: string; caption: string; rows: { feature: string; basico: string; premium: string }[]; basicoLabel: string; premiumLabel: string }) {
-  return (
-    <div className="table-wrap" tabIndex={0} role="region" aria-labelledby={`${id}-caption`}>
-      <table className="compare">
-        <caption id={`${id}-caption`}>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Función</th>
-            <th scope="col">{basicoLabel}</th>
-            <th scope="col">{premiumLabel}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.feature}>
-              <th scope="row">{row.feature}</th>
-              <td>{row.basico}</td>
-              <td>{row.premium}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+      <section className="section section--alt" id="comparativa" aria-labelledby="comparativa-title">
+        <div className="container">
+          <header className="section-head section-head--center">
+            <span className="eyebrow-pill">
+              <Icon name="layers" size={14} /> Comparativa
+            </span>
+            <h2 id="comparativa-title" className="section-title section-title--sm">Compara los cuatro planes de un vistazo</h2>
+          </header>
+          <Reveal>
+            <PlanCompare plans={plans} />
+          </Reveal>
+        </div>
+      </section>
 
-export function ComparisonPage() {
-  return (
-    <>
-      <Hero eyebrow="Comparación" title="Decide en" highlight="cinco minutos">
-        <p className="lead">Las dos opciones, línea por línea, con los límites reales de cada una.</p>
-      </Hero>
       <section className="section">
-        <div className="container stack">
-          <div>
-            <h2 className="h2">La base: lo que ven tus clientes</h2>
-            <CompareTable id="pub" caption="Entregables de la parte pública" rows={COMPARISON_PUBLIC} basicoLabel="Básico" premiumLabel="Premium" />
-          </div>
-          <div>
-            <h2 className="h2">La gestión: lo que usas tú</h2>
-            <p className="muted">Todo lo de esta tabla existe solo en el Plan Premium, porque requiere base de datos propia y panel privado.</p>
-            <CompareTable id="mgmt" caption="Funciones de gestión" rows={COMPARISON_MANAGEMENT} basicoLabel="Básico" premiumLabel="Premium" />
-          </div>
-          <div>
-            <h2 className="h2">Condiciones de cada plan</h2>
-            <CompareTable id="cond" caption="Condiciones" rows={COMPARISON_CONDITIONS} basicoLabel="Básico" premiumLabel="Premium" />
-          </div>
-          <div className="notice notice--info">
-            <p>
-              <strong>¿Y si empiezo con el Básico y luego quiero el Premium?</strong> {UPGRADE_COST.note}
-            </p>
-          </div>
+        <div className="container">
+          <CarePlan />
         </div>
       </section>
+
+      <Configurator />
       <CtaBanner />
     </>
   );
@@ -210,30 +197,43 @@ export function ProcessPage() {
   return (
     <>
       <Hero eyebrow="Proceso de trabajo" title="Cuatro fases," highlight="tú apruebas cada una">
-        <p className="lead">Ninguna fase avanza sin tu aprobación. Recibes algo que puedes abrir y probar en cada etapa.</p>
+        <p className="lead">Velocidad, transparencia y entrega llave en mano. Ningún paso avanza sin tu visto bueno.</p>
       </Hero>
+
       <section className="section">
         <div className="container">
-          <ol className="steps steps--large">
+          <ol className="tl">
             {PROCESS_STEPS.map((step, i) => (
-              <li key={step.title} className="step step--detailed">
-                <span className="step__num">{i + 1}</span>
-                <div>
-                  <h2 className="h3">{step.title}</h2>
-                  <p className="pill">{step.payment}</p>
-                  <p><strong>Qué recibes:</strong> {step.what}</p>
-                  <ul className="check-list">
-                    {step.details.map((d) => <li key={d}><Icon name="check" size={16} /> {d}</li>)}
-                  </ul>
-                  <p className="muted small"><strong>Avanza cuando:</strong> {step.advancesWhen}</p>
-                </div>
+              <li key={step.title} className="tl__item">
+                <span className="tl__node" aria-hidden="true">{i + 1}</span>
+                <Reveal>
+                  <article className="tl__card card">
+                    <div className="tl__art">
+                      <PhaseArt index={i} />
+                    </div>
+                    <div className="tl__body">
+                      <h2 className="h3">{step.title}</h2>
+                      <p className="tl__headline">{step.headline}</p>
+                      <ul className="check-list">
+                        {step.details.map((d) => (
+                          <li key={d}>
+                            <Icon name="check" size={16} /> {d}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="tl__meta">
+                        <span className="pill">{step.payment}</span>
+                        <span className="muted small">Avanza cuando: {step.advancesWhen}</span>
+                      </div>
+                    </div>
+                  </article>
+                </Reveal>
               </li>
             ))}
           </ol>
           <div className="notice notice--info mt">
             <p>
-              <strong>¿Cuánto demora?</strong> La estimación de entrega se escribe en el acuerdo al terminar la Fase 1, cuando ya está definido qué hay que construir.
-              Antes de eso, cualquier fecha sería inventada.
+              <strong>¿Cuánto demora?</strong> La fecha se escribe en el acuerdo al terminar la primera fase, cuando ya sabemos qué construir.
             </p>
           </div>
         </div>
@@ -247,81 +247,120 @@ export function ProcessPage() {
 export function ConditionsPage() {
   return (
     <>
-      <Hero eyebrow="Alcance y condiciones" title="Claridad" highlight="antes de empezar" />
+      <Hero eyebrow="Alcance y condiciones" title="Claridad" highlight="antes de empezar">
+        <p className="lead">Qué incluye, qué se cotiza aparte y cómo te protegemos. Sin letra pequeña.</p>
+      </Hero>
+
       <section className="section">
-        <div className="container narrow stack">
-          <div>
-            <h2 className="h2">Qué significa «alcance»</h2>
-            <p>El alcance es la lista exacta de lo que se va a construir. Lo que está en el acuerdo firmado se construye. Lo que no está, no se construye hasta que se cotice y se apruebe por escrito.</p>
+        <div className="container">
+          <div className="cond-note card">
+            <GlyphTile name="doc" tone="blue" size={26} />
+            <p>{SCOPE_NOTE}</p>
           </div>
 
-          <div>
-            <h2 className="h2">Siempre incluido, en cualquier plan</h2>
-            <ul className="check-list">
-              {INCLUDED_ALWAYS.map((i) => <li key={i}><Icon name="check" size={16} /> {i}</li>)}
-            </ul>
+          <div className="cond-grid">
+            <article className="card cond-card">
+              <GlyphTile name="check" tone="mint" size={24} />
+              <h2 className="h3">Siempre incluido</h2>
+              <p className="muted small">En cualquier plan.</p>
+              <Disclosure title={`Ver los ${INCLUDED_ALWAYS.length} puntos`} tone="mint" icon="check" open>
+                <CheckList items={INCLUDED_ALWAYS} />
+              </Disclosure>
+            </article>
+
+            <article className="card cond-card">
+              <GlyphTile name="pin" tone="violet" size={24} />
+              <h2 className="h3">Pagos por fases</h2>
+              <p className="muted small">Cada pago tiene su recibo firmado.</p>
+              <div className="pay-bar" role="img" aria-label="Pagos: 40 por ciento al confirmar, 40 por ciento al aprobar la revisión y 20 por ciento en la entrega">
+                {PAYMENT_SPLIT.map((p) => (
+                  <span key={p.moment} className="pay-bar__seg" style={{ flexGrow: p.share }}>
+                    <strong>{p.share} %</strong>
+                    <small>{p.moment}</small>
+                  </span>
+                ))}
+              </div>
+            </article>
+
+            <article className="card cond-card">
+              <GlyphTile name="lock" tone="cyan" size={24} />
+              <h2 className="h3">Propiedad</h2>
+              <ul className="own-list">
+                {OWNERSHIP.map((o) => (
+                  <li key={o.title}>
+                    <strong>{o.title}</strong>
+                    <span className="muted small">{o.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+
+            <article className="card cond-card">
+              <GlyphTile name="shield" tone="blue" size={24} />
+              <h2 className="h3">Garantía</h2>
+              <div className="split-note">
+                <div>
+                  <strong className="ok-text">Cubre</strong>
+                  <p className="muted small">{WARRANTY.covers}</p>
+                </div>
+                <div>
+                  <strong className="no-text">No cubre</strong>
+                  <p className="muted small">{WARRANTY.excludes}</p>
+                </div>
+              </div>
+            </article>
           </div>
 
-          <div>
-            <h2 className="h2">Nunca incluido sin cotización aparte</h2>
-            <ul className="muted-list">
-              {NEVER_INCLUDED.map((i) => <li key={i}>{i}</li>)}
-            </ul>
+          <header className="section-head section-head--left">
+            <h2 className="section-title section-title--sm">Cambios y cancelación</h2>
+          </header>
+          <div className="cond-grid cond-grid--3">
+            {CHANGE_TYPES.map((c) => (
+              <article key={c.type} className="card cond-card">
+                <span className="pill">{c.cost}</span>
+                <h3 className="h3">{c.type}</h3>
+                <p className="muted small">{c.examples}</p>
+              </article>
+            ))}
+          </div>
+          <div className="cond-grid">
+            {CANCELLATION.map((c) => (
+              <article key={c.who} className="card cond-card">
+                <GlyphTile name="cross" tone="violet" size={22} />
+                <h3 className="h3">{c.who}</h3>
+                <p className="muted small">{c.result}</p>
+              </article>
+            ))}
           </div>
 
-          <div>
-            <h2 className="h2">Cambios durante el proyecto</h2>
-            <div className="table-wrap">
-              <table className="compare compare--simple">
-                <caption className="sr-only">Tipos de cambio</caption>
-                <thead><tr><th scope="col">Tipo</th><th scope="col">Costo</th><th scope="col">Ejemplos</th></tr></thead>
-                <tbody>
-                  {CHANGE_TYPES.map((c) => (
-                    <tr key={c.type}><th scope="row">{c.type}</th><td>{c.cost}</td><td>{c.examples}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="muted small mt-s">Las rondas de ajustes se abren cuando envías tu lista completa, no observación por observación.</p>
+          <header className="section-head section-head--left">
+            <h2 className="section-title section-title--sm">Detalles</h2>
+          </header>
+          <div className="acc-list">
+            <Disclosure title="Lo que nunca incluimos sin cotización aparte" tone="violet" icon="cross">
+              <ul className="muted-list">
+                {NEVER_INCLUDED.map((i) => (
+                  <li key={i}>{i}</li>
+                ))}
+              </ul>
+            </Disclosure>
+            <Disclosure title="Costos adicionales" tone="blue" icon="receipt">
+              <ul className="cost-list">
+                {EXTRA_COSTS.map((c) => (
+                  <li key={c.item}>
+                    <span>{c.item}</span>
+                    <strong>{c.cost}</strong>
+                  </li>
+                ))}
+              </ul>
+            </Disclosure>
+            <Disclosure title="Lo que debes entregar tú" tone="cyan" icon="doc">
+              <CheckList items={CLIENT_MATERIAL} />
+            </Disclosure>
           </div>
 
-          <div>
-            <h2 className="h2">Garantía</h2>
-            <p>Durante el período de soporte fijado en tu acuerdo se corrige sin costo cualquier error del sistema o diferencia respecto a lo acordado, sin discutir de quién fue la causa.</p>
-            <p><strong>No cubre:</strong> cambios de contenido pedidos después del soporte, funciones nuevas, fallos causados por modificaciones externas, caídas de servicios de alojamiento externos o problemas del equipo, la red o el teléfono del cliente.</p>
-          </div>
-
-          <div>
-            <h2 className="h2">Cancelación</h2>
-            <div className="table-wrap">
-              <table className="compare compare--simple">
-                <caption className="sr-only">Condiciones de cancelación</caption>
-                <thead><tr><th scope="col">Quién cancela</th><th scope="col">Resultado</th></tr></thead>
-                <tbody>
-                  {CANCELLATION.map((c) => <tr key={c.who}><th scope="row">{c.who}</th><td>{c.result}</td></tr>)}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div>
-            <h2 className="h2">Material que debes entregar</h2>
-            <ul className="check-list">
-              {CLIENT_MATERIAL.map((m) => <li key={m}><Icon name="check" size={16} /> {m}</li>)}
-            </ul>
-          </div>
-
-          <div>
-            <h2 className="h2">Propiedad</h2>
-            <p><strong>Tuyo al pago final:</strong> el sistema completo, el código fuente, la base de datos, las imágenes y todas las cuentas y contraseñas pasan a tu nombre.</p>
-            <p><strong>Mío hasta el pago final:</strong> el código es propiedad de Studio Lexair. Es la única garantía de cobro en este tipo de acuerdo.</p>
-            <p><strong>Confidencialidad:</strong> no se comparten con nadie tus precios, tus clientes ni la información interna de tu negocio.</p>
-          </div>
-
-          <div className="notice notice--info">
-            <p>
-              Esta información resume las condiciones de los documentos comerciales de Studio Lexair. No constituye una garantía legal distinta de la que figure en el acuerdo firmado con cada cliente.
-            </p>
+          <div className="notice notice--info mt">
+            <p>Esta información resume las condiciones de Studio Lexair. Lo que vale es el acuerdo firmado con cada cliente.</p>
           </div>
         </div>
       </section>
@@ -331,19 +370,29 @@ export function ConditionsPage() {
 }
 
 // ---------- FAQ ----------
+function priceAnswer(plans: RepoPlan[]): string {
+  const parts = plans.map((p) => `${p.name} ${formatCup(p.price_cup)}`);
+  return `${parts.join(', ')}. Los contratos a medida se cotizan según los módulos que elijas.`;
+}
+
 export function FaqPage() {
+  const plans = usePlans();
+  const items = [
+    { q: '¿Cuánto cuesta cada plan?', a: priceAnswer(plans) },
+    ...FAQ_ITEMS,
+  ];
   return (
     <>
-      <Hero eyebrow="Preguntas frecuentes" title="Preguntas" highlight="frecuentes">
-        <p className="lead">Si no encuentras tu respuesta, escríbeme por WhatsApp.</p>
+      <Hero eyebrow="Preguntas frecuentes" title="Respuestas" highlight="claras y directas">
+        <p className="lead">Si no encuentras la tuya, escríbenos por WhatsApp.</p>
       </Hero>
       <section className="section">
         <div className="container narrow">
-          {FAQ_ITEMS.map((item, i) => (
+          {items.map((item, i) => (
             <AccordionItem key={item.q} question={item.q} answer={item.a} defaultOpen={i === 0} />
           ))}
           <div className="notice notice--info mt">
-            <p>¿Tienes otra pregunta? <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">Escríbeme por WhatsApp</a>.</p>
+            <p>¿Tienes otra pregunta? <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">Escríbenos por WhatsApp</a>.</p>
           </div>
         </div>
       </section>
@@ -353,47 +402,31 @@ export function FaqPage() {
 
 // ---------- Contacto ----------
 export function ContactPage() {
+  const channels = [
+    { icon: 'whatsapp', tone: 'mint' as const, label: 'WhatsApp', text: BRAND.whatsappDisplay, href: whatsappLink(), hint: 'Respuesta el mismo día o al siguiente.' },
+    { icon: 'mail', tone: 'cyan' as const, label: 'Correo', text: BRAND.email, href: `mailto:${BRAND.email}`, hint: 'Para documentos y propuestas.' },
+    { icon: 'globe', tone: 'blue' as const, label: 'Web', text: BRAND.siteUrl.replace('https://', ''), href: BRAND.siteUrl, hint: 'Proyectos y planes.' },
+    { icon: 'chat', tone: 'violet' as const, label: 'Canal de WhatsApp', text: 'Seguir el canal', href: COMMUNITY_LINKS.channel, hint: 'Novedades y proyectos.' },
+  ];
   return (
     <>
-      <Hero eyebrow="Contacto" title="Hablemos de" highlight="tu proyecto" />
+      <Hero eyebrow="Contacto" title="Hablemos de" highlight="tu proyecto">
+        <p className="lead">Escríbenos por WhatsApp o déjanos tu mensaje. Lo guardamos aunque no haya señal.</p>
+      </Hero>
       <section className="section">
         <div className="container contact-grid">
-          <div>
-            <ul className="contact-list">
-              <li>
-                <Icon name="whatsapp" />
+          <ul className="cc-list">
+            {channels.map((c) => (
+              <li key={c.label} className="cc-card">
+                <GlyphTile name={c.icon} tone={c.tone} size={24} />
                 <div>
-                  <strong>WhatsApp</strong><br />
-                  <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">{BRAND.whatsappDisplay}</a><br />
-                  <small className="muted">Respuesta el mismo día o al siguiente.</small>
+                  <strong>{c.label}</strong>
+                  <a href={c.href} target="_blank" rel="noopener noreferrer">{c.text}</a>
+                  <small className="muted">{c.hint}</small>
                 </div>
               </li>
-              <li>
-                <Icon name="globe" />
-                <div>
-                  <strong>Web</strong><br />
-                  <a href={BRAND.siteUrl} target="_blank" rel="noopener noreferrer">{BRAND.siteUrl.replace('https://', '')}</a>
-                </div>
-              </li>
-              <li>
-                <Icon name="whatsapp" />
-                <div>
-                  <strong>Canal de WhatsApp</strong><br />
-                  <a href={COMMUNITY_LINKS.channel} target="_blank" rel="noopener noreferrer">Seguir el canal</a>
-                </div>
-              </li>
-              <li>
-                <Icon name="whatsapp" />
-                <div>
-                  <strong>Comunidad de WhatsApp</strong><br />
-                  <a href={COMMUNITY_LINKS.community} target="_blank" rel="noopener noreferrer">Unirme a la comunidad</a>
-                </div>
-              </li>
-            </ul>
-            <div className="notice notice--info mt">
-              <p>Para empezar, lo más útil es el formulario inicial del negocio. Puedes responderlo por WhatsApp; no hace falta completarlo todo de una vez.</p>
-            </div>
-          </div>
+            ))}
+          </ul>
           <ContactForm />
         </div>
       </section>
@@ -405,13 +438,10 @@ export function ContactPage() {
 export function PortfolioPage() {
   return (
     <>
-      <Hero eyebrow="Portafolio" title="Proyectos" highlight="publicados" />
-      <section className="section">
-        <div className="container">
-          <ProjectShowcase projects={PORTFOLIO} />
-        </div>
-        <p className="muted small center mt">Se muestran solo proyectos verificados. Cada enlace lleva al sitio real del proyecto.</p>
-      </section>
+      <Hero eyebrow="Portafolio" title="Proyectos" highlight="que puedes probar">
+        <p className="lead">Abre cada uno aquí mismo y cambia entre celular, tableta y PC.</p>
+      </Hero>
+      <Repository showHeader={false} />
       <CtaBanner />
     </>
   );
@@ -424,17 +454,27 @@ export function PrivacyPage() {
       <Hero eyebrow="Legal" title="Aviso de" highlight="privacidad" />
       <section className="section">
         <div className="container narrow prose">
-          <p>Responsable del sitio: Studio Lexair ({BRAND.responsible}). Contacto: WhatsApp {BRAND.whatsappDisplay}.</p>
+          <p>Responsable: Studio Lexair ({BRAND.responsible}). Contacto: WhatsApp {BRAND.whatsappDisplay} o {BRAND.email}.</p>
           <h2>Datos que se recogen</h2>
-          <p>Solo los que escribes en el formulario de contacto (nombre, correo opcional, teléfono opcional y el mensaje). El formulario no guarda datos en ningún servidor: al enviarlo se abre WhatsApp con el texto preparado.</p>
+          <p>Los que escribes en los formularios de contacto, del formulario inicial, del configurador y de los botones de plan: nombre, correo, teléfono, nombre del negocio y el mensaje.</p>
+          <h2>Dónde se guardan</h2>
+          <p>
+            Se guardan en la base de datos de Studio Lexair para responder tu consulta. Si no hay conexión, se quedan temporalmente en tu navegador
+            («pendientes») y se envían solos al volver la red; al enviarse, se borran de tu navegador.
+          </p>
+          <h2>Datos del navegador</h2>
+          <p>
+            La web guarda en tu navegador los planes y proyectos para cargar más rápido, y los recursos para funcionar sin conexión. Esa caché no contiene
+            datos personales.
+          </p>
+          <h2>WhatsApp</h2>
+          <p>Cuando pulsas un botón de WhatsApp, el mensaje se envía a través de WhatsApp y se rige por sus propias condiciones.</p>
           <h2>Finalidad</h2>
-          <p>Responder a tu consulta comercial.</p>
-          <h2>Almacenamiento local</h2>
-          <p>La web puede guardar en tu navegador los recursos necesarios para funcionar sin conexión (service worker). No guarda datos personales.</p>
+          <p>Responder tu consulta comercial. No se usan para publicidad ni se venden a terceros.</p>
           <h2>Confidencialidad</h2>
           <p>Studio Lexair no comparte con nadie los precios, los clientes ni la información interna de los proyectos.</p>
           <h2>Tus derechos</h2>
-          <p>Puedes pedir acceso, rectificación o supresión de tus datos escribiendo por WhatsApp.</p>
+          <p>Puedes pedir acceso, corrección o eliminación de tus datos escribiendo por WhatsApp o al correo {BRAND.email}.</p>
           <p className="muted small">Texto preliminar pendiente de revisión legal antes de su publicación definitiva.</p>
         </div>
       </section>
@@ -477,3 +517,4 @@ export function ErrorState({ onRetry }: { onRetry?: () => void }) {
     </section>
   );
 }
+

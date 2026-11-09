@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CategoryArt, DeviceGlyph } from './Art';
 import { Icon } from './Icon';
-import { projectLink, saveLead, type RepoProject } from '../data/repo';
+import { projectLink, type RepoProject } from '../data/repo';
+import { submitLead } from '../lib/leads';
 
 type Mode = 'movil' | 'tablet' | 'pc';
 const MODES: { id: Mode; label: string }[] = [
@@ -70,7 +71,7 @@ export function RepoViewer({ project, onClose }: { project: RepoProject; onClose
           target="_blank"
           rel="noopener noreferrer"
           onClick={() =>
-            void saveLead({
+            void submitLead({
               source: 'repositorio',
               business: project.title,
               message: `Interés desde el visor: ${project.title}`,

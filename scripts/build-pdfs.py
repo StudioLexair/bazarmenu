@@ -81,29 +81,41 @@ def cover(title, subtitle, code, st):
     ]
 
 
+def cad(n):
+    return f"{n:,}".replace(",", ".") + " CUP"
+
+
+STATE_LABEL = {"si": "Incluido", "extra": "Se puede sumar", "no": "No incluido"}
+
+
 def build_comparacion(c, st, t, W):
-    story = cover("Comparación de planes", "Las dos opciones, línea por línea. El precio depende de las características que necesitas y se confirma por escrito antes de empezar.", "DOCUMENTO 03", st)
-    story.append(Paragraph("La base: lo que ven tus clientes", st["h2"]))
-    story.append(table([["Función", "Plan Básico / Digital", "Plan Premium / Sistema Completo"]] +
-                       [[r["feature"], r["basico"], r["premium"]] for r in c["COMPARISON_PUBLIC"]],
-                       [W * 0.36, W * 0.30, W * 0.34], st, t))
-    story.append(Paragraph("La gestión: lo que usas tú", st["h2"]))
-    story.append(table([["Función", "Plan Básico / Digital", "Plan Premium / Sistema Completo"]] +
-                       [[r["feature"], r["basico"], r["premium"]] for r in c["COMPARISON_MANAGEMENT"]],
-                       [W * 0.36, W * 0.30, W * 0.34], st, t))
-    story.append(Paragraph("Condiciones de cada plan", st["h2"]))
-    story.append(table([["Condición", "Plan Básico / Digital", "Plan Premium / Sistema Completo"]] +
-                       [[r["feature"], r["basico"], r["premium"]] for r in c["COMPARISON_CONDITIONS"]],
-                       [W * 0.36, W * 0.30, W * 0.34], st, t))
-    story.append(Paragraph("Inversión y renovación", st["h2"]))
-    story.append(Paragraph("El precio depende mucho de las características que necesitas. Se confirma por escrito antes de empezar; no hay cifras fijas en este documento.", st["p"]))
-    story.append(Paragraph("Los planes se renuevan mensual o anualmente, a tu elección. No es un pago único: la renovación mantiene el soporte y las actualizaciones del sistema.", st["p"]))
-    story.append(Paragraph("Forma de pago en cualquier plan: 40 % al confirmar, 40 % al aprobar la revisión y 20 % en la entrega. Cada pago se acompaña de un recibo firmado.", st["p"]))
+    plans = c["PLANS"]
+    story = cover("Comparación de planes", "Cuatro planes con precio fijo en CUP y un desarrollo a medida para proyectos especiales. Lo que incluye cada uno, línea por línea.", "DOCUMENTO 03", st)
+    story.append(Paragraph("Los cuatro planes", st["h2"]))
+    rows = [["Plan", "Precio", "Para qué sirve"]]
+    for pl in plans:
+        name = pl["name"] + (" (más popular)" if pl.get("badge") else "")
+        rows.append([name, cad(pl["price_cup"]), pl["subtitle"]])
+    story.append(table(rows, [W * 0.38, W * 0.20, W * 0.42], st, t))
+    story.append(Paragraph("Qué incluye cada plan", st["h2"]))
+    header = ["Función"] + [pl["name"] for pl in plans]
+    rows = [header]
+    for r in c["PLAN_FEATURES"]:
+        rows.append([r["label"]] + [STATE_LABEL[r["states"][pl["code"]]] for pl in plans])
+    story.append(table(rows, [W * 0.34] + [W * 0.165] * len(plans), st, t))
+    story.append(Paragraph("Mantenimiento mensual (opcional)", st["h2"]))
+    story.append(Paragraph("No es obligatorio para usar tu web. Si lo necesitas, se contrata aparte y se confirma por escrito.", st["p"]))
+    story.append(Paragraph("Desarrollo a medida", st["h2"]))
+    story.append(Paragraph("Para catálogos, tiendas, bots o sistemas con necesidades propias. No tiene precio fijo: se cotiza por escrito según el caso, antes de empezar.", st["p"]))
+    story.append(Paragraph("Forma de pago", st["h2"]))
+    story.append(Paragraph("En cualquier plan: 40 % al confirmar, 40 % al aprobar la revisión y 20 % en la entrega. Cada pago se acompaña de un recibo firmado.", st["p"]))
     story.append(Paragraph("Cómo elegir", st["h2"]))
     story.append(bullets([
-        "Plan Básico: si lo que necesitas es mostrar tu negocio y recibir contactos.",
-        "Plan Premium: si necesitas guardar información, administrar pedidos o citas y tener varios usuarios.",
-        "Pasar de Básico a Premium se cotiza según el alcance.",
+        f"{plans[0]['name']}: si necesitas presencia profesional y que te contacten.",
+        f"{plans[1]['name']}: si quieres mostrar un catálogo y recibir pedidos directos.",
+        f"{plans[2]['name']}: si quieres atención automática 24/7.",
+        f"{plans[3]['name']}: si necesitas controlar tu negocio desde un panel privado.",
+        c["UPGRADE_NOTE"],
     ], st, t))
     return story
 
@@ -113,7 +125,7 @@ def build_fases(c, st, t, W):
     for i, s in enumerate(c["PROCESS_STEPS"], start=1):
         block = [Paragraph(f"Fase {i} · {esc(s['title'])}", st["h2"]),
                  Paragraph(f"<b>Pago:</b> {esc(s['payment'])}", st["p"]),
-                 Paragraph(f"<b>Qué recibes:</b> {esc(s['what'])}", st["p"]),
+                 Paragraph(f"<b>Qué recibes:</b> {esc(s['headline'])}", st["p"]),
                  bullets(s["details"], st, t),
                  Paragraph(f"<b>Avanza cuando:</b> {esc(s['advancesWhen'])}", st["p"])]
         story.append(KeepTogether(block))
@@ -137,7 +149,7 @@ def build_alcance(c, st, t, W):
     story.append(Paragraph("Pagos y garantía", st["h2"]))
     story.append(Paragraph("Los pagos son 40 % al confirmar, 40 % al aprobar la revisión y 20 % en la entrega. Durante el período de soporte fijado en tu acuerdo se corrigen sin costo los errores del sistema.", st["p"]))
     story.append(Paragraph("Cancelación", st["h2"]))
-    story.append(Paragraph("Si el proyecto se cancela, en cualquier fase, no hay devolución de los pagos realizados. Se entrega el trabajo hecho hasta ese punto, funcionando y con sus claves.", st["p"]))
+    story.append(Paragraph("Si cancelas tú el proyecto, en cualquier fase, no hay devolución de los pagos realizados. Se entrega el trabajo hecho hasta ese punto, funcionando y con sus claves.", st["p"]))
     story.append(table([["Quién cancela", "Resultado"]] +
                        [[r["who"], r["result"]] for r in c["CANCELLATION"]],
                        [W * 0.36, W * 0.64], st, t))
