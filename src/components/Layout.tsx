@@ -192,7 +192,7 @@ export function Layout() {
         rel="noopener noreferrer"
         aria-label="Escribir a Studio Lexair por WhatsApp"
       >
-        <Icon name="phone" size={18} /> Escribir
+        <Icon name="whatsapp" size={22} /> <span className="wa-float__label">Escribir por WhatsApp</span>
       </a>
 
       <PwaStatus />
@@ -205,7 +205,7 @@ export function Layout() {
         <div className="container footer-grid">
           <div>
             <Logo />
-            <p className="muted">{BRAND.claim}</p>
+            <p className="muted">Yolexis | StudioLexair · Desarrollo Web y Aplicaciones</p>
             <Link className="btn btn--whatsapp btn--small footer-cta" to="/contacto">Hablemos de tu proyecto</Link>
           </div>
           <div>
@@ -214,6 +214,12 @@ export function Layout() {
               WhatsApp: <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">{BRAND.whatsappDisplay}</a>
             </p>
             <p className="muted">Respuesta el mismo día o al siguiente.</p>
+            <p>
+              Correo: <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
+            </p>
+            <p>
+              Web: <a href={BRAND.siteUrl}>{BRAND.siteUrl.replace('https://', '')}</a>
+            </p>
             <p>
               <a href={COMMUNITY_LINKS.channel} target="_blank" rel="noopener noreferrer">Canal de WhatsApp</a>
             </p>
@@ -236,7 +242,7 @@ export function Layout() {
           </div>
         </div>
         <div className="container footer-bottom">
-          <small>© {new Date().getFullYear()} Studio Lexair. Todos los derechos reservados.</small>
+          <small>© {new Date().getFullYear()} Yolexis | StudioLexair. Todos los derechos reservados.</small>
         </div>
       </footer>
     </div>

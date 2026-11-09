@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://studio-lexair.vercel.app/</loc></url>
-  <url><loc>https://studio-lexair.vercel.app/servicios</loc></url>
-  <url><loc>https://studio-lexair.vercel.app/planes</loc></url>
-  <url><loc>https://studio-lexair.vercel.app/comparacion</loc></url>
-  <url><loc>https://studio-lexair.vercel.app/proceso</loc></url>
-  <url><loc>https://studio-lexair.vercel.app/condiciones</loc></url>
-  <url><loc>https://studio-lexair.vercel.app/faq</loc></url>
-  <url><loc>https://studio-lexair.vercel.app/portafolio</loc></url>
-  <url><loc>https://studio-lexair.vercel.app/contacto</loc></url>
-  <url><loc>https://studio-lexair.vercel.app/privacidad</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/servicios</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/planes</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/comparacion</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/proceso</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/condiciones</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/faq</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/contacto</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/portafolio</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/privacidad</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/resumen</loc></url>
+  <url><loc>https://studiolexair-web.vercel.app/formulario</loc></url>
 </urlset>

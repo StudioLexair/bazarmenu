@@ -15,8 +15,9 @@ function renderAt(path: string) {
 describe('navegación y páginas', () => {
   it('muestra el inicio con el lema de marca', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: /Tu presencia digital/ })).toBeInTheDocument();
-    expect(screen.getAllByText('Desarrollo digital a tu medida').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 1, name: /Multiplica las ventas de tu negocio/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver Planes y Precios' })).toHaveAttribute('href', '#precios');
+    expect(screen.getByRole('link', { name: 'Hablar con Yolexis por WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/5352678747'));
   });
 
   it('muestra la página de planes con precios', () => {

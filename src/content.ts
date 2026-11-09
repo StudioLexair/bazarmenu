@@ -10,7 +10,10 @@ export const BRAND = {
   name: 'Studio Lexair',
   claim: 'Desarrollo digital a tu medida',
   responsible: 'Yolexis, desarrollador Full Stack',
-  siteUrl: 'https://studio-lexair.vercel.app',
+  founder: 'Yolexis',
+  email: 'studio.lexair@gmail.com',
+  // Dominio en producción. Para cambiar de dominio, ver scripts/set-site-url.mjs.
+  siteUrl: 'https://studiolexair-web.vercel.app',
   whatsappNumber: '5352678747',
   whatsappDisplay: '+53 52678747',
 } as const;

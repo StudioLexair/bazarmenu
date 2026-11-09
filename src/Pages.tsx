@@ -1,10 +1,9 @@
-import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AccordionItem } from './components/Accordion';
 import { ContactForm } from './components/ContactForm';
 import { Icon } from './components/Icon';
 import { ProjectShowcase } from './components/ProjectShowcase';
-import { Reveal, SectionHead } from './components/Reveal';
 import {
   BRAND, CANCELLATION, CHANGE_TYPES, CLIENT_MATERIAL, COMPARISON_CONDITIONS, COMPARISON_MANAGEMENT, COMPARISON_PUBLIC,
   COMMUNITY_LINKS, EXTRA_COSTS, FAQ_ITEMS, INCLUDED_ALWAYS, NEVER_INCLUDED, PLANS, PORTFOLIO, PROCESS_STEPS, SERVICES, UPGRADE_COST, whatsappLink,
@@ -21,93 +20,6 @@ export function Hero({ eyebrow, title, highlight, children }: { eyebrow?: string
         {children}
       </div>
     </section>
-  );
-}
-
-const START_STEPS: [string, string][] = [
-  ['Me escribes por WhatsApp', 'Cuéntame qué hace tu negocio y qué quieres resolver. Sin tecnicismos y sin compromiso.'],
-  ['Llenamos el formulario inicial', 'Con tus respuestas preparo una propuesta real, no genérica.'],
-  ['Te propongo un plan y un alcance', 'Con el mapa de pantallas y el precio según lo que necesites. Si te conviene el plan más barato, te lo digo.'],
-  ['Firmamos y desarrollo por fases', 'Con avances que puedes abrir y probar. Ninguna fase avanza sin tu aprobación.'],
-  ['Revisas, ajustamos y entrego', 'Pruebas, capacitación, publicación y traspaso de todas las claves a tu nombre.'],
-];
-
-function StartStepper() {
-  const [active, setActive] = useState(0);
-  const last = START_STEPS.length - 1;
-  const [title, text] = START_STEPS[active];
-  return (
-    <div className="stepper">
-      <div className="stepper__track" role="tablist" aria-label="Pasos para empezar">
-        {START_STEPS.map(([name], i) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            id={`step-tab-${i}`}
-            aria-selected={i === active}
-            aria-controls="step-panel"
-            className={`stepper__dot ${i <= active ? 'is-done' : ''} ${i === active ? 'is-on' : ''}`}
-            onClick={() => setActive(i)}
-          >
-            <span className="stepper__num">{String(i + 1).padStart(2, '0')}</span>
-            <span className="stepper__name">{name}</span>
-          </button>
-        ))}
-      </div>
-      <div className="stepper__bar" aria-hidden="true"><span style={{ width: `${((active + 1) / START_STEPS.length) * 100}%` }} /></div>
-      <div className="stepper__panel" id="step-panel" role="tabpanel" aria-labelledby={`step-tab-${active}`} aria-live="polite">
-        <p className="eyebrow">Paso {active + 1} de {START_STEPS.length}</p>
-        <h3>{title}</h3>
-        <p>{text}</p>
-        <div className="btn-row">
-          <button type="button" className="btn btn--ghost" disabled={active === 0} onClick={() => setActive((a) => Math.max(0, a - 1))}>Anterior</button>
-          {active < last
-            ? <button type="button" className="btn btn--primary" onClick={() => setActive((a) => Math.min(last, a + 1))}>Siguiente</button>
-            : <a className="btn btn--whatsapp" href={whatsappLink('Hola, quiero empezar un proyecto con Studio Lexair.')} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ServiceTabs() {
-  const [active, setActive] = useState(0);
-  const current = SERVICES[active];
-  return (
-    <div className="svc-tabs">
-      <div className="svc-tabs__list" role="tablist" aria-label="Servicios">
-        {SERVICES.map((s, i) => (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            id={`svc-tab-${s.id}`}
-            aria-selected={i === active}
-            aria-controls="svc-panel"
-            className={`svc-tab ${i === active ? 'svc-tab--on' : ''}`}
-            onClick={() => setActive(i)}
-          >
-            <Icon name={s.icon} size={18} /> {s.title}
-          </button>
-        ))}
-      </div>
-      <div className="svc-panel" id="svc-panel" role="tabpanel" aria-labelledby={`svc-tab-${current.id}`}>
-        <h3 className="h3">{current.title}</h3>
-        <p>{current.description}</p>
-        <Link to="/contacto" className="text-link">Consultar este servicio →</Link>
-      </div>
-    </div>
-  );
-}
-
-function Card({ icon, title, text }: { icon: string; title: string; text: string }) {
-  return (
-    <article className="card">
-      <div className="card__icon"><Icon name={icon} /></div>
-      <h3>{title}</h3>
-      <p>{text}</p>
-    </article>
   );
 }
 
@@ -130,163 +42,13 @@ function CtaBanner() {
   );
 }
 
-function reducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 // Ratón con movimiento y sin "reducir movimiento": activa vídeo, paralaje e inclinación.
-function useWideMotion(): boolean {
-  const [ok, setOk] = useState(
-    () => window.matchMedia('(min-width: 761px)').matches && !reducedMotion(),
-  );
-  useEffect(() => {
-    const wide = window.matchMedia('(min-width: 761px)');
-    const rm = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setOk(wide.matches && !rm.matches);
-    wide.addEventListener('change', update);
-    rm.addEventListener('change', update);
-    return () => {
-      wide.removeEventListener('change', update);
-      rm.removeEventListener('change', update);
-    };
-  }, []);
-  return ok;
-}
-
 // Banner: inclinación 3D, halo que sigue al cursor (solo con ratón).
-function tiltBanner(e: ReactPointerEvent<HTMLElement>) {
-  if (e.pointerType !== 'mouse' || reducedMotion()) return;
-  const el = e.currentTarget;
-  const r = el.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width;
-  const y = (e.clientY - r.top) / r.height;
-  el.style.setProperty('--rx', ((x - 0.5) * 6).toFixed(2));
-  el.style.setProperty('--ry', ((0.5 - y) * 4).toFixed(2));
-  el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
-  el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-}
-function enterBanner(e: ReactPointerEvent<HTMLElement>) {
-  if (e.pointerType === 'mouse') e.currentTarget.style.setProperty('--glow-on', '1');
-}
-function resetBanner(e: ReactPointerEvent<HTMLElement>) {
-  const el = e.currentTarget;
-  el.style.setProperty('--rx', '0');
-  el.style.setProperty('--ry', '0');
-  el.style.setProperty('--glow-on', '0');
-}
-
 // Tarjetas de proyecto: inclinación 3D al pasar el ratón.
 
 // ---------- Inicio ----------
-export function HomePage() {
-  const wide = useWideMotion();
+export { LandingPage as HomePage } from './LandingPage';
 
-  // Paralaje: la imagen se mueve más despacio que el texto (máx. 77 px en los primeros 220 px de scroll).
-  useEffect(() => {
-    if (!wide) return;
-    const el = document.querySelector<HTMLElement>('.hero--banner');
-    if (!el) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      el.style.setProperty('--py', (Math.min(window.scrollY, 220) * 0.35).toFixed(1));
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (frame) cancelAnimationFrame(frame);
-      el.style.removeProperty('--py');
-    };
-  }, [wide]);
-
-  return (
-    <>
-      <section className="hero hero--banner" aria-label="Presentación" onPointerEnter={enterBanner} onPointerMove={tiltBanner} onPointerLeave={resetBanner}>
-        <div className="hero-banner__bg" role="img" aria-label="Laptop y teléfono mostrando interfaces de Studio Lexair">
-          {wide && (
-            <video className="hero-banner__video" autoPlay muted loop playsInline preload="auto" poster="/brand/hero-devices-1280.webp" aria-hidden="true">
-              <source src="/brand/hero-devices-loop.webm" type="video/webm" />
-              <source src="/brand/hero-devices-loop.mp4" type="video/mp4" />
-            </video>
-          )}
-        </div>
-        <div className="container hero-grid hero-grid--banner">
-          <div>
-            <p className="eyebrow">{BRAND.claim}</p>
-            <h1>
-              Tu presencia digital, <span className="accent">en serio.</span>
-            </h1>
-            <p className="lead">
-              Sitios web, aplicaciones y sistemas a medida para tu negocio. Un alcance escrito antes de empezar, precio confirmado por escrito y soporte incluido.
-            </p>
-            <div className="btn-row">
-              <Link to="/planes" className="btn btn--primary">Ver planes y precios</Link>
-              <a className="btn btn--ghost" href={whatsappLink('Hola, quiero información sobre un proyecto con Studio Lexair.')} target="_blank" rel="noopener noreferrer">
-                Escribir por WhatsApp
-              </a>
-            </div>
-            <ul className="platform-list" aria-label="Plataformas">
-              <li><Icon name="globe" /> Web</li>
-              <li><Icon name="phone" /> Android</li>
-              <li><Icon name="devices" /> iPhone (PWA)</li>
-              <li><Icon name="monitor" /> Windows</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section className="section section--alt">
-        <div className="container">
-          <Reveal>
-            <SectionHead eyebrow="Servicios" title="Qué desarrollamos" />
-            <ServiceTabs />
-            <div className="center mt"><Link to="/servicios" className="btn btn--ghost">Ver todos los servicios</Link></div>
-          </Reveal>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <Reveal>
-            <SectionHead eyebrow="Proceso" title="Cómo empezamos" lead="Cinco pasos claros, con aprobación tuya antes de cada avance." />
-            <StartStepper />
-          </Reveal>
-        </div>
-      </section>
-
-      <section className="section section--alt">
-        <div className="container">
-          <Reveal>
-            <SectionHead eyebrow="Por qué confiar" title="Cuatro razones para confiar el trabajo" />
-            <div className="grid grid-4">
-              <Card icon="shield" title="Todo por escrito" text="Alcance, precio, fechas, pagos y soporte quedan en un acuerdo firmado antes de que pagues." />
-              <Card icon="check" title="Precio según alcance" text="Depende de lo que necesites y se confirma por escrito. Cualquier trabajo adicional se cotiza y se aprueba antes de hacerse." />
-              <Card icon="cloud" title="El sistema es tuyo" text="Al pago final recibes el código y todas las claves a tu nombre." />
-              <Card icon="devices" title="Respondo" text="El mismo día o al siguiente, durante el proyecto y durante todo el período de soporte." />
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <Reveal>
-            <SectionHead eyebrow="Portafolio" title="Proyectos de referencia" lead="Algunos trabajos reales, para que veas el nivel antes de hablar." />
-            <ProjectShowcase projects={PORTFOLIO} />
-          </Reveal>
-        </div>
-      </section>
-
-      <CtaBanner />
-    </>
-  );
-}
-
-// ---------- Servicios ----------
 export function ServicesPage() {
   return (
     <>
@@ -610,7 +372,7 @@ export function ContactPage() {
                 <Icon name="globe" />
                 <div>
                   <strong>Web</strong><br />
-                  <a href={BRAND.siteUrl} target="_blank" rel="noopener noreferrer">studio-lexair.vercel.app</a>
+                  <a href={BRAND.siteUrl} target="_blank" rel="noopener noreferrer">{BRAND.siteUrl.replace('https://', '')}</a>
                 </div>
               </li>
               <li>

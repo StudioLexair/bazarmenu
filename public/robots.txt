@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://studio-lexair.vercel.app/sitemap.xml
+Sitemap: https://studiolexair-web.vercel.app/sitemap.xml
