@@ -1,7 +1,10 @@
 // Planes compartidos por la portada y /planes: tarjetas, comparativa visual y mantenimiento.
+import { useRef, useState } from 'react';
 import { GENERIC_LINK, LANDING_RECURRING } from '../landing';
+import { BRAND } from '../content';
 import { PLAN_FEATURES, formatCup, planLink, type PlanCode, type RepoPlan } from '../data/repo';
 import { submitLead } from '../lib/leads';
+import { formatReference, type Currency } from '../lib/currency';
 import { GlyphTile, PlanArt, StateIcon } from './Art';
 import { Icon } from './Icon';
 import { Reveal } from './Reveal';
@@ -13,7 +16,7 @@ export const PLAN_SHORT: Record<PlanCode, string> = {
   sistema: 'Sistema',
 };
 
-export function PlanCard({ plan }: { plan: RepoPlan }) {
+export function PlanCard({ plan, currency = 'CUP', rate }: { plan: RepoPlan; currency?: Currency; rate?: number }) {
   const featured = Boolean(plan.badge);
   return (
     <article className={`plan${featured ? ' plan--featured' : ''}`} aria-labelledby={`plan-${plan.code}`}>
@@ -21,7 +24,8 @@ export function PlanCard({ plan }: { plan: RepoPlan }) {
       <PlanArt code={plan.code as PlanCode} />
       <p className="plan__number">Plan {plan.position}</p>
       <h3 id={`plan-${plan.code}`}>{plan.name}</h3>
-      <p className="plan__price">{formatCup(plan.price_cup)}</p>
+      <p className="plan__price">{currency === 'CUP' ? formatCup(plan.price_cup) : formatReference(plan.price_cup, 'USD', rate)}</p>
+      {currency === 'USD' && <p className="plan__ref">Referencia en USD. El precio oficial es {formatCup(plan.price_cup)}.</p>}
       <p className="plan__subtitle">{plan.subtitle}</p>
       <ul className="plan__list">
         {plan.points.slice(0, 3).map((p) => (
@@ -44,15 +48,57 @@ export function PlanCard({ plan }: { plan: RepoPlan }) {
   );
 }
 
-export function PlanCards({ plans }: { plans: RepoPlan[] }) {
+export function PlanCards({ plans, currency = 'CUP', rate }: { plans: RepoPlan[]; currency?: Currency; rate?: number }) {
   return (
     <Reveal>
       <div className="plans">
         {plans.map((p) => (
-          <PlanCard key={p.code} plan={p} />
+          <PlanCard key={p.code} plan={p} currency={currency} rate={rate} />
         ))}
       </div>
     </Reveal>
+  );
+}
+
+/** Conmutador CUP / USD referencial y descarga de la tarjeta vertical de planes (PNG). */
+export function PlanToolbar({ plans, currency, rate, onChange }: { plans: RepoPlan[]; currency: Currency; rate: number; onChange: (c: Currency) => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const downloadCard = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // Carga diferida: el generador de imágenes solo se descarga al pedir la tarjeta.
+      const { drawPlansCard, canvasBlob, saveBlob } = await import('../lib/canvasCards');
+      drawPlansCard(canvas, plans, currency, { site: 'studiolexair.ddns.net', whatsapp: BRAND.whatsappDisplay }, rate);
+      saveBlob(await canvasBlob(canvas, 'image/png'), `planes-studio-lexair-${currency.toLowerCase()}.png`);
+    } catch {
+      setError('No pudimos generar la imagen. Prueba con otro navegador.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="plan-tools">
+      <div className="seg" role="radiogroup" aria-label="Moneda de los precios">
+        {(['CUP', 'USD'] as const).map((c) => (
+          <button key={c} type="button" role="radio" aria-checked={currency === c} className={currency === c ? 'seg__btn is-on' : 'seg__btn'} onClick={() => onChange(c)}>
+            {c === 'CUP' ? 'CUP (oficial)' : 'USD (referencia)'}
+          </button>
+        ))}
+      </div>
+      <button className="btn btn--ghost btn--small" type="button" onClick={() => void downloadCard()} disabled={busy}>
+        {busy ? 'Generando…' : 'Descargar tarjeta de planes (PNG)'}
+      </button>
+      {currency === 'USD' && <p className="plan-tools__note">Tasa de referencia: {rate} CUP por USD. Puede cambiar; confirma antes de pagar.</p>}
+      {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}
+      <canvas ref={canvasRef} hidden aria-hidden="true" />
+    </div>
   );
 }
 

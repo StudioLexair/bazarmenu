@@ -1,3 +1,4 @@
+import { setRobots, isPrivatePath } from '../lib/pageMeta';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
 const MORE_ITEMS = [
   { to: '/condiciones', label: 'Condiciones', hint: 'Pagos, garantía y propiedad' },
   { to: '/resumen', label: 'Resumen comercial', hint: 'Todo en una sola página' },
+  { to: '/colaboradores', label: 'Portal de colaboradores', hint: 'Tu web, analíticas y estado con tu código' },
   { to: '/formulario', label: 'Formulario inicial', hint: 'Cuéntanos tu negocio' },
 ];
 
@@ -89,6 +91,7 @@ const PAGE_META: Record<string, { title: string; description?: string }> = {
   '/contacto': { title: 'Contacto', description: 'Escribe a Studio Lexair por WhatsApp y cuéntanos tu proyecto.' },
   '/portafolio': { title: 'Portafolio', description: 'Proyectos publicados por Studio Lexair, con vista previa en vivo para celular, tableta y PC.' },
   '/privacidad': { title: 'Política de privacidad', description: 'Cómo Studio Lexair trata los datos que compartes en su sitio.' },
+  '/colaboradores': { title: 'Portal de colaboradores', description: 'Tu web, tus analíticas, tu código QR y el estado de tu proyecto, con tu código de colaborador.' },
   '/resumen': { title: 'Resumen comercial', description: 'Servicios, proyectos en vivo, planes, condiciones y documentos descargables de Studio Lexair en una sola página.' },
   '/formulario': { title: 'Formulario inicial', description: 'Cuéntanos tu negocio en pocos pasos. Se guarda y se envía por WhatsApp.' },
 };
@@ -97,6 +100,9 @@ export function Layout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => {
+    setRobots(isPrivatePath(pathname) ? 'noindex, nofollow' : 'index, follow');
+    // La propuesta /para/:slug fija su propio título.
+    if (pathname.startsWith('/para/')) return;
     const meta = PAGE_META[pathname];
     const title = meta ? meta.title : 'Página no encontrada';
     document.title = pathname === '/' ? `Studio Lexair · ${title}` : `${title} · Studio Lexair`;
@@ -232,6 +238,7 @@ export function Layout() {
               <li><Link to="/portafolio">Portafolio</Link></li>
               <li><Link to="/planes">Planes y precios</Link></li>
               <li><Link to="/resumen">Resumen comercial</Link></li>
+              <li><Link to="/colaboradores">Portal de colaboradores</Link></li>
               <li><Link to="/formulario">Formulario inicial</Link></li>
               <li><Link to="/faq">Preguntas frecuentes</Link></li>
               <li><Link to="/condiciones">Condiciones</Link></li>

@@ -47,6 +47,18 @@ export const PATHS: Record<string, string> = {
   target: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
   trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0-6v3m0 12v3M3 12h3m12 0h3M5.6 5.6 7.8 7.8m8.4 8.4 2.2 2.2M5.6 18.4l2.2-2.2m8.4-8.4 2.2-2.2',
+  qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h2v2h-2zM18 14h3M14 18v3M18 18h3v3h-3zM5 5h3v3H5zM16 5h3v3h-3zM5 16h3v3H5z',
+  chart: 'M3 20h18M6 16v-5M11 16V7M16 16v-8M21 16v-3',
+  bot: 'M12 3v3M8 9h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Zm-3 4H4m16 0h1M9.5 13.5h.01M14.5 13.5h.01M9 17h6',
+  ticket: 'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4Zm12 0v10',
+  copy: 'M9 9h10v11H9zM5 15V4h10',
+  download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',
+  key: 'M14 7a4 4 0 1 1-3.5 6L4 19v-3h3v-2h2l1.5-1.5A4 4 0 0 1 14 7Zm2 0h.01',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9c0-4 3-6 7-6s7 2 7 6',
+  coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v10m-3-7h4.5a1.5 1.5 0 0 1 0 3H10.5h3a1.5 1.5 0 0 1 0 3H9',
+  pulse: 'M3 12h4l2-5 4 10 2-5h6',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  shield_check: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Zm-3 9 2 2 4-4',
 };
 
 export function iconPath(name: string): string {

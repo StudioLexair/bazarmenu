@@ -1,3 +1,4 @@
+import { recordProjectEvent } from '../lib/collab';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CategoryArt, DeviceGlyph } from './Art';
@@ -17,6 +18,11 @@ const MODES: { id: Mode; label: string }[] = [
 export function RepoViewer({ project, onClose }: { project: RepoProject; onClose: () => void }) {
   const [mode, setMode] = useState<Mode>('pc');
   const closeRef = useRef<HTMLButtonElement>(null);
+
+  // Cuenta la apertura del visor en las analíticas del proyecto (sin bloquear la interfaz).
+  useEffect(() => {
+    void recordProjectEvent(project.slug, 'viewer_open');
+  }, [project.slug]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;

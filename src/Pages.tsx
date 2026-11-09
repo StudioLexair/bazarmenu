@@ -1,11 +1,14 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AccordionItem } from './components/Accordion';
 import { Configurator } from './components/Configurator';
 import { ContactForm } from './components/ContactForm';
 import { GlyphTile, PhaseArt, type GlyphTone } from './components/Art';
 import { Icon } from './components/Icon';
-import { CarePlan, PlanCards, PlanCompare } from './components/Plans';
+import { CarePlan, PlanCards, PlanCompare, PlanToolbar } from './components/Plans';
+import { BotSimulator } from './components/BotSimulator';
+import { type Currency } from './lib/currency';
+import { useUsdRate } from './data/settings';
 import { Repository } from './components/Repository';
 import { Reveal } from './components/Reveal';
 import {
@@ -154,6 +157,8 @@ export function ServicesPage() {
 // ---------- Planes ----------
 export function PlansPage() {
   const plans = usePlans();
+  const rate = useUsdRate();
+  const [currency, setCurrency] = useState<Currency>('CUP');
   return (
     <>
       <Hero eyebrow="Planes" title="Elige tu plan," highlight="con precio claro en CUP">
@@ -162,7 +167,19 @@ export function PlansPage() {
 
       <section className="section" aria-label="Los cuatro planes">
         <div className="container">
-          <PlanCards plans={plans} />
+          <PlanToolbar plans={plans} currency={currency} rate={rate} onChange={setCurrency} />
+          <PlanCards plans={plans} currency={currency} rate={rate} />
+        </div>
+      </section>
+
+      <section className="section section--alt" aria-labelledby="sim-title">
+        <div className="container">
+          <header className="section-head section-head--center">
+            <span className="eyebrow-pill"><Icon name="bot" size={14} /> Bot Vendedor IA</span>
+            <h2 id="sim-title" className="section-title section-title--sm">Prueba cómo atiende un bot a tus clientes</h2>
+            <p className="lead">Elige un tipo de negocio. Los productos y precios son de ejemplo.</p>
+          </header>
+          <BotSimulator />
         </div>
       </section>
 

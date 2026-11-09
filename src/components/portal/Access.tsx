@@ -1,0 +1,155 @@
+import { useState, type FormEvent } from 'react';
+import {
+  checkStatus,
+  INVITE_CODE_RE,
+  isInviteCode,
+  normalizeInviteCode,
+  PHASE_NAMES,
+  savePendingClaim,
+  signIn,
+  signUp,
+  type ProjectStatus,
+} from '../../lib/collab';
+import { PhaseTimeline } from './Charts';
+import { paymentLabel } from './format';
+
+type Mode = 'entrar' | 'crear';
+
+export function AccessPanel() {
+  const [mode, setMode] = useState<Mode>('entrar');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Escribe un correo válido.');
+    if (password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
+    const trimmedCode = code.trim();
+    if (trimmedCode && !isInviteCode(trimmedCode)) return setError('El código tiene la forma LEX-XXXX-XXXX.');
+    if (trimmedCode) savePendingClaim(trimmedCode);
+    setBusy(true);
+    try {
+      if (mode === 'entrar') {
+        await signIn(email, password);
+        // La sesión cambia sola (onAuthChange) y el panel canjea el código pendiente.
+      } else {
+        const hasSession = await signUp(email, password);
+        if (!hasSession) {
+          setInfo('Te enviamos un correo para confirmar la cuenta. Confírmala y vuelve a entrar aquí: tu código quedó guardado.');
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos completar la acción. Inténtalo de nuevo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="portal-access">
+      <section className="card portal-card" aria-labelledby="acceso-titulo">
+        <h2 id="acceso-titulo">Entra a tu portal</h2>
+        <div className="seg" role="tablist" aria-label="Acceso">
+          <button type="button" role="tab" aria-selected={mode === 'entrar'} className={mode === 'entrar' ? 'seg__btn is-on' : 'seg__btn'} onClick={() => setMode('entrar')}>
+            Iniciar sesión
+          </button>
+          <button type="button" role="tab" aria-selected={mode === 'crear'} className={mode === 'crear' ? 'seg__btn is-on' : 'seg__btn'} onClick={() => setMode('crear')}>
+            Crear cuenta
+          </button>
+        </div>
+        <form className="portal-form" onSubmit={onSubmit} noValidate>
+          <label>
+            Correo
+            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </label>
+          <label>
+            Contraseña
+            <input
+              type="password"
+              autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={8}
+              required
+            />
+          </label>
+          <label>
+            Código de vinculación {mode === 'crear' ? '' : '(si es tu primera vez)'}
+            <input
+              value={code}
+              onChange={(e) => setCode(normalizeInviteCode(e.target.value))}
+              placeholder="LEX-XXXX-XXXX"
+              maxLength={14}
+              spellCheck={false}
+              autoComplete="off"
+              aria-describedby="codigo-ayuda"
+            />
+            <small id="codigo-ayuda" className="portal-muted">Te lo entregamos al contratar. Es secreto: no lo compartas.</small>
+          </label>
+          <button className="btn btn--primary btn--block" type="submit" disabled={busy}>
+            {busy ? 'Un momento…' : mode === 'entrar' ? 'Entrar' : 'Crear cuenta'}
+          </button>
+          {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}
+          {info && <p className="portal-note portal-note--ok" role="status">{info}</p>}
+        </form>
+      </section>
+      <StatusLookup />
+    </div>
+  );
+}
+
+export function StatusLookup() {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<ProjectStatus | null>(null);
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setResult(null);
+    const clean = normalizeInviteCode(code);
+    if (!INVITE_CODE_RE.test(clean)) return setError('Escribe el código completo: LEX-XXXX-XXXX.');
+    setBusy(true);
+    try {
+      const status = await checkStatus(clean);
+      if (!status.found) setError('No encontramos un proyecto con ese código.');
+      else setResult(status);
+    } catch {
+      setError('No pudimos consultar el estado ahora. Revisa tu conexión e inténtalo de nuevo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card portal-card" aria-labelledby="estado-titulo">
+      <h2 id="estado-titulo">Consultar estado con mi código</h2>
+      <p className="portal-muted">Ves la fase y el progreso sin iniciar sesión. Los importes solo están en tu portal.</p>
+      <form className="portal-form" onSubmit={onSubmit} noValidate>
+        <label>
+          Código
+          <input value={code} onChange={(e) => setCode(normalizeInviteCode(e.target.value))} placeholder="LEX-XXXX-XXXX" maxLength={14} spellCheck={false} autoComplete="off" />
+        </label>
+        <button className="btn btn--ghost btn--block" type="submit" disabled={busy}>{busy ? 'Consultando…' : 'Consultar estado'}</button>
+        {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}
+      </form>
+      {result && (
+        <div className="status-result" role="status">
+          <p className="portal-eyebrow">{result.business_name}</p>
+          <h3>{result.project_title}</h3>
+          {result.phase && <PhaseTimeline phase={result.phase} progress={result.progress_percent ?? 0} />}
+          <p className="portal-muted">
+            Fase actual: <strong>{result.phase_name ?? PHASE_NAMES[(result.phase ?? 1) - 1]}</strong> · Pago: <strong>{paymentLabel(result.payment_status)}</strong>
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

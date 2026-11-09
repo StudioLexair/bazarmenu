@@ -1,8 +1,11 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { FormPage, ResumenPage } from './SalesPages';
-import { AdminPage } from './AdminPage';
+const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
+// Páginas pesadas o privadas: se cargan solo cuando se visitan.
+const ColaboradoresPage = lazy(() => import('./components/Colaboradores').then((m) => ({ default: m.ColaboradoresPage })));
+const ProposalPage = lazy(() => import('./ProposalPage').then((m) => ({ default: m.ProposalPage })));
 import {
   ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
   PlansPage, PortfolioPage, PrivacyPage, ProcessPage, ServicesPage,
@@ -31,6 +34,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 export function AppRoutes() {
   return (
     <ErrorBoundary>
+      <Suspense fallback={null}>
       <Routes>
         {/* Panel privado: sin cabecera ni pie públicos y sin indexar. */}
         <Route path="admin" element={<AdminPage />} />
@@ -47,10 +51,13 @@ export function AppRoutes() {
           <Route path="portafolio" element={<PortfolioPage />} />
           <Route path="privacidad" element={<PrivacyPage />} />
           <Route path="resumen" element={<ResumenPage />} />
+          <Route path="colaboradores" element={<ColaboradoresPage />} />
+          <Route path="para/:slug" element={<ProposalPage />} />
           <Route path="formulario" element={<FormPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
+      </Suspense>
     </ErrorBoundary>
   );
 }

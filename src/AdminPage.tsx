@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Icon } from './components/Icon';
+import { ClientsAdmin } from './admin/ClientsAdmin';
+import { RateEditor } from './admin/RateEditor';
 import { RepoViewer } from './components/RepoViewer';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
 import {
@@ -12,7 +14,7 @@ import {
 
 // Panel privado /admin. El acceso real lo decide Supabase: solo un perfil con rol ADMIN
 // puede leer o escribir en las tablas web_* (políticas RLS con is_admin()).
-type Tab = 'publicar' | 'proyectos' | 'planes' | 'prospectos';
+type Tab = 'publicar' | 'proyectos' | 'planes' | 'prospectos' | 'clientes';
 type Lead = {
   id: string; created_at: string; name: string | null; phone: string | null; email: string | null;
   business: string | null; source: string; plan_code: string | null; modules: string[]; message: string | null; status: string;
@@ -140,6 +142,7 @@ export function AdminPage() {
             ['proyectos', 'Proyectos', 'grid'],
             ['planes', 'Planes', 'cart'],
             ['prospectos', 'Prospectos', 'users'],
+            ['clientes', 'Clientes', 'key'],
           ] as const
         ).map(([id, label, icon]) => (
           <button key={id} type="button" className="adm-tab" aria-pressed={tab === id} onClick={() => setTab(id)}>
@@ -151,6 +154,7 @@ export function AdminPage() {
       {tab === 'proyectos' && <ProjectsList />}
       {tab === 'planes' && <PlansEditor />}
       {tab === 'prospectos' && <LeadsList />}
+      {tab === 'clientes' && <ClientsAdmin />}
     </Shell>
   );
 }
@@ -446,6 +450,7 @@ function PlansEditor() {
 
   return (
     <section className="adm-plans">
+      <RateEditor />
       {msg && <p className="adm-ok" role="status">{msg}</p>}
       {plans.map((p) => (
         <article key={p.code} className="adm-card">

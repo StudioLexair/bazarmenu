@@ -1,5 +1,6 @@
 import { ComparisonVisual } from './components/Art';
 import { CarePlan, PlanCards } from './components/Plans';
+import { BotSimulator } from './components/BotSimulator';
 import { Configurator } from './components/Configurator';
 import { Icon } from './components/Icon';
 import { Repository } from './components/Repository';
@@ -117,6 +118,27 @@ function Plans() {
   );
 }
 
+function BotSection() {
+  return (
+    <section className="section section--alt" aria-labelledby="bot-title">
+      <div className="container">
+        <header className="section-head section-head--center">
+          <span className="eyebrow-pill">
+            <Icon name="bot" size={14} /> Bot Vendedor IA
+          </span>
+          <h2 id="bot-title" className="section-title">
+            Mira cómo atendería un bot a tus clientes
+          </h2>
+          <p className="lead">Escribe, elige productos y confirma un pedido. Los productos son de ejemplo.</p>
+        </header>
+        <Reveal>
+          <BotSimulator />
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
 function FinalCta() {
   return (
     <section className="section" aria-labelledby="cierre-title">
@@ -152,6 +174,7 @@ export function LandingPage() {
       <Comparison />
       <Rubros />
       <Plans />
+      <BotSection />
       <Configurator />
       <FinalCta />
     </>

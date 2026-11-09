@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './App';
 import { startLeadSync } from './lib/leads';
+import { startEventSync } from './lib/collab';
 import './styles.css';
+import './portal.css';
 
 try {
   const savedTheme = localStorage.getItem('lexair-theme');
@@ -14,6 +16,8 @@ try {
 
 // Reenvía los prospectos guardados sin conexión cuando vuelve la red.
 startLeadSync();
+// Reenvía los eventos de analíticas guardados sin conexión.
+startEventSync();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
