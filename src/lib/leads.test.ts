@@ -125,3 +125,26 @@ describe('vaciado de la cola', () => {
     expect(sim.inserted.length).toBe(0);
   });
 });
+
+describe('envíos automáticos y texto libre', () => {
+  it('descarta sin guardar cuando el campo trampa está lleno', async () => {
+    sim.inserted.length = 0;
+    const r = await submitLead({ ...lead, hp: 'spam', startedAt: Date.now() - 60_000 });
+    expect(r).toBe('rejected');
+    expect(sim.inserted).toHaveLength(0);
+  });
+
+  it('descarta sin guardar un envío más rápido que el time-trap', async () => {
+    sim.inserted.length = 0;
+    const r = await submitLead({ ...lead, hp: '', startedAt: Date.now() });
+    expect(r).toBe('rejected');
+    expect(sim.inserted).toHaveLength(0);
+  });
+
+  it('limpia etiquetas del mensaje antes de guardarlo', async () => {
+    sim.inserted.length = 0;
+    const r = await submitLead({ ...lead, message: 'Hola <img src=x onerror=1> quiero una web', hp: '', startedAt: Date.now() - 60_000 });
+    expect(r).toBe('saved');
+    expect(sim.inserted[0].message).toBe('Hola  quiero una web');
+  });
+});

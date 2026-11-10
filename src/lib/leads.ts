@@ -5,6 +5,7 @@
 // - La web abre WhatsApp en cualquier caso; el guardado nunca bloquea la venta.
 import { getSupabase } from './supabase';
 import { BRAND } from '../content';
+import { looksAutomated, sanitizeText } from './guard';
 
 export type LeadSource = 'plan' | 'configurador' | 'repositorio' | 'contacto' | 'formulario';
 
@@ -17,6 +18,9 @@ export interface LeadInput {
   plan_code?: string;
   modules?: string[];
   message?: string;
+  /** Campo trampa (debe llegar vacío) y momento en que se mostró el formulario. */
+  hp?: string;
+  startedAt?: number;
 }
 
 export interface LeadRow {
@@ -51,8 +55,9 @@ export function validateLead(input: LeadInput): string | null {
   return null;
 }
 
-function clean(value: string | undefined): string | null {
-  const v = (value ?? '').trim();
+// Límites iguales a los CHECK existentes de web_leads (supabase_schema.sql).
+function clean(value: string | undefined, max: number): string | null {
+  const v = sanitizeText(value, max);
   return v ? v : null;
 }
 
@@ -71,13 +76,13 @@ export function toRow(input: LeadInput): LeadRow {
   return {
     id: uuid(),
     source: input.source,
-    name: clean(input.name),
-    phone: clean(input.phone),
-    email: clean(input.email),
-    business: clean(input.business),
-    plan_code: clean(input.plan_code),
-    modules: input.modules ?? [],
-    message: clean(input.message),
+    name: clean(input.name, 120),
+    phone: clean(input.phone, 40),
+    email: clean(input.email, 160),
+    business: clean(input.business, 120),
+    plan_code: clean(input.plan_code, 40),
+    modules: (input.modules ?? []).map((m) => sanitizeText(m, 60)).filter(Boolean).slice(0, 20),
+    message: clean(input.message, MAX_MESSAGE),
     status: 'nuevo',
   };
 }
@@ -144,6 +149,8 @@ async function insertRow(row: LeadRow): Promise<InsertOutcome> {
 
 /** Guarda un prospecto o lo deja en la cola si no hay red. Nunca lanza. */
 export async function submitLead(input: LeadInput): Promise<SubmitResult> {
+  // Envío automático: no se guarda ni se reintenta. Para el usuario real, WhatsApp ya se abrió.
+  if (looksAutomated({ honeypot: input.hp, startedAt: input.startedAt })) return 'rejected';
   if (validateLead(input)) return 'invalid';
   const row = toRow(input);
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {

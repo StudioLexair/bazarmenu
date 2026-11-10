@@ -1,6 +1,8 @@
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { BRAND, whatsappLink } from '../content';
 import { submitLead } from '../lib/leads';
+import { RATE_MAX_SENDS, RATE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../lib/guard';
+import { Honeypot } from './Honeypot';
 
 export interface ContactData {
   name: string;
@@ -33,7 +35,7 @@ export function buildWhatsappMessage(data: ContactData): string {
   return lines.join('\n');
 }
 
-type Status = 'idle' | 'invalid' | 'sent';
+type Status = 'idle' | 'invalid' | 'sent' | 'limit';
 type Saved = 'pending' | 'saved' | 'queued' | 'rejected';
 
 export function ContactForm() {
@@ -42,6 +44,9 @@ export function ContactForm() {
   const [status, setStatus] = useState<Status>('idle');
   const [saved, setSaved] = useState<Saved>('pending');
   const [link, setLink] = useState('');
+  const [hp, setHp] = useState('');
+  const [wait, setWait] = useState('');
+  const startedAt = useRef(Date.now());
 
   const update = (field: keyof ContactData) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setData((d) => ({ ...d, [field]: e.target.value }));
@@ -55,6 +60,13 @@ export function ContactForm() {
       setStatus('invalid');
       return;
     }
+    const limit = checkRate('contacto', RATE_MAX_SENDS, RATE_WINDOW_MS);
+    if (!limit.allowed) {
+      setWait(formatWait(limit.retryInMs));
+      setStatus('limit');
+      return;
+    }
+    registerAttempt('contacto', RATE_WINDOW_MS);
     const url = whatsappLink(buildWhatsappMessage(data));
     setLink(url);
     setStatus('sent');
@@ -68,12 +80,16 @@ export function ContactForm() {
       email: data.email,
       phone: data.phone,
       message: data.message,
+      hp,
+      startedAt: startedAt.current,
     }).then((r) => setSaved(r === 'saved' ? 'saved' : r === 'queued' ? 'queued' : 'rejected'));
   };
 
   return (
     <form className="contact-form" onSubmit={onSubmit} noValidate aria-describedby="contact-privacy">
       <h2>Envíanos un mensaje</h2>
+
+      <Honeypot value={hp} onChange={setHp} />
 
       <Field id="cf-name" label="Nombre" required error={errors.name}>
         <input id="cf-name" name="name" autoComplete="name" value={data.name} onChange={update('name')} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'cf-name-err' : undefined} />
@@ -94,6 +110,11 @@ export function ContactForm() {
 
       <div role="status" aria-live="polite" className="form-status">
         {status === 'invalid' && <p className="notice notice--error">Revisa los campos marcados antes de continuar.</p>}
+        {status === 'limit' && (
+          <p className="notice notice--error">
+            Ya enviaste varias consultas hace poco. Vuelve a intentarlo en {wait} o escríbenos directo a {BRAND.whatsappDisplay}.
+          </p>
+        )}
         {status === 'sent' && (
           <p className="notice notice--success">
             WhatsApp se abrió con tu mensaje para {BRAND.whatsappDisplay}.{' '}

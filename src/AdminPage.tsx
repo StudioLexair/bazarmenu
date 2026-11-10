@@ -1,3 +1,4 @@
+import { SiteStatus } from './components/SiteStatus';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Icon } from './components/Icon';
 import { ClientsAdmin } from './admin/ClientsAdmin';
@@ -14,7 +15,7 @@ import {
 
 // Panel privado /admin. El acceso real lo decide Supabase: solo un perfil con rol ADMIN
 // puede leer o escribir en las tablas web_* (políticas RLS con is_admin()).
-type Tab = 'publicar' | 'proyectos' | 'planes' | 'prospectos' | 'clientes';
+type Tab = 'publicar' | 'proyectos' | 'planes' | 'prospectos' | 'clientes' | 'estado';
 type Lead = {
   id: string; created_at: string; name: string | null; phone: string | null; email: string | null;
   business: string | null; source: string; plan_code: string | null; modules: string[]; message: string | null; status: string;
@@ -143,6 +144,7 @@ export function AdminPage() {
             ['planes', 'Planes', 'cart'],
             ['prospectos', 'Prospectos', 'users'],
             ['clientes', 'Clientes', 'key'],
+            ['estado', 'Estado', 'grid'],
           ] as const
         ).map(([id, label, icon]) => (
           <button key={id} type="button" className="adm-tab" aria-pressed={tab === id} onClick={() => setTab(id)}>
@@ -155,6 +157,7 @@ export function AdminPage() {
       {tab === 'planes' && <PlansEditor />}
       {tab === 'prospectos' && <LeadsList />}
       {tab === 'clientes' && <ClientsAdmin />}
+      {tab === 'estado' && <SiteStatus />}
     </Shell>
   );
 }

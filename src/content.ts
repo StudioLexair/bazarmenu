@@ -85,7 +85,7 @@ export const PROCESS_STEPS = [
   {
     title: 'Análisis y definición',
     headline: 'Entendemos tu negocio antes de tocar una línea.',
-    payment: '40 % al confirmar',
+    payment: '50 % al confirmar',
     details: [
       'Revisamos tu formulario inicial y lo que más tiempo te quita hoy.',
       'Mapa de pantallas claro, aprobado por ti.',
@@ -107,7 +107,7 @@ export const PROCESS_STEPS = [
   {
     title: 'Revisión y capacitación',
     headline: 'Probamos todo con datos móviles y con red lenta.',
-    payment: '40 % al aprobar la revisión',
+    payment: 'Sin pago en esta fase',
     details: [
       'Pruebas en teléfono, tableta y computadora.',
       'Ronda de ajustes incluida en tu plan.',
@@ -118,7 +118,7 @@ export const PROCESS_STEPS = [
   {
     title: 'Entrega y cierre',
     headline: 'Llave en mano: sale publicado y es tuyo.',
-    payment: '20 % en la entrega',
+    payment: '50 % en la entrega',
     details: [
       'Publicación con certificado de seguridad.',
       'Traspaso de todas las claves a tu nombre.',
@@ -174,9 +174,8 @@ export const FAQ_ITEMS = [
 
 // ---------- Pagos y garantía ----------
 export const PAYMENT_SPLIT = [
-  { moment: 'Al confirmar', share: 40 },
-  { moment: 'Al aprobar la revisión', share: 40 },
-  { moment: 'En la entrega', share: 20 },
+  { moment: 'Al confirmar', share: 50 },
+  { moment: 'En la entrega', share: 50 },
 ] as const;
 
 export const WARRANTY = {

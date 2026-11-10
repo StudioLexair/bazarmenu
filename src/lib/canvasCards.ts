@@ -3,6 +3,7 @@
 import type { RepoPlan } from '../data/repo';
 import { formatReference, type Currency } from './currency';
 import { qrMatrix } from './qr';
+import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from '../data/pricing';
 
 const COLORS = {
   bg1: '#061629',
@@ -60,7 +61,7 @@ function check(ctx: CanvasRenderingContext2D, x: number, y: number, size: number
 }
 
 /** Dibuja la tarjeta vertical de los cuatro planes. */
-export function drawPlansCard(canvas: HTMLCanvasElement, plans: RepoPlan[], currency: Currency, features: { site: string; whatsapp: string }, rate?: number): void {
+export function drawPlansCard(canvas: HTMLCanvasElement, plans: RepoPlan[], currency: Currency, features: { site: string; whatsapp: string }, rate?: number, option: PaymentOption = DEFAULT_OPTION): void {
   const { width, height } = PLANS_CARD_SIZE;
   canvas.width = width;
   canvas.height = height;
@@ -129,7 +130,19 @@ export function drawPlansCard(canvas: HTMLCanvasElement, plans: RepoPlan[], curr
     ctx.fillStyle = COLORS.cyan;
     ctx.font = '800 66px system-ui, sans-serif';
     cursor += 92;
-    ctx.fillText(formatReference(plan.price_cup, currency, rate), left, cursor);
+    const pr = PLAN_PRICING[plan.code];
+    const cycle = CYCLES.find((c) => c.id === option.cycle) ?? CYCLES[0];
+    if (option.mode === 'cuotas' && pr) {
+      ctx.fillText(`Inicial ${formatReference(pr.inicial, currency, rate)}`, left, cursor);
+      ctx.fillStyle = COLORS.text;
+      ctx.font = '400 30px system-ui, sans-serif';
+      cursor += 40;
+      ctx.fillText(`Cuota ${cycle.phrase}: ${formatReference(pr.cuota[cycle.id], currency, rate)} (hosting y dominio)`, left, cursor);
+      ctx.fillStyle = COLORS.muted;
+      cursor += 6;
+    } else {
+      ctx.fillText(formatReference(plan.price_cup, currency, rate), left, cursor);
+    }
 
     ctx.fillStyle = COLORS.muted;
     ctx.font = '400 28px system-ui, sans-serif';

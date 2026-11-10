@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GlyphTile, type GlyphTone } from './components/Art';
 import { Configurator } from './components/Configurator';
+import { Honeypot } from './components/Honeypot';
 import { Icon } from './components/Icon';
 import { Repository } from './components/Repository';
 import { BRAND, STAR_SERVICES, whatsappLink } from './content';
@@ -10,6 +11,7 @@ import {
   type FormAnswers, type FormField,
 } from './formText';
 import { submitLead, validateLead, type SubmitResult } from './lib/leads';
+import { RATE_MAX_SENDS, RATE_WINDOW_MS, checkRate, formatWait, registerAttempt } from './lib/guard';
 import { Hero } from './Pages';
 
 // ---------- Formulario inicial interactivo (documento 06) ----------
@@ -21,6 +23,9 @@ export function FormPage() {
   const [missing, setMissing] = useState<string[]>([]);
   const [copied, setCopied] = useState<'ok' | 'error' | null>(null);
   const [saved, setSaved] = useState<SubmitResult | 'pending'>('pending');
+  const [hp, setHp] = useState('');
+  const [limitWait, setLimitWait] = useState<string | null>(null);
+  const startedAt = useRef(Date.now());
 
   const current = FORM_STEPS[step];
   const isLast = step === FORM_STEPS.length - 1;
@@ -43,6 +48,13 @@ export function FormPage() {
     const faltan = missingRequired(answers);
     setMissing(faltan);
     if (faltan.length === 0) {
+      const limit = checkRate('formulario', RATE_MAX_SENDS, RATE_WINDOW_MS);
+      if (!limit.allowed) {
+        setLimitWait(formatWait(limit.retryInMs));
+        return;
+      }
+      setLimitWait(null);
+      registerAttempt('formulario', RATE_WINDOW_MS);
       setResult(true);
       // Guarda el prospecto una sola vez; si no hay red, la cola lo envía después.
       const text_ = buildFormText(answers).slice(0, 4000);
@@ -54,6 +66,8 @@ export function FormPage() {
         business: typeof answers.negocio === 'string' ? answers.negocio : undefined,
         phone: phoneOk ? phoneText : undefined,
         message: text_,
+        hp,
+        startedAt: startedAt.current,
       }).then(setSaved);
     }
   }
@@ -151,6 +165,7 @@ export function FormPage() {
           <fieldset className="form-block card">
             <legend className="h3">{current.title}</legend>
             <p className="muted">{current.intro}</p>
+            <Honeypot value={hp} onChange={setHp} />
             {current.fields.map((f) => (
               <FieldInput key={f.key} field={f} value={answers[f.key]} onText={(v) => setValue(f.key, v)} onToggle={(o, c) => toggle(f.key, o, c)} />
             ))}
@@ -159,6 +174,12 @@ export function FormPage() {
           {missing.length > 0 && (
             <div className="notice notice--warn mt" role="alert">
               <p>Falta completar: {missing.join('; ')}.</p>
+            </div>
+          )}
+
+          {limitWait && (
+            <div className="notice notice--error mt" role="alert">
+              <p>Ya generaste varios formularios hace poco. Vuelve a intentarlo en {limitWait}.</p>
             </div>
           )}
 
@@ -262,7 +283,7 @@ const STATS = [
 ];
 
 const TIES: { title: string; text: string; icon: string; tone: GlyphTone; to: string }[] = [
-  { title: 'Pagos por fases', text: '40 % al confirmar, 40 % al aprobar la revisión y 20 % en la entrega.', icon: 'pin', tone: 'violet', to: '/condiciones' },
+  { title: 'Pagos por fases', text: '50 % al confirmar y 50 % en la entrega. Con pago inicial + cuotas, el inicial se paga al confirmar y cada cuota se paga completa en su periodo.', icon: 'pin', tone: 'violet', to: '/condiciones' },
   { title: 'Propiedad al pago final', text: 'El sistema, el código y las claves pasan a tu nombre.', icon: 'lock', tone: 'cyan', to: '/condiciones' },
   { title: 'Cancelación clara', text: 'Lo que pasa en cada fase, por escrito y sin letra pequeña.', icon: 'cross', tone: 'blue', to: '/condiciones' },
 ];

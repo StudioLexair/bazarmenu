@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Honeypot } from '../Honeypot';
+import { CODE_MAX_FAILS, CODE_WINDOW_MS, checkRate, formatWait, looksAutomated, registerAttempt } from '../../lib/guard';
 import {
   checkStatus,
   INVITE_CODE_RE,
@@ -23,6 +25,8 @@ export function AccessPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [hp, setHp] = useState('');
+  const startedAt = useRef(Date.now());
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -32,6 +36,8 @@ export function AccessPanel() {
     if (password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
     const trimmedCode = code.trim();
     if (trimmedCode && !isInviteCode(trimmedCode)) return setError('El código tiene la forma LEX-XXXX-XXXX.');
+    // Envío automático: no se hace nada y no se revela el motivo.
+    if (looksAutomated({ honeypot: hp, startedAt: startedAt.current })) return;
     if (trimmedCode) savePendingClaim(trimmedCode);
     setBusy(true);
     try {
@@ -64,6 +70,7 @@ export function AccessPanel() {
           </button>
         </div>
         <form className="portal-form" onSubmit={onSubmit} noValidate>
+          <Honeypot value={hp} onChange={setHp} />
           <label>
             Correo
             <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -116,10 +123,15 @@ export function StatusLookup() {
     setResult(null);
     const clean = normalizeInviteCode(code);
     if (!INVITE_CODE_RE.test(clean)) return setError('Escribe el código completo: LEX-XXXX-XXXX.');
+    const limit = checkRate('codigos', CODE_MAX_FAILS, CODE_WINDOW_MS);
+    if (!limit.allowed) return setError(`Hay demasiados intentos con códigos. Vuelve a intentarlo en ${formatWait(limit.retryInMs)}.`);
     setBusy(true);
     try {
       const status = await checkStatus(clean);
-      if (!status.found) setError('No encontramos un proyecto con ese código.');
+      if (!status.found) {
+        registerAttempt('codigos', CODE_WINDOW_MS);
+        setError('No encontramos un proyecto con ese código.');
+      }
       else setResult(status);
     } catch {
       setError('No pudimos consultar el estado ahora. Revisa tu conexión e inténtalo de nuevo.');

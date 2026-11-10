@@ -43,7 +43,7 @@ describe('navegación y páginas', () => {
   it('la página de planes muestra los cuatro planes con precio en CUP', () => {
     renderAt('/planes');
     expect(screen.getByRole('heading', { level: 1, name: /Elige tu plan/ })).toBeInTheDocument();
-    for (const price of ['26.000 CUP', '34.000 CUP', '46.000 CUP', '56.000 CUP']) {
+    for (const price of ['36.000 CUP', '44.000 CUP', '56.000 CUP', '68.000 CUP']) {
       expect(screen.getAllByText(price).length).toBeGreaterThan(0);
     }
     expect(screen.queryByText(/Precio según alcance|Básico|Premium/)).not.toBeInTheDocument();
@@ -129,7 +129,7 @@ describe('preguntas frecuentes', () => {
 
   it('la primera pregunta compara los cuatro precios en CUP', () => {
     renderAt('/faq');
-    expect(screen.getByText(/Web Básica 26\.000 CUP/)).toBeInTheDocument();
+    expect(screen.getByText(/Web Básica 36\.000 CUP de pago único/)).toBeInTheDocument();
   });
 });
 

@@ -97,6 +97,18 @@ def build_comparacion(c, st, t, W):
         name = pl["name"] + (" (más popular)" if pl.get("badge") else "")
         rows.append([name, cad(pl["price_cup"]), pl["subtitle"]])
     story.append(table(rows, [W * 0.38, W * 0.20, W * 0.42], st, t))
+    story.append(Paragraph("Pago inicial + cuotas", st["h2"]))
+    story.append(Paragraph("Alternativa al pago único. Pagas un inicial para empezar y luego una cuota por periodo que renueva hosting y dominio. Cada cuota se paga completa en su periodo.", st["p"]))
+    pricing = c.get("PLAN_PRICING", {})
+    cycles = c.get("CYCLES", [])
+    rows = [["Plan", "Inicial", "Mensual", "Cada 3 meses", "Cada 6 meses", "Anual"]]
+    for pl in plans:
+        pr = pricing.get(pl["code"])
+        if not pr:
+            continue
+        rows.append([pl["name"], cad(pr["inicial"])] + [cad(pr["cuota"][cy["id"]]) for cy in cycles])
+    if len(rows) > 1:
+        story.append(table(rows, [W * 0.28, W * 0.14, W * 0.14, W * 0.15, W * 0.15, W * 0.14], st, t))
     story.append(Paragraph("Qué incluye cada plan", st["h2"]))
     header = ["Función"] + [pl["name"] for pl in plans]
     rows = [header]
@@ -108,7 +120,7 @@ def build_comparacion(c, st, t, W):
     story.append(Paragraph("Desarrollo a medida", st["h2"]))
     story.append(Paragraph("Para catálogos, tiendas, bots o sistemas con necesidades propias. No tiene precio fijo: se cotiza por escrito según el caso, antes de empezar.", st["p"]))
     story.append(Paragraph("Forma de pago", st["h2"]))
-    story.append(Paragraph("En cualquier plan: 40 % al confirmar, 40 % al aprobar la revisión y 20 % en la entrega. Cada pago se acompaña de un recibo firmado.", st["p"]))
+    story.append(Paragraph("Pago único: 50 % al confirmar y 50 % en la entrega. Pago inicial + cuotas: el inicial se paga al confirmar y cada cuota se paga completa en su periodo. Cada pago se acompaña de un recibo firmado.", st["p"]))
     story.append(Paragraph("Cómo elegir", st["h2"]))
     story.append(bullets([
         f"{plans[0]['name']}: si necesitas presencia profesional y que te contacten.",
@@ -147,7 +159,7 @@ def build_alcance(c, st, t, W):
     story.append(Paragraph("De quién es cada cosa", st["h2"]))
     story.append(Paragraph("Hasta el pago final, el código es propiedad de Studio Lexair. Al pago final, el sistema completo, el código fuente, la base de datos, las imágenes y todas las cuentas y contraseñas pasan a tu nombre.", st["p"]))
     story.append(Paragraph("Pagos y garantía", st["h2"]))
-    story.append(Paragraph("Los pagos son 40 % al confirmar, 40 % al aprobar la revisión y 20 % en la entrega. Durante el período de soporte fijado en tu acuerdo se corrigen sin costo los errores del sistema.", st["p"]))
+    story.append(Paragraph("Los pagos del pago único son 50 % al confirmar y 50 % en la entrega. Durante el período de soporte fijado en tu acuerdo se corrigen sin costo los errores del sistema.", st["p"]))
     story.append(Paragraph("Cancelación", st["h2"]))
     story.append(Paragraph("Si cancelas tú el proyecto, en cualquier fase, no hay devolución de los pagos realizados. Se entrega el trabajo hecho hasta ese punto, funcionando y con sus claves.", st["p"]))
     story.append(table([["Quién cancela", "Resultado"]] +

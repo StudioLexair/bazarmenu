@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { GENERIC_LINK, LANDING_RECURRING } from '../landing';
 import { BRAND } from '../content';
 import { PLAN_FEATURES, formatCup, planLink, type PlanCode, type RepoPlan } from '../data/repo';
+import { CYCLES, DEFAULT_OPTION, PAY_MODE_LABEL, PLAN_PRICING, type Cycle, type PayMode, type PaymentOption } from '../data/pricing';
 import { submitLead } from '../lib/leads';
 import { formatReference, type Currency } from '../lib/currency';
 import { GlyphTile, PlanArt, StateIcon } from './Art';
@@ -16,16 +17,34 @@ export const PLAN_SHORT: Record<PlanCode, string> = {
   sistema: 'Sistema',
 };
 
-export function PlanCard({ plan, currency = 'CUP', rate }: { plan: RepoPlan; currency?: Currency; rate?: number }) {
+/** Texto de una cifra en la moneda elegida (CUP oficial o USD referencial). */
+function money(cup: number, currency: Currency, rate?: number): string {
+  return currency === 'CUP' ? formatCup(cup) : formatReference(cup, 'USD', rate);
+}
+
+export function PlanCard({ plan, currency = 'CUP', rate, option = DEFAULT_OPTION }: { plan: RepoPlan; currency?: Currency; rate?: number; option?: PaymentOption }) {
   const featured = Boolean(plan.badge);
+  const pricing = PLAN_PRICING[plan.code];
+  const cuotas = option.mode === 'cuotas' && pricing;
+  const cycle = CYCLES.find((c) => c.id === option.cycle) ?? CYCLES[0];
   return (
     <article className={`plan${featured ? ' plan--featured' : ''}`} aria-labelledby={`plan-${plan.code}`}>
       {plan.badge && <span className="plan__badge">{plan.badge}</span>}
       <PlanArt code={plan.code as PlanCode} />
       <p className="plan__number">Plan {plan.position}</p>
       <h3 id={`plan-${plan.code}`}>{plan.name}</h3>
-      <p className="plan__price">{currency === 'CUP' ? formatCup(plan.price_cup) : formatReference(plan.price_cup, 'USD', rate)}</p>
-      {currency === 'USD' && <p className="plan__ref">Referencia en USD. El precio oficial es {formatCup(plan.price_cup)}.</p>}
+      {cuotas ? (
+        <>
+          <p className="plan__mode">Pago inicial</p>
+          <p className="plan__price">{money(pricing.inicial, currency, rate)}</p>
+          <p className="plan__ref">Luego, cuota {cycle.phrase} de {money(pricing.cuota[cycle.id], currency, rate)} para renovar hosting y dominio.</p>
+        </>
+      ) : (
+        <>
+          <p className="plan__price">{money(plan.price_cup, currency, rate)}</p>
+          {currency === 'USD' && <p className="plan__ref">Referencia en USD. El precio oficial es {formatCup(plan.price_cup)}.</p>}
+        </>
+      )}
       <p className="plan__subtitle">{plan.subtitle}</p>
       <ul className="plan__list">
         {plan.points.slice(0, 3).map((p) => (
@@ -37,7 +56,7 @@ export function PlanCard({ plan, currency = 'CUP', rate }: { plan: RepoPlan; cur
       </ul>
       <a
         className={`btn ${featured ? 'btn--primary' : 'btn--ghost'} plan__cta`}
-        href={planLink(plan)}
+        href={planLink(plan, option)}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => void submitLead({ source: 'plan', plan_code: plan.code })}
@@ -48,20 +67,54 @@ export function PlanCard({ plan, currency = 'CUP', rate }: { plan: RepoPlan; cur
   );
 }
 
-export function PlanCards({ plans, currency = 'CUP', rate }: { plans: RepoPlan[]; currency?: Currency; rate?: number }) {
+export function PlanCards({ plans, currency = 'CUP', rate, option = DEFAULT_OPTION }: { plans: RepoPlan[]; currency?: Currency; rate?: number; option?: PaymentOption }) {
   return (
     <Reveal>
       <div className="plans">
         {plans.map((p) => (
-          <PlanCard key={p.code} plan={p} currency={currency} rate={rate} />
+          <PlanCard key={p.code} plan={p} currency={currency} rate={rate} option={option} />
         ))}
       </div>
     </Reveal>
   );
 }
 
+/** Selector de modalidad: pago único o pago inicial más cuotas, y ciclo de la cuota. */
+export function PayModeSwitch({ option, onOptionChange }: { option: PaymentOption; onOptionChange: (o: PaymentOption) => void }) {
+  const setMode = (mode: PayMode) => onOptionChange({ ...option, mode });
+  const setCycle = (cycle: Cycle) => onOptionChange({ ...option, cycle });
+  return (
+    <div className="plan-tools__modes">
+      <div className="seg" role="radiogroup" aria-label="Modalidad de pago">
+          {(['unico', 'cuotas'] as const).map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={option.mode === m} className={option.mode === m ? 'seg__btn is-on' : 'seg__btn'} onClick={() => setMode(m)}>
+              {PAY_MODE_LABEL[m]}
+            </button>
+          ))}
+        </div>
+        {option.mode === 'cuotas' && (
+          <div className="seg seg--wrap" role="radiogroup" aria-label="Ciclo de la cuota de renovación">
+            {CYCLES.map((c) => (
+              <button key={c.id} type="button" role="radio" aria-checked={option.cycle === c.id} className={option.cycle === c.id ? 'seg__btn is-on' : 'seg__btn'} onClick={() => setCycle(c.id)}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {option.mode === 'cuotas' && (
+          <p className="plan-tools__note">Pagas un inicial para empezar. Después, la cuota renueva el hosting y el dominio. <a href="/condiciones">Ver condiciones</a>.</p>
+        )}
+    </div>
+  );
+}
+
 /** Conmutador CUP / USD referencial y descarga de la tarjeta vertical de planes (PNG). */
-export function PlanToolbar({ plans, currency, rate, onChange }: { plans: RepoPlan[]; currency: Currency; rate: number; onChange: (c: Currency) => void }) {
+export function PlanToolbar({
+  plans, currency, rate, onChange, option = DEFAULT_OPTION, onOptionChange,
+}: {
+  plans: RepoPlan[]; currency: Currency; rate: number; onChange: (c: Currency) => void;
+  option?: PaymentOption; onOptionChange?: (o: PaymentOption) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +127,8 @@ export function PlanToolbar({ plans, currency, rate, onChange }: { plans: RepoPl
     try {
       // Carga diferida: el generador de imágenes solo se descarga al pedir la tarjeta.
       const { drawPlansCard, canvasBlob, saveBlob } = await import('../lib/canvasCards');
-      drawPlansCard(canvas, plans, currency, { site: 'studiolexair.ddns.net', whatsapp: BRAND.whatsappDisplay }, rate);
-      saveBlob(await canvasBlob(canvas, 'image/png'), `planes-studio-lexair-${currency.toLowerCase()}.png`);
+      drawPlansCard(canvas, plans, currency, { site: 'studiolexair.ddns.net', whatsapp: BRAND.whatsappDisplay }, rate, option);
+      saveBlob(await canvasBlob(canvas, 'image/png'), `planes-studio-lexair-${currency.toLowerCase()}-${option.mode}.png`);
     } catch {
       setError('No pudimos generar la imagen. Prueba con otro navegador.');
     } finally {
@@ -85,6 +138,7 @@ export function PlanToolbar({ plans, currency, rate, onChange }: { plans: RepoPl
 
   return (
     <div className="plan-tools">
+      {onOptionChange && <PayModeSwitch option={option} onOptionChange={onOptionChange} />}
       <div className="seg" role="radiogroup" aria-label="Moneda de los precios">
         {(['CUP', 'USD'] as const).map((c) => (
           <button key={c} type="button" role="radio" aria-checked={currency === c} className={currency === c ? 'seg__btn is-on' : 'seg__btn'} onClick={() => onChange(c)}>
@@ -103,7 +157,7 @@ export function PlanToolbar({ plans, currency, rate, onChange }: { plans: RepoPl
 }
 
 // Comparativa visual: checks SVG, signo de suma para lo que se puede añadir y guion para lo que no incluye.
-export function PlanCompare({ plans }: { plans: RepoPlan[] }) {
+export function PlanCompare({ plans, option = DEFAULT_OPTION }: { plans: RepoPlan[]; option?: PaymentOption }) {
   return (
     <div className="pc-wrap" tabIndex={0} role="region" aria-labelledby="pc-title">
       <table className="pc-table">
@@ -115,7 +169,9 @@ export function PlanCompare({ plans }: { plans: RepoPlan[] }) {
               <th key={p.code} scope="col">
                 <span className="pc-head">
                   <span className="pc-head__name">{PLAN_SHORT[p.code as PlanCode] ?? p.name}</span>
-                  <span className="pc-head__price">{formatCup(p.price_cup)}</span>
+                  <span className="pc-head__price">
+                    {option.mode === 'cuotas' && PLAN_PRICING[p.code] ? `Inicial ${formatCup(PLAN_PRICING[p.code].inicial)}` : formatCup(p.price_cup)}
+                  </span>
                 </span>
               </th>
             ))}

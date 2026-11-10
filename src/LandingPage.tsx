@@ -1,5 +1,7 @@
 import { ComparisonVisual } from './components/Art';
-import { CarePlan, PlanCards } from './components/Plans';
+import { CarePlan, PayModeSwitch, PlanCards } from './components/Plans';
+import { DEFAULT_OPTION, type PaymentOption } from './data/pricing';
+import { useState } from 'react';
 import { BotSimulator } from './components/BotSimulator';
 import { Configurator } from './components/Configurator';
 import { Icon } from './components/Icon';
@@ -98,6 +100,7 @@ function Rubros() {
 
 function Plans() {
   const plans = usePlans();
+  const [option, setOption] = useState<PaymentOption>(DEFAULT_OPTION);
   return (
     <section id="precios" className="section" aria-labelledby="precios-title">
       <div className="container">
@@ -109,7 +112,8 @@ function Plans() {
             Elige el plan que se ajusta a tu negocio
           </h2>
         </header>
-        <PlanCards plans={plans} />
+        <PayModeSwitch option={option} onOptionChange={setOption} />
+        <PlanCards plans={plans} option={option} />
         <div className="mt">
           <CarePlan />
         </div>

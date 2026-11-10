@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Honeypot } from '../Honeypot';
+import { looksAutomated } from '../../lib/guard';
 import { whatsappLink } from '../../content';
 import { REQUEST_TYPES, submitRequest, type ClientRequest, type RequestType } from '../../lib/collab';
 
@@ -60,6 +62,8 @@ export function RequestForm({ linkId, businessName, onSent }: { linkId: string; 
   const [description, setDescription] = useState('');
   const { feedback, send, setFeedback } = useRequestSender(linkId, businessName, onSent);
   const busy = feedback.kind === 'sending';
+  const [hp, setHp] = useState('');
+  const startedAt = useRef(Date.now());
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -67,6 +71,8 @@ export function RequestForm({ linkId, businessName, onSent }: { linkId: string; 
       setFeedback({ kind: 'err', text: 'Escribe un título de al menos 3 caracteres.' });
       return;
     }
+    // Envío automático: no se guarda y no se revela el motivo.
+    if (looksAutomated({ honeypot: hp, startedAt: startedAt.current })) return;
     void send(type, title.trim(), description.trim());
     setTitle('');
     setDescription('');
@@ -74,6 +80,7 @@ export function RequestForm({ linkId, businessName, onSent }: { linkId: string; 
 
   return (
     <form className="portal-form" onSubmit={onSubmit} aria-label="Nueva solicitud">
+      <Honeypot value={hp} onChange={setHp} />
       <div className="portal-form__row">
         <label>
           Tipo

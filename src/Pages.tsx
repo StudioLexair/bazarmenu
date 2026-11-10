@@ -6,6 +6,8 @@ import { ContactForm } from './components/ContactForm';
 import { GlyphTile, PhaseArt, type GlyphTone } from './components/Art';
 import { Icon } from './components/Icon';
 import { CarePlan, PlanCards, PlanCompare, PlanToolbar } from './components/Plans';
+import { CalculadoraRetorno, DiagnosticoTres, DobleEspejo, PersonalizadorNegocio } from './components/SalesTools';
+import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from './data/pricing';
 import { BotSimulator } from './components/BotSimulator';
 import { type Currency } from './lib/currency';
 import { useUsdRate } from './data/settings';
@@ -159,6 +161,7 @@ export function PlansPage() {
   const plans = usePlans();
   const rate = useUsdRate();
   const [currency, setCurrency] = useState<Currency>('CUP');
+  const [option, setOption] = useState<PaymentOption>(DEFAULT_OPTION);
   return (
     <>
       <Hero eyebrow="Planes" title="Elige tu plan," highlight="con precio claro en CUP">
@@ -167,8 +170,8 @@ export function PlansPage() {
 
       <section className="section" aria-label="Los cuatro planes">
         <div className="container">
-          <PlanToolbar plans={plans} currency={currency} rate={rate} onChange={setCurrency} />
-          <PlanCards plans={plans} currency={currency} rate={rate} />
+          <PlanToolbar plans={plans} currency={currency} rate={rate} onChange={setCurrency} option={option} onOptionChange={setOption} />
+          <PlanCards plans={plans} currency={currency} rate={rate} option={option} />
         </div>
       </section>
 
@@ -192,7 +195,7 @@ export function PlansPage() {
             <h2 id="comparativa-title" className="section-title section-title--sm">Compara los cuatro planes de un vistazo</h2>
           </header>
           <Reveal>
-            <PlanCompare plans={plans} />
+            <PlanCompare plans={plans} option={option} />
           </Reveal>
         </div>
       </section>
@@ -204,6 +207,14 @@ export function PlansPage() {
       </section>
 
       <Configurator />
+      <section className="section" aria-label="Herramientas para elegir">
+        <div className="container">
+          <DiagnosticoTres />
+          <DobleEspejo />
+          <CalculadoraRetorno />
+          <PersonalizadorNegocio />
+        </div>
+      </section>
       <CtaBanner />
     </>
   );
@@ -289,7 +300,7 @@ export function ConditionsPage() {
               <GlyphTile name="pin" tone="violet" size={24} />
               <h2 className="h3">Pagos por fases</h2>
               <p className="muted small">Cada pago tiene su recibo firmado.</p>
-              <div className="pay-bar" role="img" aria-label="Pagos: 40 por ciento al confirmar, 40 por ciento al aprobar la revisión y 20 por ciento en la entrega">
+              <div className="pay-bar" role="img" aria-label="Pagos: 50 por ciento al confirmar y 50 por ciento en la entrega">
                 {PAYMENT_SPLIT.map((p) => (
                   <span key={p.moment} className="pay-bar__seg" style={{ flexGrow: p.share }}>
                     <strong>{p.share} %</strong>
@@ -388,8 +399,13 @@ export function ConditionsPage() {
 
 // ---------- FAQ ----------
 function priceAnswer(plans: RepoPlan[]): string {
-  const parts = plans.map((p) => `${p.name} ${formatCup(p.price_cup)}`);
-  return `${parts.join(', ')}. Los contratos a medida se cotizan según los módulos que elijas.`;
+  const parts = plans.map((p) => {
+    const pr = PLAN_PRICING[p.code];
+    const mensual = CYCLES[0].id;
+    if (!pr) return `${p.name} ${formatCup(p.price_cup)} (pago único)`;
+    return `${p.name} ${formatCup(p.price_cup)} de pago único, o pago inicial de ${formatCup(pr.inicial)} y cuota mensual de ${formatCup(pr.cuota[mensual])} para renovar hosting y dominio`;
+  });
+  return `${parts.join('. ')}. Los contratos a medida se cotizan según los módulos que elijas.`;
 }
 
 export function FaqPage() {

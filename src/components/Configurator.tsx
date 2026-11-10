@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Icon } from './Icon';
 import { MODULES, configuratorLink } from '../data/repo';
 import { submitLead, validateLead } from '../lib/leads';
+import { RATE_MAX_SENDS, RATE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../lib/guard';
+import { Honeypot } from './Honeypot';
 
 // Configurador de apps a medida: el cliente elige módulos, escribe su idea y se abre WhatsApp con la solicitud lista.
 export function Configurator() {
@@ -10,6 +12,8 @@ export function Configurator() {
   const [idea, setIdea] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hp, setHp] = useState('');
+  const startedAt = useRef(Date.now());
 
   const toggle = (label: string) =>
     setPicked((cur) => (cur.includes(label) ? cur.filter((x) => x !== label) : [...cur, label]));
@@ -25,12 +29,18 @@ export function Configurator() {
       setError('Elige al menos un módulo o cuéntanos tu idea.');
       return;
     }
+    const limit = checkRate('configurador', RATE_MAX_SENDS, RATE_WINDOW_MS);
+    if (!limit.allowed) {
+      setError(`Ya enviaste varias solicitudes hace poco. Vuelve a intentarlo en ${formatWait(limit.retryInMs)}.`);
+      return;
+    }
+    registerAttempt('configurador', RATE_WINDOW_MS);
     setError(null);
     // Se abre WhatsApp de inmediato (dentro del gesto del usuario, para que el navegador no lo bloquee).
     // El guardado en la base va después y no impide la solicitud si falla.
     window.open(configuratorLink(picked, phone.trim(), idea.trim()), '_blank', 'noopener,noreferrer');
     setBusy(true);
-    await submitLead({ source: 'configurador', phone, modules: picked, message: idea });
+    await submitLead({ source: 'configurador', phone, modules: picked, message: idea, hp, startedAt: startedAt.current });
     setBusy(false);
   };
 
@@ -48,6 +58,7 @@ export function Configurator() {
         </header>
 
         <form className="config__form" onSubmit={submit} noValidate>
+          <Honeypot value={hp} onChange={setHp} />
           <fieldset className="config__modules">
             <legend className="visually-hidden">Módulos</legend>
             {MODULES.map((m) => {

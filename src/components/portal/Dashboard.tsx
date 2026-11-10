@@ -7,6 +7,7 @@ import { DeviceRing, PhaseTimeline, RevisionPips, TrendChart } from './Charts';
 import { paidPercent, paymentLabel, shortDate } from './format';
 import { QrKit } from './QrKit';
 import { RequestForm, RequestList, UpsellCards } from './Support';
+import { CODE_MAX_FAILS, CODE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../../lib/guard';
 
 export function Dashboard({ user }: { user: PortalUser }) {
   const { data: projects, status, reload } = useCollabProjects(user.id);
@@ -15,12 +16,18 @@ export function Dashboard({ user }: { user: PortalUser }) {
 
   const claim = async (code: string) => {
     setNotice(null);
+    const limit = checkRate('codigos', CODE_MAX_FAILS, CODE_WINDOW_MS);
+    if (!limit.allowed) {
+      setNotice({ kind: 'err', text: `Hay demasiados intentos con códigos. Vuelve a intentarlo en ${formatWait(limit.retryInMs)}.` });
+      return false;
+    }
     try {
       const linked = await claimCode(code);
       setNotice({ kind: 'ok', text: `Proyecto vinculado: ${linked.business_name}.` });
       reload();
       return true;
     } catch (err) {
+      registerAttempt('codigos', CODE_WINDOW_MS);
       setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No pudimos vincular el código.' });
       return false;
     }

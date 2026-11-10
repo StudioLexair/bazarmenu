@@ -17,8 +17,8 @@ const ALL_COPY = JSON.stringify({
 
 describe('planes oficiales', () => {
   it('hay cuatro planes con los precios del brief en CUP', () => {
-    expect(FALLBACK_PLANS.map((p) => p.price_cup)).toEqual([26000, 34000, 46000, 56000]);
-    expect(FALLBACK_PLANS.map((p) => formatCup(p.price_cup))).toEqual(['26.000 CUP', '34.000 CUP', '46.000 CUP', '56.000 CUP']);
+    expect(FALLBACK_PLANS.map((p) => p.price_cup)).toEqual([36000, 44000, 56000, 68000]);
+    expect(FALLBACK_PLANS.map((p) => formatCup(p.price_cup))).toEqual(['36.000 CUP', '44.000 CUP', '56.000 CUP', '68.000 CUP']);
   });
 
   it('el plan Web Avanzada es el más popular', () => {

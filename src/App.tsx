@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { ContentGuard } from './components/ContentGuard';
 import { FormPage, ResumenPage } from './SalesPages';
 const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
 // Páginas pesadas o privadas: se cargan solo cuando se visitan.
@@ -33,6 +34,8 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 export function AppRoutes() {
   return (
+    <>
+    <ContentGuard />
     <ErrorBoundary>
       <Suspense fallback={null}>
       <Routes>
@@ -59,5 +62,6 @@ export function AppRoutes() {
       </Routes>
       </Suspense>
     </ErrorBoundary>
+    </>
   );
 }

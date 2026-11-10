@@ -2,6 +2,7 @@
 // no responde o está vacía, usa los datos de respaldo de abajo (los proyectos actuales del sitio).
 import { getSupabase } from '../lib/supabase';
 import { BRAND, whatsappLink } from '../content';
+import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from './pricing';
 
 export const PROJECT_CATEGORIES = [
   'Web Básica',
@@ -97,13 +98,13 @@ export const FALLBACK_PROJECTS: RepoProject[] = [
 const PRICE = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} CUP`;
 
 export const FALLBACK_PLANS: RepoPlan[] = [
-  { code: 'basica', position: 1, name: 'Web Básica', subtitle: 'Presencia profesional en Internet.', price_cup: 26000, badge: null,
+  { code: 'basica', position: 1, name: 'Web Básica', subtitle: 'Presencia profesional en Internet.', price_cup: 36000, badge: null,
     points: ['Diseño único personalizado', 'Presentación visual', 'Contacto directo'], active: true },
-  { code: 'avanzada', position: 2, name: 'Web Avanzada', subtitle: 'Catálogo dinámico e interactivo.', price_cup: 34000, badge: 'Más popular',
+  { code: 'avanzada', position: 2, name: 'Web Avanzada', subtitle: 'Catálogo dinámico e interactivo.', price_cup: 44000, badge: 'Más popular',
     points: ['Catálogo con identidad propia', 'Animaciones y pedidos directos', 'Pensada para vender'], active: true },
-  { code: 'bots', position: 3, name: 'Web con Bots', subtitle: 'Atención al cliente automatizada 24/7.', price_cup: 46000, badge: null,
+  { code: 'bots', position: 3, name: 'Web con Bots', subtitle: 'Atención al cliente automatizada 24/7.', price_cup: 56000, badge: null,
     points: ['Diseño exclusivo', 'Asistente inteligente 24/7', 'Atención y ventas automatizadas'], active: true },
-  { code: 'sistema', position: 4, name: 'Web + Sistema de Gestión y Base de Datos', subtitle: 'Control y administración total de tu negocio.', price_cup: 56000, badge: null,
+  { code: 'sistema', position: 4, name: 'Web + Sistema de Gestión y Base de Datos', subtitle: 'Control y administración total de tu negocio.', price_cup: 68000, badge: null,
     points: ['Web o PWA completa', 'Panel de administración privado', 'Base de datos propia en vivo'], active: true },
 ];
 
@@ -111,12 +112,17 @@ export function formatCup(n: number): string {
   return PRICE(n);
 }
 
-export function planMessage(plan: Pick<RepoPlan, 'position' | 'name' | 'price_cup'>): string {
-  return `Hola Yolexis, me interesa el PLAN ${plan.position} - ${plan.name} de ${formatCup(plan.price_cup)} para mi negocio`;
+export function planMessage(plan: Pick<RepoPlan, 'code' | 'position' | 'name' | 'price_cup'>, option: PaymentOption = DEFAULT_OPTION): string {
+  const head = `Hola Yolexis, me interesa el PLAN ${plan.position} - ${plan.name}`;
+  if (option.mode === 'unico') return `${head} de ${formatCup(plan.price_cup)} (pago único) para mi negocio`;
+  const p = PLAN_PRICING[plan.code];
+  if (!p) return `${head} de ${formatCup(plan.price_cup)} para mi negocio`;
+  const cycle = CYCLES.find((c) => c.id === option.cycle) ?? CYCLES[0];
+  return `${head} con pago inicial de ${formatCup(p.inicial)} y cuota ${cycle.phrase} de ${formatCup(p.cuota[option.cycle])} (renovación de hosting y dominio) para mi negocio`;
 }
 
-export function planLink(plan: RepoPlan): string {
-  return whatsappLink(planMessage(plan));
+export function planLink(plan: RepoPlan, option: PaymentOption = DEFAULT_OPTION): string {
+  return whatsappLink(planMessage(plan, option));
 }
 
 export function projectLink(project: Pick<RepoProject, 'title'>): string {

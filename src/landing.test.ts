@@ -4,7 +4,7 @@ import { LANDING_RUBROS, GENERIC_LINK } from './landing';
 
 describe('planes de respaldo', () => {
   it('tiene cuatro planes con los precios del brief', () => {
-    expect(FALLBACK_PLANS.map((p) => formatCup(p.price_cup))).toEqual(['26.000 CUP', '34.000 CUP', '46.000 CUP', '56.000 CUP']);
+    expect(FALLBACK_PLANS.map((p) => formatCup(p.price_cup))).toEqual(['36.000 CUP', '44.000 CUP', '56.000 CUP', '68.000 CUP']);
     expect(FALLBACK_PLANS.filter((p) => p.badge).map((p) => p.position)).toEqual([2]);
   });
 
@@ -13,7 +13,7 @@ describe('planes de respaldo', () => {
   });
 
   it('el mensaje de cada plan incluye número, nombre y precio', () => {
-    expect(planMessage(FALLBACK_PLANS[1])).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 34.000 CUP para mi negocio');
+    expect(planMessage(FALLBACK_PLANS[1])).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 44.000 CUP (pago único) para mi negocio');
   });
 
   it('cada botón abre WhatsApp con su mensaje', () => {

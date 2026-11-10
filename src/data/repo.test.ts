@@ -63,7 +63,7 @@ describe('formato y enlaces', () => {
 
   it('el mensaje de plan usa número, nombre y precio', () => {
     const basica = FALLBACK_PLANS.find((p) => p.code === 'avanzada')!;
-    expect(planMessage(basica)).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 34.000 CUP para mi negocio');
+    expect(planMessage(basica)).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 44.000 CUP (pago único) para mi negocio');
     const url = new URL(planLink(basica));
     expect(url.searchParams.get('text')).toBe(planMessage(basica));
   });
