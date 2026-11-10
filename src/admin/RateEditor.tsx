@@ -1,13 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getSupabase } from '../lib/supabase';
-import { RATE_KEY, RATE_MAX, RATE_MIN, isRate } from '../data/settings';
+import { MLC_KEY, MLC_MAX, RATE_KEY, RATE_MAX, RATE_MIN, isMlcRate, isRate } from '../data/settings';
 import { USD_REFERENCE_CUP } from '../lib/currency';
 
-/** Campo del admin para cambiar la tasa CUP/USD de referencia que muestran /planes y la tarjeta PNG. */
+/** Tasas de referencia CUP por USD y CUP por MLC que muestran /planes y las tarjetas PNG. Se cambian desde el admin. */
 export function RateEditor() {
   const sb = getSupabase();
-  const [value, setValue] = useState(String(USD_REFERENCE_CUP));
-  const [saved, setSaved] = useState<number | null>(null);
+  const [usd, setUsd] = useState(String(USD_REFERENCE_CUP));
+  const [mlc, setMlc] = useState('');
+  const [savedUsd, setSavedUsd] = useState<number | null>(null);
+  const [savedMlc, setSavedMlc] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
@@ -15,14 +17,19 @@ export function RateEditor() {
     if (!sb) return;
     void sb
       .from('web_site_settings')
-      .select('value')
-      .eq('key', RATE_KEY)
-      .maybeSingle()
+      .select('key, value')
+      .in('key', [RATE_KEY, MLC_KEY])
       .then(({ data, error }) => {
-        if (error) return setMsg({ kind: 'err', text: 'No pudimos leer la tasa actual.' });
-        if (data && isRate(data.value)) {
-          setValue(String(data.value));
-          setSaved(data.value);
+        if (error) return setMsg({ kind: 'err', text: 'No pudimos leer las tasas actuales.' });
+        for (const row of data ?? []) {
+          if (row.key === RATE_KEY && isRate(row.value)) {
+            setUsd(String(row.value));
+            setSavedUsd(row.value);
+          }
+          if (row.key === MLC_KEY && isMlcRate(row.value)) {
+            setMlc(String(row.value));
+            setSavedMlc(row.value);
+          }
         }
       });
     // Solo al montar.
@@ -33,31 +40,43 @@ export function RateEditor() {
     e.preventDefault();
     if (!sb) return;
     setMsg(null);
-    const rate = Number(value);
-    if (!isRate(rate)) return setMsg({ kind: 'err', text: `La tasa debe ser un número entero entre ${RATE_MIN} y ${RATE_MAX} CUP por USD.` });
+    const usdRate = Number(usd);
+    if (!isRate(usdRate)) return setMsg({ kind: 'err', text: `La tasa USD debe ser un número entero entre ${RATE_MIN} y ${RATE_MAX} CUP por USD.` });
+    const hasMlc = mlc.trim() !== '';
+    const mlcRate = Number(mlc);
+    if (hasMlc && !isMlcRate(mlcRate)) return setMsg({ kind: 'err', text: `La tasa MLC debe ser un número entero entre ${RATE_MIN} y ${MLC_MAX} CUP por MLC.` });
+
     setBusy(true);
-    const { error } = await sb.from('web_site_settings').upsert({ key: RATE_KEY, value: rate }, { onConflict: 'key' });
+    const rows = [{ key: RATE_KEY, value: usdRate }, ...(hasMlc ? [{ key: MLC_KEY, value: mlcRate }] : [])];
+    const { error } = await sb.from('web_site_settings').upsert(rows, { onConflict: 'key' });
     setBusy(false);
     if (error) return setMsg({ kind: 'err', text: error.message });
-    setSaved(rate);
-    setMsg({ kind: 'ok', text: 'Tasa guardada. /planes ya muestra el nuevo valor.' });
+    setSavedUsd(usdRate);
+    if (hasMlc) setSavedMlc(mlcRate);
+    setMsg({ kind: 'ok', text: 'Tasas guardadas. /planes ya muestra los nuevos valores.' });
   };
 
   return (
     <form className="adm-card rate-editor" onSubmit={onSubmit} noValidate>
-      <h3>Tasa CUP por USD (referencia)</h3>
+      <h3>Tasas de referencia (CUP por USD y por MLC)</h3>
       <p className="adm-small adm-muted">
-        Solo sirve para mostrar un precio aproximado en USD en /planes y en la tarjeta PNG. El precio oficial sigue en CUP.
-        {saved !== null && <> Valor actual: <strong>{saved}</strong>.</>}
+        Solo sirven para mostrar un precio aproximado en USD o MLC en /planes y en la tarjeta PNG. El precio oficial sigue en CUP.
+        {savedUsd !== null && <> USD actual: <strong>{savedUsd}</strong>.</>}
+        {savedMlc !== null ? <> MLC actual: <strong>{savedMlc}</strong>.</> : <> MLC: sin configurar; el botón MLC permanece deshabilitado.</>}
       </p>
       <div className="adm-row">
         <label>
           CUP por 1 USD
-          <input inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.replace(/[^0-9]/g, ''))} aria-describedby="tasa-ayuda" />
+          <input inputMode="numeric" value={usd} onChange={(e) => setUsd(e.target.value.replace(/[^0-9]/g, ''))} aria-describedby="tasa-usd-ayuda" />
         </label>
-        <button className="btn btn--primary btn--small" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar tasa'}</button>
+        <label>
+          CUP por 1 MLC (opcional)
+          <input inputMode="numeric" value={mlc} onChange={(e) => setMlc(e.target.value.replace(/[^0-9]/g, ''))} aria-describedby="tasa-mlc-ayuda" placeholder="Sin configurar" />
+        </label>
+        <button className="btn btn--primary btn--small" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar tasas'}</button>
       </div>
-      <small id="tasa-ayuda" className="adm-muted">Entre {RATE_MIN} y {RATE_MAX}. Referencias: BCC 781 (oficial), mercado informal ~915.</small>
+      <small id="tasa-usd-ayuda" className="adm-muted">USD: entre {RATE_MIN} y {RATE_MAX}. Referencias: BCC 781 (oficial), mercado informal ~915.</small>
+      <small id="tasa-mlc-ayuda" className="adm-muted"> MLC: entre {RATE_MIN} y {MLC_MAX}. Déjalo vacío para no cambiar su valor actual.</small>
       {msg && <p className={msg.kind === 'ok' ? 'adm-ok' : 'adm-small adm-err'} role={msg.kind === 'err' ? 'alert' : 'status'}>{msg.text}</p>}
     </form>
   );

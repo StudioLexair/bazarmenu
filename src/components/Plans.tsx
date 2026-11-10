@@ -9,6 +9,7 @@ import { formatReference, type Currency } from '../lib/currency';
 import { GlyphTile, PlanArt, StateIcon } from './Art';
 import { Icon } from './Icon';
 import { Reveal } from './Reveal';
+import { CurrencySwitch } from './CurrencyConverter';
 
 export const PLAN_SHORT: Record<PlanCode, string> = {
   basica: 'Básica',
@@ -17,9 +18,9 @@ export const PLAN_SHORT: Record<PlanCode, string> = {
   sistema: 'Sistema',
 };
 
-/** Texto de una cifra en la moneda elegida (CUP oficial o USD referencial). */
+/** Texto de una cifra en la moneda elegida (CUP oficial o USD/MLC referencial). `rate` es CUP por una unidad de esa moneda. */
 function money(cup: number, currency: Currency, rate?: number): string {
-  return currency === 'CUP' ? formatCup(cup) : formatReference(cup, 'USD', rate);
+  return currency === 'CUP' ? formatCup(cup) : formatReference(cup, currency, rate);
 }
 
 export function PlanCard({ plan, currency = 'CUP', rate, option = DEFAULT_OPTION }: { plan: RepoPlan; currency?: Currency; rate?: number; option?: PaymentOption }) {
@@ -42,7 +43,7 @@ export function PlanCard({ plan, currency = 'CUP', rate, option = DEFAULT_OPTION
       ) : (
         <>
           <p className="plan__price">{money(plan.price_cup, currency, rate)}</p>
-          {currency === 'USD' && <p className="plan__ref">Referencia en USD. El precio oficial es {formatCup(plan.price_cup)}.</p>}
+          {currency !== 'CUP' && <p className="plan__ref">Referencia en {currency}. El precio oficial es {formatCup(plan.price_cup)}.</p>}
         </>
       )}
       <p className="plan__subtitle">{plan.subtitle}</p>
@@ -110,10 +111,10 @@ export function PayModeSwitch({ option, onOptionChange }: { option: PaymentOptio
 
 /** Conmutador CUP / USD referencial y descarga de la tarjeta vertical de planes (PNG). */
 export function PlanToolbar({
-  plans, currency, rate, onChange, option = DEFAULT_OPTION, onOptionChange,
+  plans, currency, rate, onChange, option = DEFAULT_OPTION, onOptionChange, mlcAvailable = false,
 }: {
-  plans: RepoPlan[]; currency: Currency; rate: number; onChange: (c: Currency) => void;
-  option?: PaymentOption; onOptionChange?: (o: PaymentOption) => void;
+  plans: RepoPlan[]; currency: Currency; rate?: number; onChange: (c: Currency) => void;
+  option?: PaymentOption; onOptionChange?: (o: PaymentOption) => void; mlcAvailable?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [busy, setBusy] = useState(false);
@@ -139,17 +140,11 @@ export function PlanToolbar({
   return (
     <div className="plan-tools">
       {onOptionChange && <PayModeSwitch option={option} onOptionChange={onOptionChange} />}
-      <div className="seg" role="radiogroup" aria-label="Moneda de los precios">
-        {(['CUP', 'USD'] as const).map((c) => (
-          <button key={c} type="button" role="radio" aria-checked={currency === c} className={currency === c ? 'seg__btn is-on' : 'seg__btn'} onClick={() => onChange(c)}>
-            {c === 'CUP' ? 'CUP (oficial)' : 'USD (referencia)'}
-          </button>
-        ))}
-      </div>
+      <CurrencySwitch value={currency} onChange={onChange} mlcAvailable={mlcAvailable} />
       <button className="btn btn--ghost btn--small" type="button" onClick={() => void downloadCard()} disabled={busy}>
         {busy ? 'Generando…' : 'Descargar tarjeta de planes (PNG)'}
       </button>
-      {currency === 'USD' && <p className="plan-tools__note">Tasa de referencia: {rate} CUP por USD. Puede cambiar; confirma antes de pagar.</p>}
+      {currency !== 'CUP' && rate !== undefined && <p className="plan-tools__note">Tasa de referencia: {rate} CUP por {currency}. Puede cambiar; confirma antes de pagar.</p>}
       {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}
       <canvas ref={canvasRef} hidden aria-hidden="true" />
     </div>

@@ -83,8 +83,8 @@ export function drawPlansCard(canvas: HTMLCanvasElement, plans: RepoPlan[], curr
   ctx.fillStyle = COLORS.muted;
   ctx.font = '400 32px system-ui, sans-serif';
   const subtitle = currency === 'CUP'
-    ? 'Precios en CUP. Referencia en USD para pagos desde el extranjero.'
-    : 'Referencia en USD (aprox.). El precio oficial es en CUP.';
+    ? 'Precios en CUP. Referencia en USD y MLC para pagos desde el extranjero.'
+    : `Referencia en ${currency} (aprox.). El precio oficial es en CUP.`;
   ctx.fillText(subtitle, 80, 290);
 
   let y = 350;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { USD_REFERENCE_CUP, formatReference, toUsdReference } from './currency';
+import { USD_REFERENCE_CUP, availableCurrencies, formatReference, rateFor, toUsdReference } from './currency';
 import { qrMatrix, qrPath } from './qr';
 import { deviceFor, isInviteCode, normalizeInviteCode, pixelSnippet, isCollabList, PENDING_EVENTS_KEY } from './collab';
 
@@ -64,5 +64,27 @@ describe('validación de datos del portal', () => {
     expect(isCollabList([{ foo: 1 }])).toBe(false);
     expect(isCollabList([])).toBe(true);
     expect(PENDING_EVENTS_KEY).toBe('pending_events');
+  });
+});
+
+describe('monedas CUP, USD y MLC', () => {
+  it('convierte a MLC con la tasa indicada (CUP por MLC)', () => {
+    expect(formatReference(34000, 'MLC', 850)).toBe('40 MLC');
+    expect(formatReference(34000, 'MLC', 1000)).toBe('34 MLC');
+  });
+  it('sin tasa MLC muestra CUP en lugar de inventar una cifra', () => {
+    expect(formatReference(34000, 'MLC', null)).toBe('34.000 CUP');
+    expect(formatReference(34000, 'MLC')).toBe('34.000 CUP');
+  });
+  it('solo ofrece MLC cuando la tasa está configurada', () => {
+    expect(availableCurrencies({ usd: 781, mlc: null })).toEqual(['CUP', 'USD']);
+    expect(availableCurrencies({ usd: 781, mlc: 850 })).toEqual(['CUP', 'USD', 'MLC']);
+  });
+  it('devuelve la tasa de la moneda elegida', () => {
+    const rates = { usd: 781, mlc: 850 };
+    expect(rateFor('CUP', rates)).toBeUndefined();
+    expect(rateFor('USD', rates)).toBe(781);
+    expect(rateFor('MLC', rates)).toBe(850);
+    expect(rateFor('MLC', { usd: 781, mlc: null })).toBeUndefined();
   });
 });

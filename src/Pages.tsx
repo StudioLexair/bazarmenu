@@ -10,8 +10,8 @@ import { CalculadoraRetorno, DiagnosticoTres, DobleEspejo, PersonalizadorNegocio
 import { QuotesSection } from './components/Quotes';
 import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from './data/pricing';
 import { BotSimulator } from './components/BotSimulator';
-import { type Currency } from './lib/currency';
-import { useUsdRate } from './data/settings';
+import { rateFor, type Currency } from './lib/currency';
+import { useRates } from './data/settings';
 import { Repository } from './components/Repository';
 import { Reveal } from './components/Reveal';
 import {
@@ -160,8 +160,9 @@ export function ServicesPage() {
 // ---------- Planes ----------
 export function PlansPage() {
   const plans = usePlans();
-  const rate = useUsdRate();
+  const rates = useRates();
   const [currency, setCurrency] = useState<Currency>('CUP');
+  const rate = rateFor(currency, rates);
   const [option, setOption] = useState<PaymentOption>(DEFAULT_OPTION);
   return (
     <>
@@ -171,7 +172,7 @@ export function PlansPage() {
 
       <section className="section" aria-label="Los cuatro planes">
         <div className="container">
-          <PlanToolbar plans={plans} currency={currency} rate={rate} onChange={setCurrency} option={option} onOptionChange={setOption} />
+          <PlanToolbar plans={plans} currency={currency} rate={rate} onChange={setCurrency} option={option} onOptionChange={setOption} mlcAvailable={rates.mlc !== null} />
           <PlanCards plans={plans} currency={currency} rate={rate} option={option} />
         </div>
       </section>
