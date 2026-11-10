@@ -6,6 +6,7 @@
 import { getSupabase } from './supabase';
 import { BRAND } from '../content';
 import { looksAutomated, sanitizeText } from './guard';
+import { readReferral, SLUG_RE } from './referral';
 
 export type LeadSource = 'plan' | 'configurador' | 'repositorio' | 'contacto' | 'formulario';
 
@@ -18,6 +19,8 @@ export interface LeadInput {
   plan_code?: string;
   modules?: string[];
   message?: string;
+  /** Proyecto de cliente que trajo la visita (sello viral). Si no se indica, se usa el guardado en el navegador. */
+  referred_by_slug?: string | null;
   /** Campo trampa (debe llegar vacío) y momento en que se mostró el formulario. */
   hp?: string;
   startedAt?: number;
@@ -33,6 +36,7 @@ export interface LeadRow {
   plan_code: string | null;
   modules: string[];
   message: string | null;
+  referred_by_slug: string | null;
   status: 'nuevo';
 }
 
@@ -83,6 +87,7 @@ export function toRow(input: LeadInput): LeadRow {
     plan_code: clean(input.plan_code, 40),
     modules: (input.modules ?? []).map((m) => sanitizeText(m, 60)).filter(Boolean).slice(0, 20),
     message: clean(input.message, MAX_MESSAGE),
+    referred_by_slug: input.referred_by_slug && SLUG_RE.test(input.referred_by_slug) ? input.referred_by_slug : null,
     status: 'nuevo',
   };
 }
@@ -138,6 +143,13 @@ async function insertRow(row: LeadRow): Promise<InsertOutcome> {
     const { error } = await sb.from('web_leads').insert(row).abortSignal(controller.signal);
     if (!error) return 'ok';
     if (error.code === '23505') return 'ok'; // ya guardado en un intento anterior
+    // El proyecto de origen ya no existe: se guarda el prospecto sin origen en lugar de perderlo.
+    if (error.code === '23503' && row.referred_by_slug) {
+      const retry = await sb.from('web_leads').insert({ ...row, referred_by_slug: null }).abortSignal(controller.signal);
+      if (!retry.error || retry.error.code === '23505') return 'ok';
+      if (retry.error.code && LEAD_CHECK_CODE.test(retry.error.code)) return 'permanent';
+      return 'retry';
+    }
     if (error.code && LEAD_CHECK_CODE.test(error.code)) return 'permanent';
     return 'retry';
   } catch {
@@ -152,7 +164,7 @@ export async function submitLead(input: LeadInput): Promise<SubmitResult> {
   // Envío automático: no se guarda ni se reintenta. Para el usuario real, WhatsApp ya se abrió.
   if (looksAutomated({ honeypot: input.hp, startedAt: input.startedAt })) return 'rejected';
   if (validateLead(input)) return 'invalid';
-  const row = toRow(input);
+  const row = toRow({ ...input, referred_by_slug: input.referred_by_slug ?? readReferral() });
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     enqueue(row);
     return 'queued';

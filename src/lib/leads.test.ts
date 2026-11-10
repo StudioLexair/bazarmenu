@@ -88,6 +88,28 @@ describe('envío de prospectos', () => {
   });
 });
 
+describe('sello viral en prospectos', () => {
+  it('adjunta el origen guardado en el navegador', async () => {
+    localStorage.setItem('lx_ref', JSON.stringify({ slug: 'cafeteria-ana', at: Date.now() }));
+    expect(await submitLead(lead)).toBe('saved');
+    expect(sim.inserted[0].referred_by_slug).toBe('cafeteria-ana');
+    localStorage.removeItem('lx_ref');
+  });
+
+  it('sin origen guardado envía referred_by_slug vacío', async () => {
+    expect(await submitLead(lead)).toBe('saved');
+    expect(sim.inserted[0].referred_by_slug).toBeNull();
+  });
+
+  it('si el proyecto de origen ya no existe, guarda el prospecto sin origen', async () => {
+    sim.outcomes.push({ error: { code: '23503', message: 'foreign key violation' } });
+    expect(await submitLead({ ...lead, referred_by_slug: 'ya-no-existe' })).toBe('saved');
+    expect(sim.inserted.length).toBe(2);
+    expect(sim.inserted[1].referred_by_slug).toBeNull();
+    expect(pendingCount()).toBe(0);
+  });
+});
+
 describe('vaciado de la cola', () => {
   it('envía los pendientes en orden y limpia la cola', async () => {
     setOnline(false);

@@ -5,6 +5,8 @@ import { ClientsAdmin } from './admin/ClientsAdmin';
 import { RateEditor } from './admin/RateEditor';
 import { RepoViewer } from './components/RepoViewer';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
+import { selloHtml } from './lib/viral';
+import { formatQuoteDate, type QuoteRecord } from './lib/quotes';
 import {
   PROJECT_CATEGORIES,
   formatCup,
@@ -369,11 +371,22 @@ function ProjectsList() {
   const sb = getSupabase();
   const [rows, setRows] = useState<RepoProject[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [referrals, setReferrals] = useState<Record<string, number>>({});
+  const [copied, setCopied] = useState<string | null>(null);
   const load = useCallback(async () => {
     if (!sb) return;
     const { data, error } = await sb.from('web_projects').select('*').order('sort_order', { ascending: true });
     if (error) setMsg(error.message);
     else setRows((data ?? []) as RepoProject[]);
+    // Prospectos atribuidos por el sello de cada proyecto (solo el slug, sin datos personales).
+    const leads = await sb.from('web_leads').select('referred_by_slug').not('referred_by_slug', 'is', null).limit(5000);
+    if (!leads.error) {
+      const counts: Record<string, number> = {};
+      for (const r of (leads.data ?? []) as Array<{ referred_by_slug: string | null }>) {
+        if (r.referred_by_slug) counts[r.referred_by_slug] = (counts[r.referred_by_slug] ?? 0) + 1;
+      }
+      setReferrals(counts);
+    }
   }, [sb]);
 
   useEffect(() => {
@@ -385,6 +398,28 @@ function ProjectsList() {
     const { error } = await sb.from('web_projects').update(fields).eq('id', id);
     if (error) setMsg(error.message);
     else void load();
+  };
+
+  // Consentimiento y verificación: quitar cualquiera de los dos saca el proyecto del directorio.
+  const setConsent = (p: RepoProject, on: boolean) =>
+    void patch(p.id, on
+      ? { directory_consent_at: new Date().toISOString() }
+      : { directory_consent_at: null, listed_in_directory: false });
+  const setVerified = (p: RepoProject, on: boolean) =>
+    void patch(p.id, on
+      ? { verified_at: new Date().toISOString() }
+      : { verified_at: null, listed_in_directory: false });
+
+  const copySello = async (p: RepoProject) => {
+    const html = selloHtml(p.slug);
+    if (!html) return setMsg('El identificador del proyecto no es válido para el sello.');
+    try {
+      await navigator.clipboard.writeText(html);
+      setCopied(p.id);
+      setMsg(null);
+    } catch {
+      setMsg('No se pudo copiar automáticamente. Revisa que el navegador permita el portapapeles.');
+    }
   };
 
   const remove = async (p: RepoProject) => {
@@ -401,7 +436,7 @@ function ProjectsList() {
       <div className="adm-table-wrap">
         <table className="adm-table">
           <thead>
-            <tr><th>Proyecto</th><th>Categoría</th><th>Activo</th><th>Destacado</th><th>Visor</th><th /></tr>
+            <tr><th>Proyecto</th><th>Categoría</th><th>Activo</th><th>Destacado</th><th>Visor</th><th>Consentimiento escrito</th><th>Verificado</th><th>En directorio</th><th>Prospectos por sello</th><th>Sello viral</th><th /></tr>
           </thead>
           <tbody>
             {rows.map((p) => (
@@ -411,6 +446,20 @@ function ProjectsList() {
                 <td><input type="checkbox" aria-label={`Activo: ${p.title}`} checked={p.active} onChange={(e) => void patch(p.id, { active: e.target.checked })} /></td>
                 <td><input type="checkbox" aria-label={`Destacado: ${p.title}`} checked={p.featured} onChange={(e) => void patch(p.id, { featured: e.target.checked })} /></td>
                 <td><input type="checkbox" aria-label={`Se puede ver dentro: ${p.title}`} checked={p.embeddable} onChange={(e) => void patch(p.id, { embeddable: e.target.checked })} /></td>
+                <td><input type="checkbox" aria-label={`Consentimiento escrito: ${p.title}`} checked={!!p.directory_consent_at} onChange={(e) => setConsent(p, e.target.checked)} /></td>
+                <td><input type="checkbox" aria-label={`Verificado por Studio Lexair: ${p.title}`} checked={!!p.verified_at} onChange={(e) => setVerified(p, e.target.checked)} /></td>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Listar en el directorio: ${p.title}`}
+                    checked={!!p.listed_in_directory}
+                    disabled={!p.directory_consent_at || !p.verified_at}
+                    title={!p.directory_consent_at || !p.verified_at ? 'Requiere consentimiento escrito y verificación' : undefined}
+                    onChange={(e) => void patch(p.id, { listed_in_directory: e.target.checked })}
+                  />
+                </td>
+                <td>{referrals[p.slug] ?? 0}</td>
+                <td><button type="button" className="btn btn--ghost btn--small" onClick={() => void copySello(p)} aria-label={`Copiar sello viral de ${p.title}`}>{copied === p.id ? 'Copiado' : 'Copiar sello'}</button></td>
                 <td><button type="button" className="btn btn--ghost btn--small" onClick={() => void remove(p)}>Eliminar</button></td>
               </tr>
             ))}
@@ -480,6 +529,7 @@ function PlansEditor() {
 function LeadsList() {
   const sb = getSupabase();
   const [rows, setRows] = useState<Lead[]>([]);
+  const [quotes, setQuotes] = useState<Array<QuoteRecord & { client_name: string; client_phone: string; referred_by_slug: string | null }>>([]);
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -487,6 +537,12 @@ function LeadsList() {
     const { data, error } = await sb.from('web_leads').select('*').order('created_at', { ascending: false }).limit(200);
     if (error) setMsg(error.message);
     else setRows((data ?? []) as Lead[]);
+    const q = await sb
+      .from('web_quotes')
+      .select('folio,client_name,client_phone,plan_name,payment_mode,cycle,total_cup,first_payment_cup,periodic_cup,referred_by_slug,created_at,expires_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (!q.error) setQuotes((q.data ?? []) as typeof quotes);
   }, [sb]);
 
   useEffect(() => {
@@ -528,6 +584,31 @@ function LeadsList() {
           </tbody>
         </table>
       </div>
+
+      <h2 className="adm-subtitle">Cotizaciones con folio</h2>
+      {quotes.length === 0 && <p className="adm-muted">Todavía no hay cotizaciones.</p>}
+      {quotes.length > 0 && (
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
+              <tr><th>Creada</th><th>Folio</th><th>Cliente</th><th>Plan y modalidad</th><th>Total</th><th>Vence</th><th>Origen</th></tr>
+            </thead>
+            <tbody>
+              {quotes.map((c) => (
+                <tr key={c.folio}>
+                  <td className="adm-small">{formatQuoteDate(c.created_at ?? '')}</td>
+                  <td><strong>{c.folio}</strong></td>
+                  <td>{c.client_name}<br /><span className="adm-small">{c.client_phone}</span></td>
+                  <td className="adm-small">{c.plan_name} · {c.payment_mode === 'unico' ? 'Pago único' : `Inicial + cuotas (${c.cycle ?? ''})`}</td>
+                  <td>{formatCup(c.total_cup)}{c.periodic_cup ? <span className="adm-small"><br />Cuota {formatCup(c.periodic_cup)}</span> : null}</td>
+                  <td className="adm-small">{formatQuoteDate(c.expires_at)}</td>
+                  <td className="adm-small">{c.referred_by_slug ?? '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

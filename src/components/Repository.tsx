@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CategoryArt } from './Art';
 import { Icon } from './Icon';
 import { RepoViewer } from './RepoViewer';
 import { PROJECT_CATEGORIES, type ProjectCategory, type RepoProject } from '../data/repo';
 import { useProjects } from '../data/useRepoData';
+import { isVerifiedListing, loadDirectoryOpens, matchesSearch } from '../lib/directory';
 
 type Filter = 'Todos' | ProjectCategory;
 
@@ -14,12 +15,29 @@ export function Repository({ compact = false, showHeader = true }: { compact?: b
   const projects = compact ? all.filter((p) => p.featured) : all;
   const [filter, setFilter] = useState<Filter>('Todos');
   const [open, setOpen] = useState<RepoProject | null>(null);
+  const [query, setQuery] = useState('');
+  const [onlyVerified, setOnlyVerified] = useState(false);
+  const [opens, setOpens] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (compact) return;
+    let alive = true;
+    void loadDirectoryOpens().then((counts) => {
+      if (alive) setOpens(counts);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [compact]);
 
   const categories = useMemo(
     () => PROJECT_CATEGORIES.filter((c) => projects.some((p) => p.category === c)),
     [projects],
   );
-  const visible = filter === 'Todos' ? projects : projects.filter((p) => p.category === filter);
+  const visible = projects
+    .filter((p) => (filter === 'Todos' ? true : p.category === filter))
+    .filter((p) => (onlyVerified ? isVerifiedListing(p) : true))
+    .filter((p) => matchesSearch(p, query));
   const close = () => setOpen(null);
 
   return (
@@ -38,6 +56,30 @@ export function Repository({ compact = false, showHeader = true }: { compact?: b
         )}
 
         {!compact && (
+        <div className="repo-search">
+          <label htmlFor="repo-search-input" className="repo-search__label">Buscar por nombre o tipo de negocio</label>
+          <input
+            id="repo-search-input"
+            type="search"
+            className="repo-search__input"
+            placeholder="Ej.: cafetería, tienda, reservas"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            autoComplete="off"
+          />
+          <button type="button" className="repo-filter" aria-pressed={onlyVerified} onClick={() => setOnlyVerified((v) => !v)}>
+            Solo verificados
+          </button>
+        </div>
+        )}
+
+        {!compact && (
+        <p className="repo-banner">
+          Al crear tu web con nosotros, tu negocio queda publicado y verificado gratis en el Directorio Oficial de StudioLexair.
+        </p>
+        )}
+
+        {!compact && (
         <div className="repo-filters" role="group" aria-label="Filtrar por tipo">
           <button type="button" className="repo-filter" aria-pressed={filter === 'Todos'} onClick={() => setFilter('Todos')}>
             Todos
@@ -48,6 +90,10 @@ export function Repository({ compact = false, showHeader = true }: { compact?: b
             </button>
           ))}
         </div>
+        )}
+
+        {visible.length === 0 && (
+          <p className="repo-empty" role="status">No encontramos proyectos con ese texto. Prueba otra palabra o quita el filtro.</p>
         )}
 
         <ul className="repo-grid">
@@ -69,6 +115,15 @@ export function Repository({ compact = false, showHeader = true }: { compact?: b
                   {p.featured && (
                     <span className="chip chip--accent">
                       <Icon name="sparkle" size={14} /> Destacado
+                    </span>
+                  )}
+                  {isVerifiedListing(p) && (
+                    <span className="repo-seal" aria-label={`Verificado por StudioLexair${opens[p.slug] ? `, ${opens[p.slug]} aperturas` : ''}`}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M12 2.5l2.7 6 6.5.6-4.9 4.3 1.4 6.4L12 16.6 6.3 19.8l1.4-6.4L2.8 9.1l6.5-.6z" fill="currentColor" />
+                      </svg>
+                      Verificado por StudioLexair
+                      {opens[p.slug] ? <span className="repo-seal__count">{opens[p.slug]} aperturas</span> : null}
                     </span>
                   )}
                 </div>

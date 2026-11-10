@@ -27,6 +27,10 @@ export type RepoProject = {
   featured: boolean;
   active: boolean;
   sort_order: number;
+  /** Directorio verificado (opcionales: los respaldos no los tienen). */
+  listed_in_directory?: boolean;
+  directory_consent_at?: string | null;
+  verified_at?: string | null;
 };
 
 export type PlanCode = 'basica' | 'avanzada' | 'bots' | 'sistema';

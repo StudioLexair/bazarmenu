@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './App';
 import { startLeadSync } from './lib/leads';
 import { startEventSync } from './lib/collab';
+import { captureReferral } from './lib/referral';
 import './styles.css';
 import './portal.css';
 
@@ -18,6 +19,8 @@ try {
 startLeadSync();
 // Reenvía los eventos de analíticas guardados sin conexión.
 startEventSync();
+// Sello viral: guarda el cliente que trajo la visita (?from=slug), validado contra la base.
+void captureReferral(window.location.search);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

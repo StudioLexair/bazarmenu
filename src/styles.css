@@ -1497,3 +1497,44 @@ html.allow-select, html.allow-select body, html.allow-select body * {
   .calc { grid-template-columns: 1fr 1fr; }
   .calc__inputs, .calc__assumptions { grid-template-columns: 1fr 1fr; }
 }
+
+/* ===== Herramientas de viralidad y cotizaciones (T25 ideas 3, 5 y 6) ===== */
+.repo-search { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: center; margin: 0 auto var(--space-4); max-width: 42rem; }
+.repo-search__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.repo-search__input { flex: 1 1 14rem; min-height: 44px; padding: 0.6rem 0.9rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--input-bg, #04111f); color: var(--text); font: inherit; }
+.repo-search__input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.repo-banner { margin: 0 auto var(--space-4); max-width: 42rem; text-align: center; font-size: 0.92rem; color: var(--muted); }
+.repo-empty { text-align: center; color: var(--muted); margin: var(--space-6) 0; }
+.repo-seal { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; color: var(--cyan); border: 1px solid var(--cyan); background: rgba(18, 189, 244, 0.08); }
+.repo-seal__count { color: var(--muted); font-weight: 500; }
+.adm-subtitle { margin-top: var(--space-8); font-size: 1.1rem; }
+
+.quote-tools { display: grid; gap: var(--space-6); }
+.quote-tools__head { text-align: center; display: grid; gap: var(--space-3); justify-items: center; }
+.quote-tools__grid { display: grid; gap: var(--space-6); }
+.quote-tools__card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-6); display: grid; gap: var(--space-4); align-content: start; }
+.quote-tools__card h3 { margin: 0; font-size: 1.15rem; }
+.quote-form { display: grid; gap: var(--space-3); }
+.quote-form select { min-height: 44px; padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--input-bg, #04111f); color: var(--text); font: inherit; }
+.quote-form__note { margin: 0; }
+.quote-result { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2, #081a31); }
+.quote-result__eyebrow { margin: 0; color: var(--cyan); font-weight: 600; font-size: 0.9rem; }
+.quote-result__folio { margin: 0; font-size: clamp(1.5rem, 6vw, 2rem); font-weight: 800; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.quote-result__rows { margin: 0; display: grid; gap: var(--space-2); }
+.quote-result__rows > div { display: flex; justify-content: space-between; gap: var(--space-3); border-bottom: 1px solid rgba(18, 189, 244, 0.12); padding-bottom: var(--space-2); }
+.quote-result__rows dt { color: var(--muted); }
+.quote-result__rows dd { margin: 0; font-weight: 600; text-align: right; }
+.quote-result__left { margin: 0; color: var(--ok); font-weight: 600; }
+.quote-result__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.quote-result__reset { justify-self: start; background: none; border: 0; color: var(--cyan); text-decoration: underline; cursor: pointer; min-height: 44px; padding: 0; }
+.quote-lookup { display: grid; gap: var(--space-4); }
+.quote-lookup .field input { min-height: 44px; }
+
+@media (min-width: 900px) {
+  .quote-tools__grid { grid-template-columns: 1.4fr 1fr; align-items: start; }
+}
+/* Las cotizaciones no pueden empujar la página: cada contenedor puede encogerse y los botones de modalidad envuelven. */
+.quote-tools, .quote-tools__head, .quote-tools__grid, .quote-tools__card, .quote-form, .quote-result, .quote-lookup, .quote-form .field { min-width: 0; max-width: 100%; }
+.quote-form .plan-tools__modes, .quote-form .seg { flex-wrap: wrap; max-width: 100%; }
+.quote-form .seg__btn { white-space: normal; }
+.quote-form select, .quote-form input { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }

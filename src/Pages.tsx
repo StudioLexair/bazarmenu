@@ -7,6 +7,7 @@ import { GlyphTile, PhaseArt, type GlyphTone } from './components/Art';
 import { Icon } from './components/Icon';
 import { CarePlan, PlanCards, PlanCompare, PlanToolbar } from './components/Plans';
 import { CalculadoraRetorno, DiagnosticoTres, DobleEspejo, PersonalizadorNegocio } from './components/SalesTools';
+import { QuotesSection } from './components/Quotes';
 import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from './data/pricing';
 import { BotSimulator } from './components/BotSimulator';
 import { type Currency } from './lib/currency';
@@ -213,6 +214,11 @@ export function PlansPage() {
           <DobleEspejo />
           <CalculadoraRetorno />
           <PersonalizadorNegocio />
+        </div>
+      </section>
+      <section className="section section--alt" aria-label="Cotización oficial con folio">
+        <div className="container">
+          <QuotesSection plans={plans} />
         </div>
       </section>
       <CtaBanner />
@@ -502,6 +508,19 @@ export function PrivacyPage() {
           </p>
           <h2>WhatsApp</h2>
           <p>Cuando pulsas un botón de WhatsApp, el mensaje se envía a través de WhatsApp y se rige por sus propias condiciones.</p>
+          <h2>Cotizaciones</h2>
+          <p>
+            Si generas una cotización, guardamos tu nombre, tu número de WhatsApp, el plan y los montos durante 7 días para
+            poder atenderla. Para consultarla usas el folio y los últimos 4 dígitos de tu WhatsApp; nunca mostramos tu nombre ni tu número.
+          </p>
+          <h2>Enlaces de recomendación</h2>
+          <p>
+            Si llegas desde el sello de un negocio cliente (un enlace con <code>?from=</code>), guardamos ese nombre de proyecto en tu navegador
+            durante 30 días. Si después escribes una consulta, la asociamos a ese negocio para saber qué clientes nos traen nuevos interesados.
+            No guardamos nada más de tu visita.
+          </p>
+          <h2>Directorio de negocios</h2>
+          <p>Solo aparecen negocios que dieron su consentimiento por escrito y que Studio Lexair verificó.</p>
           <h2>Finalidad</h2>
           <p>Responder tu consulta comercial. No se usan para publicidad ni se venden a terceros.</p>
           <h2>Confidencialidad</h2>
