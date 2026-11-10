@@ -3,6 +3,7 @@ import { CarePlan, PayModeSwitch, PlanCards } from './components/Plans';
 import { DEFAULT_OPTION, type PaymentOption } from './data/pricing';
 import { useState } from 'react';
 import { BotShowcase } from './components/BotShowcase';
+import { BentoOneplace } from './components/BentoOneplace';
 import { Configurator } from './components/Configurator';
 import { Icon } from './components/Icon';
 import { Repository } from './components/Repository';
@@ -175,6 +176,7 @@ export function LandingPage() {
     <>
       <Hero />
       <Repository />
+      <BentoOneplace />
       <Comparison />
       <Rubros />
       <Plans />

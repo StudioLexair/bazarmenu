@@ -24,6 +24,8 @@ import {
   type Referral,
 } from '../lib/ambassadors';
 import { formatCup } from '../data/repo';
+import { RegisterFields } from './RegisterFields';
+import { CUBA_PREFIX, canSubmitSignup, validateSignup, type SignupErrors, type SignupInput } from '../lib/registration';
 import { shortDate } from './portal/format';
 import '../embajadores.css';
 
@@ -197,7 +199,13 @@ function AmbassadorAccess() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [hp, setHp] = useState('');
+  const [signup, setSignup] = useState<SignupInput>({ name: '', email: '', phone: '', password: '', confirm: '', terms: false });
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const [showAll, setShowAll] = useState(false);
   const startedAt = useRef(Date.now());
+  const creating = mode === 'crear';
+  const full: SignupInput = { ...signup, email, password };
+  const signupOk = canSubmitSignup(full);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -205,6 +213,10 @@ function AmbassadorAccess() {
     setInfo(null);
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Escribe un correo válido.');
     if (password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
+    if (creating) {
+      setShowAll(true);
+      if (!signupOk) return setError('Revisa los campos marcados antes de crear la cuenta.');
+    }
     // Envío automático: no se hace nada y no se revela el motivo.
     if (looksAutomated({ honeypot: hp, startedAt: startedAt.current })) return;
     setBusy(true);
@@ -212,7 +224,7 @@ function AmbassadorAccess() {
       if (mode === 'entrar') {
         await signIn(email, password);
       } else {
-        const hasSession = await signUp(email, password);
+        const hasSession = await signUp(email, password, { fullName: signup.name, phone: `${CUBA_PREFIX} ${signup.phone}` });
         if (!hasSession) setInfo('Te enviamos un correo para confirmar la cuenta. Confírmala y vuelve a entrar aquí para completar tu registro.');
       }
     } catch (err) {
@@ -251,7 +263,17 @@ function AmbassadorAccess() {
             required
           />
         </label>
-        <button className="btn btn--primary btn--block" type="submit" disabled={busy}>
+        {creating && (
+          <RegisterFields
+            values={full}
+            errors={signupOk ? ({} as SignupErrors) : validateSignup(full)}
+            showAll={showAll}
+            onChange={(patch) => setSignup((s) => ({ ...s, ...patch }))}
+            touched={touched}
+            onTouch={(f) => setTouched((t) => new Set(t).add(f))}
+          />
+        )}
+        <button className="btn btn--primary btn--block" type="submit" disabled={busy || (creating && !signupOk)}>
           {busy ? 'Un momento…' : mode === 'entrar' ? 'Entrar' : 'Crear cuenta'}
         </button>
         {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}

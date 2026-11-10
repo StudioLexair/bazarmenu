@@ -14,6 +14,11 @@ const ADMIN_CHAT = Number(Deno.env.get('TELEGRAM_ADMIN_CHAT_ID') ?? '0');
 const ALERT_CHATS = (Deno.env.get('TELEGRAM_ALERT_CHAT_IDS') ?? String(ADMIN_CHAT))
   .split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n !== 0);
 const SB_URL = Deno.env.get('SUPABASE_URL') ?? '';
+// Almacenamiento extra en Cloudflare D1 (10 bases). El reparto es por hash de la clave: cada caso
+// cae en una base distinta de forma uniforme, sin contador central.
+const CF_TOKEN = Deno.env.get('CLOUDFLARE_API_TOKEN') ?? '';
+const CF_ACCOUNT = Deno.env.get('CLOUDFLARE_ACCOUNT_ID') ?? '';
+const D1_SHARDS = (Deno.env.get('D1_SHARD_IDS') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 const SB_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 
 const SITE = 'https://studiolexair.ddns.net';
@@ -401,6 +406,26 @@ function answer(callbackId: string, text = '') {
   return tg('answerCallbackQuery', { callback_query_id: callbackId, text, show_alert: false });
 }
 
+// ---------- Cloudflare D1 (almacenamiento extra, solo en el servidor) ----------
+
+function shardFor(key: string): string {
+  if (!D1_SHARDS.length) throw new Error('sin bases D1 configuradas');
+  let h = 0;
+  for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return D1_SHARDS[h % D1_SHARDS.length];
+}
+
+async function d1Query(dbId: string, sql: string, params: unknown[] = []): Promise<any[]> {
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/d1/database/${dbId}/query`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${CF_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sql, params }),
+  });
+  const j = await r.json().catch(() => ({ success: false }));
+  if (!j.success) throw new Error(`d1 ${r.status} ${j.errors?.[0]?.message ?? ''}`.trim());
+  return j.result?.[0]?.results ?? [];
+}
+
 // ---------- base de datos (clave de servicio, solo en el servidor) ----------
 
 async function db(path: string, init: { method?: string; body?: unknown; prefer?: string } = {}): Promise<any> {
@@ -623,13 +648,14 @@ async function publicCot(chatId: number, folio: string) {
 /** El propietario marca un caso borrado: «y» = era ofensa, «n» = era válido. Alimenta el aprendizaje. */
 async function moderationFeedback(chatId: number, action: string, caseId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(caseId) || (action !== 'y' && action !== 'n')) return send(chatId, 'Caso no válido.');
-  const rows: any[] = await db(`web_moderation_cases?id=eq.${caseId}&select=id,tokens,label`);
+  const shard = shardFor(caseId);
+  const rows = await d1Query(shard, 'SELECT tokens, label FROM moderation_cases WHERE id = ?', [caseId]);
   const c = rows?.[0];
   if (!c) return send(chatId, 'Ese caso ya no existe.');
   if (c.label) return send(chatId, 'Ese caso ya estaba registrado.');
   const offensive = action === 'y';
-  await db('rpc/moderation_learn', { method: 'POST', prefer: 'return=minimal', body: { p_tokens: c.tokens ?? [], p_offensive: offensive } });
-  await db(`web_moderation_cases?id=eq.${caseId}`, { method: 'PATCH', prefer: 'return=minimal', body: { label: offensive ? 'ofensa' : 'valido' } });
+  await db('rpc/moderation_learn', { method: 'POST', prefer: 'return=minimal', body: { p_tokens: JSON.parse(c.tokens || '[]'), p_offensive: offensive } });
+  await d1Query(shard, 'UPDATE moderation_cases SET label = ? WHERE id = ?', [offensive ? 'ofensa' : 'valido', caseId]);
   return send(chatId, offensive
     ? 'Anotado. El filtro aprende de este caso y reforzará las palabras que lo activaron.'
     : 'Anotado. El filtro reducirá el peso de esas palabras cuando aparezcan en contextos parecidos.');
@@ -1210,12 +1236,17 @@ async function punish(m: any, reason: string, learn?: { score: number; tokens: s
   }
   // Casos de lenguaje: el propietario confirma o corrige y el filtro aprende.
   if (learn && reason === 'ofensa') {
-    const rows: any[] = await db('web_moderation_cases?select=id', {
-      method: 'POST', prefer: 'return=representation',
-      body: { chat_id: GROUP_ID, user_id: uid, reason, score: learn.score, tokens: learn.tokens, matched: learn.matched },
-    });
-    const caseId = rows?.[0]?.id as string | undefined;
-    if (caseId) {
+    const caseId = crypto.randomUUID();
+    let stored = false;
+    try {
+      await d1Query(shardFor(caseId),
+        'INSERT INTO moderation_cases (id, chat_id, user_id, reason, score, tokens, matched) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [caseId, GROUP_ID, uid, reason, learn.score, JSON.stringify(learn.tokens), JSON.stringify(learn.matched)]);
+      stored = true;
+    } catch (e) {
+      console.error('d1 caso', (e as Error).message);
+    }
+    if (stored) {
       const excerpt = esc(String(m.text ?? m.caption ?? '').slice(0, 200));
       await send(ADMIN_CHAT,
         `<b>Moderación</b>: se eliminó un mensaje de ${name} (${REASON_TEXT[reason]}).\n` +

@@ -112,6 +112,18 @@ export const FALLBACK_PLANS: RepoPlan[] = [
     points: ['Web o PWA completa', 'Panel de administración privado', 'Base de datos propia en vivo'], active: true },
 ];
 
+/** Lista completa del plan 4 (la portada muestra solo tres puntos en los demás planes). */
+export const PLAN_DETAILS: Partial<Record<PlanCode, string[]>> = {
+  sistema: [
+    'Web o PWA completa con diseño exclusivo',
+    'Panel de administración privado',
+    'Base de datos propia en tiempo real',
+    'Asistente de IA 24/7 integrado en la web',
+    'Avisos de pedidos y ventas por Telegram',
+    'Control de inventario, stock, ventas y roles',
+  ],
+};
+
 export function formatCup(n: number): string {
   return PRICE(n);
 }

@@ -13,6 +13,12 @@ import {
   type ProjectStatus,
 } from '../../lib/collab';
 import { PhaseTimeline } from './Charts';
+import { RegisterFields } from '../RegisterFields';
+import { CUBA_PREFIX, canSubmitSignup, validateSignup, type SignupInput, type SignupErrors } from '../../lib/registration';
+
+function errorsFor(s: SignupInput, email: string, password: string): SignupErrors {
+  return validateSignup({ ...s, email, password });
+}
 import { paymentLabel } from './format';
 
 type Mode = 'entrar' | 'crear';
@@ -26,7 +32,13 @@ export function AccessPanel() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [hp, setHp] = useState('');
+  const [signup, setSignup] = useState<SignupInput>({ name: '', email: '', phone: '', password: '', confirm: '', terms: false });
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const [showAll, setShowAll] = useState(false);
   const startedAt = useRef(Date.now());
+  const patchSignup = (patch: Partial<SignupInput>) => setSignup((s) => ({ ...s, ...patch }));
+  const creating = mode === 'crear';
+  const signupOk = canSubmitSignup({ ...signup, email, password, confirm: signup.confirm });
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -34,6 +46,10 @@ export function AccessPanel() {
     setInfo(null);
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Escribe un correo válido.');
     if (password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
+    if (creating) {
+      setShowAll(true);
+      if (!signupOk) return setError('Revisa los campos marcados antes de crear la cuenta.');
+    }
     const trimmedCode = code.trim();
     if (trimmedCode && !isInviteCode(trimmedCode)) return setError('El código tiene la forma LEX-XXXX-XXXX.');
     // Envío automático: no se hace nada y no se revela el motivo.
@@ -45,7 +61,7 @@ export function AccessPanel() {
         await signIn(email, password);
         // La sesión cambia sola (onAuthChange) y el panel canjea el código pendiente.
       } else {
-        const hasSession = await signUp(email, password);
+        const hasSession = await signUp(email, password, { fullName: signup.name, phone: `${CUBA_PREFIX} ${signup.phone}` });
         if (!hasSession) {
           setInfo('Te enviamos un correo para confirmar la cuenta. Confírmala y vuelve a entrar aquí: tu código quedó guardado.');
         }
@@ -86,8 +102,18 @@ export function AccessPanel() {
               required
             />
           </label>
+          {creating && (
+            <RegisterFields
+              values={{ ...signup, email, password }}
+              errors={canSubmitSignup({ ...signup, email, password, confirm: signup.confirm }) ? {} : errorsFor(signup, email, password)}
+              showAll={showAll}
+              onChange={patchSignup}
+              touched={touched}
+              onTouch={(f) => setTouched((t) => new Set(t).add(f))}
+            />
+          )}
           <label>
-            Código de vinculación {mode === 'crear' ? '' : '(si es tu primera vez)'}
+            Código de proyecto {creating ? '(opcional)' : '(si es tu primera vez)'}
             <input
               value={code}
               onChange={(e) => setCode(normalizeInviteCode(e.target.value))}
@@ -99,7 +125,7 @@ export function AccessPanel() {
             />
             <small id="codigo-ayuda" className="portal-muted">Te lo entregamos al contratar. Es secreto: no lo compartas.</small>
           </label>
-          <button className="btn btn--primary btn--block" type="submit" disabled={busy}>
+          <button className="btn btn--primary btn--block" type="submit" disabled={busy || (creating && !signupOk)}>
             {busy ? 'Un momento…' : mode === 'entrar' ? 'Entrar' : 'Crear cuenta'}
           </button>
           {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}

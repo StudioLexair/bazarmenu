@@ -117,8 +117,12 @@ describe('páginas del portal sin base de datos', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Entra a tu portal' })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Crear cuenta' }));
-    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('correo válido');
+    // El registro profesional deshabilita el envío hasta que todos los campos sean válidos.
+    expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeDisabled();
+    expect(screen.getByLabelText(/WhatsApp, 8 dígitos/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/WhatsApp, 8 dígitos/), '1234');
+    await user.tab();
+    expect(await screen.findByText('Son 8 dígitos y empiezan por 5.')).toBeInTheDocument();
   });
 
   it('valida el formato del código de vinculación', async () => {

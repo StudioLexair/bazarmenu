@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { GENERIC_LINK, LANDING_RECURRING } from '../landing';
 import { BRAND } from '../content';
-import { PLAN_FEATURES, formatCup, planLink, type PlanCode, type RepoPlan } from '../data/repo';
+import { PLAN_DETAILS, PLAN_FEATURES, formatCup, planLink, type PlanCode, type RepoPlan } from '../data/repo';
 import { CYCLES, DEFAULT_OPTION, PAY_MODE_LABEL, PLAN_PRICING, type Cycle, type PayMode, type PaymentOption } from '../data/pricing';
 import { submitLead } from '../lib/leads';
 import { formatReference, type Currency } from '../lib/currency';
@@ -10,6 +10,7 @@ import { GlyphTile, PlanArt, StateIcon } from './Art';
 import { Icon } from './Icon';
 import { Reveal } from './Reveal';
 import { CurrencySwitch } from './CurrencyConverter';
+import '../plan-destacado.css';
 
 export const PLAN_SHORT: Record<PlanCode, string> = {
   basica: 'Básica',
@@ -24,13 +25,16 @@ function money(cup: number, currency: Currency, rate?: number): string {
 }
 
 export function PlanCard({ plan, currency = 'CUP', rate, option = DEFAULT_OPTION }: { plan: RepoPlan; currency?: Currency; rate?: number; option?: PaymentOption }) {
-  const featured = Boolean(plan.badge);
+  // El plan 4 (sistema) va destacado y muestra su lista completa; los demás, tres puntos.
+  const full = PLAN_DETAILS[plan.code as PlanCode];
+  const featured = Boolean(plan.badge) || Boolean(full);
+  const items = full ?? plan.points.slice(0, 3);
   const pricing = PLAN_PRICING[plan.code];
   const cuotas = option.mode === 'cuotas' && pricing;
   const cycle = CYCLES.find((c) => c.id === option.cycle) ?? CYCLES[0];
   return (
-    <article className={`plan${featured ? ' plan--featured' : ''}`} aria-labelledby={`plan-${plan.code}`}>
-      {plan.badge && <span className="plan__badge">{plan.badge}</span>}
+    <article className={`plan${featured ? ' plan--featured' : ''}${full ? ' plan--sistema' : ''}`} aria-labelledby={`plan-${plan.code}`}>
+      {(plan.badge || full) && <span className="plan__badge">{plan.badge ?? 'Suite completa'}</span>}
       <PlanArt code={plan.code as PlanCode} />
       <p className="plan__number">Plan {plan.position}</p>
       <h3 id={`plan-${plan.code}`}>{plan.name}</h3>
@@ -43,12 +47,13 @@ export function PlanCard({ plan, currency = 'CUP', rate, option = DEFAULT_OPTION
       ) : (
         <>
           <p className="plan__price">{money(plan.price_cup, currency, rate)}</p>
+          {full && pricing && <p className="plan__mode">Pago inicial {money(pricing.inicial, currency, rate)}</p>}
           {currency !== 'CUP' && <p className="plan__ref">Referencia en {currency}. El precio oficial es {formatCup(plan.price_cup)}.</p>}
         </>
       )}
       <p className="plan__subtitle">{plan.subtitle}</p>
-      <ul className="plan__list">
-        {plan.points.slice(0, 3).map((p) => (
+      <ul className={`plan__list${full ? ' plan__list--full' : ''}`}>
+        {items.map((p) => (
           <li key={p}>
             <Icon name="check" size={16} />
             <span>{p}</span>

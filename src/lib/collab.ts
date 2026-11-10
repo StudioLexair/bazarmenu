@@ -159,8 +159,9 @@ export async function signIn(email: string, password: string): Promise<void> {
 }
 
 /** Crea la cuenta. Devuelve true si ya hay sesión (confirmación automática). */
-export async function signUp(email: string, password: string): Promise<boolean> {
-  const { data, error } = await client().auth.signUp({ email: email.trim(), password });
+export async function signUp(email: string, password: string, profile?: { fullName: string; phone: string }): Promise<boolean> {
+  const options = profile ? { data: { full_name: profile.fullName.trim(), phone: profile.phone } } : undefined;
+  const { data, error } = await client().auth.signUp({ email: email.trim(), password, options });
   if (error) throw new Error(authMessage(error.message));
   return Boolean(data.session);
 }
