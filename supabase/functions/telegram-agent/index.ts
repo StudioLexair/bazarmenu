@@ -20,14 +20,6 @@ const SITE = 'https://studiolexair.ddns.net';
 const FLOOD_WINDOW_MS = 5_000;
 const FLOOD_MAX = 3;            // más de 3 mensajes en 5 s -> restricción
 const LINK_WARN_LIMIT = 3;      // avisos en 24 h antes de restringir 24 h
-const ALLOWED_LINKS = [
-  'studiolexair.ddns.net', 'studiolexair-web.vercel.app', 't.me/studiolxair', 'telegram.me/studiolxair',
-  'wa.me/', 'lexiai-web-studio.vercel.app', 'stockdesk-lexair.vercel.app', 'stockdesk-app-lexair.vercel.app',
-  'forgeapk.vercel.app', 'getcataloga.vercel.app', 'carimarshow.vercel.app', 'github.com/studiolexair',
-];
-const BAD_WORDS = ['puta', 'puto', 'putas', 'putos', 'mierda', 'pendejo', 'pendeja', 'pendejos', 'pendejas',
-  'cabron', 'cabrona', 'cabrones', 'idiota', 'idiotas', 'imbecil', 'imbeciles', 'estupido', 'estupida',
-  'maldito', 'maldita', 'carajo', 'gilipollas', 'zorra', 'capullo', 'hdp', 'mrd'];
 const WA_LINK = 'https://wa.me/5352678747';
 const RATE_MIN = 100;
 const RATE_MAX = 5000;
@@ -36,6 +28,300 @@ const PRICE_MAX = 200000;
 const RATE_PRESETS = [320, 330, 340, 350];
 const PLAN_BY_NUMBER: Record<string, string> = { '1': 'basica', '2': 'avanzada', '3': 'bots', '4': 'sistema' };
 const PLAN_LABEL: Record<string, string> = { basica: 'Web Básica', avanzada: 'Web Avanzada', bots: 'Web con Bots', sistema: 'Web + Sistema y Base de Datos' };
+
+// LEXICON_START (generado por scripts/gen-lexicon.py; no editar a mano)
+const LEXICON = {
+  "version": 1,
+  "categories": {
+    "slur": {
+      "weight": 3,
+      "terms": [
+        "maricon",
+        "maricona",
+        "maricones",
+        "marica",
+        "maricas",
+        "mariquita",
+        "bugarron",
+        "bugarrona",
+        "tortillera",
+        "hijoputa",
+        "hijaputa",
+        "hijosputa",
+        "hijosdeputa",
+        "hijodeputa",
+        "hijadeputa",
+        "hdp",
+        "mrd",
+        "subnormal",
+        "subnormales",
+        "retrasado",
+        "retrasada",
+        "mongolo",
+        "mongola"
+      ]
+    },
+    "insult": {
+      "weight": 2.4,
+      "terms": [
+        "idiota",
+        "idiotas",
+        "imbecil",
+        "imbeciles",
+        "estupido",
+        "estupida",
+        "estupidos",
+        "estupidas",
+        "pendejo",
+        "pendeja",
+        "pendejos",
+        "pendejas",
+        "cabron",
+        "cabrona",
+        "cabrones",
+        "gilipollas",
+        "culero",
+        "culera",
+        "culeros",
+        "pajero",
+        "pajera",
+        "comemierda",
+        "mamahuevo",
+        "mamaguevo",
+        "tarado",
+        "tarada",
+        "bobo",
+        "boba",
+        "baboso",
+        "babosa",
+        "zorra",
+        "zorro",
+        "capullo",
+        "malparido",
+        "malparida",
+        "asqueroso",
+        "asquerosa",
+        "inutil",
+        "inutiles",
+        "maldito",
+        "maldita",
+        "payaso",
+        "payasa",
+        "basura",
+        "burro",
+        "burra",
+        "chivato",
+        "chivata",
+        "sapo",
+        "sapa"
+      ]
+    },
+    "profanity": {
+      "weight": 2.5,
+      "intensifiable": true,
+      "terms": [
+        "puta",
+        "puto",
+        "putas",
+        "putos",
+        "mierda",
+        "mierdas",
+        "carajo",
+        "carajos",
+        "conio",
+        "joder",
+        "jodido",
+        "jodida",
+        "singao",
+        "singa",
+        "singar",
+        "singada",
+        "pinga",
+        "pingas",
+        "pinche",
+        "pinches",
+        "verga",
+        "vergas",
+        "chingar",
+        "chingada",
+        "chingado",
+        "chinga",
+        "cojones",
+        "cagada",
+        "cagadas",
+        "cago",
+        "pendejada",
+        "pendejadas",
+        "culo",
+        "culos",
+        "hostia",
+        "hostias",
+        "mamada",
+        "mamadas"
+      ]
+    },
+    "sexual": {
+      "weight": 2.4,
+      "terms": [
+        "culear",
+        "cogerte",
+        "coger",
+        "follar",
+        "follarte",
+        "chupame",
+        "mamame",
+        "pene",
+        "penes",
+        "tetona",
+        "tetonas",
+        "prostituta",
+        "prostitutas",
+        "putita",
+        "putito"
+      ]
+    },
+    "threat": {
+      "weight": 3,
+      "phrases": [
+        "te mato",
+        "te voy a matar",
+        "te voy a golpear",
+        "te reviento",
+        "te rompo la cara",
+        "te voy a romper",
+        "te degüello",
+        "te degello",
+        "te doy una paliza"
+      ]
+    },
+    "hack": {
+      "weight": 3,
+      "immediate": true,
+      "terms": [
+        "hack",
+        "hackear",
+        "hackeo",
+        "hackearte",
+        "hackea",
+        "hackeen",
+        "ddos",
+        "phishing",
+        "keylogger",
+        "ransomware",
+        "malware",
+        "troyano",
+        "exploit",
+        "crackear",
+        "cracking",
+        "carding",
+        "botnet",
+        "rootkit",
+        "spyware",
+        "backdoor",
+        "bruteforce",
+        "sqlinjection",
+        "xss",
+        "ransom"
+      ],
+      "phrases": [
+        "robar contrasenas",
+        "robar contrasena",
+        "robar cuentas",
+        "sql injection",
+        "tumbar el servidor",
+        "tumbar la web",
+        "tumbar el sitio",
+        "hackear cuenta",
+        "hackear la web",
+        "acceso no autorizado",
+        "sacar contrasenas"
+      ]
+    }
+  },
+  "directed_markers": [
+    "tu",
+    "tus",
+    "te",
+    "ti",
+    "contigo",
+    "eres",
+    "sos",
+    "vos",
+    "usted",
+    "vete",
+    "callate",
+    "cierra",
+    "cierrate",
+    "lárgate",
+    "largate",
+    "ere",
+    "erez",
+    "tuyo",
+    "tuya",
+    "eras"
+  ],
+  "intensifier_before": [
+    "que",
+    "muy",
+    "tan",
+    "re",
+    "bien",
+    "super",
+    "mas",
+    "hasta"
+  ],
+  "intensifier_after": [
+    "madre",
+    "madres",
+    "bueno",
+    "buena",
+    "buenos",
+    "buenas",
+    "rico",
+    "rica",
+    "bonito",
+    "bonita",
+    "lindo",
+    "linda",
+    "grande",
+    "fuerte",
+    "caro",
+    "cara",
+    "feo",
+    "fea"
+  ],
+  "stopwords": [
+    "de",
+    "la",
+    "el",
+    "en",
+    "y",
+    "a",
+    "o",
+    "un",
+    "una",
+    "lo",
+    "los",
+    "las",
+    "que",
+    "es",
+    "por",
+    "con",
+    "se",
+    "no",
+    "si",
+    "al",
+    "del",
+    "mi",
+    "me",
+    "yo",
+    "pero",
+    "como",
+    "ya",
+    "hay"
+  ]
+} as const;
+// LEXICON_END
 
 // ---------- utilidades ----------
 
@@ -333,13 +619,29 @@ async function publicCot(chatId: number, folio: string) {
   return send(chatId, `<b>Cotización ${f}</b>\n${esc(q.plan_name)} · ${fmtCup(q.total_cup)}\n${countdown(q.expires_at)}`, PUBLIC_MENU);
 }
 
+
+/** El propietario marca un caso borrado: «y» = era ofensa, «n» = era válido. Alimenta el aprendizaje. */
+async function moderationFeedback(chatId: number, action: string, caseId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(caseId) || (action !== 'y' && action !== 'n')) return send(chatId, 'Caso no válido.');
+  const rows: any[] = await db(`web_moderation_cases?id=eq.${caseId}&select=id,tokens,label`);
+  const c = rows?.[0];
+  if (!c) return send(chatId, 'Ese caso ya no existe.');
+  if (c.label) return send(chatId, 'Ese caso ya estaba registrado.');
+  const offensive = action === 'y';
+  await db('rpc/moderation_learn', { method: 'POST', prefer: 'return=minimal', body: { p_tokens: c.tokens ?? [], p_offensive: offensive } });
+  await db(`web_moderation_cases?id=eq.${caseId}`, { method: 'PATCH', prefer: 'return=minimal', body: { label: offensive ? 'ofensa' : 'valido' } });
+  return send(chatId, offensive
+    ? 'Anotado. El filtro aprende de este caso y reforzará las palabras que lo activaron.'
+    : 'Anotado. El filtro reducirá el peso de esas palabras cuando aparezcan en contextos parecidos.');
+}
+
 // ---------- enrutamiento ----------
 // ---------- enrutamiento ----------
 
 async function handleCallback(cb: any) {
   const chatId: number = cb.message?.chat?.id;
   const data: string = cb.data ?? '';
-  const isAdminAction = data.startsWith('adm:') || data.startsWith('tasa:') || data.startsWith('precio:');  // solo administrador
+  const isAdminAction = data.startsWith('adm:') || data.startsWith('tasa:') || data.startsWith('precio:') || data.startsWith('mod:');  // solo administrador
   if (isAdminAction && chatId !== ADMIN_CHAT) {
     return answer(cb.id, 'Opción no disponible.');
   }
@@ -359,6 +661,7 @@ async function handleCallback(cb: any) {
     if (action === 'custom') { await setState(chatId, 'tasa_custom'); return send(chatId, `Escribe el valor en CUP (entre ${RATE_MIN} y ${RATE_MAX}).`); }
   }
   if (scope === 'precio' && action === 'pick') return pickPlanPrice(chatId, arg);
+  if (scope === 'mod') return moderationFeedback(chatId, action, data.split(':')[2] ?? '');
   if (scope === 'pub') {
     if (action === 'lex') { await setState(chatId, 'pub_lex'); return send(chatId, 'Escribe tu código de proyecto (LEX-XXXX-XXXX).'); }
     if (action === 'cot') { await setState(chatId, 'pub_cot'); return send(chatId, 'Escribe el folio de tu cotización (COT-AAAA-XXXXXX).'); }
@@ -678,57 +981,204 @@ async function tick() {
 }
 
 // ---------- moderación del grupo ----------
+// Análisis de intención: léxico (JSON) + normalización (acentos, leetspeak, letras separadas, repeticiones)
+// + coincidencias aproximadas para faltas de ortografía + contexto (¿va dirigido a alguien? ¿es intensificador?)
+// + aprendizaje: el propietario marca los casos borrados («era ofensa» / «era válido») y el filtro ajusta sus pesos.
 
-const groupStaffCache = new Map<number, boolean>();
+type Cat = { weight: number; terms?: readonly string[]; phrases?: readonly string[]; immediate?: boolean; intensifiable?: boolean };
+type TermEntry = { term: string; sq: string; cat: string; weight: number; immediate: boolean; intens: boolean };
+type Hit = { term: string; cat: string; weight: number; immediate: boolean; intens: boolean; fuzzy: boolean; index: number };
 
-async function isGroupStaff(userId: number): Promise<boolean> {
-  if (userId === ADMIN_CHAT) return true;
-  const cached = groupStaffCache.get(userId);
-  if (cached !== undefined) return cached;
-  const r = await tg('getChatMember', { chat_id: GROUP_ID, user_id: userId });
-  const st = r.result?.status;
-  const staff = st === 'administrator' || st === 'creator';
-  groupStaffCache.set(userId, staff);
-  return staff;
-}
+const CATS = LEXICON.categories as unknown as Record<string, Cat>;
+const DIRECTED = new Set<string>(LEXICON.directed_markers);
+const INT_BEFORE = new Set<string>(LEXICON.intensifier_before);
+const INT_AFTER = new Set<string>(LEXICON.intensifier_after);
+const STOP = new Set<string>(LEXICON.stopwords);
+const DELETE_AT = 2.2;       // puntaje a partir del cual se borra el mensaje
+const FUZZY_PENALTY = 0.1;   // una falta de ortografía vale un poco menos que la palabra exacta
+const LEARN_MIN = 3;         // casos mínimos de una palabra antes de que el aprendizaje le afecte
+const LEARN_CLAMP = 1.5;     // el aprendizaje nunca mueve más de 1,5 puntos
+const MEDIA_KEYS = ['photo', 'video', 'document', 'audio', 'voice', 'sticker', 'animation', 'video_note', 'contact', 'location', 'venue', 'poll', 'dice', 'game', 'invoice', 'story', 'paid_media', 'checklist'];
+const SERVICE_KEYS = ['new_chat_members', 'left_chat_member', 'new_chat_title', 'new_chat_photo', 'delete_chat_photo', 'group_chat_created',
+  'pinned_message', 'message_auto_delete_timer_changed', 'migrate_to_chat_id', 'migrate_from_chat_id', 'video_chat_started', 'video_chat_ended',
+  'video_chat_participants_invited', 'video_chat_scheduled', 'forum_topic_created', 'forum_topic_closed', 'forum_topic_reopened', 'chat_shared', 'users_shared'];
 
-/** Normaliza para el filtro: minúsculas, sin acentos, leetspeak básico y letras repetidas colapsadas. */
-export function normalizeForFilter(s: string): string {
+/** Minúsculas, sin acentos, leetspeak básico y solo letras (lo demás pasa a espacio). */
+export function normalizeText(s: string): string {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/[@4]/g, 'a').replace(/3/g, 'e').replace(/[1!]/g, 'i').replace(/0/g, 'o').replace(/[5$]/g, 's')
-    .replace(/(.)\1{2,}/g, '$1')
-    .replace(/[^a-z ]+/g, ' ')
-    .replace(/\s+/g, ' ').trim();
+    .replace(/@/g, 'a').replace(/\$/g, 's').replace(/!/g, 'i').replace(/\+/g, 't')
+    .replace(/4/g, 'a').replace(/3/g, 'e').replace(/1/g, 'i').replace(/0/g, 'o').replace(/5/g, 's')
+    .replace(/[^a-z]+/g, ' ').trim();
 }
 
-export function hasBadWord(text: string): boolean {
-  const tokens = normalizeForFilter(text).split(' ');
-  return tokens.some((t) => BAD_WORDS.includes(t));
+/** Colapsa letras repetidas: «puuuta» y «putta» quedan como «puta». */
+export function squash(w: string): string {
+  return w.replace(/(.)\1+/g, '$1');
 }
 
-function isAllowedLink(u: string): boolean {
-  const norm = u.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '');
-  return ALLOWED_LINKS.some((a) =>
-    norm === a || norm.startsWith(`${a}/`) || norm.startsWith(`${a}?`) || (a.endsWith('/') && norm.startsWith(a)));
+export function levenshtein(a: string, b: string): number {
+  const m = a.length, n = b.length;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur: number[] = [i];
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
 }
 
-/** Enlaces del mensaje que no están en la lista permitida. */
-export function forbiddenLinks(text: string, entities: any[] = []): string[] {
-  const re = /(https?:\/\/[^\s<>()]+|www\.[^\s<>()]+|t\.me\/[^\s<>()]+|(?<![@\w.-])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|cu|io|app|me|xyz|info|ru|tk|ml|ga|cf|gq|top|site|online|shop|store|link|click)(?:\/[^\s<>()]*)?)/gi;
-  const found: string[] = [];
-  for (const m of text.matchAll(re)) found.push(m[0]);
-  for (const e of entities) if (e?.type === 'text_link' && typeof e.url === 'string') found.push(e.url);
-  return found.filter((u) => !isAllowedLink(u));
+/** Palabras; las letras sueltas («p u t a») se unen en una sola palabra. */
+export function tokenize(text: string): string[] {
+  const parts = normalizeText(text).split(' ').filter(Boolean);
+  const out: string[] = [];
+  let run: string[] = [];
+  const flush = () => {
+    if (run.length >= 3) {
+      const joined = run.join('');
+      out.push(joined);
+      // «p u t a y»: la letra suelta pegada a la palabra; se prueban también los prefijos.
+      for (let k = 3; k < joined.length; k++) out.push(joined.slice(0, k));
+    }
+    run = [];
+  };
+  for (const p of parts) {
+    if (p.length === 1) { run.push(p); continue; }
+    flush();
+    out.push(p);
+  }
+  flush();
+  return out;
 }
+
+const TERMS: TermEntry[] = [];
+const PHRASES: Array<{ phrase: string; cat: string; weight: number; immediate: boolean }> = [];
+for (const [name, c] of Object.entries(CATS)) {
+  for (const t of c.terms ?? []) {
+    const n = normalizeText(t);
+    TERMS.push({ term: n, sq: squash(n), cat: name, weight: c.weight, immediate: !!c.immediate, intens: !!c.intensifiable });
+  }
+  for (const p of c.phrases ?? []) PHRASES.push({ phrase: ` ${normalizeText(p)} `, cat: name, weight: c.weight, immediate: !!c.immediate });
+}
+
+function findHits(tokens: string[]): Hit[] {
+  const hits = findTokenHits(tokens);
+  // «ma ri con»: palabras cortas consecutivas que, unidas, forman un término.
+  const covered = new Set(hits.map((h) => h.index));
+  tokens.forEach((_, i) => {
+    for (const k of [2, 3]) {
+      if (i + k > tokens.length) continue;
+      const joined = squash(tokens.slice(i, i + k).join(''));
+      if (joined.length < 4) continue;
+      const t = TERMS.find((e) => e.sq === joined);
+      if (t && !covered.has(i)) {
+        hits.push({ term: t.term, cat: t.cat, weight: t.weight, immediate: t.immediate, intens: t.intens, fuzzy: false, index: i });
+        covered.add(i);
+      }
+    }
+  });
+  return hits;
+}
+
+function findTokenHits(tokens: string[]): Hit[] {
+  const hits: Hit[] = [];
+  tokens.forEach((tok, i) => {
+    if (tok.length < 3) return;
+    const sq = squash(tok);
+    const exact = TERMS.find((t) => t.sq === sq);
+    if (exact) {
+      hits.push({ term: exact.term, cat: exact.cat, weight: exact.weight, immediate: exact.immediate, intens: exact.intens, fuzzy: false, index: i });
+      return;
+    }
+    // Faltas de ortografía: solo en palabras largas para no confundir palabras cortas comunes.
+    if (tok.length < 6) return;
+    for (const t of TERMS) {
+      if (t.sq.length < 4 || t.sq[0] !== sq[0]) continue;
+      const max = sq.length >= 8 ? 2 : 1;
+      if (Math.abs(t.sq.length - sq.length) > max) continue;
+      if (levenshtein(sq, t.sq) <= max) {
+        hits.push({ term: t.term, cat: t.cat, weight: t.weight, immediate: t.immediate, intens: t.intens, fuzzy: true, index: i });
+        return;
+      }
+    }
+  });
+  return hits;
+}
+
+function windowHas(tokens: string[], i: number, set: Set<string>): boolean {
+  for (let j = Math.max(0, i - 3); j <= Math.min(tokens.length - 1, i + 3); j++) {
+    if (j !== i && set.has(tokens[j])) return true;
+  }
+  return false;
+}
+
+export interface Analysis {
+  score: number;
+  immediate: boolean;
+  threat: boolean;
+  directed: boolean;
+  tokens: string[];
+  matched: string[];
+}
+
+/** Puntaje de intención. Sin aprendizaje (eso se suma aparte con las cifras de la base). */
+export function analyzeText(text: string): Analysis {
+  const tokens = tokenize(text);
+  const hits = findHits(tokens);
+  const padded = ` ${normalizeText(text)} `;
+  for (const p of PHRASES) {
+    if (padded.includes(p.phrase)) hits.push({ term: p.phrase.trim(), cat: p.cat, weight: p.weight, immediate: p.immediate, intens: false, fuzzy: false, index: -1 });
+  }
+  let immediate = false, threat = false, directed = false;
+  const effective: number[] = [];
+  const matched: string[] = [];
+  for (const h of hits) {
+    if (h.immediate) immediate = true;
+    if (h.cat === 'threat') threat = true;
+    let w = h.weight;
+    const isDirected = h.index >= 0 && h.weight >= 2 && windowHas(tokens, h.index, DIRECTED);
+    if (h.intens && h.index >= 0 && !isDirected) {
+      // «que puta bueno», «puta madre»: intensificador, no insulto.
+      if (INT_BEFORE.has(tokens[h.index - 1] ?? '') || INT_AFTER.has(tokens[h.index + 1] ?? '')) w = 1;
+    }
+    if (isDirected) { w += 1; directed = true; }
+    if (h.fuzzy) w -= FUZZY_PENALTY;
+    effective.push(w);
+    matched.push(h.term);
+  }
+  const best = effective.length ? Math.max(...effective) : 0;
+  const extra = Math.min(2, Math.max(0, effective.length - 1));
+  const learnTokens = [...new Set(tokens)].filter((t) => t.length >= 3 && !STOP.has(t) && /^[a-z]+$/.test(t)).slice(0, 25);
+  return { score: best + 0.3 * extra, immediate, threat, directed, tokens: learnTokens, matched: matched.slice(0, 10) };
+}
+
+/** Ajuste aprendido por palabra: suma log((ofensa+1)/(válido+1)) con al menos LEARN_MIN casos. */
+async function learnedAdjust(tokens: string[]): Promise<number> {
+  if (!tokens.length) return 0;
+  const rows: Array<{ token: string; off: number; ok: number }> =
+    (await db(`web_moderation_tokens?token=in.(${tokens.join(',')})&select=token,off,ok`)) ?? [];
+  let adj = 0;
+  for (const r of rows) {
+    if (r.off + r.ok < LEARN_MIN) continue;
+    adj += Math.max(-0.5, Math.min(0.5, Math.log((r.off + 1) / (r.ok + 1))));
+  }
+  return Math.max(-LEARN_CLAMP, Math.min(LEARN_CLAMP, adj));
+}
+
+const URL_RE = /(https?:\/\/|www\.|t\.me\/|wa\.me\/)\S+|(?<![@\w.-])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|cu|io|app|me|xyz|info|ru|tk|ml|ga|cf|gq|top|site|online|shop|store|link|click|ly|gg)(?:\/\S*)?\b/i;
 
 const REASON_TEXT: Record<string, string> = {
   flood: 'enviar mensajes demasiado rápido',
   ofensa: 'lenguaje no permitido',
-  enlace: 'un enlace no autorizado',
+  amenaza: 'una amenaza',
+  hack: 'contenido prohibido',
+  enlace: 'un enlace',
+  media: 'archivos, imágenes o contenido que no es texto',
   reenvios: 'reenvíos repetidos',
 };
 
-async function punish(m: any, reason: string) {
+async function punish(m: any, reason: string, learn?: { score: number; tokens: string[]; matched: string[] }) {
   const uid = Number(m.from.id);
   await tg('deleteMessage', { chat_id: GROUP_ID, message_id: m.message_id });
   await db('web_bot_audit', { method: 'POST', prefer: 'return=minimal', body: { chat_id: uid, action: 'aviso_grupo', detail: reason } });
@@ -748,7 +1198,7 @@ async function punish(m: any, reason: string) {
   const extra = restrictSeconds === 86_400 ? ' Quedas restringido 24 horas.' : restrictSeconds ? ' Quedas en pausa 10 minutos.' : '';
   const warn = await tg('sendMessage', {
     chat_id: GROUP_ID,
-    text: `<a href="tg://user?id=${uid}">${name}</a>: se eliminó tu mensaje por ${REASON_TEXT[reason]}.${extra} Aviso ${n} de ${LINK_WARN_LIMIT}.`,
+    text: `<a href="tg://user?id=${uid}">${name}</a>: se eliminó tu mensaje por ${REASON_TEXT[reason] ?? 'incumplir las reglas'}.${extra} Aviso ${n} de ${LINK_WARN_LIMIT}.`,
     parse_mode: 'HTML',
     disable_web_page_preview: true,
   });
@@ -758,15 +1208,50 @@ async function punish(m: any, reason: string) {
       kind: 'borrar', message_id: warn.result.message_id, send_at: new Date(Date.now() + 30_000).toISOString(),
     } });
   }
+  // Casos de lenguaje: el propietario confirma o corrige y el filtro aprende.
+  if (learn && reason === 'ofensa') {
+    const rows: any[] = await db('web_moderation_cases?select=id', {
+      method: 'POST', prefer: 'return=representation',
+      body: { chat_id: GROUP_ID, user_id: uid, reason, score: learn.score, tokens: learn.tokens, matched: learn.matched },
+    });
+    const caseId = rows?.[0]?.id as string | undefined;
+    if (caseId) {
+      const excerpt = esc(String(m.text ?? m.caption ?? '').slice(0, 200));
+      await send(ADMIN_CHAT,
+        `<b>Moderación</b>: se eliminó un mensaje de ${name} (${REASON_TEXT[reason]}).\n` +
+        `<i>${excerpt}</i>\n\n¿Era realmente ofensivo? Tu respuesta entrena el filtro.`,
+        [[{ text: 'Sí, era ofensa', callback_data: `mod:y:${caseId}` }, { text: 'No, era válido', callback_data: `mod:n:${caseId}` }]]);
+    }
+  }
+}
+
+/** Comandos y mensajes del grupo: los comandos se borran; solo el propietario los ejecuta, con respuesta privada. */
+async function handleGroupMessage(m: any) {
+  const uid = Number(m.from?.id);
+  if (!m.from || m.from.is_bot) return;
+  const text = String(m.text ?? '').trim();
+  if (text.startsWith('/')) {
+    await tg('deleteMessage', { chat_id: GROUP_ID, message_id: m.message_id });
+    if (uid === ADMIN_CHAT) {
+      // Respuesta solo al chat privado del propietario.
+      return handleMessage({ chat: { id: ADMIN_CHAT, type: 'private' }, text, from: m.from, message_id: m.message_id });
+    }
+    return; // Otros usuarios: silencio.
+  }
+  return moderateGroupMessage(m);
 }
 
 async function moderateGroupMessage(m: any) {
   if (!m.from || m.from.is_bot) return;
   const uid = Number(m.from.id);
-  if (await isGroupStaff(uid)) return;
+  if (uid === ADMIN_CHAT) return; // El propietario no se modera.
+  if (SERVICE_KEYS.some((k) => m[k] !== undefined)) return;
   const isFwd = Boolean(m.forward_date || m.forward_origin);
   await db('web_group_events', { method: 'POST', prefer: 'return=minimal', body: { user_id: uid, kind: isFwd ? 'fwd' : 'msg' } });
-  const text = String(m.text ?? m.caption ?? '');
+
+  // Archivos, imágenes, audio, stickers y similares: solo se permite texto.
+  if (MEDIA_KEYS.some((k) => m[k] !== undefined)) return punish(m, 'media');
+
   if (!isFwd) {
     const since = new Date(Date.now() - FLOOD_WINDOW_MS).toISOString();
     const recent: any[] = await db(`web_group_events?user_id=eq.${uid}&kind=eq.msg&created_at=gte.${since}&select=id`);
@@ -776,9 +1261,19 @@ async function moderateGroupMessage(m: any) {
     const fwds: any[] = await db(`web_group_events?user_id=eq.${uid}&kind=eq.fwd&created_at=gte.${since}&select=id`);
     if (fwds.length > FLOOD_MAX) return punish(m, 'reenvios');
   }
-  if (text && hasBadWord(text)) return punish(m, 'ofensa');
-  if (text || (m.entities ?? m.caption_entities)) {
-    if (forbiddenLinks(text, [...(m.entities ?? []), ...(m.caption_entities ?? [])]).length) return punish(m, 'enlace');
+
+  const text = String(m.text ?? m.caption ?? '');
+  const entities = [...(m.entities ?? []), ...(m.caption_entities ?? [])];
+  // Enlaces: a ningún usuario que no sea el propietario.
+  if (entities.some((e: any) => e?.type === 'url' || e?.type === 'text_link') || URL_RE.test(text)) return punish(m, 'enlace');
+
+  if (!text.trim()) return;
+  const analysis = analyzeText(text);
+  if (analysis.immediate) return punish(m, 'hack');
+  const score = analysis.score + (await learnedAdjust(analysis.tokens));
+  if (score >= DELETE_AT) {
+    const reason = analysis.threat ? 'amenaza' : 'ofensa';
+    return punish(m, reason, { score: Math.round(score * 100) / 100, tokens: analysis.tokens, matched: analysis.matched });
   }
 }
 
@@ -827,7 +1322,7 @@ Deno.serve(async (req) => {
       await handleCallback(update.callback_query);
     } else if (update.message) {
       const m = update.message;
-      if (m.chat?.id === GROUP_ID && m.chat?.type !== 'private') await moderateGroupMessage(m);
+      if (m.chat?.id === GROUP_ID && m.chat?.type !== 'private') await handleGroupMessage(m);
       else await handleMessage(m);
     }
   } catch (e) {
