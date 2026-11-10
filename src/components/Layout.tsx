@@ -6,7 +6,7 @@ import { Icon } from './Icon';
 import { PwaStatus } from './PwaStatus';
 import { Preloader } from './Preloader';
 
-// Seis enlaces principales; el resto va en «Más» para no saturar la cabecera.
+// Enlaces principales (incluidos colaboradores y embajadores); el resto va en «Más».
 const NAV_ITEMS = [
   { to: '/servicios', label: 'Servicios' },
   { to: '/portafolio', label: 'Portafolio' },
@@ -14,13 +14,13 @@ const NAV_ITEMS = [
   { to: '/proceso', label: 'Proceso' },
   { to: '/faq', label: 'Preguntas' },
   { to: '/contacto', label: 'Contacto' },
+  { to: '/colaboradores', label: 'Colaboradores' },
+  { to: '/embajadores', label: 'Embajadores' },
 ];
 
 const MORE_ITEMS = [
   { to: '/condiciones', label: 'Condiciones', hint: 'Pagos, garantía y propiedad' },
   { to: '/resumen', label: 'Resumen comercial', hint: 'Todo en una sola página' },
-  { to: '/colaboradores', label: 'Portal de colaboradores', hint: 'Tu web, analíticas y estado con tu código' },
-  { to: '/formulario', label: 'Formulario inicial', hint: 'Cuéntanos tu negocio' },
 ];
 
 export function Logo() {
@@ -94,7 +94,6 @@ const PAGE_META: Record<string, { title: string; description?: string }> = {
   '/colaboradores': { title: 'Portal de colaboradores', description: 'Tu web, tus analíticas, tu código QR y el estado de tu proyecto, con tu código de colaborador.' },
   '/embajadores': { title: 'Programa de embajadores', description: 'Recomienda StudioLexair y gana por cada cliente que paga. Rangos de 3.000 a 5.000 CUP por cliente, con seguimiento en vivo.' },
   '/resumen': { title: 'Resumen comercial', description: 'Servicios, proyectos en vivo, planes, condiciones y documentos descargables de Studio Lexair en una sola página.' },
-  '/formulario': { title: 'Formulario inicial', description: 'Cuéntanos tu negocio en pocos pasos. Se guarda y se envía por WhatsApp.' },
 };
 
 // Botón «Volver» en todas las secciones menos la portada: usa el historial y, si no hay, va a la portada.
@@ -269,9 +268,6 @@ export function Layout() {
               <li><Link to="/portafolio">Portafolio</Link></li>
               <li><Link to="/planes">Planes y precios</Link></li>
               <li><Link to="/resumen">Resumen comercial</Link></li>
-              <li><Link to="/colaboradores">Portal de colaboradores</Link></li>
-              <li><Link to="/embajadores">Programa de embajadores</Link></li>
-              <li><Link to="/formulario">Formulario inicial</Link></li>
               <li><Link to="/faq">Preguntas frecuentes</Link></li>
               <li><Link to="/condiciones">Condiciones</Link></li>
               <li><Link to="/privacidad">Aviso de privacidad</Link></li>

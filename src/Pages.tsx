@@ -9,7 +9,6 @@ import { CarePlan, PlanCards, PlanCompare, PlanToolbar } from './components/Plan
 import { CalculadoraRetorno, DiagnosticoTres, DobleEspejo, PersonalizadorNegocio } from './components/SalesTools';
 import { QuotesSection } from './components/Quotes';
 import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from './data/pricing';
-import { BotShowcase } from './components/BotShowcase';
 import { rateFor, type Currency } from './lib/currency';
 import { useRates } from './data/settings';
 import { Repository } from './components/Repository';
@@ -174,17 +173,6 @@ export function PlansPage() {
         <div className="container">
           <PlanToolbar plans={plans} currency={currency} rate={rate} onChange={setCurrency} option={option} onOptionChange={setOption} mlcAvailable={rates.mlc !== null} />
           <PlanCards plans={plans} currency={currency} rate={rate} option={option} />
-        </div>
-      </section>
-
-      <section className="section section--alt" aria-labelledby="sim-title">
-        <div className="container">
-          <header className="section-head section-head--center">
-            <span className="eyebrow-pill"><Icon name="bot" size={14} /> Bot Vendedor IA</span>
-            <h2 id="sim-title" className="section-title section-title--sm">Prueba cómo atiende un bot a tus clientes</h2>
-            <p className="lead">Elige un tipo de negocio. Los productos y precios son de ejemplo.</p>
-          </header>
-          <BotShowcase />
         </div>
       </section>
 

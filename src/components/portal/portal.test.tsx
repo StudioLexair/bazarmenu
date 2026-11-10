@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -6,7 +6,6 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 vi.mock('../../lib/supabase', () => ({ getSupabase: () => null, SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'pk_test' }));
 
 import { ColaboradoresPage } from '../Colaboradores';
-import { BotSimulator } from '../BotSimulator';
 import { ProposalPage } from '../../ProposalPage';
 import { DeviceRing, TrendChart, PhaseTimeline } from './Charts';
 import { RequestForm, upsellFor } from './Support';
@@ -84,26 +83,6 @@ describe('solicitudes', () => {
     await user.click(screen.getByRole('button', { name: 'Enviar solicitud' }));
     expect(screen.getByRole('alert')).toHaveTextContent('al menos 3 caracteres');
     expect(window.open).not.toHaveBeenCalled();
-  });
-});
-
-describe('simulador de bot', () => {
-  it('responde al pulsar un producto y calcula el total', async () => {
-    const user = userEvent.setup();
-    render(<BotSimulator />);
-    await user.click(screen.getByRole('button', { name: 'Ver productos' }));
-    const add = await screen.findByRole('button', { name: /Añadir Pizza mediana/ }, { timeout: 2000 });
-    await user.click(add);
-    await waitFor(() => expect(screen.getByText(/Total: 650 CUP/)).toBeInTheDocument(), { timeout: 2000 });
-    expect(screen.getByRole('group', { name: 'Opciones rápidas' })).toBeInTheDocument();
-  });
-
-  it('cambiar de tipo de negocio reinicia el carrito', async () => {
-    const user = userEvent.setup();
-    render(<BotSimulator />);
-    await user.click(screen.getByRole('tab', { name: /Tienda/ }));
-    expect(screen.getByRole('log')).toHaveTextContent('Ropa Habana');
-    expect(screen.getByText('Aún no has añadido nada. Pulsa un producto en el chat.')).toBeInTheDocument();
   });
 });
 

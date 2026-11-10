@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { ContentGuard } from './components/ContentGuard';
 import { SyncPill } from './components/SyncPill';
-import { FormPage, ResumenPage } from './SalesPages';
+import { ResumenPage } from './SalesPages';
 const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
 const EditorPage = lazy(() => import('./components/EditorPage').then((m) => ({ default: m.EditorPage })));
 // Páginas pesadas o privadas: se cargan solo cuando se visitan.
@@ -65,7 +65,6 @@ export function AppRoutes() {
           <Route path="embajadores" element={<EmbajadoresPage />} />
           <Route path="para/:slug" element={<ProposalPage />} />
           <Route path="contrato/:id" element={<SignContractPage />} />
-          <Route path="formulario" element={<FormPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

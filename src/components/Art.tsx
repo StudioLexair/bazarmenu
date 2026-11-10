@@ -59,59 +59,16 @@ function CategoryPath({ name }: { name: string }) {
   }
 }
 
-// Ilustración de cada plan: un diseño distinto por nivel.
+// Imagen de cada plan (WebP ligero en /brand/plans). Sustituye a los dibujos SVG.
+const PLAN_ART: Record<PlanCode, string> = {
+  basica: '/brand/plans/plan-1.webp',
+  avanzada: '/brand/plans/plan-2.webp',
+  bots: '/brand/plans/plan-3.webp',
+  sistema: '/brand/plans/plan-4.webp',
+};
+
 export function PlanArt({ code }: { code: PlanCode }) {
-  const id = useId().replace(/:/g, '');
-  const stroke = `url(#p-${id})`;
-  return (
-    <svg className="plan-art" viewBox="0 0 160 96" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={`p-${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#38bdf8" />
-          <stop offset="1" stopColor="#a78bfa" />
-        </linearGradient>
-        <filter id={`pf-${id}`} x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="3" result="b" />
-          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
-      </defs>
-      <g filter={`url(#pf-${id})`} fill="none" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        {code === 'basica' && (
-          <>
-            <rect x="30" y="12" width="100" height="72" rx="8" />
-            <path d="M30 26h100" />
-            <rect x="42" y="36" width="50" height="8" rx="4" />
-            <rect x="42" y="50" width="76" height="6" rx="3" opacity="0.6" />
-            <rect x="42" y="64" width="34" height="12" rx="6" />
-          </>
-        )}
-        {code === 'avanzada' && (
-          <>
-            <rect x="22" y="14" width="40" height="32" rx="6" />
-            <rect x="98" y="14" width="40" height="32" rx="6" />
-            <rect x="22" y="52" width="40" height="30" rx="6" />
-            <rect x="98" y="52" width="40" height="30" rx="6" />
-          </>
-        )}
-        {code === 'bots' && (
-          <>
-            <path d="M18 18h70v30H50l-14 10V48H18Z" />
-            <path d="M92 44h50v26h-8v10l-10-10H92Z" opacity="0.8" />
-            <path d="M120 12l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" />
-          </>
-        )}
-        {code === 'sistema' && (
-          <>
-            <rect x="14" y="12" width="92" height="72" rx="8" />
-            <path d="M24 60l14-14 12 8 14-18 14 12" />
-            <ellipse cx="132" cy="24" rx="16" ry="6" />
-            <path d="M116 24v24c0 3.3 7.2 6 16 6s16-2.7 16-6V24" />
-            <path d="M116 40c0 3.3 7.2 6 16 6s16-2.7 16-6" />
-          </>
-        )}
-      </g>
-    </svg>
-  );
+  return <img className="plan-art" src={PLAN_ART[code]} width={640} height={400} alt="" loading="lazy" decoding="async" />;
 }
 
 // Comparación visual: a la izquierda, plantillas iguales en gris; a la derecha, tres diseños distintos y animados.

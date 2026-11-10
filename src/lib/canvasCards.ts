@@ -3,7 +3,7 @@
 import type { RepoPlan } from '../data/repo';
 import { formatReference, type Currency } from './currency';
 import { qrMatrix } from './qr';
-import { DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from '../data/pricing';
+import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from '../data/pricing';
 
 const COLORS = {
   bg1: '#061629',
@@ -95,7 +95,7 @@ export function drawPlansCard(
   currency: Currency,
   features: { site: string; whatsapp: string },
   rate?: number,
-  _option: PaymentOption = DEFAULT_OPTION,
+  option: PaymentOption = DEFAULT_OPTION,
   logo?: CanvasImageSource | null,
 ): void {
   const scale = Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
@@ -113,15 +113,16 @@ export function drawPlansCard(
     };
     add(F.label, COLORS.muted, `PLAN ${plan.position}`, 26);
     wrapped(F.name, COLORS.text, plan.name, 58, 56);
+    // Mismos importes que la web: pago único = precio de la base de datos (price_cup);
+    // pago inicial + cuota = importes de data/pricing.ts para el periodo elegido.
     const pr = PLAN_PRICING[plan.code];
-    if (pr) {
-      add(F.caption, COLORS.muted, 'Pago único', 40);
-      add(F.price, COLORS.cyan, money(pr.unico), 66);
-      add(F.caption, COLORS.muted, 'Pago inicial + cuotas', 46);
-      add(F.body, COLORS.text, `Inicial ${money(pr.inicial)}`, 46);
-      const cuotaMin = Math.min(...Object.values(pr.cuota));
-      wrapped(F.small, COLORS.muted, `Cuota de renovación desde ${money(cuotaMin)} por periodo (hosting y dominio)`, 40);
+    if (option.mode === 'cuotas' && pr) {
+      const cycle = CYCLES.find((c) => c.id === option.cycle) ?? CYCLES[0];
+      add(F.caption, COLORS.muted, 'Pago inicial', 40);
+      add(F.price, COLORS.cyan, money(pr.inicial), 66);
+      wrapped(F.small, COLORS.muted, `Luego, cuota ${cycle.phrase} de ${money(pr.cuota[cycle.id])} para renovar hosting y dominio.`, 40);
     } else {
+      add(F.caption, COLORS.muted, 'Pago único', 40);
       add(F.price, COLORS.cyan, money(plan.price_cup), 66);
     }
     wrapped(F.small, COLORS.muted, plan.subtitle, 44);
