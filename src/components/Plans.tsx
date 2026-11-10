@@ -127,8 +127,10 @@ export function PlanToolbar({
     setError(null);
     try {
       // Carga diferida: el generador de imágenes solo se descarga al pedir la tarjeta.
-      const { drawPlansCard, canvasBlob, saveBlob } = await import('../lib/canvasCards');
-      drawPlansCard(canvas, plans, currency, { site: 'studiolexair.ddns.net', whatsapp: BRAND.whatsappDisplay }, rate, option);
+      const { drawPlansCard, canvasBlob, saveBlob, loadImage } = await import('../lib/canvasCards');
+      // Logo real de la cabecera; si no carga, la tarjeta dibuja un monograma propio.
+      const logo = await loadImage('/brand/logo-square-256.png').catch(() => null);
+      drawPlansCard(canvas, plans, currency, { site: 'studiolexair.ddns.net', whatsapp: BRAND.whatsappDisplay }, rate, option, logo);
       saveBlob(await canvasBlob(canvas, 'image/png'), `planes-studio-lexair-${currency.toLowerCase()}-${option.mode}.png`);
     } catch {
       setError('No pudimos generar la imagen. Prueba con otro navegador.');

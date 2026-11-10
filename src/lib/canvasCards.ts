@@ -3,7 +3,7 @@
 import type { RepoPlan } from '../data/repo';
 import { formatReference, type Currency } from './currency';
 import { qrMatrix } from './qr';
-import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from '../data/pricing';
+import { DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from '../data/pricing';
 
 const COLORS = {
   bg1: '#061629',
@@ -16,7 +16,7 @@ const COLORS = {
   line: '#1b3a5c',
 };
 
-export const PLANS_CARD_SIZE = { width: 1080, height: 1920 } as const;
+export const PLANS_CARD_SIZE = { width: 1080 } as const;
 export const QR_POSTER_SIZE = { width: 1080, height: 1350 } as const;
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -60,114 +60,198 @@ function check(ctx: CanvasRenderingContext2D, x: number, y: number, size: number
   ctx.restore();
 }
 
-/** Dibuja la tarjeta vertical de los cuatro planes. */
-export function drawPlansCard(canvas: HTMLCanvasElement, plans: RepoPlan[], currency: Currency, features: { site: string; whatsapp: string }, rate?: number, option: PaymentOption = DEFAULT_OPTION): void {
-  const { width, height } = PLANS_CARD_SIZE;
-  canvas.width = width;
-  canvas.height = height;
+/** Carga una imagen para dibujarla en canvas (mismo origen). */
+export function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`No se pudo cargar ${src}`));
+    img.src = src;
+  });
+}
+
+const CARD_W = 1080;
+const CARD_M = 60;     // margen de seguridad interior (px lógicos)
+const CARD_PAD = 44;   // padding interior de cada plan
+const CARD_GAP = 28;   // separación entre planes
+const INNER_W = CARD_W - CARD_M * 2 - CARD_PAD * 2;
+const F = {
+  label: '700 24px system-ui, sans-serif',
+  name: '800 46px system-ui, sans-serif',
+  price: '800 58px system-ui, sans-serif',
+  small: '400 26px system-ui, sans-serif',
+  body: '700 36px system-ui, sans-serif',
+  caption: '400 24px system-ui, sans-serif',
+};
+
+/**
+ * Tarjeta vertical de planes (1080 px lógicos de ancho, escalada por devicePixelRatio entre 1 y 2).
+ * Dos pasadas: se mide todo el contenido con las mismas fuentes y luego se dibuja. La altura del lienzo
+ * se calcula con esa medida, así que ningún texto se corta ni se monta.
+ */
+export function drawPlansCard(
+  canvas: HTMLCanvasElement,
+  plans: RepoPlan[],
+  currency: Currency,
+  features: { site: string; whatsapp: string },
+  rate?: number,
+  _option: PaymentOption = DEFAULT_OPTION,
+  logo?: CanvasImageSource | null,
+): void {
+  const scale = Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
+  const scratch = document.createElement('canvas').getContext('2d');
+  if (!scratch) return;
+  const money = (v: number) => formatReference(v, currency, rate);
+
+  /** Líneas de texto de un plan: [fuente, color, texto, separación]. Se usan igual al medir y al dibujar. */
+  const planRows = (ctx: CanvasRenderingContext2D, plan: RepoPlan): Array<{ font: string; color: string; text: string; gap: number; check?: boolean }> => {
+    const rows: Array<{ font: string; color: string; text: string; gap: number; check?: boolean }> = [];
+    const add = (font: string, color: string, text: string, gap: number) => rows.push({ font, color, text, gap });
+    const wrapped = (font: string, color: string, text: string, gap: number, lineGap = 36, width = INNER_W) => {
+      ctx.font = font;
+      wrap(ctx, text, width).forEach((l, i) => add(font, color, l, i === 0 ? gap : lineGap));
+    };
+    add(F.label, COLORS.muted, `PLAN ${plan.position}`, 26);
+    wrapped(F.name, COLORS.text, plan.name, 58, 56);
+    const pr = PLAN_PRICING[plan.code];
+    if (pr) {
+      add(F.caption, COLORS.muted, 'Pago único', 40);
+      add(F.price, COLORS.cyan, money(pr.unico), 66);
+      add(F.caption, COLORS.muted, 'Pago inicial + cuotas', 46);
+      add(F.body, COLORS.text, `Inicial ${money(pr.inicial)}`, 46);
+      const cuotaMin = Math.min(...Object.values(pr.cuota));
+      wrapped(F.small, COLORS.muted, `Cuota de renovación desde ${money(cuotaMin)} por periodo (hosting y dominio)`, 40);
+    } else {
+      add(F.price, COLORS.cyan, money(plan.price_cup), 66);
+    }
+    wrapped(F.small, COLORS.muted, plan.subtitle, 44);
+    for (const point of plan.points) {
+      ctx.font = F.small;
+      wrap(ctx, point, INNER_W - 44).forEach((l, i) => rows.push({ font: F.small, color: COLORS.text, text: l, gap: i === 0 ? 46 : 36, check: i === 0 }));
+    }
+    return rows;
+  };
+
+  /** Altura de un plan: última línea + padding inferior. */
+  const planHeight = (ctx: CanvasRenderingContext2D, plan: RepoPlan): number =>
+    CARD_PAD + planRows(ctx, plan).reduce((h, r) => h + r.gap, 0) + CARD_PAD;
+
+  const headerHeight = (ctx: CanvasRenderingContext2D): number => {
+    ctx.font = '400 28px system-ui, sans-serif';
+    const subtitle = currency === 'CUP'
+      ? 'Precios en CUP. Referencia en USD y MLC para pagos desde el extranjero.'
+      : `Referencia en ${currency} (aprox.). El precio oficial es en CUP.`;
+    return 56 + 110 + 46 + 60 + 30 + wrap(ctx, subtitle, CARD_W - CARD_M * 2).length * 40 + 50;
+  };
+  const footerHeight = (32 + 14 + 8) * 2 + (24 + 14 + 8) + 40;
+
+  const measure = (ctx: CanvasRenderingContext2D): number =>
+    headerHeight(ctx) + 10 + plans.reduce((h, p) => h + planHeight(ctx, p) + CARD_GAP, 0) + footerHeight;
+
+  const totalH = Math.max(900, Math.ceil(measure(scratch)));
+  canvas.width = Math.round(CARD_W * scale);
+  canvas.height = Math.round(totalH * scale);
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
-  const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, COLORS.bg1);
-  bg.addColorStop(1, COLORS.bg2);
+  // Fondo degradado oscuro de #070B14 a #0F172A.
+  const bg = ctx.createLinearGradient(0, 0, CARD_W, totalH);
+  bg.addColorStop(0, '#070B14');
+  bg.addColorStop(1, '#0F172A');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, CARD_W, totalH);
 
-  ctx.fillStyle = COLORS.cyan;
-  ctx.font = '700 34px system-ui, sans-serif';
-  ctx.fillText('STUDIO LEXAIR', 80, 110);
+  // Cabecera: logo centrado (o monograma si no carga), título y subtítulo.
+  const logoSize = 110;
+  const logoY = 56;
+  if (logo) {
+    ctx.save();
+    roundRect(ctx, CARD_W / 2 - logoSize / 2, logoY, logoSize, logoSize, 26);
+    ctx.clip();
+    ctx.drawImage(logo, CARD_W / 2 - logoSize / 2, logoY, logoSize, logoSize);
+    ctx.restore();
+  } else {
+    const g = ctx.createLinearGradient(CARD_W / 2 - 55, logoY, CARD_W / 2 + 55, logoY + logoSize);
+    g.addColorStop(0, COLORS.cyan);
+    g.addColorStop(1, COLORS.violet);
+    ctx.fillStyle = g;
+    roundRect(ctx, CARD_W / 2 - logoSize / 2, logoY, logoSize, logoSize, 26);
+    ctx.fill();
+    ctx.fillStyle = COLORS.bg1;
+    ctx.font = '900 46px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SL', CARD_W / 2, logoY + 68);
+  }
+  ctx.textAlign = 'center';
+  let y = logoY + logoSize + 46 + 60;
+  ctx.font = '800 60px system-ui, sans-serif';
   ctx.fillStyle = COLORS.text;
-  ctx.font = '800 84px system-ui, sans-serif';
-  ctx.fillText('Planes de página web', 80, 230);
-  ctx.fillStyle = COLORS.muted;
-  ctx.font = '400 32px system-ui, sans-serif';
+  ctx.fillText('Planes de página web', CARD_W / 2, y);
+  y += 30;
+  ctx.font = '400 28px system-ui, sans-serif';
   const subtitle = currency === 'CUP'
     ? 'Precios en CUP. Referencia en USD y MLC para pagos desde el extranjero.'
     : `Referencia en ${currency} (aprox.). El precio oficial es en CUP.`;
-  ctx.fillText(subtitle, 80, 290);
+  ctx.fillStyle = COLORS.muted;
+  for (const l of wrap(ctx, subtitle, CARD_W - CARD_M * 2)) {
+    y += 40;
+    ctx.fillText(l, CARD_W / 2, y);
+  }
+  ctx.textAlign = 'left';
+  y += 50;
 
-  let y = 350;
-  const cardH = 340;
+  // Planes: primero el fondo de la tarjeta (medido), luego el texto encima.
+  y += 10;
   for (const plan of plans) {
+    const h = planHeight(ctx, plan);
     const featured = Boolean(plan.badge);
     ctx.fillStyle = COLORS.card;
-    roundRect(ctx, 60, y, width - 120, cardH, 36);
+    roundRect(ctx, CARD_M, y, CARD_W - CARD_M * 2, h, 36);
     ctx.fill();
     ctx.strokeStyle = featured ? COLORS.violet : COLORS.line;
     ctx.lineWidth = featured ? 4 : 2;
     ctx.stroke();
-
-    const bar = ctx.createLinearGradient(60, y, 60, y + cardH);
+    const bar = ctx.createLinearGradient(CARD_M, y, CARD_M, y + h);
     bar.addColorStop(0, COLORS.cyan);
     bar.addColorStop(1, COLORS.violet);
     ctx.fillStyle = bar;
-    roundRect(ctx, 60, y + 30, 12, cardH - 60, 6);
+    roundRect(ctx, CARD_M, y + 30, 12, h - 60, 6);
     ctx.fill();
-
-    const left = 110;
-    const maxW = width - 240;
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = '700 26px system-ui, sans-serif';
-    ctx.fillText(`PLAN ${plan.position}`, left, y + 60);
-
-    ctx.fillStyle = COLORS.text;
-    ctx.font = '800 44px system-ui, sans-serif';
-    const nameLines = wrap(ctx, plan.name, maxW);
-    nameLines.forEach((line, i) => ctx.fillText(line, left, y + 110 + i * 52));
-    let cursor = y + 110 + (nameLines.length - 1) * 52;
-
     if (featured && plan.badge) {
       ctx.font = '700 24px system-ui, sans-serif';
       const bw = ctx.measureText(plan.badge).width + 40;
       ctx.fillStyle = COLORS.violet;
-      roundRect(ctx, width - 60 - 40 - bw, y + 34, bw, 46, 23);
+      roundRect(ctx, CARD_W - CARD_M - 30 - bw, y + 26, bw, 46, 23);
       ctx.fill();
       ctx.fillStyle = COLORS.bg1;
-      ctx.fillText(plan.badge, width - 60 - 20 - bw + 20, y + 65);
+      ctx.fillText(plan.badge, CARD_W - CARD_M - 30 - bw + 20, y + 57);
     }
-
-    ctx.fillStyle = COLORS.cyan;
-    ctx.font = '800 66px system-ui, sans-serif';
-    cursor += 92;
-    const pr = PLAN_PRICING[plan.code];
-    const cycle = CYCLES.find((c) => c.id === option.cycle) ?? CYCLES[0];
-    if (option.mode === 'cuotas' && pr) {
-      ctx.fillText(`Inicial ${formatReference(pr.inicial, currency, rate)}`, left, cursor);
-      ctx.fillStyle = COLORS.text;
-      ctx.font = '400 30px system-ui, sans-serif';
-      cursor += 40;
-      ctx.fillText(`Cuota ${cycle.phrase}: ${formatReference(pr.cuota[cycle.id], currency, rate)} (hosting y dominio)`, left, cursor);
-      ctx.fillStyle = COLORS.muted;
-      cursor += 6;
-    } else {
-      ctx.fillText(formatReference(plan.price_cup, currency, rate), left, cursor);
+    let cursor = y + CARD_PAD;
+    for (const row of planRows(ctx, plan)) {
+      cursor += row.gap;
+      ctx.font = row.font;
+      if (row.check) check(ctx, CARD_M + CARD_PAD, cursor - 22, 22);
+      ctx.fillStyle = row.color;
+      ctx.fillText(row.text, CARD_M + CARD_PAD + (row.check !== undefined ? 44 : 0), cursor);
     }
-
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = '400 28px system-ui, sans-serif';
-    cursor += 44;
-    ctx.fillText(plan.subtitle, left, cursor);
-
-    ctx.fillStyle = COLORS.text;
-    ctx.font = '400 28px system-ui, sans-serif';
-    for (const point of plan.points.slice(0, 3)) {
-      cursor += 42;
-      check(ctx, left, cursor - 22, 22);
-      ctx.fillText(point, left + 40, cursor);
-    }
-    y += cardH + 22;
+    y += h + CARD_GAP;
   }
 
-  ctx.fillStyle = COLORS.text;
-  ctx.font = '700 34px system-ui, sans-serif';
-  ctx.fillText(features.site, 80, height - 130);
-  ctx.fillStyle = COLORS.cyan;
-  ctx.font = '700 34px system-ui, sans-serif';
-  ctx.fillText(features.whatsapp, 80, height - 80);
-  ctx.fillStyle = COLORS.muted;
-  ctx.font = '400 26px system-ui, sans-serif';
-  ctx.fillText('Desarrollo a medida: se cotiza por escrito según el caso.', 80, height - 40);
+  // Pie: contacto, siempre dentro del margen de seguridad.
+  y += 10;
+  const footerLines: Array<[string, string, number]> = [
+    [features.site, COLORS.text, 32],
+    [features.whatsapp, COLORS.cyan, 32],
+    ['Yolexis · Desarrollo a medida, se cotiza por escrito según el caso.', COLORS.muted, 24],
+  ];
+  for (const [text, color, size] of footerLines) {
+    y += size + 14;
+    ctx.font = `${size >= 32 ? '700' : '400'} ${size}px system-ui, sans-serif`;
+    ctx.fillStyle = color;
+    ctx.fillText(text, CARD_M, y);
+    y += 8;
+  }
 }
 
 /** Cartel con código QR para imprimir o compartir (fondo claro para impresión). */

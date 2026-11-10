@@ -8,6 +8,7 @@ import { captureReferral } from './lib/referral';
 import { captureAmbassadorRef } from './lib/ambassadors';
 import './styles.css';
 import './portal.css';
+import './polish.css';
 
 try {
   const savedTheme = localStorage.getItem('lexair-theme');

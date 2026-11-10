@@ -9,7 +9,7 @@ import { CarePlan, PlanCards, PlanCompare, PlanToolbar } from './components/Plan
 import { CalculadoraRetorno, DiagnosticoTres, DobleEspejo, PersonalizadorNegocio } from './components/SalesTools';
 import { QuotesSection } from './components/Quotes';
 import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from './data/pricing';
-import { BotSimulator } from './components/BotSimulator';
+import { BotShowcase } from './components/BotShowcase';
 import { rateFor, type Currency } from './lib/currency';
 import { useRates } from './data/settings';
 import { Repository } from './components/Repository';
@@ -184,7 +184,7 @@ export function PlansPage() {
             <h2 id="sim-title" className="section-title section-title--sm">Prueba cómo atiende un bot a tus clientes</h2>
             <p className="lead">Elige un tipo de negocio. Los productos y precios son de ejemplo.</p>
           </header>
-          <BotSimulator />
+          <BotShowcase />
         </div>
       </section>
 

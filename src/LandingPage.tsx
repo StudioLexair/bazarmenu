@@ -2,7 +2,7 @@ import { ComparisonVisual } from './components/Art';
 import { CarePlan, PayModeSwitch, PlanCards } from './components/Plans';
 import { DEFAULT_OPTION, type PaymentOption } from './data/pricing';
 import { useState } from 'react';
-import { BotSimulator } from './components/BotSimulator';
+import { BotShowcase } from './components/BotShowcase';
 import { Configurator } from './components/Configurator';
 import { Icon } from './components/Icon';
 import { Repository } from './components/Repository';
@@ -136,7 +136,7 @@ function BotSection() {
           <p className="lead">Escribe, elige productos y confirma un pedido. Los productos son de ejemplo.</p>
         </header>
         <Reveal>
-          <BotSimulator />
+          <BotShowcase />
         </Reveal>
       </div>
     </section>

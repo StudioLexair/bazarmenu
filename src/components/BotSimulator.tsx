@@ -25,7 +25,7 @@ function initialMessages(scenario: BotScenario): Msg[] {
 }
 
 /** Simulador de bot: escenario, chat con respuestas predefinidas, fichas de producto y pedido calculado. Datos de ejemplo. */
-export function BotSimulator() {
+export function BotSimulator({ variant = 'inline' }: { variant?: 'inline' | 'modal' } = {}) {
   const [scenarioId, setScenarioId] = useState<ScenarioId>('restaurante');
   const scenario = BOT_SCENARIOS.find((s) => s.id === scenarioId) ?? BOT_SCENARIOS[0];
   const [messages, setMessages] = useState<Msg[]>(() => initialMessages(scenario));
@@ -91,7 +91,7 @@ export function BotSimulator() {
   const disabled = typing;
 
   return (
-    <div className="bot">
+    <div className={variant === 'modal' ? 'bot bot--modal' : 'bot'}>
       <div className="seg bot__tabs" role="tablist" aria-label="Tipo de negocio">
         {BOT_SCENARIOS.map((s) => (
           <button key={s.id} type="button" role="tab" aria-selected={s.id === scenarioId} className={s.id === scenarioId ? 'seg__btn is-on' : 'seg__btn'} onClick={() => chooseScenario(s.id)}>
@@ -128,6 +128,13 @@ export function BotSimulator() {
             <button type="button" className="bot-chip" disabled={disabled} onClick={() => act({ kind: 'address' }, '¿Dónde están?')}>Dirección</button>
             <button type="button" className="bot-chip" disabled={disabled} onClick={() => setShowFaq((v) => !v)} aria-expanded={showFaq}>Preguntas frecuentes</button>
           </div>
+          {variant === 'modal' && (
+            <div className="bot-modal__quick" role="group" aria-label="Preguntas rápidas">
+              <button type="button" className="bot-chip" disabled={disabled} onClick={() => act({ kind: 'products' }, 'Ver Menú')}>Ver Menú</button>
+              <button type="button" className="bot-chip" disabled={disabled} onClick={() => act({ kind: 'products' }, 'Consultar Precios')}>Consultar Precios</button>
+              <button type="button" className="bot-chip" disabled={disabled} onClick={() => act({ kind: 'hours' }, 'Horarios y Envíos')}>Horarios y Envíos</button>
+            </div>
+          )}
           {showFaq && (
             <ul className="bot__faq">
               <li><strong>¿Puede responder a cualquier hora?</strong> Sí. El bot atiende 24/7 y avisa al negocio cuando hay un pedido.</li>
