@@ -7,6 +7,7 @@ import type { RepoPlan } from '../data/repo';
 import { BRAND } from '../content';
 import { RATE_MAX_SENDS, RATE_WINDOW_MS, checkRate, formatWait, looksAutomated, registerAttempt } from '../lib/guard';
 import { readReferral } from '../lib/referral';
+import { enqueueQuote } from '../lib/offlineSync';
 import {
   createQuote, lookupQuote, normalizeFolio, quoteAmountLines, quoteTimeLeft, quoteWhatsappLink,
   formatQuoteDate, validateQuoteForm, type QuoteFormErrors, type QuoteRecord,
@@ -94,7 +95,7 @@ export function QuoteMaker({ plans }: { plans: RepoPlan[] }) {
   const [option, setOption] = useState<PaymentOption>(DEFAULT_OPTION);
   const [hp, setHp] = useState('');
   const [errors, setErrors] = useState<QuoteFormErrors>({});
-  const [status, setStatus] = useState<'idle' | 'invalid' | 'limit' | 'sending' | 'error' | 'done'>('idle');
+  const [status, setStatus] = useState<'idle' | 'invalid' | 'limit' | 'sending' | 'error' | 'queued' | 'done'>('idle');
   const [wait, setWait] = useState('');
   const [quote, setQuote] = useState<QuoteRecord | null>(null);
   const startedAt = useRef(Date.now());
@@ -127,11 +128,16 @@ export function QuoteMaker({ plans }: { plans: RepoPlan[] }) {
       return;
     }
     setStatus('sending');
-    const result = await createQuote(form, readReferral());
+    const referredBy = readReferral();
+    const result = await createQuote(form, referredBy);
     if (result.ok) {
       registerAttempt(QUOTE_RATE_KEY, RATE_WINDOW_MS);
       setQuote(result.quote);
       setStatus('done');
+    } else if (result.reason === 'network') {
+      // Sin red: la cotización se guarda en este dispositivo y se envía sola al recuperar la conexión.
+      enqueueQuote(form, referredBy);
+      setStatus('queued');
     } else if (result.reason === 'limit') {
       setStatus('error');
       setWait('');
@@ -180,6 +186,12 @@ export function QuoteMaker({ plans }: { plans: RepoPlan[] }) {
         {status === 'error' && (
           <p className="notice notice--error">
             No pudimos crear la cotización ahora. Inténtalo de nuevo o escribe a {BRAND.whatsappDisplay}.
+          </p>
+        )}
+        {status === 'queued' && (
+          <p className="notice">
+            Sin conexión. Tu solicitud quedó guardada en este dispositivo y se envía sola al recuperar la red.
+            El folio aparecerá en el indicador de la esquina cuando se registre.
           </p>
         )}
       </div>

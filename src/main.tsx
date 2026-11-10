@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './App';
 import { startLeadSync } from './lib/leads';
+import { startOfflineSync } from './lib/offlineSync';
 import { startEventSync } from './lib/collab';
 import { captureReferral } from './lib/referral';
 import { captureAmbassadorRef } from './lib/ambassadors';
@@ -19,6 +20,7 @@ try {
 
 // Reenvía los prospectos guardados sin conexión cuando vuelve la red.
 startLeadSync();
+startOfflineSync();
 // Reenvía los eventos de analíticas guardados sin conexión.
 startEventSync();
 // Sello viral: guarda el cliente que trajo la visita (?from=slug), validado contra la base.

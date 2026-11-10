@@ -133,6 +133,8 @@ export async function createQuote(f: QuoteForm, referredBy: string | null): Prom
       if (msg.includes('nombre_no_valido') || msg.includes('telefono_no_valido') || msg.includes('plan_no_valido') || msg.includes('ciclo_no_valido') || msg.includes('modalidad_no_valida')) {
         return { ok: false, reason: 'invalid' };
       }
+      // Sin código de PostgREST: fallo de transporte (sin red o tiempo agotado). Se puede encolar.
+      if (!(error as { code?: string }).code) return { ok: false, reason: 'network' };
       return { ok: false, reason: 'unavailable' };
     }
     const quote = toQuote(Array.isArray(data) ? (data[0] as Row | undefined) : (data as Row | undefined));

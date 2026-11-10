@@ -73,3 +73,32 @@
 .bot-modal .bot__log { min-height: 300px; max-height: 52vh; }
 .bot-modal__quick { display: flex; flex-wrap: wrap; gap: 14px; }
 @media (prefers-reduced-motion: reduce) { .bot-modal { backdrop-filter: none; } }
+
+/* ---------- Bloque 3: indicador de conexión y cola (SVG propio, sin emojis) ---------- */
+.sync-pill {
+  position: fixed; left: 1rem; bottom: 1rem; z-index: 54;
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  max-width: calc(100vw - 2rem); min-height: 32px; padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--navy-2); color: var(--text);
+  font-size: 0.78rem; line-height: 1.3; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+.sync-pill__icon { flex: 0 0 auto; }
+.sync-pill__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-pill--online, .sync-pill--synced { color: var(--text); }
+.sync-pill--synced .sync-pill__icon { color: #3ddc97; }
+.sync-pill--online .sync-pill__icon { color: #3ddc97; }
+.sync-pill--pending .sync-pill__icon { color: var(--warn); }
+.sync-pill--offline .sync-pill__icon { color: var(--warn); }
+.sync-pill--offline { border-color: rgba(245, 196, 81, 0.6); }
+.sync-pill--syncing .sync-pill__icon { color: var(--cyan, #12bdf4); }
+.sync-pill__spin { transform-origin: 8px 8px; animation: sync-pill-spin 1.1s linear infinite; }
+@keyframes sync-pill-spin { to { transform: rotate(360deg); } }
+@media (max-width: 720px) {
+  /* En móvil el botón de WhatsApp ocupa la esquina inferior izquierda: el indicador va justo encima. */
+  .sync-pill { bottom: 5.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-pill__spin { animation: none; }
+}

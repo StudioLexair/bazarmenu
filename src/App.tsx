@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { ContentGuard } from './components/ContentGuard';
+import { SyncPill } from './components/SyncPill';
 import { FormPage, ResumenPage } from './SalesPages';
 const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
 // Páginas pesadas o privadas: se cargan solo cuando se visitan.
@@ -38,6 +39,7 @@ export function AppRoutes() {
   return (
     <>
     <ContentGuard />
+    <SyncPill />
     <ErrorBoundary>
       <Suspense fallback={null}>
       <Routes>
