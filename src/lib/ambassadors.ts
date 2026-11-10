@@ -3,7 +3,9 @@
 //   (supabase/migration_embajadores.sql). Esta web solo muestra y valida.
 // - Enlace https://studiolexair.ddns.net/?ref=CODIGO. Se valida con RPC y se guarda 30 días en localStorage
 //   con una clave distinta del sello viral (lx_ref, ?from=). Gana el primer embajador válido.
-// - Datos de cobro: titular, últimos 4 dígitos y teléfono. La tarjeta completa nunca se escribe en la web.
+// - Datos de cobro: titular, teléfono y número de tarjeta CUP cifrados en Vault. Después de guardarlos,
+//   la web solo muestra los últimos 4 dígitos. El número completo lo copia el administrador al transferir.
+// - Visitas: id del navegador (lx_vid), huella del IP con sal (la hace la base) y user agent.
 import { getSupabase } from './supabase';
 import { SITE_URL } from './viral';
 
@@ -11,6 +13,8 @@ export const AMBASSADOR_CODE_RE = /^EMB-[A-HJ-NP-Z2-9]{6}$/;
 export const AMB_REF_KEY = 'lx_amb';
 export const AMB_REF_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const AMB_RPC_TIMEOUT_MS = 8000;
+export const VISITOR_KEY = 'lx_vid';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Escala oficial. El umbral es el número de clientes con pago real a partir del cual se alcanza el rango. */
 export const AMBASSADOR_TIERS = [
@@ -130,13 +134,36 @@ export function storeAmbassadorRef(code: string, now: number = Date.now(), stora
   }
 }
 
-/** Al entrar a la web: valida el código con la base y lo guarda. Devuelve el embajador vigente. Nunca lanza. */
+/** Registra una visita al enlace del embajador. Nunca lanza ni bloquea la web. */
+export async function recordAmbassadorVisit(code: string, visitorId: string): Promise<boolean> {
+  const sb = getSupabase();
+  if (!sb || !AMBASSADOR_CODE_RE.test(code) || !UUID_RE.test(visitorId)) return false;
+  try {
+    const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent.slice(0, 200);
+    const { data, error } = await withAmbTimeout(
+      sb.rpc('record_ambassador_visit', { p_code: code, p_visitor: visitorId, p_user_agent: ua }),
+    );
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Al entrar a la web con ?ref=: valida el código con la base, lo guarda (primer embajador gana)
+ * y registra la visita si el enlace es el activo. Devuelve el embajador vigente. Nunca lanza.
+ */
 export async function captureAmbassadorRef(search: string, now: number = Date.now()): Promise<string | null> {
   const current = readAmbassadorRef(now);
   const code = parseAmbassadorRef(search);
-  if (!code || current) return current;
+  if (!code) return current;
+  if (current) {
+    if (current === code) await recordAmbassadorVisit(code, ensureVisitorId());
+    return current;
+  }
   if (await ambassadorExists(code)) {
     storeAmbassadorRef(code, Date.now());
+    await recordAmbassadorVisit(code, ensureVisitorId());
     return code;
   }
   return null;
@@ -157,8 +184,52 @@ export async function ambassadorExists(code: string): Promise<boolean> {
 // ---------- Validación ----------
 
 /** Deja solo los 4 últimos dígitos (si se pega un número completo, se queda con el final). */
-export function sanitizeLast4(raw: string): string {
-  return raw.replace(/\D/g, '').slice(-4);
+/** Quita espacios y guiones de la tarjeta. */
+export function normalizeCard(raw: string): string {
+  return raw.replace(/[\s-]/g, '');
+}
+
+export function isValidCard(raw: string): boolean {
+  return /^\d{16}$/.test(normalizeCard(raw));
+}
+
+/** Escribe la tarjeta en grupos de 4 mientras se escribe (solo dígitos, máximo 16). */
+export function formatCardInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 16);
+  return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+}
+
+/** Visitante del navegador. Solo se lee; se crea al entrar con un enlace de embajador. */
+export function readVisitorId(storage: Storage | undefined = safeStorage()): string | null {
+  try {
+    const v = storage?.getItem(VISITOR_KEY) ?? null;
+    return v && UUID_RE.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function ensureVisitorId(storage: Storage | undefined = safeStorage()): string {
+  const existing = readVisitorId(storage);
+  if (existing) return existing;
+  const fresh = newUuid();
+  try {
+    storage?.setItem(VISITOR_KEY, fresh);
+  } catch {
+    /* sin almacenamiento: la visita se cuenta, sin id estable */
+  }
+  return fresh;
+}
+
+function newUuid(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  const b = new Uint8Array(16);
+  c.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 export function isValidPhone(value: string): boolean {
@@ -169,10 +240,6 @@ export function isValidPhone(value: string): boolean {
 export function isValidHolder(value: string): boolean {
   const v = value.trim();
   return v.length >= 3 && v.length <= 80 && /^[\p{L} .'-]+$/u.test(v);
-}
-
-export function isValidLast4(value: string): boolean {
-  return /^\d{4}$/.test(value);
 }
 
 /** Muestra solo los últimos dígitos del teléfono. */
@@ -189,14 +256,15 @@ export function maskLast4(last4: string): string {
 export interface PayoutInput {
   phone: string;
   holder: string;
-  last4: string;
+  /** Número de tarjeta CUP (16 dígitos; espacios opcionales). */
+  card: string;
 }
 
 /** Mensaje para el primer error de los datos de cobro, o null si todo está bien. */
 export function validatePayout(input: PayoutInput): string | null {
   if (!isValidPhone(input.phone)) return 'Revisa el número de teléfono (el que usas para Transfermóvil o EnZona).';
   if (!isValidHolder(input.holder)) return 'El titular solo puede tener letras, espacios, puntos, guiones y apóstrofes.';
-  if (!isValidLast4(input.last4)) return 'Escribe los 4 últimos dígitos de la tarjeta.';
+  if (!isValidCard(input.card)) return 'La tarjeta CUP tiene 16 dígitos. Revísala e inténtalo de nuevo.';
   return null;
 }
 
@@ -253,9 +321,12 @@ export interface MyAmbassador {
   status: string;
   phone: string;
   holder: string;
+  /** Últimos 4 dígitos de la tarjeta. El número completo nunca llega al navegador del embajador. */
   last4: string;
   referrals: number;
   leads: number;
+  visits: number;
+  visitors: number;
 }
 
 export interface AmbassadorAdminRow {
@@ -278,7 +349,8 @@ const AMB_ERRORS: Array<[string, string]> = [
   ['nombre_no_valido', 'Revisa tu nombre completo.'],
   ['telefono_no_valido', 'Revisa el número de teléfono.'],
   ['titular_no_valido', 'El titular solo puede tener letras, espacios, puntos, guiones y apóstrofes.'],
-  ['ultimos_4_no_validos', 'Escribe los 4 últimos dígitos de la tarjeta.'],
+  ['tarjeta_no_valida', 'La tarjeta CUP tiene 16 dígitos. Revísala e inténtalo de nuevo.'],
+  ['sin_pago_pendiente', 'La tarjeta solo se copia cuando hay una comisión aprobada pendiente de transferir.'],
   ['cliente_no_valido', 'Escribe el nombre del cliente (mínimo 2 letras).'],
   ['sesion_requerida', 'Inicia sesión para continuar.'],
   ['no_registrado', 'Primero completa tu registro como embajador.'],
@@ -323,7 +395,7 @@ export async function registerAmbassador(input: PayoutInput & { name: string }):
       p_name: input.name.trim(),
       p_phone: input.phone.trim(),
       p_holder: input.holder.trim(),
-      p_last4: input.last4,
+      p_card: normalizeCard(input.card),
     }),
   );
   if (error) fail(error);
@@ -340,7 +412,11 @@ export async function loadMyAmbassador(): Promise<MyAmbassador | null> {
 
 export async function updatePayout(input: PayoutInput): Promise<void> {
   const { error } = await withAmbTimeout(
-    client().rpc('update_ambassador_payout', { p_phone: input.phone.trim(), p_holder: input.holder.trim(), p_last4: input.last4 }),
+    client().rpc('update_ambassador_payout', {
+      p_phone: input.phone.trim(),
+      p_holder: input.holder.trim(),
+      p_card: normalizeCard(input.card),
+    }),
   );
   if (error) fail(error);
 }
@@ -390,6 +466,18 @@ export async function setReferralStage(id: string, stage: number): Promise<void>
   if (!Number.isInteger(stage) || stage < 1 || stage > 5) throw new Error('Etapa no válida.');
   const { error } = await withAmbTimeout(client().from('web_referrals').update({ stage }).eq('id', id));
   if (error) fail(error);
+}
+
+/**
+ * Devuelve el número completo de la tarjeta para transferir. Solo el administrador, solo con una comisión
+ * aprobada pendiente, y queda registrado en la base. No se guarda en el estado de la pantalla.
+ */
+export async function copyCardForTransfer(ambassadorId: string): Promise<string> {
+  const { data, error } = await withAmbTimeout(client().rpc('admin_card_number_for_transfer', { p_ambassador: ambassadorId }));
+  if (error) fail(error);
+  const card = typeof data === 'string' ? data : '';
+  if (!/^\d{16}$/.test(card)) throw new Error('No pudimos obtener la tarjeta. Inténtalo de nuevo.');
+  return card;
 }
 
 export async function loadPayoutForAdmin(ambassadorId: string): Promise<PayoutForAdmin | null> {

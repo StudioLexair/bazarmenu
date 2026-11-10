@@ -7,7 +7,7 @@ import { getSupabase } from './supabase';
 import { BRAND } from '../content';
 import { looksAutomated, sanitizeText } from './guard';
 import { readReferral, SLUG_RE } from './referral';
-import { AMBASSADOR_CODE_RE, readAmbassadorRef } from './ambassadors';
+import { AMBASSADOR_CODE_RE, readAmbassadorRef, readVisitorId } from './ambassadors';
 
 export type LeadSource = 'plan' | 'configurador' | 'repositorio' | 'contacto' | 'formulario';
 
@@ -24,6 +24,8 @@ export interface LeadInput {
   referred_by_slug?: string | null;
   /** Embajador que trajo la visita (?ref=). Si no se indica, se usa el guardado en el navegador. */
   ambassador_code?: string | null;
+  /** Identificador del navegador que entró por el enlace del embajador. Si no se indica, se usa el guardado. */
+  visitor_id?: string | null;
   /** Campo trampa (debe llegar vacío) y momento en que se mostró el formulario. */
   hp?: string;
   startedAt?: number;
@@ -41,12 +43,14 @@ export interface LeadRow {
   message: string | null;
   referred_by_slug: string | null;
   ambassador_code: string | null;
+  visitor_id: string | null;
   status: 'nuevo';
 }
 
 export type SubmitResult = 'saved' | 'queued' | 'rejected' | 'invalid';
 
 export const PENDING_KEY = 'pending_leads';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_PENDING = 100;
 export const LEAD_TIMEOUT_MS = 4000;
 export const MAX_MESSAGE = 4000;
@@ -93,6 +97,7 @@ export function toRow(input: LeadInput): LeadRow {
     message: clean(input.message, MAX_MESSAGE),
     referred_by_slug: input.referred_by_slug && SLUG_RE.test(input.referred_by_slug) ? input.referred_by_slug : null,
     ambassador_code: input.ambassador_code && AMBASSADOR_CODE_RE.test(input.ambassador_code) ? input.ambassador_code : null,
+    visitor_id: input.visitor_id && UUID_RE.test(input.visitor_id) ? input.visitor_id : null,
     status: 'nuevo',
   };
 }
@@ -188,6 +193,7 @@ export async function submitLead(input: LeadInput): Promise<SubmitResult> {
     ...input,
     referred_by_slug: input.referred_by_slug ?? readReferral(),
     ambassador_code: input.ambassador_code ?? readAmbassadorRef(),
+    visitor_id: input.visitor_id ?? readVisitorId(),
   });
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     enqueue(row);

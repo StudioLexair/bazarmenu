@@ -25,15 +25,20 @@ import {
   ambassadorLink,
   ambassadorExists,
   commissionForNextPayment,
+  captureAmbassadorRef,
+  copyCardForTransfer,
+  ensureVisitorId,
+  formatCardInput,
+  isValidCard,
   isValidHolder,
-  isValidLast4,
   isValidPhone,
   maskLast4,
   maskPhone,
+  normalizeCard,
   parseAmbassadorRef,
   readAmbassadorRef,
+  readVisitorId,
   registerAmbassador,
-  sanitizeLast4,
   storeAmbassadorRef,
   summarizeReferrals,
   tierFor,
@@ -150,41 +155,115 @@ describe('enlace de referido', () => {
 });
 
 describe('datos de cobro', () => {
-  it('valida teléfono, titular y últimos 4 dígitos', () => {
+  it('valida teléfono y titular', () => {
     expect(isValidPhone('+53 5267 8747')).toBe(true);
     expect(isValidPhone('12')).toBe(false);
     expect(isValidHolder('María José Pérez')).toBe(true);
     expect(isValidHolder('Ana 123')).toBe(false);
-    expect(isValidLast4('9012')).toBe(true);
-    expect(isValidLast4('9012 ')).toBe(false);
   });
 
-  it('sanitiza los últimos 4 dígitos al escribir', () => {
-    expect(sanitizeLast4('92-25 1234')).toBe('1234');
-    expect(sanitizeLast4('9225 1234 5678 9012')).toBe('9012');
-    expect(sanitizeLast4('a1b2c3d4e5')).toBe('2345');
+  it('acepta una tarjeta CUP de 16 dígitos, con o sin espacios', () => {
+    expect(isValidCard('9225 1234 5678 9012')).toBe(true);
+    expect(isValidCard('9225-1234-5678-9012')).toBe(true);
+    expect(isValidCard('9225123456789012')).toBe(true);
+    expect(isValidCard('922512345678901')).toBe(false);
+    expect(isValidCard('9225 1234 5678 901a')).toBe(false);
   });
 
-  it('muestra solo los últimos dígitos', () => {
+  it('normaliza la tarjeta y la agrupa de 4 en 4 mientras se escribe', () => {
+    expect(normalizeCard('9225 1234-5678 9012')).toBe('9225123456789012');
+    expect(formatCardInput('92251234')).toBe('9225 1234');
+    expect(formatCardInput('9225123456789012999')).toBe('9225 1234 5678 9012');
+    expect(formatCardInput('92a25b')).toBe('9225');
+  });
+
+  it('muestra solo los últimos dígitos de la tarjeta y del teléfono', () => {
     expect(maskLast4('9012')).toBe('•••• •••• •••• 9012');
     expect(maskPhone('+53 5267 8747')).toBe('•••• 8747');
   });
 
   it('devuelve el primer error de validación en español', () => {
-    expect(validatePayout({ phone: '+53 5267 8747', holder: 'Ana Pérez', last4: '9012' })).toBeNull();
-    expect(validatePayout({ phone: '+53 5267 8747', holder: 'Ana Pérez', last4: '12' })).toMatch(/4 últimos dígitos/);
-    expect(validateRegistration({ name: 'A', phone: '+53 5267 8747', holder: 'Ana Pérez', last4: '9012' })).toMatch(/nombre/);
+    const ok = { phone: '+53 5267 8747', holder: 'Ana Pérez', card: '9225 1234 5678 9012' };
+    expect(validatePayout(ok)).toBeNull();
+    expect(validatePayout({ ...ok, card: '1234' })).toMatch(/16 dígitos/);
+    expect(validateRegistration({ name: 'A', ...ok })).toMatch(/nombre/);
   });
 
-  it('el registro envía solo los 4 últimos dígitos, nunca un número largo', async () => {
+  it('el registro envía la tarjeta normalizada al servidor', async () => {
     sim.next = { data: [{ code: 'EMB-ABC234', full_name: 'Ana', status: 'activo' }], error: null };
-    await registerAmbassador({ name: ' Ana ', phone: '+53 5267 8747', holder: 'Ana Pérez', last4: '9012' });
+    await registerAmbassador({ name: ' Ana ', phone: '+53 5267 8747', holder: 'Ana Pérez', card: '9225 1234 5678 9012' });
     const args = sim.calls[0].args;
     expect(sim.calls[0].fn).toBe('register_ambassador');
-    expect(args.p_last4).toBe('9012');
+    expect(args.p_card).toBe('9225123456789012');
     expect(args.p_name).toBe('Ana');
-    const payload = JSON.stringify(args);
-    expect(payload).not.toMatch(/\d{12,}/);
+    expect(args).not.toHaveProperty('p_last4');
+  });
+});
+
+describe('visitas por enlace', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('crea un identificador de navegador una sola vez y lo reutiliza', () => {
+    const first = ensureVisitorId();
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(readVisitorId()).toBe(first);
+    expect(ensureVisitorId()).toBe(first);
+  });
+
+  it('descarta un identificador guardado que no es un UUID', () => {
+    localStorage.setItem('lx_vid', '<script>');
+    expect(readVisitorId()).toBeNull();
+  });
+
+  it('al entrar con un enlace válido guarda el embajador y registra la visita', async () => {
+    sim.calls.length = 0;
+    sim.next = { data: true, error: null };
+    const code = await captureAmbassadorRef('?ref=emb-abc234', Date.now());
+    expect(code).toBe('EMB-ABC234');
+    expect(sim.calls.map((c) => c.fn)).toEqual(['ambassador_exists', 'record_ambassador_visit']);
+    const visit = sim.calls[1].args;
+    expect(visit.p_code).toBe('EMB-ABC234');
+    expect(String(visit.p_visitor)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(readVisitorId()).toBe(visit.p_visitor);
+  });
+
+  it('una nueva visita del mismo embajador también se registra; otro embajador no sustituye al primero', async () => {
+    sim.next = { data: true, error: null };
+    await captureAmbassadorRef('?ref=EMB-ABC234', Date.now());
+    sim.calls.length = 0;
+    await captureAmbassadorRef('?ref=EMB-ABC234', Date.now());
+    expect(sim.calls.map((c) => c.fn)).toEqual(['record_ambassador_visit']);
+    sim.calls.length = 0;
+    expect(await captureAmbassadorRef('?ref=EMB-ZZZ234', Date.now())).toBe('EMB-ABC234');
+    expect(sim.calls.map((c) => c.fn)).toEqual([]);
+  });
+
+  it('con un enlace inexistente no guarda nada ni registra visita', async () => {
+    sim.calls.length = 0;
+    sim.next = { data: false, error: null };
+    expect(await captureAmbassadorRef('?ref=EMB-ABC234', Date.now())).toBeNull();
+    expect(sim.calls.map((c) => c.fn)).toEqual(['ambassador_exists']);
+    expect(localStorage.getItem('lx_amb')).toBeNull();
+  });
+});
+
+describe('copia de tarjeta para el administrador', () => {
+  it('devuelve el número completo solo si la base lo entrega, sin tocar nada más', async () => {
+    sim.next = { data: '9225123456789012', error: null };
+    expect(await copyCardForTransfer('a1')).toBe('9225123456789012');
+    expect(sim.calls[0]).toEqual({ fn: 'admin_card_number_for_transfer', args: { p_ambassador: 'a1' } });
+  });
+
+  it('si no hay pago pendiente, muestra el motivo en español', async () => {
+    sim.next = { data: null, error: { message: 'sin_pago_pendiente' } };
+    await expect(copyCardForTransfer('a1')).rejects.toThrow(/comisión aprobada pendiente/);
+  });
+
+  it('rechaza una respuesta que no es un número de tarjeta', async () => {
+    sim.next = { data: null, error: null };
+    await expect(copyCardForTransfer('a1')).rejects.toThrow(/No pudimos obtener la tarjeta/);
   });
 });
 

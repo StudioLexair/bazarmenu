@@ -519,6 +519,25 @@ export function PrivacyPage() {
             durante 30 días. Si después escribes una consulta, la asociamos a ese negocio para saber qué clientes nos traen nuevos interesados.
             No guardamos nada más de tu visita.
           </p>
+          <h2>Programa de embajadores</h2>
+          <p>
+            Si te registras como embajador, guardamos tu nombre, tu teléfono, el titular de tu tarjeta CUP y el número de tu tarjeta. Estos datos se
+            guardan cifrados. Después de guardarlos, la web solo te muestra los últimos 4 dígitos. El número completo lo copia el administrador únicamente
+            cuando hay una comisión aprobada pendiente de transferir, y cada copia queda registrada.
+          </p>
+          <p>
+            Cuando alguien entra con tu enlace de embajador (un enlace con <code>?ref=</code>), guardamos en su navegador un identificador aleatorio
+            durante 30 días. En la base de datos guardamos ese identificador, una huella del dirección IP (un código calculado con una sal secreta, no la
+            dirección original) y el tipo de navegador. Si la persona deja sus datos en la web, su consulta se asocia a ese embajador.
+          </p>
+          <p>
+            Solo el administrador ve estos datos técnicos. El embajador ve el número de visitas, el número de personas distintas, sus clientes referidos
+            (nombre y negocio) y el estado de cada uno. Nunca ve la huella del IP ni el número completo de la tarjeta.
+          </p>
+          <p>
+            Estos datos se usan para saber qué clientes llegaron por cada embajador y para pagar las comisiones. No se usan para publicidad ni se venden.
+            Se conservan solo mientras sean necesarios para esas finalidades.
+          </p>
           <h2>Directorio de negocios</h2>
           <p>Solo aparecen negocios que dieron su consentimiento por escrito y que Studio Lexair verificó.</p>
           <h2>Finalidad</h2>

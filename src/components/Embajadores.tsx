@@ -13,7 +13,7 @@ import {
   maskLast4,
   maskPhone,
   registerAmbassador,
-  sanitizeLast4,
+  formatCardInput,
   stageLabel,
   summarizeReferrals,
   tierFor,
@@ -93,6 +93,11 @@ function ProgramDocs() {
         <p className="portal-muted">La comisión de cada cliente se fija cuando su pago queda confirmado, según tu rango en ese momento.</p>
       </section>
 
+      <section className="card amb-card" aria-labelledby="amb-atribucion-titulo">
+        <h2 id="amb-atribucion-titulo" className="amb-card__title">Cómo sabemos que es tu referido</h2>
+        <p>Cuando alguien entra con tu enlace, guardamos un identificador de su navegador, una huella del IP (no la dirección original) y el tipo de navegador. Si vuelve desde ese mismo navegador en los 30 días siguientes, o deja sus datos en la web, queda vinculado a ti. Tú solo ves el número de visitas y de personas distintas, nunca sus datos técnicos.</p>
+      </section>
+
       <section className="card amb-card" aria-labelledby="amb-regla-titulo">
         <h2 id="amb-regla-titulo" className="amb-card__title">Regla de cobro</h2>
         <p>La comisión se aprueba y se paga <strong>únicamente cuando el cliente referido contrata y realiza el pago real del servicio</strong>. Un contacto, una cotización o una visita no generan comisión.</p>
@@ -100,7 +105,7 @@ function ProgramDocs() {
 
       <section className="card amb-card" aria-labelledby="amb-pago-titulo">
         <h2 id="amb-pago-titulo" className="amb-card__title">Método de pago</h2>
-        <p>Pagamos por transferencia a <strong>Tarjeta CUP, Transfermóvil o EnZona</strong>. En tu perfil guardas el titular, los últimos 4 dígitos de la tarjeta y tu teléfono, cifrados. La web no guarda el número completo de tu tarjeta: si una transferencia lo necesita, lo confirmamos por WhatsApp en ese momento.</p>
+        <p>Pagamos por transferencia a <strong>Tarjeta CUP, Transfermóvil o EnZona</strong>. En tu perfil guardas el titular, el teléfono y el número de tu tarjeta CUP, cifrados. Después de guardarlos, la web solo te muestra los últimos 4 dígitos. El número completo lo copia el administrador únicamente cuando hay una comisión aprobada pendiente de transferir, y cada copia queda registrada.</p>
       </section>
 
       <section className="card amb-card" aria-labelledby="amb-seguimiento-titulo">
@@ -260,7 +265,7 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [holder, setHolder] = useState('');
-  const [last4, setLast4] = useState('');
+  const [card, setCard] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hp, setHp] = useState('');
@@ -269,12 +274,13 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const problem = validateRegistration({ name, phone, holder, last4 });
+    const problem = validateRegistration({ name, phone, holder, card });
     if (problem) return setError(problem);
     if (looksAutomated({ honeypot: hp, startedAt: startedAt.current })) return;
     setBusy(true);
     try {
-      await registerAmbassador({ name, phone, holder, last4 });
+      await registerAmbassador({ name, phone, holder, card });
+      setCard('');
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos completar el registro.');
@@ -286,7 +292,7 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
   return (
     <section className="card portal-card amb-register" aria-labelledby="amb-registro-titulo">
       <h2 id="amb-registro-titulo">Completa tu registro</h2>
-      <p className="portal-muted">Tu perfil de cobro se guarda cifrado. No escribas el número completo de tu tarjeta: solo los 4 últimos dígitos.</p>
+      <p className="portal-muted">Tu teléfono, titular y tarjeta se guardan cifrados. Después de guardarlos, solo verás los últimos 4 dígitos de tu tarjeta.</p>
       <form className="portal-form" onSubmit={onSubmit} noValidate>
         <Honeypot value={hp} onChange={setHp} />
         <label>
@@ -302,14 +308,15 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
           <input value={holder} onChange={(e) => setHolder(e.target.value)} autoComplete="cc-name" maxLength={80} required />
         </label>
         <label>
-          Últimos 4 dígitos de la tarjeta
+          Número de tarjeta CUP (16 dígitos)
           <input
-            value={last4}
-            onChange={(e) => setLast4(sanitizeLast4(e.target.value))}
+            value={card}
+            onChange={(e) => setCard(formatCardInput(e.target.value))}
             inputMode="numeric"
             autoComplete="off"
-            maxLength={4}
-            placeholder="0000"
+            spellCheck={false}
+            placeholder="0000 0000 0000 0000"
+            maxLength={19}
             required
           />
         </label>
@@ -394,6 +401,8 @@ function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; on
           <dl className="amb-stats__grid">
             <div><dt>Clientes pagados</dt><dd>{summary.paid}</dd></div>
             <div><dt>En proceso</dt><dd>{summary.inProgress}</dd></div>
+            <div><dt>Visitas al enlace</dt><dd>{profile.visits}</dd></div>
+            <div><dt>Personas distintas</dt><dd>{profile.visitors}</dd></div>
             <div><dt>Prospectos con tu enlace</dt><dd>{profile.leads}</dd></div>
             <div><dt>Comisión aprobada</dt><dd>{formatCup(summary.approvedCup)}</dd></div>
             <div><dt>Transferido</dt><dd>{formatCup(summary.transferredCup)}</dd></div>
@@ -521,7 +530,7 @@ function PayoutCard({ profile, onSaved }: { profile: MyAmbassador; onSaved: () =
   const [editing, setEditing] = useState(false);
   const [phone, setPhone] = useState(profile.phone);
   const [holder, setHolder] = useState(profile.holder);
-  const [last4, setLast4] = useState('');
+  const [card, setCard] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -530,13 +539,13 @@ function PayoutCard({ profile, onSaved }: { profile: MyAmbassador; onSaved: () =
     e.preventDefault();
     setError(null);
     setOk(null);
-    const problem = validatePayout({ phone, holder, last4 });
+    const problem = validatePayout({ phone, holder, card });
     if (problem) return setError(problem);
     setBusy(true);
     try {
-      await updatePayout({ phone, holder, last4 });
+      await updatePayout({ phone, holder, card });
       setEditing(false);
-      setLast4('');
+      setCard('');
       setOk('Datos de cobro actualizados.');
       onSaved();
     } catch (err) {
@@ -569,8 +578,17 @@ function PayoutCard({ profile, onSaved }: { profile: MyAmbassador; onSaved: () =
             <input value={holder} onChange={(e) => setHolder(e.target.value)} maxLength={80} required />
           </label>
           <label>
-            Últimos 4 dígitos de la tarjeta
-            <input value={last4} onChange={(e) => setLast4(sanitizeLast4(e.target.value))} inputMode="numeric" autoComplete="off" maxLength={4} required />
+            Nuevo número de tarjeta CUP (16 dígitos)
+            <input
+              value={card}
+              onChange={(e) => setCard(formatCardInput(e.target.value))}
+              inputMode="numeric"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="0000 0000 0000 0000"
+              maxLength={19}
+              required
+            />
           </label>
           <div className="amb-form-actions">
             <button className="btn btn--primary btn--small" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>

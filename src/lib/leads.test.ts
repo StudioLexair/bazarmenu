@@ -199,4 +199,15 @@ describe('código de embajador en prospectos', () => {
     expect(sim.inserted[2].ambassador_code).toBeNull();
     expect(sim.inserted[2].referred_by_slug).toBeNull();
   });
+
+  it('adjunta el identificador del navegador que entró por el enlace', async () => {
+    const visitor = '6f1c2b1e-0000-4000-8000-0000000000aa';
+    expect(await submitLead({ ...lead, ambassador_code: 'EMB-ABC234', visitor_id: visitor })).toBe('saved');
+    expect(sim.inserted[0].visitor_id).toBe(visitor);
+  });
+
+  it('descarta un identificador de navegador que no es un UUID', async () => {
+    expect(await submitLead({ ...lead, visitor_id: 'no-es-uuid' })).toBe('saved');
+    expect(sim.inserted[0].visitor_id).toBeNull();
+  });
 });

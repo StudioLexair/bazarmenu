@@ -54,7 +54,7 @@ describe('página de embajadores', () => {
     sim.user = { id: 'u1', email: 'ana@example.com' };
     sim.profile = {
       code: 'EMB-ABC234', full_name: 'Ana Embajadora', status: 'activo', phone: '+53 5267 8747',
-      holder: 'Ana Pérez', last4: '9012', referrals: 4, leads: 2,
+      holder: 'Ana Pérez', last4: '9012', referrals: 4, leads: 2, visits: 7, visitors: 5,
     };
     sim.referrals = [
       { id: 'r1', client_name: 'Cliente Uno', client_business: 'Cafetería', note: null, stage: 4, paid_at: '2026-10-01T00:00:00Z', commission_cup: 3000, transfer_sent_at: null, created_at: '2026-09-30T00:00:00Z' },
@@ -72,6 +72,8 @@ describe('página de embajadores', () => {
     expect(await screen.findByText('Cliente Uno')).toBeTruthy();
     expect(screen.getByText('Comisión aprobada').nextSibling?.textContent).toBe('6.000 CUP');
     expect(screen.getByText('Transferido').nextSibling?.textContent).toBe('3.000 CUP');
+    expect(screen.getByText('Visitas al enlace').nextSibling?.textContent).toBe('7');
+    expect(screen.getByText('Personas distintas').nextSibling?.textContent).toBe('5');
     expect(screen.getByText('Pendiente de transferir').nextSibling?.textContent).toBe('3.000 CUP');
     // Datos de cobro: solo últimos 4 dígitos de la tarjeta y del teléfono.
     expect(screen.getByText('•••• •••• •••• 9012')).toBeTruthy();
@@ -84,7 +86,9 @@ describe('página de embajadores', () => {
     sim.profile = null;
     render(<EmbajadoresPage />);
     expect(await screen.findByRole('heading', { name: 'Completa tu registro' })).toBeTruthy();
-    expect(screen.getByLabelText(/Últimos 4 dígitos de la tarjeta/)).toBeTruthy();
+    const card = screen.getByLabelText(/Número de tarjeta CUP/) as HTMLInputElement;
+    expect(card).toBeTruthy();
+    expect(card.getAttribute('autocomplete')).toBe('off');
     expect(screen.getByLabelText(/Teléfono/)).toBeTruthy();
   });
 });

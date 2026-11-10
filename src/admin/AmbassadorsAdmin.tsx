@@ -9,6 +9,7 @@ import {
   AMBASSADOR_STAGES,
   ambassadorErrorMessage,
   commissionForNextPayment,
+  copyCardForTransfer,
   listAmbassadorsAdmin,
   listReferralsAdmin,
   loadPayoutForAdmin,
@@ -30,6 +31,7 @@ export function AmbassadorsAdmin() {
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [payout, setPayout] = useState<{ ambassadorId: string; data: PayoutForAdmin | null } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [cardMsg, setCardMsg] = useState<{ ambassadorId: string; kind: 'ok' | 'err'; text: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -65,6 +67,7 @@ export function AmbassadorsAdmin() {
   }, [referrals]);
 
   const nameOf = useMemo(() => new Map(ambassadors.map((a) => [a.id, a])), [ambassadors]);
+  const summaryOf = (ambassadorId: string) => summarizeReferrals(byAmbassador.get(ambassadorId) ?? []);
 
   const changeStage = async (r: ReferralAdmin, stage: number) => {
     if (stage === r.stage) return;
@@ -100,6 +103,24 @@ export function AmbassadorsAdmin() {
       setPayout({ ambassadorId, data });
     } catch (err) {
       setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'No pudimos cargar los datos de cobro.' });
+    }
+  };
+
+  // Copia el número completo al portapapeles. No se guarda en el estado ni se muestra en pantalla.
+  const copyCard = async (ambassadorId: string) => {
+    setCardMsg(null);
+    let card: string;
+    try {
+      card = await copyCardForTransfer(ambassadorId);
+    } catch (err) {
+      setCardMsg({ ambassadorId, kind: 'err', text: err instanceof Error ? err.message : 'No pudimos copiar la tarjeta.' });
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(card);
+      setCardMsg({ ambassadorId, kind: 'ok', text: 'Tarjeta copiada. Pégala en tu banca. Quedó registrado el acceso.' });
+    } catch {
+      setCardMsg({ ambassadorId, kind: 'err', text: 'El navegador no permitió copiar. Inténtalo de nuevo con un clic directo.' });
     }
   };
 
@@ -143,6 +164,14 @@ export function AmbassadorsAdmin() {
                               <p><strong>Titular:</strong> {payout.data.holder}</p>
                               <p><strong>Tarjeta CUP:</strong> •••• •••• •••• {payout.data.last4}</p>
                               <p><strong>Teléfono:</strong> {payout.data.phone}</p>
+                              {(summaryOf(a.id).pendingCup ?? 0) > 0 ? (
+                                <button type="button" className="btn btn--primary btn--small" onClick={() => void copyCard(a.id)}>Copiar tarjeta</button>
+                              ) : (
+                                <p className="amb-admin-note">La tarjeta se copia solo cuando hay una comisión aprobada pendiente de transferir.</p>
+                              )}
+                              {cardMsg?.ambassadorId === a.id && (
+                                <p className={cardMsg.kind === 'ok' ? 'adm-ok' : 'config__error'} role={cardMsg.kind === 'err' ? 'alert' : 'status'}>{cardMsg.text}</p>
+                              )}
                               <p className="amb-admin-note">Usa estos datos solo para la transferencia y no los copies en otro lugar.</p>
                             </>
                           ) : (
