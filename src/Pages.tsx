@@ -527,7 +527,7 @@ export function PrivacyPage() {
           </p>
           <p>
             Cuando alguien entra con tu enlace de embajador (un enlace con <code>?ref=</code>), guardamos en su navegador un identificador aleatorio
-            durante 30 días. En la base de datos guardamos ese identificador, una huella del dirección IP (un código calculado con una sal secreta, no la
+            durante 30 días. En la base de datos guardamos ese identificador, una huella de la dirección IP (un código calculado con una sal secreta, no la
             dirección original) y el tipo de navegador. Si la persona deja sus datos en la web, su consulta se asocia a ese embajador.
           </p>
           <p>
@@ -536,7 +536,14 @@ export function PrivacyPage() {
           </p>
           <p>
             Estos datos se usan para saber qué clientes llegaron por cada embajador y para pagar las comisiones. No se usan para publicidad ni se venden.
-            Se conservan solo mientras sean necesarios para esas finalidades.
+          </p>
+          <p>
+            <strong>Plazo de conservación:</strong> guardamos los datos de visitas y de embajadores durante 6 meses desde la última actividad. Pasado ese
+            plazo se eliminan o se anonimizan. Los registros de pagos se conservan lo que exija la normativa aplicable.
+          </p>
+          <p>
+            <strong>Base legal:</strong> la ejecución del programa y el pago de comisiones (contrato), tu consentimiento al registrarte como embajador,
+            y el interés legítimo de Studio Lexair para atribuir clientes y prevenir abusos en los enlaces.
           </p>
           <h2>Directorio de negocios</h2>
           <p>Solo aparecen negocios que dieron su consentimiento por escrito y que Studio Lexair verificó.</p>
