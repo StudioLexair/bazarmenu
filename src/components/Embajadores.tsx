@@ -25,6 +25,8 @@ import {
 } from '../lib/ambassadors';
 import { formatCup } from '../data/repo';
 import { RegisterFields } from './RegisterFields';
+import { PortalVisual } from './PortalVisual';
+import '../portal-visual.css';
 import { CUBA_PREFIX, canSubmitSignup, validateSignup, type SignupErrors, type SignupInput } from '../lib/registration';
 import { shortDate } from './portal/format';
 import '../embajadores.css';
@@ -34,13 +36,16 @@ export function EmbajadoresPage() {
   return (
     <>
       <section className="page-hero portal-hero">
-        <div className="container">
-          <p className="eyebrow">Programa de embajadores</p>
-          <h1>Recomienda StudioLexair y <span className="accent">gana por cada cliente que paga</span></h1>
-          <p className="lead">Tu enlace personal, el progreso de tu rango y el estado de cada cliente que refieras, en un solo panel.</p>
-          <p className="amb-hero__links">
-            <a className="btn btn--ghost btn--small" href="#acceso">Ir a mi panel</a>
-          </p>
+        <div className="container portal-hero__grid">
+          <div className="portal-hero__text">
+            <p className="eyebrow">Programa de embajadores</p>
+            <h1>Recomienda StudioLexair y <span className="accent">gana por cada cliente que paga</span></h1>
+            <p className="lead">Tu enlace personal, el progreso de tu rango y el estado de cada cliente que refieras, en un solo panel.</p>
+            <p className="amb-hero__links">
+              <a className="btn btn--ghost btn--small" href="#acceso">Ir a mi panel</a>
+            </p>
+          </div>
+          <PortalVisual />
         </div>
       </section>
       <section className="section amb">

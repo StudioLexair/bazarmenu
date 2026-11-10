@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BotSimulator } from './BotSimulator';
+import { useBackClose } from '../lib/backClose';
 
 /** Tarjeta de presentación del simulador. Al abrirla, el bot ocupa un modal centrado y espacioso. */
 export function BotShowcase() {
@@ -20,13 +22,16 @@ export function BotShowcase() {
           Abrir Simulador del Bot en Pantalla Completa
         </button>
       </div>
-      {open && <BotModal onClose={close} />}
+      {/* En body: las secciones animadas crean un contenedor que rompería el position: fixed. */}
+      {open && createPortal(<BotModal onClose={close} />, document.body)}
     </>
   );
 }
 
 function BotModal({ onClose }: { onClose: () => void }) {
   const closeBtn = useRef<HTMLButtonElement>(null);
+  // El botón de atrás del móvil cierra el simulador en vez de salir de la página.
+  useBackClose(true, onClose);
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -44,8 +49,11 @@ function BotModal({ onClose }: { onClose: () => void }) {
     <div className="bot-modal" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bot-modal__panel" role="dialog" aria-modal="true" aria-labelledby="bot-modal-title">
         <div className="bot-modal__head">
+          <button ref={closeBtn} type="button" className="bot-modal__close" onClick={onClose} aria-label="Volver a la página">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Volver
+          </button>
           <h2 id="bot-modal-title">Simulador del bot</h2>
-          <button ref={closeBtn} type="button" className="bot-modal__close" onClick={onClose} aria-label="Cerrar simulador">Cerrar</button>
         </div>
         <BotSimulator variant="modal" />
       </div>

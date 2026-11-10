@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import '../registro.css';
+import { useState } from 'react';
 import { CUBA_PREFIX, mobileDigits, passwordMatch, type SignupErrors, type SignupInput } from '../lib/registration';
+import { LegalDialog, type LegalDoc } from './LegalDialog';
 
 // Campos del registro profesional: nombre, WhatsApp con prefijo +53, contraseña y confirmación en tiempo real, términos.
 // Los errores se muestran al salir del campo o al intentar enviar (showAll).
@@ -27,6 +29,7 @@ function Check({ ok }: { ok: boolean }) {
 }
 
 export function RegisterFields({ values, errors, showAll, onChange, touched, onTouch }: Props) {
+  const [legal, setLegal] = useState<LegalDoc | null>(null);
   const show = (f: string) => (showAll || touched.has(f)) && errors[f as keyof SignupErrors];
   const match = passwordMatch(values.password, values.confirm);
   const controlId: Record<string, string> = { name: 'reg-name', phone: 'reg-phone', confirm: 'reg-confirm' };
@@ -82,11 +85,13 @@ export function RegisterFields({ values, errors, showAll, onChange, touched, onT
       <label className="reg-terms">
         <input type="checkbox" checked={values.terms} onChange={(e) => { onChange({ terms: e.target.checked }); onTouch('terms'); }} />
         <span>
-          Acepto las <a href="/condiciones" target="_blank" rel="noopener noreferrer">Condiciones del Servicio</a> y la{' '}
-          <a href="/privacidad" target="_blank" rel="noopener noreferrer">Política de Privacidad</a> de StudioLexair.
+          Acepto las{' '}
+          <button type="button" className="reg-terms__link" onClick={() => setLegal('condiciones')}>Condiciones del servicio</button> y la{' '}
+          <button type="button" className="reg-terms__link" onClick={() => setLegal('privacidad')}>Política de privacidad</button> de StudioLexair.
         </span>
       </label>
       {show('terms') && <p className="field-error">{errors.terms}</p>}
+      {legal && <LegalDialog doc={legal} onClose={() => setLegal(null)} />}
     </div>
   );
 }

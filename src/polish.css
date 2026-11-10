@@ -62,11 +62,11 @@
   box-shadow: 0 0 40px rgba(167, 139, 250, 0.3);
 }
 @media (min-width: 720px) { .bot-modal__panel { padding: 28px; } }
-.bot-modal__head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.bot-modal__head h2 { margin: 0; font-size: 1.25rem; }
+.bot-modal__head { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: #e2e8f0; }
+.bot-modal__head h2 { margin: 0; font-size: 1.25rem; color: #e2e8f0; }
 .bot-modal__close {
   min-height: 44px; min-width: 44px; border-radius: 12px; border: 1px solid var(--border);
-  background: transparent; color: inherit; cursor: pointer; font: inherit;
+  background: transparent; color: #e2e8f0; cursor: pointer; font: inherit; border-color: rgba(226, 232, 240, 0.35);
 }
 .bot-modal__close:focus-visible { outline: 2px solid var(--cyan, #12bdf4); outline-offset: 2px; }
 .bot-modal .bot__grid { grid-template-columns: 1fr; }
@@ -76,7 +76,7 @@
 
 /* ---------- Bloque 3: indicador de conexión y cola (SVG propio, sin emojis) ---------- */
 .sync-pill {
-  position: fixed; left: 1rem; bottom: 1rem; z-index: 54;
+  position: fixed; left: 4.25rem; bottom: 1.1rem; z-index: 54;
   display: inline-flex; align-items: center; gap: 0.45rem;
   max-width: calc(100vw - 2rem); min-height: 32px; padding: 0.35rem 0.7rem;
   border: 1px solid var(--border); border-radius: 999px;
@@ -102,3 +102,14 @@
 @media (prefers-reduced-motion: reduce) {
   .sync-pill__spin { animation: none; }
 }
+
+/* Botón «Volver» de cada sección (Layout). */
+.back-bar { max-width: var(--max, 1160px); margin: 0 auto; padding: 14px 16px 0; }
+.back-bar__btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+.back-bar__btn:hover { border-color: var(--cyan); }
+.back-bar__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Precargador: línea de presentación que entra después del nombre. */
+.preloader__tag { margin: 0; color: var(--muted); font-size: 0.9rem; letter-spacing: 0.02em; opacity: 0; transform: translateY(6px); animation: preloader-tag 0.8s var(--ease-out) 1.1s forwards; }
+@keyframes preloader-tag { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .preloader__tag { animation: none; opacity: 1; transform: none; } }

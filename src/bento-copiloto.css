@@ -141,3 +141,4 @@
   .cp-body { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
   .cp-chat__log { max-height: 380px; }
 }
+

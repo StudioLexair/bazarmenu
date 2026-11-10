@@ -1,6 +1,6 @@
 import { setRobots, isPrivatePath } from '../lib/pageMeta';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { Icon } from './Icon';
 import { PwaStatus } from './PwaStatus';
@@ -97,6 +97,27 @@ const PAGE_META: Record<string, { title: string; description?: string }> = {
   '/formulario': { title: 'Formulario inicial', description: 'Cuéntanos tu negocio en pocos pasos. Se guarda y se envía por WhatsApp.' },
 };
 
+// Botón «Volver» en todas las secciones menos la portada: usa el historial y, si no hay, va a la portada.
+function BackBar() {
+  const navigate = useNavigate();
+  return (
+    <div className="back-bar">
+      <button
+        type="button"
+        className="back-bar__btn"
+        onClick={() => {
+          const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+          if (idx > 0) navigate(-1);
+          else navigate('/');
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        Volver
+      </button>
+    </div>
+  );
+}
+
 export function Layout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
@@ -113,7 +134,7 @@ export function Layout() {
     }
   }, [pathname]);
   const [scrolled, setScrolled] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'));
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'));
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -202,6 +223,7 @@ export function Layout() {
 
       <PwaStatus />
 
+      {pathname !== '/' && <BackBar />}
       <main id="contenido" tabIndex={-1}>
         <Outlet />
       </main>

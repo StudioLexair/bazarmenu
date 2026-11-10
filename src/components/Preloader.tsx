@@ -62,6 +62,7 @@ export function Preloader() {
           <span key={i} style={{ '--i': i } as CSSProperties}>{letter === ' ' ? '\u00a0' : letter}</span>
         ))}
       </p>
+      <p className="preloader__tag" aria-hidden="true">Desarrollo digital a tu medida</p>
       <div className="preloader__bar" aria-hidden="true"><span /></div>
     </div>
   );

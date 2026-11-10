@@ -11,11 +11,13 @@ import './styles.css';
 import './portal.css';
 import './polish.css';
 
+// Tema claro por defecto; si el visitante eligió otro, se respeta.
+document.documentElement.dataset.theme = 'light';
 try {
   const savedTheme = localStorage.getItem('lexair-theme');
   if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
 } catch {
-  /* almacenamiento no disponible: se usa el modo oscuro */
+  /* almacenamiento no disponible: se queda el modo claro */
 }
 
 // Reenvía los prospectos guardados sin conexión cuando vuelve la red.

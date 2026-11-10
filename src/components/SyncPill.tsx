@@ -1,9 +1,24 @@
 import { useEffect, useState } from 'react';
+
+// Tiempo que se muestra el aviso «sincronizado» (p. ej. folio registrado) antes de ocultar la píldora.
+const SYNCED_SHOW_MS = 6000;
 import { POLL_MS, subscribeSync, syncSnapshot, type SyncSnapshot } from '../lib/offlineSync';
 
 // Indicador de estado de conexión y cola. Icono SVG propio (sin emojis). Fijo abajo a la izquierda.
 export function SyncPill() {
   const [snap, setSnap] = useState<SyncSnapshot>(() => syncSnapshot());
+  const [showSynced, setShowSynced] = useState(false);
+
+  useEffect(() => {
+    // Solo avisa cuando hubo un envío real (hay mensaje); «synced» sin mensaje es el estado normal.
+    if (snap.status !== 'synced' || !snap.message) {
+      setShowSynced(false);
+      return;
+    }
+    setShowSynced(true);
+    const t = window.setTimeout(() => setShowSynced(false), SYNCED_SHOW_MS);
+    return () => window.clearTimeout(t);
+  }, [snap.status, snap.message]);
 
   useEffect(() => {
     const update = () => setSnap(syncSnapshot());
@@ -26,6 +41,11 @@ export function SyncPill() {
     synced: snap.message ?? 'Conectado',
     online: 'Conectado',
   }[snap.status];
+
+  // Conectado y sin pendientes: no hay nada que avisar, así que no ocupa la esquina.
+  if (snap.status === 'online' && !snap.pending) return null;
+  // Tras enviar algo pendiente se muestra un momento y luego desaparece.
+  if (snap.status === 'synced' && (!showSynced || !snap.message)) return null;
 
   return (
     <div className={`sync-pill sync-pill--${snap.status}`} role="status" aria-live="polite" data-testid="sync-pill">
