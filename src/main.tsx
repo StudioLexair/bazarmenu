@@ -5,6 +5,7 @@ import { AppRoutes } from './App';
 import { startLeadSync } from './lib/leads';
 import { startEventSync } from './lib/collab';
 import { captureReferral } from './lib/referral';
+import { captureAmbassadorRef } from './lib/ambassadors';
 import './styles.css';
 import './portal.css';
 
@@ -21,6 +22,8 @@ startLeadSync();
 startEventSync();
 // Sello viral: guarda el cliente que trajo la visita (?from=slug), validado contra la base.
 void captureReferral(window.location.search);
+// Embajadores: guarda el código de quien te recomendó (?ref=CODIGO), validado contra la base.
+void captureAmbassadorRef(window.location.search);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

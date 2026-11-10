@@ -92,6 +92,7 @@ const PAGE_META: Record<string, { title: string; description?: string }> = {
   '/portafolio': { title: 'Portafolio', description: 'Proyectos publicados por Studio Lexair, con vista previa en vivo para celular, tableta y PC.' },
   '/privacidad': { title: 'Política de privacidad', description: 'Cómo Studio Lexair trata los datos que compartes en su sitio.' },
   '/colaboradores': { title: 'Portal de colaboradores', description: 'Tu web, tus analíticas, tu código QR y el estado de tu proyecto, con tu código de colaborador.' },
+  '/embajadores': { title: 'Programa de embajadores', description: 'Recomienda StudioLexair y gana por cada cliente que paga. Rangos de 3.000 a 5.000 CUP por cliente, con seguimiento en vivo.' },
   '/resumen': { title: 'Resumen comercial', description: 'Servicios, proyectos en vivo, planes, condiciones y documentos descargables de Studio Lexair en una sola página.' },
   '/formulario': { title: 'Formulario inicial', description: 'Cuéntanos tu negocio en pocos pasos. Se guarda y se envía por WhatsApp.' },
 };
@@ -239,6 +240,7 @@ export function Layout() {
               <li><Link to="/planes">Planes y precios</Link></li>
               <li><Link to="/resumen">Resumen comercial</Link></li>
               <li><Link to="/colaboradores">Portal de colaboradores</Link></li>
+              <li><Link to="/embajadores">Programa de embajadores</Link></li>
               <li><Link to="/formulario">Formulario inicial</Link></li>
               <li><Link to="/faq">Preguntas frecuentes</Link></li>
               <li><Link to="/condiciones">Condiciones</Link></li>

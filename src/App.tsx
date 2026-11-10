@@ -7,6 +7,7 @@ const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.Adm
 // Páginas pesadas o privadas: se cargan solo cuando se visitan.
 const ColaboradoresPage = lazy(() => import('./components/Colaboradores').then((m) => ({ default: m.ColaboradoresPage })));
 const ProposalPage = lazy(() => import('./ProposalPage').then((m) => ({ default: m.ProposalPage })));
+const EmbajadoresPage = lazy(() => import('./components/Embajadores').then((m) => ({ default: m.EmbajadoresPage })));
 import {
   ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
   PlansPage, PortfolioPage, PrivacyPage, ProcessPage, ServicesPage,
@@ -55,6 +56,7 @@ export function AppRoutes() {
           <Route path="privacidad" element={<PrivacyPage />} />
           <Route path="resumen" element={<ResumenPage />} />
           <Route path="colaboradores" element={<ColaboradoresPage />} />
+          <Route path="embajadores" element={<EmbajadoresPage />} />
           <Route path="para/:slug" element={<ProposalPage />} />
           <Route path="formulario" element={<FormPage />} />
           <Route path="*" element={<NotFoundPage />} />

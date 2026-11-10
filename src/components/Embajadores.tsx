@@ -1,0 +1,585 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Honeypot } from './Honeypot';
+import { looksAutomated } from '../lib/guard';
+import { currentUser, onAuthChange, signIn, signOut, signUp, type PortalUser } from '../lib/collab';
+import {
+  AMBASSADOR_STAGES,
+  AMBASSADOR_TIERS,
+  PAYOUT_METHODS,
+  addReferral,
+  ambassadorLink,
+  listMyReferrals,
+  loadMyAmbassador,
+  maskLast4,
+  maskPhone,
+  registerAmbassador,
+  sanitizeLast4,
+  stageLabel,
+  summarizeReferrals,
+  tierFor,
+  updatePayout,
+  validatePayout,
+  validateRegistration,
+  type MyAmbassador,
+  type Referral,
+} from '../lib/ambassadors';
+import { formatCup } from '../data/repo';
+import { shortDate } from './portal/format';
+import '../embajadores.css';
+
+/** Página pública del programa de embajadores: documentación, acceso y panel del embajador. */
+export function EmbajadoresPage() {
+  return (
+    <>
+      <section className="page-hero portal-hero">
+        <div className="container">
+          <p className="eyebrow">Programa de embajadores</p>
+          <h1>Recomienda StudioLexair y <span className="accent">gana por cada cliente que paga</span></h1>
+          <p className="lead">Tu enlace personal, el progreso de tu rango y el estado de cada cliente que refieras, en un solo panel.</p>
+          <p className="amb-hero__links">
+            <a className="btn btn--ghost btn--small" href="#acceso">Ir a mi panel</a>
+          </p>
+        </div>
+      </section>
+      <section className="section amb">
+        <div className="container">
+          <ProgramDocs />
+          <section id="acceso" className="amb-access" aria-labelledby="amb-acceso-titulo">
+            <AmbassadorArea />
+          </section>
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ---------- Documentación oficial ----------
+
+function ProgramDocs() {
+  return (
+    <div className="amb-docs" aria-label="Documentación del programa">
+      <section className="card amb-card" aria-labelledby="amb-como-titulo">
+        <h2 id="amb-como-titulo" className="amb-card__title">Cómo funciona</h2>
+        <ol className="amb-steps">
+          <li><strong>Regístrate</strong> y recibe tu enlace personal con código EMB-.</li>
+          <li><strong>Comparte tu enlace</strong> o registra a tu cliente desde tu panel. Quien entre con tu enlace queda vinculado a ti durante 30 días.</li>
+          <li><strong>Cuando tu cliente contrata y paga</strong>, la comisión de su rango se aprueba y se paga por transferencia.</li>
+        </ol>
+      </section>
+
+      <section className="card amb-card" aria-labelledby="amb-rangos-titulo">
+        <h2 id="amb-rangos-titulo" className="amb-card__title">Escala de rangos</h2>
+        <p className="portal-muted">Subes de rango con los clientes que ya pagaron. Empiezas en Inicial.</p>
+        <div className="adm-table-wrap">
+          <table className="amb-table">
+            <thead>
+              <tr><th scope="col">Rango</th><th scope="col">Clientes con pago real</th><th scope="col">Comisión por cliente</th></tr>
+            </thead>
+            <tbody>
+              {AMBASSADOR_TIERS.map((t, i) => {
+                const next = AMBASSADOR_TIERS[i + 1];
+                const range = next ? `${t.minPaid} a ${next.minPaid - 1}` : `${t.minPaid} o más`;
+                return (
+                  <tr key={t.rank}>
+                    <td><strong>{t.rank}. {t.name}</strong></td>
+                    <td>{range}</td>
+                    <td>{formatCup(t.cup)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="portal-muted">La comisión de cada cliente se fija cuando su pago queda confirmado, según tu rango en ese momento.</p>
+      </section>
+
+      <section className="card amb-card" aria-labelledby="amb-regla-titulo">
+        <h2 id="amb-regla-titulo" className="amb-card__title">Regla de cobro</h2>
+        <p>La comisión se aprueba y se paga <strong>únicamente cuando el cliente referido contrata y realiza el pago real del servicio</strong>. Un contacto, una cotización o una visita no generan comisión.</p>
+      </section>
+
+      <section className="card amb-card" aria-labelledby="amb-pago-titulo">
+        <h2 id="amb-pago-titulo" className="amb-card__title">Método de pago</h2>
+        <p>Pagamos por transferencia a <strong>Tarjeta CUP, Transfermóvil o EnZona</strong>. En tu perfil guardas el titular, los últimos 4 dígitos de la tarjeta y tu teléfono, cifrados. La web no guarda el número completo de tu tarjeta: si una transferencia lo necesita, lo confirmamos por WhatsApp en ese momento.</p>
+      </section>
+
+      <section className="card amb-card" aria-labelledby="amb-seguimiento-titulo">
+        <h2 id="amb-seguimiento-titulo" className="amb-card__title">Seguimiento de tu cliente</h2>
+        <ol className="amb-track amb-track--static">
+          {AMBASSADOR_STAGES.map((s) => (
+            <li key={s.stage}><span className="amb-track__num" aria-hidden="true">{s.stage}</span><span>{s.label}</span></li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+// ---------- Acceso y registro ----------
+
+function AmbassadorArea() {
+  const [user, setUser] = useState<PortalUser | null>(null);
+  const [ready, setReady] = useState(false);
+  const [profile, setProfile] = useState<MyAmbassador | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void currentUser()
+      .catch(() => null)
+      .then((u) => {
+        if (!alive) return;
+        setUser(u);
+        setReady(true);
+      });
+    const stop = onAuthChange((u) => {
+      setUser(u);
+      setReady(true);
+    });
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, []);
+
+  const reloadProfile = useCallback(async () => {
+    setLoadingProfile(true);
+    setLoadError(null);
+    try {
+      setProfile(await loadMyAmbassador());
+    } catch (err) {
+      setProfile(null);
+      setLoadError(err instanceof Error ? err.message : 'No pudimos cargar tu perfil.');
+    } finally {
+      setLoadingProfile(false);
+    }
+  }, []);
+
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (userId) void reloadProfile();
+    else setProfile(null);
+  }, [userId, reloadProfile]);
+
+  if (!ready) return <p className="portal-muted">Cargando…</p>;
+  if (!user) return <AmbassadorAccess />;
+
+  return (
+    <div className="amb-panel">
+      <div className="amb-panel__bar">
+        <p className="portal-muted">Sesión: {user.email}</p>
+        <button type="button" className="btn btn--ghost btn--small" onClick={() => void signOut()}>Cerrar sesión</button>
+      </div>
+      {loadingProfile && <p className="portal-muted">Cargando tu perfil…</p>}
+      {!loadingProfile && loadError && (
+        <div className="amb-empty">
+          <p className="portal-note portal-note--err" role="alert">{loadError}</p>
+          <button type="button" className="btn btn--ghost btn--small" onClick={() => void reloadProfile()}>Intentar de nuevo</button>
+        </div>
+      )}
+      {!loadingProfile && !loadError && !profile && <RegisterForm onDone={() => void reloadProfile()} />}
+      {!loadingProfile && !loadError && profile && <AmbassadorDashboard profile={profile} onChanged={() => void reloadProfile()} />}
+    </div>
+  );
+}
+
+function AmbassadorAccess() {
+  const [mode, setMode] = useState<'entrar' | 'crear'>('entrar');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [hp, setHp] = useState('');
+  const startedAt = useRef(Date.now());
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Escribe un correo válido.');
+    if (password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
+    // Envío automático: no se hace nada y no se revela el motivo.
+    if (looksAutomated({ honeypot: hp, startedAt: startedAt.current })) return;
+    setBusy(true);
+    try {
+      if (mode === 'entrar') {
+        await signIn(email, password);
+      } else {
+        const hasSession = await signUp(email, password);
+        if (!hasSession) setInfo('Te enviamos un correo para confirmar la cuenta. Confírmala y vuelve a entrar aquí para completar tu registro.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos completar la acción. Inténtalo de nuevo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card portal-card amb-access__card" aria-labelledby="amb-acceso-titulo">
+      <h2 id="amb-acceso-titulo">Entra o regístrate como embajador</h2>
+      <p className="portal-muted">Usa un correo y una contraseña. Después completas tu perfil de cobro.</p>
+      <div className="seg" role="tablist" aria-label="Acceso de embajadores">
+        <button type="button" role="tab" aria-selected={mode === 'entrar'} className={mode === 'entrar' ? 'seg__btn is-on' : 'seg__btn'} onClick={() => setMode('entrar')}>
+          Iniciar sesión
+        </button>
+        <button type="button" role="tab" aria-selected={mode === 'crear'} className={mode === 'crear' ? 'seg__btn is-on' : 'seg__btn'} onClick={() => setMode('crear')}>
+          Crear cuenta
+        </button>
+      </div>
+      <form className="portal-form" onSubmit={onSubmit} noValidate>
+        <Honeypot value={hp} onChange={setHp} />
+        <label>
+          Correo
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </label>
+        <label>
+          Contraseña
+          <input
+            type="password"
+            autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={8}
+            required
+          />
+        </label>
+        <button className="btn btn--primary btn--block" type="submit" disabled={busy}>
+          {busy ? 'Un momento…' : mode === 'entrar' ? 'Entrar' : 'Crear cuenta'}
+        </button>
+        {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}
+        {info && <p className="portal-note portal-note--ok" role="status">{info}</p>}
+      </form>
+    </section>
+  );
+}
+
+function RegisterForm({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [holder, setHolder] = useState('');
+  const [last4, setLast4] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hp, setHp] = useState('');
+  const startedAt = useRef(Date.now());
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const problem = validateRegistration({ name, phone, holder, last4 });
+    if (problem) return setError(problem);
+    if (looksAutomated({ honeypot: hp, startedAt: startedAt.current })) return;
+    setBusy(true);
+    try {
+      await registerAmbassador({ name, phone, holder, last4 });
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos completar el registro.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card portal-card amb-register" aria-labelledby="amb-registro-titulo">
+      <h2 id="amb-registro-titulo">Completa tu registro</h2>
+      <p className="portal-muted">Tu perfil de cobro se guarda cifrado. No escribas el número completo de tu tarjeta: solo los 4 últimos dígitos.</p>
+      <form className="portal-form" onSubmit={onSubmit} noValidate>
+        <Honeypot value={hp} onChange={setHp} />
+        <label>
+          Nombre completo
+          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} required />
+        </label>
+        <label>
+          Teléfono (Transfermóvil o EnZona)
+          <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" placeholder="+53 5 000 0000" maxLength={25} required />
+        </label>
+        <label>
+          Titular de la tarjeta CUP
+          <input value={holder} onChange={(e) => setHolder(e.target.value)} autoComplete="cc-name" maxLength={80} required />
+        </label>
+        <label>
+          Últimos 4 dígitos de la tarjeta
+          <input
+            value={last4}
+            onChange={(e) => setLast4(sanitizeLast4(e.target.value))}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={4}
+            placeholder="0000"
+            required
+          />
+        </label>
+        <button className="btn btn--primary btn--block" type="submit" disabled={busy}>
+          {busy ? 'Guardando…' : 'Crear mi perfil de embajador'}
+        </button>
+        {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}
+      </form>
+    </section>
+  );
+}
+
+// ---------- Panel del embajador ----------
+
+function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; onChanged: () => void }) {
+  const [referrals, setReferrals] = useState<Referral[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const loadReferrals = useCallback(async () => {
+    try {
+      setReferrals(await listMyReferrals());
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'No pudimos cargar tus clientes.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReferrals();
+  }, [loadReferrals]);
+
+  const summary = useMemo(() => summarizeReferrals(referrals), [referrals]);
+  const tier = tierFor(summary.paid);
+  const link = ambassadorLink(profile.code);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className="amb-dash">
+      <div className="amb-dash__head">
+        <div>
+          <p className="eyebrow">Embajador</p>
+          <h2 className="amb-dash__name">{profile.full_name} <span className="amb-code">{profile.code}</span></h2>
+        </div>
+      </div>
+
+      <div className="amb-grid">
+        <section className="card amb-card amb-rank" aria-labelledby="amb-rango-titulo">
+          <h3 id="amb-rango-titulo" className="amb-card__title">Tu rango</h3>
+          <p className="amb-rank__name">Rango {tier.rank} · {tier.name}</p>
+          <p className="amb-rank__cup">{formatCup(tier.cup)} por cliente con pago real</p>
+          <ProgressBar percent={tier.percent} label={tier.next ? `Progreso hacia ${tier.next.name}` : 'Rango máximo alcanzado'} />
+          <p className="portal-muted">
+            {tier.next
+              ? `Clientes con pago real: ${tier.paid}. Te faltan ${tier.remaining} para ${tier.next.name} (${formatCup(tier.next.cup)} por cliente).`
+              : `Clientes con pago real: ${tier.paid}. Tienes la comisión máxima.`}
+          </p>
+        </section>
+
+        <section className="card amb-card" aria-labelledby="amb-enlace-titulo">
+          <h3 id="amb-enlace-titulo" className="amb-card__title">Tu enlace</h3>
+          <div className="amb-link">
+            <input readOnly value={link} aria-label="Tu enlace de referido" onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className="btn btn--primary btn--small" onClick={() => void copyLink()}>
+              {copied ? 'Copiado' : 'Copiar'}
+            </button>
+          </div>
+          <p className="portal-muted">Quien entre con tu enlace queda vinculado a ti durante 30 días. Cuando contrate y pague, aparece en tu seguimiento.</p>
+        </section>
+
+        <section className="card amb-card amb-stats" aria-labelledby="amb-stats-titulo">
+          <h3 id="amb-stats-titulo" className="amb-card__title">Resumen</h3>
+          <dl className="amb-stats__grid">
+            <div><dt>Clientes pagados</dt><dd>{summary.paid}</dd></div>
+            <div><dt>En proceso</dt><dd>{summary.inProgress}</dd></div>
+            <div><dt>Prospectos con tu enlace</dt><dd>{profile.leads}</dd></div>
+            <div><dt>Comisión aprobada</dt><dd>{formatCup(summary.approvedCup)}</dd></div>
+            <div><dt>Transferido</dt><dd>{formatCup(summary.transferredCup)}</dd></div>
+            <div><dt>Pendiente de transferir</dt><dd>{formatCup(summary.pendingCup)}</dd></div>
+          </dl>
+        </section>
+
+        <PayoutCard profile={profile} onSaved={onChanged} />
+      </div>
+
+      <AddReferralForm onAdded={() => void loadReferrals()} />
+
+      <section className="card amb-card amb-list-card" aria-labelledby="amb-clientes-titulo">
+        <h3 id="amb-clientes-titulo" className="amb-card__title">Tus clientes referidos</h3>
+        {loadError && <p className="portal-note portal-note--err" role="alert">{loadError}</p>}
+        {!loadError && referrals.length === 0 && <p className="portal-muted">Todavía no tienes clientes registrados. Agrega uno arriba o espera a que alguien entre con tu enlace.</p>}
+        <ul className="amb-list">
+          {referrals.map((r) => (
+            <ReferralItem key={r.id} referral={r} />
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function ProgressBar({ percent, label }: { percent: number; label: string }) {
+  const p = Math.min(100, Math.max(0, percent));
+  return (
+    <div className="amb-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p}>
+      <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <rect x="0" y="0" width="100" height="10" className="amb-progress__track" />
+        <rect x="0" y="0" width={p} height="10" className="amb-progress__fill" />
+      </svg>
+      <span className="amb-progress__value">{p}%</span>
+    </div>
+  );
+}
+
+function ReferralItem({ referral: r }: { referral: Referral }) {
+  const current = r.stage;
+  return (
+    <li className="amb-ref">
+      <div className="amb-ref__head">
+        <div>
+          <strong>{r.client_name}</strong>
+          {r.client_business && <span className="portal-muted"> · {r.client_business}</span>}
+        </div>
+        <span className={r.paid_at ? 'amb-badge amb-badge--ok' : 'amb-badge'}>Etapa {current}</span>
+      </div>
+      <ol className="amb-track" aria-label={`Seguimiento de ${r.client_name}`}>
+        {AMBASSADOR_STAGES.map((s) => {
+          const state = s.stage < current ? 'is-done' : s.stage === current ? 'is-current' : '';
+          return (
+            <li key={s.stage} className={state} aria-current={s.stage === current ? 'step' : undefined}>
+              <span className="amb-track__num" aria-hidden="true">{s.stage}</span>
+              <span>{s.label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="amb-ref__meta">
+        <span>{stageLabel(current)}</span>
+        {r.commission_cup !== null && <span> · Comisión: {formatCup(r.commission_cup)}</span>}
+        {r.transfer_sent_at && <span> · Transferida el {shortDate(r.transfer_sent_at)}</span>}
+      </p>
+    </li>
+  );
+}
+
+function AddReferralForm({ onAdded }: { onAdded: () => void }) {
+  const [client, setClient] = useState('');
+  const [business, setBusiness] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setOk(null);
+    if (client.trim().length < 2) return setError('Escribe el nombre de tu cliente.');
+    setBusy(true);
+    try {
+      await addReferral({ client, business, note });
+      setClient('');
+      setBusiness('');
+      setNote('');
+      setOk('Cliente registrado. Yolexis actualizará su estado aquí.');
+      onAdded();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos registrar al cliente.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card amb-card" aria-labelledby="amb-agregar-titulo">
+      <h3 id="amb-agregar-titulo" className="amb-card__title">Registrar un cliente</h3>
+      <p className="portal-muted">Si le presentaste StudioLexair a alguien directamente, regístralo aquí para seguir su proceso.</p>
+      <form className="portal-form amb-form-row" onSubmit={onSubmit} noValidate>
+        <label>
+          Nombre del cliente
+          <input value={client} onChange={(e) => setClient(e.target.value)} maxLength={120} required />
+        </label>
+        <label>
+          Negocio (opcional)
+          <input value={business} onChange={(e) => setBusiness(e.target.value)} maxLength={120} />
+        </label>
+        <label>
+          Nota (opcional)
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
+        </label>
+        <button className="btn btn--primary" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Registrar'}</button>
+        {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}
+        {ok && <p className="portal-note portal-note--ok" role="status">{ok}</p>}
+      </form>
+    </section>
+  );
+}
+
+function PayoutCard({ profile, onSaved }: { profile: MyAmbassador; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [phone, setPhone] = useState(profile.phone);
+  const [holder, setHolder] = useState(profile.holder);
+  const [last4, setLast4] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setOk(null);
+    const problem = validatePayout({ phone, holder, last4 });
+    if (problem) return setError(problem);
+    setBusy(true);
+    try {
+      await updatePayout({ phone, holder, last4 });
+      setEditing(false);
+      setLast4('');
+      setOk('Datos de cobro actualizados.');
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos guardar los datos.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card amb-card" aria-labelledby="amb-cobro-titulo">
+      <h3 id="amb-cobro-titulo" className="amb-card__title">Datos de cobro</h3>
+      <dl className="amb-stats__grid amb-stats__grid--compact">
+        <div><dt>Titular</dt><dd>{profile.holder || '-'}</dd></div>
+        <div><dt>Tarjeta CUP</dt><dd>{profile.last4 ? maskLast4(profile.last4) : '-'}</dd></div>
+        <div><dt>Teléfono</dt><dd>{profile.phone ? maskPhone(profile.phone) : '-'}</dd></div>
+      </dl>
+      <p className="portal-muted">Métodos: {PAYOUT_METHODS.join(', ')}.</p>
+      {!editing && (
+        <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing(true)}>Actualizar datos de cobro</button>
+      )}
+      {editing && (
+        <form className="portal-form" onSubmit={onSubmit} noValidate>
+          <label>
+            Teléfono (Transfermóvil o EnZona)
+            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={25} required />
+          </label>
+          <label>
+            Titular de la tarjeta CUP
+            <input value={holder} onChange={(e) => setHolder(e.target.value)} maxLength={80} required />
+          </label>
+          <label>
+            Últimos 4 dígitos de la tarjeta
+            <input value={last4} onChange={(e) => setLast4(sanitizeLast4(e.target.value))} inputMode="numeric" autoComplete="off" maxLength={4} required />
+          </label>
+          <div className="amb-form-actions">
+            <button className="btn btn--primary btn--small" type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>
+            <button className="btn btn--ghost btn--small" type="button" onClick={() => { setEditing(false); setError(null); }}>Cancelar</button>
+          </div>
+          {error && <p className="portal-note portal-note--err" role="alert">{error}</p>}
+        </form>
+      )}
+      {!editing && ok && <p className="portal-note portal-note--ok" role="status">{ok}</p>}
+    </section>
+  );
+}

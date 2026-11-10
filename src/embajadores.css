@@ -1,0 +1,89 @@
+/* Programa de embajadores (/embajadores) y su pestaña en /admin.
+   Prefijo amb-. Sin emojis: iconos SVG. Contraste con variables del tema (claro y oscuro). */
+
+.amb { padding-top: var(--space-8); }
+.amb-hero__links { margin: var(--space-4) 0 0; }
+.amb-docs { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.amb-docs > .amb-card:first-child { grid-column: 1 / -1; }
+.amb-card { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-6); min-width: 0; }
+.amb-card__title { margin: 0; font-size: 1.15rem; }
+.amb-card p { margin: 0; line-height: 1.7; }
+.amb-steps { margin: 0; padding-left: 1.3rem; display: grid; gap: var(--space-2); line-height: 1.7; }
+.amb-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.amb-table th, .amb-table td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid var(--border); }
+.amb-table th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+
+.amb-access { margin-top: var(--space-8); scroll-margin-top: 96px; }
+.amb-access__card { max-width: 560px; }
+.amb-panel { display: grid; gap: var(--space-5); }
+.amb-panel__bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.amb-panel__bar p { margin: 0; }
+.amb-empty { display: grid; gap: var(--space-3); justify-items: start; }
+.amb-register { max-width: 620px; }
+
+.amb-dash { display: grid; gap: var(--space-6); }
+.amb-dash__head h2 { margin: 0; font-size: clamp(1.4rem, 2.5vw, 1.8rem); }
+.amb-code { display: inline-block; margin-left: var(--space-2); padding: 0.1rem 0.6rem; border-radius: 999px; border: 1px solid var(--border); color: var(--cyan); font-size: 0.85rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; vertical-align: middle; }
+.amb-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; }
+.amb-grid > * { min-width: 0; }
+
+.amb-rank__name { font-size: 1.4rem; font-weight: 700; margin: 0; }
+.amb-rank__cup { color: var(--cyan); font-weight: 600; margin: 0; }
+
+.amb-progress { position: relative; display: grid; gap: 0.35rem; }
+.amb-progress svg { display: block; width: 100%; height: 12px; border-radius: 999px; overflow: hidden; }
+.amb-progress__track { fill: var(--input-bg); stroke: var(--border); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.amb-progress__fill { fill: var(--cyan); }
+.amb-progress__value { font-size: 0.85rem; color: var(--muted); font-weight: 600; justify-self: end; }
+
+.amb-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
+.amb-link input { width: 100%; min-width: 0; min-height: 44px; padding: 0.55rem 0.7rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font: inherit; font-size: 0.9rem; }
+.amb-link .btn { min-height: 44px; }
+
+.amb-stats__grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin: 0; }
+.amb-stats__grid--compact { grid-template-columns: 1fr; }
+.amb-stats__grid > div { display: grid; gap: 0.2rem; padding: var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--input-bg); min-width: 0; }
+.amb-stats__grid dt { color: var(--muted); font-size: 0.85rem; }
+.amb-stats__grid dd { margin: 0; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+
+.amb-form-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: end; }
+.amb-form-row > .btn, .amb-form-row > .portal-note { grid-column: auto; }
+.amb-form-row .portal-note { grid-column: 1 / -1; }
+.amb-form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.amb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.amb-ref { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-sm); border: 1px solid var(--border); min-width: 0; }
+.amb-ref__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; }
+.amb-ref__head > div { min-width: 0; overflow-wrap: anywhere; }
+.amb-ref__meta { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.amb-badge { padding: 0.2rem 0.65rem; border-radius: 999px; border: 1px solid var(--border); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+.amb-badge--ok { border-color: rgba(61, 214, 140, 0.6); color: var(--ok); }
+
+/* Seguimiento de 5 etapas: lista vertical en todos los tamaños. */
+.amb-track { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.amb-track li { display: grid; grid-template-columns: 1.9rem minmax(0, 1fr); gap: 0.6rem; align-items: center; color: var(--muted); font-size: 0.92rem; line-height: 1.4; min-height: 32px; }
+.amb-track__num { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; border: 1px solid var(--border); font-weight: 700; font-size: 0.85rem; color: var(--muted); }
+.amb-track li.is-done { color: var(--text); }
+.amb-track li.is-done .amb-track__num { background: rgba(18, 189, 244, 0.18); border-color: var(--cyan); color: var(--text); }
+.amb-track li.is-current { color: var(--text); font-weight: 700; }
+.amb-track li.is-current .amb-track__num { background: linear-gradient(135deg, var(--blue), var(--cyan)); border-color: transparent; color: var(--navy); }
+.amb-track--static li { color: var(--text); }
+
+.amb-list-card { gap: var(--space-4); }
+
+@media (max-width: 480px) {
+  .amb-card { padding: var(--space-4); }
+  .amb-link { grid-template-columns: 1fr; }
+  .amb-link .btn { width: 100%; }
+  .amb-table th, .amb-table td { padding: 0.5rem 0.3rem; font-size: 0.88rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .amb-progress__fill { transition: none; }
+}
+
+/* Panel de administración: tabla de embajadores y referidos. */
+.amb-admin-select { min-height: 40px; padding: 0.4rem 0.6rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font: inherit; max-width: 100%; }
+.amb-admin-payout { margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--input-bg); display: grid; gap: 0.3rem; }
+.amb-admin-payout p { margin: 0; overflow-wrap: anywhere; }
+.amb-admin-note { margin: var(--space-2) 0 0; color: var(--muted); font-size: 0.85rem; }

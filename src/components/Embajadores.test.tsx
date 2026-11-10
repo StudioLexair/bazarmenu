@@ -1,0 +1,90 @@
+import { render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const sim = vi.hoisted(() => ({
+  user: null as null | { id: string; email: string },
+  profile: null as null | Record<string, unknown>,
+  referrals: [] as Array<Record<string, unknown>>,
+}));
+
+vi.mock('../lib/collab', async (orig) => ({
+  ...(await orig<typeof import('../lib/collab')>()),
+  currentUser: async () => sim.user,
+  onAuthChange: () => () => undefined,
+  signOut: async () => undefined,
+}));
+
+vi.mock('../lib/ambassadors', async (orig) => ({
+  ...(await orig<typeof import('../lib/ambassadors')>()),
+  loadMyAmbassador: async () => sim.profile,
+  listMyReferrals: async () => sim.referrals,
+}));
+
+import { EmbajadoresPage } from './Embajadores';
+
+afterEach(() => {
+  sim.user = null;
+  sim.profile = null;
+  sim.referrals = [];
+});
+
+const EMOJI = /\p{Emoji_Presentation}|\u200d|\ufe0f/u;
+
+describe('página de embajadores', () => {
+  it('documenta rangos, regla de cobro, método de pago y seguimiento, sin emojis', async () => {
+    const { container } = render(<EmbajadoresPage />);
+    expect(await screen.findByRole('heading', { name: 'Escala de rangos' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Regla de cobro' })).toBeTruthy();
+    expect(screen.getByText(/únicamente cuando el cliente referido contrata y realiza el pago real/)).toBeTruthy();
+    expect(screen.getByText(/Tarjeta CUP, Transfermóvil o EnZona/)).toBeTruthy();
+    expect(screen.getByText('Cliente pagó (comisión aprobada)')).toBeTruthy();
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('3.000 CUP')).toBeTruthy();
+    expect(within(table).getByText('5.000 CUP')).toBeTruthy();
+    expect(EMOJI.test(container.textContent ?? '')).toBe(false);
+  });
+
+  it('sin sesión muestra el acceso y no pide la tarjeta completa', async () => {
+    render(<EmbajadoresPage />);
+    expect(await screen.findByRole('heading', { name: 'Entra o regístrate como embajador' })).toBeTruthy();
+    expect(screen.queryByLabelText(/número de tarjeta/i)).toBeNull();
+  });
+
+  it('con sesión y perfil muestra rango, progreso, enlace y clientes', async () => {
+    sim.user = { id: 'u1', email: 'ana@example.com' };
+    sim.profile = {
+      code: 'EMB-ABC234', full_name: 'Ana Embajadora', status: 'activo', phone: '+53 5267 8747',
+      holder: 'Ana Pérez', last4: '9012', referrals: 4, leads: 2,
+    };
+    sim.referrals = [
+      { id: 'r1', client_name: 'Cliente Uno', client_business: 'Cafetería', note: null, stage: 4, paid_at: '2026-10-01T00:00:00Z', commission_cup: 3000, transfer_sent_at: null, created_at: '2026-09-30T00:00:00Z' },
+      { id: 'r2', client_name: 'Cliente Dos', client_business: null, note: null, stage: 4, paid_at: '2026-10-02T00:00:00Z', commission_cup: 3000, transfer_sent_at: '2026-10-03T00:00:00Z', created_at: '2026-10-01T00:00:00Z' },
+      { id: 'r3', client_name: 'Cliente Tres', client_business: null, note: null, stage: 3, paid_at: null, commission_cup: null, transfer_sent_at: null, created_at: '2026-10-04T00:00:00Z' },
+    ];
+    render(<EmbajadoresPage />);
+    expect(await screen.findByText('Rango 1 · Inicial')).toBeTruthy();
+    // Los referidos llegan después del perfil: esperamos a que el progreso se recalcule.
+    expect(await screen.findByText(/Te faltan 1 para Bronce/)).toBeTruthy();
+    const bar = screen.getByRole('progressbar', { name: /Progreso hacia Bronce/ });
+    expect(bar.getAttribute('aria-valuenow')).toBe('67');
+    const link = screen.getByLabelText('Tu enlace de referido') as HTMLInputElement;
+    expect(link.value).toBe('https://studiolexair.ddns.net/?ref=EMB-ABC234');
+    expect(await screen.findByText('Cliente Uno')).toBeTruthy();
+    expect(screen.getByText('Comisión aprobada').nextSibling?.textContent).toBe('6.000 CUP');
+    expect(screen.getByText('Transferido').nextSibling?.textContent).toBe('3.000 CUP');
+    expect(screen.getByText('Pendiente de transferir').nextSibling?.textContent).toBe('3.000 CUP');
+    // Datos de cobro: solo últimos 4 dígitos de la tarjeta y del teléfono.
+    expect(screen.getByText('•••• •••• •••• 9012')).toBeTruthy();
+    expect(screen.queryByText(/5267 8747/)).toBeNull();
+    expect(screen.getByText('•••• 8747')).toBeTruthy();
+  });
+
+  it('sin perfil ofrece el registro con campo de últimos 4 dígitos', async () => {
+    sim.user = { id: 'u2', email: 'nuevo@example.com' };
+    sim.profile = null;
+    render(<EmbajadoresPage />);
+    expect(await screen.findByRole('heading', { name: 'Completa tu registro' })).toBeTruthy();
+    expect(screen.getByLabelText(/Últimos 4 dígitos de la tarjeta/)).toBeTruthy();
+    expect(screen.getByLabelText(/Teléfono/)).toBeTruthy();
+  });
+});

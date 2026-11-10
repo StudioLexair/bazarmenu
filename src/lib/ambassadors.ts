@@ -1,0 +1,399 @@
+// Programa de embajadores (T25). Lógica compartida: rangos, validación, enlace ?ref= y llamadas RPC.
+// - Rango por clientes con pago real. La comisión de cada cliente la fija la base al aprobar su pago
+//   (supabase/migration_embajadores.sql). Esta web solo muestra y valida.
+// - Enlace https://studiolexair.ddns.net/?ref=CODIGO. Se valida con RPC y se guarda 30 días en localStorage
+//   con una clave distinta del sello viral (lx_ref, ?from=). Gana el primer embajador válido.
+// - Datos de cobro: titular, últimos 4 dígitos y teléfono. La tarjeta completa nunca se escribe en la web.
+import { getSupabase } from './supabase';
+import { SITE_URL } from './viral';
+
+export const AMBASSADOR_CODE_RE = /^EMB-[A-HJ-NP-Z2-9]{6}$/;
+export const AMB_REF_KEY = 'lx_amb';
+export const AMB_REF_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const AMB_RPC_TIMEOUT_MS = 8000;
+
+/** Escala oficial. El umbral es el número de clientes con pago real a partir del cual se alcanza el rango. */
+export const AMBASSADOR_TIERS = [
+  { rank: 1, name: 'Inicial', minPaid: 0, cup: 3000 },
+  { rank: 2, name: 'Bronce', minPaid: 3, cup: 3500 },
+  { rank: 3, name: 'Plata', minPaid: 6, cup: 4000 },
+  { rank: 4, name: 'Oro', minPaid: 10, cup: 4500 },
+  { rank: 5, name: 'Máximo Élite', minPaid: 15, cup: 5000 },
+] as const;
+
+export type Tier = (typeof AMBASSADOR_TIERS)[number];
+
+export interface TierInfo {
+  rank: number;
+  name: string;
+  cup: number;
+  paid: number;
+  next: Tier | null;
+  /** Avance hacia el siguiente rango (0-100). En el último rango es 100. */
+  percent: number;
+  /** Clientes pagados que faltan para el siguiente rango. */
+  remaining: number;
+}
+
+function paidCount(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+}
+
+/** Rango, comisión y progreso para un número de clientes pagados. Igual que ambassador_tier() en SQL. */
+export function tierFor(paid: number): TierInfo {
+  const n = paidCount(paid);
+  let current: Tier = AMBASSADOR_TIERS[0];
+  for (const t of AMBASSADOR_TIERS) if (n >= t.minPaid) current = t;
+  const index = AMBASSADOR_TIERS.indexOf(current);
+  const next = AMBASSADOR_TIERS[index + 1] ?? null;
+  const percent = next ? Math.round(((n - current.minPaid) / (next.minPaid - current.minPaid)) * 100) : 100;
+  return {
+    rank: current.rank,
+    name: current.name,
+    cup: current.cup,
+    paid: n,
+    next,
+    percent: Math.min(100, Math.max(0, percent)),
+    remaining: next ? next.minPaid - n : 0,
+  };
+}
+
+/** Comisión del cliente que se aprueba cuando el embajador ya tiene `paidBefore` clientes pagados. */
+export function commissionForNextPayment(paidBefore: number): number {
+  return tierFor(paidBefore + 1).cup;
+}
+
+export const AMBASSADOR_STAGES = [
+  { stage: 1, label: 'Visitó el enlace / prospecto' },
+  { stage: 2, label: 'En contacto con Yolexis' },
+  { stage: 3, label: 'Contrató (pendiente de pago)' },
+  { stage: 4, label: 'Cliente pagó (comisión aprobada)' },
+  { stage: 5, label: 'Comisión enviada por transferencia' },
+] as const;
+
+export const PAYOUT_METHODS = ['Tarjeta CUP', 'Transfermóvil', 'EnZona'] as const;
+
+export function stageLabel(stage: number): string {
+  return AMBASSADOR_STAGES.find((s) => s.stage === stage)?.label ?? 'Sin estado';
+}
+
+// ---------- Enlace de referido ----------
+
+/** Enlace público de un embajador. */
+export function ambassadorLink(code: string): string {
+  return `${SITE_URL}/?ref=${code}`;
+}
+
+/** Extrae y normaliza el parámetro ref. Devuelve null si no tiene el formato de código. */
+export function parseAmbassadorRef(search: string): string | null {
+  const raw = new URLSearchParams(search).get('ref') ?? '';
+  const code = raw.trim().toUpperCase();
+  return AMBASSADOR_CODE_RE.test(code) ? code : null;
+}
+
+function safeStorage(): Storage | undefined {
+  try {
+    return typeof localStorage === 'undefined' ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Embajador vigente guardado en el navegador, o null si no hay o ya caducó. */
+export function readAmbassadorRef(now: number = Date.now(), storage: Storage | undefined = safeStorage()): string | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(AMB_REF_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { code?: unknown; at?: unknown };
+    if (typeof v.code !== 'string' || typeof v.at !== 'number') return null;
+    if (!AMBASSADOR_CODE_RE.test(v.code)) return null;
+    if (now - v.at > AMB_REF_TTL_MS) {
+      storage.removeItem(AMB_REF_KEY);
+      return null;
+    }
+    return v.code;
+  } catch {
+    return null;
+  }
+}
+
+/** Guarda el embajador si no hay uno vigente (primer contacto). Devuelve true si lo guardó. */
+export function storeAmbassadorRef(code: string, now: number = Date.now(), storage: Storage | undefined = safeStorage()): boolean {
+  if (!storage || !AMBASSADOR_CODE_RE.test(code)) return false;
+  if (readAmbassadorRef(now, storage)) return false;
+  try {
+    storage.setItem(AMB_REF_KEY, JSON.stringify({ code, at: now }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Al entrar a la web: valida el código con la base y lo guarda. Devuelve el embajador vigente. Nunca lanza. */
+export async function captureAmbassadorRef(search: string, now: number = Date.now()): Promise<string | null> {
+  const current = readAmbassadorRef(now);
+  const code = parseAmbassadorRef(search);
+  if (!code || current) return current;
+  if (await ambassadorExists(code)) {
+    storeAmbassadorRef(code, Date.now());
+    return code;
+  }
+  return null;
+}
+
+/** Comprueba que el código pertenece a un embajador activo. Nunca lanza. */
+export async function ambassadorExists(code: string): Promise<boolean> {
+  const sb = getSupabase();
+  if (!sb || !AMBASSADOR_CODE_RE.test(code)) return false;
+  try {
+    const { data, error } = await withAmbTimeout(sb.rpc('ambassador_exists', { p_code: code }));
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------- Validación ----------
+
+/** Deja solo los 4 últimos dígitos (si se pega un número completo, se queda con el final). */
+export function sanitizeLast4(raw: string): string {
+  return raw.replace(/\D/g, '').slice(-4);
+}
+
+export function isValidPhone(value: string): boolean {
+  const v = value.trim();
+  return /^[+()0-9 -]{6,25}$/.test(v) && v.replace(/\D/g, '').length >= 6;
+}
+
+export function isValidHolder(value: string): boolean {
+  const v = value.trim();
+  return v.length >= 3 && v.length <= 80 && /^[\p{L} .'-]+$/u.test(v);
+}
+
+export function isValidLast4(value: string): boolean {
+  return /^\d{4}$/.test(value);
+}
+
+/** Muestra solo los últimos dígitos del teléfono. */
+export function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return digits.length >= 4 ? `•••• ${digits.slice(-4)}` : '••••';
+}
+
+/** Muestra solo los 4 últimos dígitos de la tarjeta. */
+export function maskLast4(last4: string): string {
+  return `•••• •••• •••• ${last4}`;
+}
+
+export interface PayoutInput {
+  phone: string;
+  holder: string;
+  last4: string;
+}
+
+/** Mensaje para el primer error de los datos de cobro, o null si todo está bien. */
+export function validatePayout(input: PayoutInput): string | null {
+  if (!isValidPhone(input.phone)) return 'Revisa el número de teléfono (el que usas para Transfermóvil o EnZona).';
+  if (!isValidHolder(input.holder)) return 'El titular solo puede tener letras, espacios, puntos, guiones y apóstrofes.';
+  if (!isValidLast4(input.last4)) return 'Escribe los 4 últimos dígitos de la tarjeta.';
+  return null;
+}
+
+export function validateRegistration(input: PayoutInput & { name: string }): string | null {
+  const name = input.name.trim();
+  if (name.length < 2 || name.length > 120) return 'Escribe tu nombre completo.';
+  return validatePayout(input);
+}
+
+/** Resumen de comisiones a partir de los referidos (solo cuentan los que tienen pago real). */
+export interface AmbassadorSummary {
+  paid: number;
+  inProgress: number;
+  approvedCup: number;
+  transferredCup: number;
+  pendingCup: number;
+}
+
+export function summarizeReferrals(rows: ReadonlyArray<Pick<Referral, 'stage' | 'paid_at' | 'commission_cup' | 'transfer_sent_at'>>): AmbassadorSummary {
+  let paid = 0;
+  let inProgress = 0;
+  let approvedCup = 0;
+  let transferredCup = 0;
+  for (const r of rows) {
+    if (r.paid_at) {
+      paid += 1;
+      approvedCup += r.commission_cup ?? 0;
+      if (r.transfer_sent_at) transferredCup += r.commission_cup ?? 0;
+    } else if (r.stage < 4) {
+      inProgress += 1;
+    }
+  }
+  return { paid, inProgress, approvedCup, transferredCup, pendingCup: approvedCup - transferredCup };
+}
+
+// ---------- Datos y acciones (RPC y consultas con RLS) ----------
+
+export interface Referral {
+  id: string;
+  client_name: string;
+  client_business: string | null;
+  note: string | null;
+  stage: number;
+  paid_at: string | null;
+  commission_cup: number | null;
+  transfer_sent_at: string | null;
+  created_at: string;
+  ambassador_id?: string;
+}
+
+export interface MyAmbassador {
+  code: string;
+  full_name: string;
+  status: string;
+  phone: string;
+  holder: string;
+  last4: string;
+  referrals: number;
+  leads: number;
+}
+
+export interface AmbassadorAdminRow {
+  id: string;
+  code: string;
+  full_name: string;
+  status: string;
+  created_at: string;
+}
+
+export interface PayoutForAdmin {
+  full_name: string;
+  phone: string;
+  holder: string;
+  last4: string;
+}
+
+const AMB_ERRORS: Array<[string, string]> = [
+  ['ya_registrado', 'Esta cuenta ya tiene un perfil de embajador.'],
+  ['nombre_no_valido', 'Revisa tu nombre completo.'],
+  ['telefono_no_valido', 'Revisa el número de teléfono.'],
+  ['titular_no_valido', 'El titular solo puede tener letras, espacios, puntos, guiones y apóstrofes.'],
+  ['ultimos_4_no_validos', 'Escribe los 4 últimos dígitos de la tarjeta.'],
+  ['cliente_no_valido', 'Escribe el nombre del cliente (mínimo 2 letras).'],
+  ['sesion_requerida', 'Inicia sesión para continuar.'],
+  ['no_registrado', 'Primero completa tu registro como embajador.'],
+  ['solo_admin', 'Esta acción es solo del administrador.'],
+];
+
+/** Traduce los errores de la base a un texto claro. */
+export function ambassadorErrorMessage(message: string): string {
+  const hit = AMB_ERRORS.find(([key]) => message.includes(key));
+  return hit ? hit[1] : 'No pudimos completar la acción. Revisa tu conexión e inténtalo de nuevo.';
+}
+
+function withAmbTimeout<T>(promise: PromiseLike<T>, ms = AMB_RPC_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Tiempo de espera agotado')), ms);
+    Promise.resolve(promise).then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
+function client() {
+  const sb = getSupabase();
+  if (!sb) throw new Error('El programa de embajadores no está disponible en este momento.');
+  return sb;
+}
+
+function fail(error: { message: string }): never {
+  throw new Error(ambassadorErrorMessage(error.message));
+}
+
+export async function registerAmbassador(input: PayoutInput & { name: string }): Promise<{ code: string; full_name: string }> {
+  const { data, error } = await withAmbTimeout(
+    client().rpc('register_ambassador', {
+      p_name: input.name.trim(),
+      p_phone: input.phone.trim(),
+      p_holder: input.holder.trim(),
+      p_last4: input.last4,
+    }),
+  );
+  if (error) fail(error);
+  const row = (data as Array<{ code: string; full_name: string }> | null)?.[0];
+  if (!row) throw new Error('No pudimos completar el registro. Inténtalo de nuevo.');
+  return row;
+}
+
+export async function loadMyAmbassador(): Promise<MyAmbassador | null> {
+  const { data, error } = await withAmbTimeout(client().rpc('my_ambassador'));
+  if (error) fail(error);
+  return ((data as MyAmbassador[] | null) ?? [])[0] ?? null;
+}
+
+export async function updatePayout(input: PayoutInput): Promise<void> {
+  const { error } = await withAmbTimeout(
+    client().rpc('update_ambassador_payout', { p_phone: input.phone.trim(), p_holder: input.holder.trim(), p_last4: input.last4 }),
+  );
+  if (error) fail(error);
+}
+
+export async function addReferral(input: { client: string; business: string; note: string }): Promise<void> {
+  const { error } = await withAmbTimeout(
+    client().rpc('add_referral', { p_client: input.client.trim(), p_business: input.business.trim(), p_note: input.note.trim() }),
+  );
+  if (error) fail(error);
+}
+
+export async function listMyReferrals(): Promise<Referral[]> {
+  const { data, error } = await withAmbTimeout(
+    client()
+      .from('web_referrals')
+      .select('id, client_name, client_business, note, stage, paid_at, commission_cup, transfer_sent_at, created_at')
+      .order('created_at', { ascending: false })
+      .limit(200),
+  );
+  if (error) fail(error);
+  return (data ?? []) as Referral[];
+}
+
+// ----- Administrador -----
+
+export async function listAmbassadorsAdmin(): Promise<AmbassadorAdminRow[]> {
+  const { data, error } = await withAmbTimeout(
+    client().from('web_ambassadors').select('id, code, full_name, status, created_at').order('created_at', { ascending: false }).limit(500),
+  );
+  if (error) fail(error);
+  return (data ?? []) as AmbassadorAdminRow[];
+}
+
+export async function listReferralsAdmin(): Promise<Array<Referral & { ambassador_id: string }>> {
+  const { data, error } = await withAmbTimeout(
+    client()
+      .from('web_referrals')
+      .select('id, ambassador_id, client_name, client_business, note, stage, paid_at, commission_cup, transfer_sent_at, created_at')
+      .order('created_at', { ascending: false })
+      .limit(1000),
+  );
+  if (error) fail(error);
+  return (data ?? []) as Array<Referral & { ambassador_id: string }>;
+}
+
+export async function setReferralStage(id: string, stage: number): Promise<void> {
+  if (!Number.isInteger(stage) || stage < 1 || stage > 5) throw new Error('Etapa no válida.');
+  const { error } = await withAmbTimeout(client().from('web_referrals').update({ stage }).eq('id', id));
+  if (error) fail(error);
+}
+
+export async function loadPayoutForAdmin(ambassadorId: string): Promise<PayoutForAdmin | null> {
+  const { data, error } = await withAmbTimeout(client().rpc('ambassador_payout_for_admin', { p_ambassador: ambassadorId }));
+  if (error) fail(error);
+  return ((data as PayoutForAdmin[] | null) ?? [])[0] ?? null;
+}

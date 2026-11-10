@@ -170,3 +170,33 @@ describe('envíos automáticos y texto libre', () => {
     expect(sim.inserted[0].message).toBe('Hola  quiero una web');
   });
 });
+
+describe('código de embajador en prospectos', () => {
+  it('guarda el código del embajador que trajo la visita', async () => {
+    expect(await submitLead({ ...lead, ambassador_code: 'EMB-ABC234' })).toBe('saved');
+    expect(sim.inserted[0].ambassador_code).toBe('EMB-ABC234');
+  });
+
+  it('descarta un código con formato no válido', async () => {
+    expect(await submitLead({ ...lead, ambassador_code: '<img src=x onerror=alert(1)>' })).toBe('saved');
+    expect(sim.inserted[0].ambassador_code).toBeNull();
+  });
+
+  it('si el embajador ya no existe, guarda el prospecto sin ese origen y conserva el proyecto', async () => {
+    sim.outcomes.push({ error: { code: '23503', message: 'foreign key violation' } });
+    expect(await submitLead({ ...lead, ambassador_code: 'EMB-ABC234', referred_by_slug: 'mi-web' })).toBe('saved');
+    expect(sim.inserted.length).toBe(2);
+    expect(sim.inserted[1].ambassador_code).toBeNull();
+    expect(sim.inserted[1].referred_by_slug).toBe('mi-web');
+    expect(pendingCount()).toBe(0);
+  });
+
+  it('si fallan ambos orígenes, guarda el prospecto sin ninguno', async () => {
+    sim.outcomes.push({ error: { code: '23503', message: 'fk' } });
+    sim.outcomes.push({ error: { code: '23503', message: 'fk' } });
+    expect(await submitLead({ ...lead, ambassador_code: 'EMB-ABC234', referred_by_slug: 'ya-no' })).toBe('saved');
+    expect(sim.inserted.length).toBe(3);
+    expect(sim.inserted[2].ambassador_code).toBeNull();
+    expect(sim.inserted[2].referred_by_slug).toBeNull();
+  });
+});

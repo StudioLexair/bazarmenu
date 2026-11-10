@@ -7,6 +7,7 @@ import { getSupabase } from './supabase';
 import { BRAND } from '../content';
 import { looksAutomated, sanitizeText } from './guard';
 import { readReferral, SLUG_RE } from './referral';
+import { AMBASSADOR_CODE_RE, readAmbassadorRef } from './ambassadors';
 
 export type LeadSource = 'plan' | 'configurador' | 'repositorio' | 'contacto' | 'formulario';
 
@@ -21,6 +22,8 @@ export interface LeadInput {
   message?: string;
   /** Proyecto de cliente que trajo la visita (sello viral). Si no se indica, se usa el guardado en el navegador. */
   referred_by_slug?: string | null;
+  /** Embajador que trajo la visita (?ref=). Si no se indica, se usa el guardado en el navegador. */
+  ambassador_code?: string | null;
   /** Campo trampa (debe llegar vacío) y momento en que se mostró el formulario. */
   hp?: string;
   startedAt?: number;
@@ -37,6 +40,7 @@ export interface LeadRow {
   modules: string[];
   message: string | null;
   referred_by_slug: string | null;
+  ambassador_code: string | null;
   status: 'nuevo';
 }
 
@@ -88,6 +92,7 @@ export function toRow(input: LeadInput): LeadRow {
     modules: (input.modules ?? []).map((m) => sanitizeText(m, 60)).filter(Boolean).slice(0, 20),
     message: clean(input.message, MAX_MESSAGE),
     referred_by_slug: input.referred_by_slug && SLUG_RE.test(input.referred_by_slug) ? input.referred_by_slug : null,
+    ambassador_code: input.ambassador_code && AMBASSADOR_CODE_RE.test(input.ambassador_code) ? input.ambassador_code : null,
     status: 'nuevo',
   };
 }
@@ -143,12 +148,10 @@ async function insertRow(row: LeadRow): Promise<InsertOutcome> {
     const { error } = await sb.from('web_leads').insert(row).abortSignal(controller.signal);
     if (!error) return 'ok';
     if (error.code === '23505') return 'ok'; // ya guardado en un intento anterior
-    // El proyecto de origen ya no existe: se guarda el prospecto sin origen en lugar de perderlo.
-    if (error.code === '23503' && row.referred_by_slug) {
-      const retry = await sb.from('web_leads').insert({ ...row, referred_by_slug: null }).abortSignal(controller.signal);
-      if (!retry.error || retry.error.code === '23505') return 'ok';
-      if (retry.error.code && LEAD_CHECK_CODE.test(retry.error.code)) return 'permanent';
-      return 'retry';
+    // Origen no válido (proyecto o embajador ya no existen): se quita un origen cada vez
+    // y se guarda el prospecto en lugar de perderlo.
+    if (error.code === '23503' && (row.ambassador_code || row.referred_by_slug)) {
+      return retryWithoutOrigin(sb, row, controller.signal);
     }
     if (error.code && LEAD_CHECK_CODE.test(error.code)) return 'permanent';
     return 'retry';
@@ -159,12 +162,33 @@ async function insertRow(row: LeadRow): Promise<InsertOutcome> {
   }
 }
 
+// Quita primero el embajador y después el proyecto de origen, hasta que la base acepte el prospecto.
+async function retryWithoutOrigin(sb: NonNullable<ReturnType<typeof getSupabase>>, row: LeadRow, signal: AbortSignal): Promise<InsertOutcome> {
+  let candidate = row;
+  const fields: Array<'ambassador_code' | 'referred_by_slug'> = [];
+  if (row.ambassador_code) fields.push('ambassador_code');
+  if (row.referred_by_slug) fields.push('referred_by_slug');
+  for (const field of fields) {
+    candidate = { ...candidate, [field]: null };
+    const retry = await sb.from('web_leads').insert(candidate).abortSignal(signal);
+    if (!retry.error || retry.error.code === '23505') return 'ok';
+    if (retry.error.code !== '23503') {
+      return retry.error.code && LEAD_CHECK_CODE.test(retry.error.code) ? 'permanent' : 'retry';
+    }
+  }
+  return 'retry';
+}
+
 /** Guarda un prospecto o lo deja en la cola si no hay red. Nunca lanza. */
 export async function submitLead(input: LeadInput): Promise<SubmitResult> {
   // Envío automático: no se guarda ni se reintenta. Para el usuario real, WhatsApp ya se abrió.
   if (looksAutomated({ honeypot: input.hp, startedAt: input.startedAt })) return 'rejected';
   if (validateLead(input)) return 'invalid';
-  const row = toRow({ ...input, referred_by_slug: input.referred_by_slug ?? readReferral() });
+  const row = toRow({
+    ...input,
+    referred_by_slug: input.referred_by_slug ?? readReferral(),
+    ambassador_code: input.ambassador_code ?? readAmbassadorRef(),
+  });
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     enqueue(row);
     return 'queued';

@@ -22,4 +22,4 @@ export const LANDING_RUBROS = [
 ] as const;
 
 export const LANDING_RECURRING =
-  'También ofrecemos servicio de Mantenimiento y Soporte Mensual opcional: actualizamos tus precios, subimos tus fotos nuevas y mantenemos tu sistema al día por ti.';
+  'Con pago inicial + cuotas, la cuota renueva el hosting y el dominio de tu web. Tú eliges el periodo: mensual, cada 3 meses, cada 6 meses o anual.';

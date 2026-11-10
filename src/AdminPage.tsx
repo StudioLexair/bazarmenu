@@ -2,6 +2,7 @@ import { SiteStatus } from './components/SiteStatus';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Icon } from './components/Icon';
 import { ClientsAdmin } from './admin/ClientsAdmin';
+import { AmbassadorsAdmin } from './admin/AmbassadorsAdmin';
 import { RateEditor } from './admin/RateEditor';
 import { RepoViewer } from './components/RepoViewer';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
@@ -17,10 +18,11 @@ import {
 
 // Panel privado /admin. El acceso real lo decide Supabase: solo un perfil con rol ADMIN
 // puede leer o escribir en las tablas web_* (políticas RLS con is_admin()).
-type Tab = 'publicar' | 'proyectos' | 'planes' | 'prospectos' | 'clientes' | 'estado';
+type Tab = 'publicar' | 'proyectos' | 'planes' | 'prospectos' | 'clientes' | 'embajadores' | 'estado';
 type Lead = {
   id: string; created_at: string; name: string | null; phone: string | null; email: string | null;
   business: string | null; source: string; plan_code: string | null; modules: string[]; message: string | null; status: string;
+  ambassador_code: string | null;
 };
 
 const LEAD_STATUS = ['nuevo', 'contactado', 'cerrado'] as const;
@@ -146,6 +148,7 @@ export function AdminPage() {
             ['planes', 'Planes', 'cart'],
             ['prospectos', 'Prospectos', 'users'],
             ['clientes', 'Clientes', 'key'],
+            ['embajadores', 'Embajadores', 'users'],
             ['estado', 'Estado', 'grid'],
           ] as const
         ).map(([id, label, icon]) => (
@@ -159,6 +162,7 @@ export function AdminPage() {
       {tab === 'planes' && <PlansEditor />}
       {tab === 'prospectos' && <LeadsList />}
       {tab === 'clientes' && <ClientsAdmin />}
+      {tab === 'embajadores' && <AmbassadorsAdmin />}
       {tab === 'estado' && <SiteStatus />}
     </Shell>
   );
@@ -570,7 +574,7 @@ function LeadsList() {
             {rows.map((l) => (
               <tr key={l.id}>
                 <td className="adm-small">{new Date(l.created_at).toLocaleString('es-ES')}</td>
-                <td>{l.source}</td>
+                <td>{l.source}{l.ambassador_code && <><br /><span className="adm-small">Embajador {l.ambassador_code}</span></>}</td>
                 <td>{l.name ?? '-'}<br /><span className="adm-small">{l.phone ?? l.email ?? ''}</span></td>
                 <td className="adm-small">{[l.plan_code, l.business, ...(l.modules ?? [])].filter(Boolean).join(', ') || '-'}</td>
                 <td className="adm-small">{l.message ?? ''}</td>

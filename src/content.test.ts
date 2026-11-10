@@ -87,7 +87,7 @@ describe('textos de la web', () => {
   });
 
   it('el mantenimiento se describe como opcional', () => {
-    expect(LANDING_RECURRING).toMatch(/opcional/);
+    expect(LANDING_RECURRING).toMatch(/hosting y el dominio/);
   });
 
   it('el WhatsApp de contacto es el documentado y codifica el mensaje', () => {
