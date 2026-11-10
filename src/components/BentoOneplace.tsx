@@ -1,7 +1,5 @@
-// Bloque «Tu web en un solo lugar»: bento con mockup central y tres piezas, más acceso al copiloto.
-import { useState } from 'react';
+// Bloque «Tu web en un solo lugar»: bento con mockup central y tres piezas, más acceso al editor (otra pestaña).
 import { Reveal } from './Reveal';
-import { StudioLiveCustomizer } from './StudioLiveCustomizer';
 import '../bento-copiloto.css';
 
 function Mockup() {
@@ -37,7 +35,6 @@ function Mockup() {
 }
 
 export function BentoOneplace() {
-  const [open, setOpen] = useState(false);
   return (
     <section className="section bento-section" aria-labelledby="bento-title">
       <div className="container">
@@ -65,11 +62,10 @@ export function BentoOneplace() {
             <p>Se instala desde el navegador como una app, carga rápido y sigue funcionando cuando la conexión falla.</p>
           </article>
           <div className="bento__cta">
-            <button type="button" className="btn btn--primary" onClick={() => setOpen(true)}>Diseña tu web con el copiloto</button>
+            <a className="btn btn--primary" href="/editor" target="_blank" rel="noopener noreferrer">Diseña tu web</a>
           </div>
         </div>
       </div>
-      <StudioLiveCustomizer open={open} onClose={() => setOpen(false)} />
     </section>
   );
 }

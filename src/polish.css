@@ -113,3 +113,8 @@
 .preloader__tag { margin: 0; color: var(--muted); font-size: 0.9rem; letter-spacing: 0.02em; opacity: 0; transform: translateY(6px); animation: preloader-tag 0.8s var(--ease-out) 1.1s forwards; }
 @keyframes preloader-tag { to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .preloader__tag { animation: none; opacity: 1; transform: none; } }
+
+/* WhatsApp flotante: tras unos segundos se queda solo con el icono (se vuelve a abrir al pasar el ratón). */
+.wa-float.wa-float--compact { width: 56px; min-width: 56px; padding: 0; gap: 0; }
+.wa-float .wa-float__label { transition: opacity 0.25s ease, max-width 0.3s ease; overflow: hidden; white-space: nowrap; max-width: 260px; }
+.wa-float.wa-float--compact .wa-float__label { opacity: 0; max-width: 0; }

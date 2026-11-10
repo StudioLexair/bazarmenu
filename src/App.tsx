@@ -5,6 +5,7 @@ import { ContentGuard } from './components/ContentGuard';
 import { SyncPill } from './components/SyncPill';
 import { FormPage, ResumenPage } from './SalesPages';
 const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
+const EditorPage = lazy(() => import('./components/EditorPage').then((m) => ({ default: m.EditorPage })));
 // Páginas pesadas o privadas: se cargan solo cuando se visitan.
 const ColaboradoresPage = lazy(() => import('./components/Colaboradores').then((m) => ({ default: m.ColaboradoresPage })));
 const ProposalPage = lazy(() => import('./ProposalPage').then((m) => ({ default: m.ProposalPage })));
@@ -45,6 +46,8 @@ export function AppRoutes() {
       <Routes>
         {/* Panel privado: sin cabecera ni pie públicos y sin indexar. */}
         <Route path="admin" element={<AdminPage />} />
+        {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
+        <Route path="editor" element={<EditorPage />} />
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="servicios" element={<ServicesPage />} />

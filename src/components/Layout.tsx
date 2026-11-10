@@ -134,6 +134,12 @@ export function Layout() {
     }
   }, [pathname]);
   const [scrolled, setScrolled] = useState(false);
+  // El botón de WhatsApp empieza con el texto completo y, tras unos segundos, se encoge a solo el icono.
+  const [waCompact, setWaCompact] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setWaCompact(true), 6000);
+    return () => window.clearTimeout(t);
+  }, []);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'));
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -212,7 +218,9 @@ export function Layout() {
       </button>
 
       <a
-        className="wa-float"
+        className={`wa-float${waCompact ? ' wa-float--compact' : ''}`}
+        onMouseEnter={() => setWaCompact(false)}
+        onFocus={() => setWaCompact(false)}
         href={whatsappLink('Hola, quiero información sobre un proyecto con Studio Lexair.')}
         target="_blank"
         rel="noopener noreferrer"
