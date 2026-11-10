@@ -8,6 +8,7 @@ const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.Adm
 const ColaboradoresPage = lazy(() => import('./components/Colaboradores').then((m) => ({ default: m.ColaboradoresPage })));
 const ProposalPage = lazy(() => import('./ProposalPage').then((m) => ({ default: m.ProposalPage })));
 const EmbajadoresPage = lazy(() => import('./components/Embajadores').then((m) => ({ default: m.EmbajadoresPage })));
+const SignContractPage = lazy(() => import('./components/SignContract').then((m) => ({ default: m.SignContractPage })));
 import {
   ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
   PlansPage, PortfolioPage, PrivacyPage, ProcessPage, ServicesPage,
@@ -58,6 +59,7 @@ export function AppRoutes() {
           <Route path="colaboradores" element={<ColaboradoresPage />} />
           <Route path="embajadores" element={<EmbajadoresPage />} />
           <Route path="para/:slug" element={<ProposalPage />} />
+          <Route path="contrato/:id" element={<SignContractPage />} />
           <Route path="formulario" element={<FormPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

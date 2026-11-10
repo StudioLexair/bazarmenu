@@ -4,6 +4,7 @@ import { Icon } from './components/Icon';
 import { ClientsAdmin } from './admin/ClientsAdmin';
 import { AmbassadorsAdmin } from './admin/AmbassadorsAdmin';
 import { RateEditor } from './admin/RateEditor';
+import { ContractsAdmin } from './admin/ContractsAdmin';
 import { RepoViewer } from './components/RepoViewer';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
 import { selloHtml } from './lib/viral';
@@ -18,7 +19,7 @@ import {
 
 // Panel privado /admin. El acceso real lo decide Supabase: solo un perfil con rol ADMIN
 // puede leer o escribir en las tablas web_* (políticas RLS con is_admin()).
-type Tab = 'publicar' | 'proyectos' | 'planes' | 'prospectos' | 'clientes' | 'embajadores' | 'estado';
+type Tab = 'publicar' | 'proyectos' | 'planes' | 'prospectos' | 'clientes' | 'embajadores' | 'contratos' | 'estado';
 type Lead = {
   id: string; created_at: string; name: string | null; phone: string | null; email: string | null;
   business: string | null; source: string; plan_code: string | null; modules: string[]; message: string | null; status: string;
@@ -149,6 +150,7 @@ export function AdminPage() {
             ['prospectos', 'Prospectos', 'users'],
             ['clientes', 'Clientes', 'key'],
             ['embajadores', 'Embajadores', 'users'],
+            ['contratos', 'Contratos', 'doc'],
             ['estado', 'Estado', 'grid'],
           ] as const
         ).map(([id, label, icon]) => (
@@ -163,6 +165,7 @@ export function AdminPage() {
       {tab === 'prospectos' && <LeadsList />}
       {tab === 'clientes' && <ClientsAdmin />}
       {tab === 'embajadores' && <AmbassadorsAdmin />}
+      {tab === 'contratos' && <ContractsAdmin />}
       {tab === 'estado' && <SiteStatus />}
     </Shell>
   );
