@@ -201,3 +201,16 @@
   .bubble--typing span { animation: none; opacity: 0.7; }
   .bot__log { scroll-behavior: auto; }
 }
+
+/* Mensajería por municipio (carrito de demostración) */
+.delivery { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.delivery__field { display: grid; gap: var(--space-1); font-size: 0.9rem; }
+.delivery__field select,
+.delivery__field input { min-height: 44px; width: 100%; padding: 0 var(--space-3); border-radius: 10px; border: 1px solid var(--border); background: var(--surface, transparent); color: inherit; font: inherit; }
+.delivery__note { margin: 0; font-size: 0.82rem; }
+.order-preview { margin: 0; padding: var(--space-3); border-radius: 10px; border: 1px dashed var(--border); white-space: pre-wrap; overflow-wrap: anywhere; font: 0.85rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.cart-sub { display: flex; justify-content: space-between; margin: 0; font-size: 0.95rem; }
+.cart-total strong { display: inline-block; }
+.cart-total strong.is-bump { animation: lx-bump 220ms ease-out; }
+@keyframes lx-bump { from { transform: scale(1.12); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .cart-total strong.is-bump { animation: none; } }

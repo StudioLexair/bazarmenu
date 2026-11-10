@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { BOT_SCENARIOS, cartCount, cartTotal, replyFor, type BotAction, type BotScenario, type Cart, type ScenarioId } from '../data/botScenarios';
 import { Icon } from './Icon';
 import { groupThousands } from '../lib/currency';
+import { ALL_MUNICIPALITY, PICKUP_ID, deliveryFee, type OrderLine } from '../lib/delivery';
+import { useDeliveryZones } from '../data/delivery';
+import { DeliveryPicker } from './DeliveryPicker';
 
 interface Msg {
   id: number;
@@ -29,6 +32,9 @@ export function BotSimulator() {
   const [cart, setCart] = useState<Cart>({});
   const [typing, setTyping] = useState(false);
   const [showFaq, setShowFaq] = useState(false);
+  const [zoneId, setZoneId] = useState<string>(PICKUP_ID);
+  const [reference, setReference] = useState('');
+  const zones = useDeliveryZones();
   const nextId = useRef(1);
   const timer = useRef<number | undefined>(undefined);
   const logRef = useRef<HTMLDivElement>(null);
@@ -72,6 +78,16 @@ export function BotSimulator() {
 
   const count = cartCount(cart);
   const total = cartTotal(scenario, cart);
+  const fee = deliveryFee(zones, zoneId);
+  const grand = total + fee;
+  const delivering = zoneId !== PICKUP_ID;
+  const chosenZone = zones.find((z) => z.id === zoneId);
+  const deliveryLabel = chosenZone
+    ? (chosenZone.zone === ALL_MUNICIPALITY ? chosenZone.municipality : `${chosenZone.municipality}, ${chosenZone.zone}`)
+    : null;
+  const orderLines: OrderLine[] = scenario.products
+    .filter((p) => cart[p.id])
+    .map((p) => ({ name: p.name, qty: cart[p.id], lineCup: p.price_cup * cart[p.id] }));
   const disabled = typing;
 
   return (
@@ -135,7 +151,24 @@ export function BotSimulator() {
               ))}
             </ul>
           )}
-          <p className="cart-total"><span>Total</span><strong>{groupThousands(total)} CUP</strong></p>
+          {count > 0 && (
+            <>
+              <DeliveryPicker
+                zones={zones}
+                zoneId={zoneId}
+                onZoneChange={setZoneId}
+                reference={reference}
+                onReferenceChange={(t) => setReference(t)}
+                lines={orderLines}
+                subtotalCup={total}
+                deliveryLabel={deliveryLabel}
+                feeCup={fee}
+              />
+            </>
+          )}
+          <p className="cart-sub"><span>Productos</span><span>{groupThousands(total)} CUP</span></p>
+          <p className="cart-sub"><span>Envío</span><span>{delivering ? `${groupThousands(fee)} CUP` : 'Sin envío'}</span></p>
+          <p className="cart-total"><span>Total</span><strong key={grand} className="is-bump">{groupThousands(grand)} CUP</strong></p>
           <div className="bot__actions">
             <button type="button" className="btn btn--primary btn--small" disabled={disabled} onClick={() => act({ kind: 'order' }, 'Confirmar pedido')}>Confirmar pedido</button>
             <button type="button" className="btn btn--ghost btn--small" disabled={disabled || count === 0} onClick={() => act({ kind: 'clear' }, 'Vaciar')}>Vaciar</button>
