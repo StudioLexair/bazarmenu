@@ -14,7 +14,8 @@ const SHARDS = (Deno.env.get('D1_SHARD_IDS') ?? '').split(',').map((x) => x.trim
 const TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_BODY = 200_000;
 const MAX_PRODUCTS = 12;
-const ALLOWED_ORIGINS = ['https://studiolexair.ddns.net', 'https://studiolexair.pages.dev'];
+// Orígenes de desarrollo (vite preview/dev) incluidos para pruebas locales.
+const ALLOWED_ORIGINS = ['https://studiolexair.ddns.net', 'https://studiolexair.pages.dev', 'http://localhost:4173', 'http://localhost:5173'];
 const TOKEN_RE = /^s(\d{2})-[A-Za-z0-9_-]{20,40}$/;
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -23,7 +24,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
   const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Headers': 'authorization, content-type',
+    'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     Vary: 'Origin',
   };
