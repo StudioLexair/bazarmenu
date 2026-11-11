@@ -321,3 +321,13 @@
 }
 .cxe-estilos { display: grid; gap: 6px; }
 
+
+/* ---- v5: tema claro fijo y bloques ----
+   El tema oscuro global (styles.css) pone h1-h3 y los campos en color claro.
+   El catálogo y el editor son siempre claros: se fija su color y el de sus campos. */
+.cx-stage, .cxe, .cx-modal { color-scheme: light; color: #0f172a; }
+.cx-stage h1, .cx-stage h2, .cx-stage h3, .cx-stage h4, .cx-stage p,
+.cxe h1, .cxe h2, .cxe h3, .cxe h4, .cxe p,
+.cx-modal h1, .cx-modal h2, .cx-modal h3, .cx-modal p { color: inherit; }
+.cxe input, .cxe select, .cxe textarea, .cx-modal input, .cx-modal select, .cx-modal textarea { color: #0f172a; background-color: #fff; }
+.cxe-sub { font-size: 14px; margin: 16px 0 2px; color: #0f172a; }

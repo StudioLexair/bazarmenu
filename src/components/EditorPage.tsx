@@ -78,6 +78,9 @@ import {
   type MenuStyle,
   type ObjType,
   type Page,
+  BLOQUE_KINDS,
+  BLOQUE_INFO,
+  type BloqueKind,
 } from '../editor/catalogModel';
 
 type Tab = 'add' | 'pages' | 'props' | 'biz';
@@ -116,8 +119,10 @@ const ICON: Record<ObjType, ReactNode> = {
   icono: SVG(ICON_PATHS.estrella),
   emoji: SVG('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 10h.01M15.5 10h.01M8.5 14.5a4 4 0 0 0 7 0'),
   detalle: SVG('M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4M14 8h.01'),
+  bloque: SVG('M4 6h16M4 12h10M4 18h7'),
 };
 const HINT: Record<ObjType, string> = {
+  bloque: 'Títulos, listas, precios, banners y más',
   fondo: 'Color o imagen de fondo',
   texto: 'Títulos y párrafos',
   imagen: 'Foto o logo',
@@ -283,9 +288,10 @@ export function EditorPage() {
   }, [selId, doc, page.id]);
 
   // ---- Acciones sobre objetos ----
-  const addType = (type: ObjType, at?: { x: number; y: number }) => {
+  const addType = (type: ObjType, at?: { x: number; y: number }, kind?: BloqueKind) => {
     const spot = at ?? defaultSpot(page, type);
-    const obj = makeObject(type, { x: spot.x, y: spot.y, bizName: doc.name });
+    const obj = makeObject(type, { x: spot.x, y: spot.y, bizName: doc.name, kind });
+    if (type === 'bloque' && !at) obj.x = Math.max(0, Math.round((CANVAS_W - obj.w) / 2));
     if (type === 'navbar') {
       const nav = obj as Extract<CatalogObj, { type: 'navbar' }>;
       nav.links = doc.pages.slice(0, MAX_NAV_LINKS).map((p) => ({ id: newId('l'), label: p.name, link: { type: 'page', pageId: p.id } }));
@@ -396,15 +402,17 @@ export function EditorPage() {
 
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    const type = e.dataTransfer.getData(DRAG_TYPE) as ObjType;
-    if (!TYPES.includes(type) || !pageRef.current) return;
+    const [typePart, kindPart] = e.dataTransfer.getData(DRAG_TYPE).split(':');
+    const type = typePart as ObjType;
+    const kind = kindPart as BloqueKind | undefined;
+    if (!(TYPES.includes(type) || type === 'bloque') || !pageRef.current) return;
     const rect = pageRef.current.getBoundingClientRect();
     const scale = CANVAS_W / rect.width;
-    const probe = makeObject(type);
+    const probe = makeObject(type, { kind });
     addType(type, {
       x: Math.round((e.clientX - rect.left) * scale - probe.w / 2),
       y: Math.round((e.clientY - rect.top) * scale - probe.h / 2),
-    });
+    }, kind);
   };
 
   // ---- Texto en el lienzo ----
@@ -582,6 +590,30 @@ export function EditorPage() {
                       <span className="cxe-ico" aria-hidden="true">{ICON[t]}</span>
                       <strong>{OBJECT_LABELS[t]}</strong>
                       <small>{HINT[t]}</small>
+                    </button>
+                  ))}
+                </div>
+                <h4 className="cxe-sub">Bloques</h4>
+                <p className="cxe-hint">Veinte plantillas listas. Puedes cambiar el tipo de un bloque desde su panel.</p>
+                <div className="cxe-grid">
+                  {BLOQUE_KINDS.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="cxe-tile"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(DRAG_TYPE, `bloque:${k}`);
+                        e.dataTransfer.effectAllowed = 'copy';
+                      }}
+                      onClick={() => addType('bloque', undefined, k)}
+                      aria-label={`Añadir bloque: ${BLOQUE_INFO[k].label}`}
+                    >
+                      <span className="cxe-ico" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={ICON_PATHS[BLOQUE_INFO[k].icon]} /></svg>
+                      </span>
+                      <strong>{BLOQUE_INFO[k].label}</strong>
+                      <small>{BLOQUE_INFO[k].hint}</small>
                     </button>
                   ))}
                 </div>
@@ -1134,6 +1166,39 @@ function ObjectProps({
         </>
       );
       break;
+    case 'bloque': {
+      const info = BLOQUE_INFO[o.kind];
+      body = (
+        <>
+          <Field label="Tipo de bloque">
+            <select value={o.kind} onChange={(e) => patchNow({ kind: e.target.value as BloqueKind })}>
+              {BLOQUE_KINDS.map((k) => (
+                <option key={k} value={k}>{BLOQUE_INFO[k].label}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Título">
+            <input value={o.titulo} onChange={(e) => patch({ titulo: e.target.value })} onBlur={settle} />
+          </Field>
+          {info.ayuda && (
+            <Field label={info.ayuda}>
+              <textarea rows={4} value={o.texto} onChange={(e) => patch({ texto: e.target.value })} onBlur={settle} />
+            </Field>
+          )}
+          <Field label="Color de fondo">
+            <ColorField value={o.bg} onChange={(v) => patch({ bg: v })} onDone={settle} />
+          </Field>
+          <Field label="Color del texto">
+            <ColorField value={o.color} onChange={(v) => patch({ color: v })} onDone={settle} />
+          </Field>
+          <Field label="Color de acento">
+            <ColorField value={o.accent} onChange={(v) => patch({ accent: v })} onDone={settle} />
+          </Field>
+          {info.enlace && <LinkField label="Al tocar" link={o.link} pages={pages} onChange={(l) => patchNow({ link: l })} onDone={settle} />}
+        </>
+      );
+      break;
+    }
     case 'hamburguesa':
       body = (
         <>

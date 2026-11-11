@@ -87,3 +87,12 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Lienzo móvil del editor: el diseño mantiene 720 px de ancho mínimo y se desplaza en horizontal, para que las tarjetas no se aplasten.
 - Pruebas: Vitest 330/330 (38 del modelo); `tsc` OK; build OK. `cx-editor-local.mjs` 17/17 (selectores ajustados a la etiqueta de escena y al texto «Ir a escena»). `cx-v3-test.mjs` 17/17. `cx-v4-test.mjs` 15/15 (editor y vista pública simulada con ruta interceptada, móvil sin desbordamiento). Sin errores de página. Capturas en `/home/user/e2e-tools/shots-v3/10–14`.
 - Pendiente: probar con un catálogo real publicado (requiere sesión); la vista pública móvil se probó con emulación, no con un teléfono real.
+
+
+### Editor v5: arreglo de textos invisibles, 20 bloques y documentación (2026-10-13)
+- Arreglado: texto de campos del panel y títulos de productos invisibles por el tema oscuro global (captura del usuario). El catálogo y el editor usan ahora colores fijos.
+- Arreglado: precio y botón «Añadir» salían de la tarjeta de producto.
+- Nuevo: 20 bloques (títulos, cita, listas, pasos, preguntas, testimonio, estadísticas, cuenta atrás, cupón, insignia, separador, banner, tarjeta, redes, ubicación, vídeo, precios, llamar, franja de texto y característica), con panel propio y enlace opcional.
+- Documentación para agentes: `AGENTS.md` (reglas, revisión cruzada, sin secretos en el repositorio), `docs/EDITOR.md` (arquitectura y gotchas), `docs/CAMBIOS.md` (registro entre agentes).
+- Pruebas: `cx-v5-test.mjs` 9/9; `cx-editor-local.mjs` 17/17; `cx-v3-test.mjs` 17/17; Vitest 335/335; `tsc` y build OK. Las pruebas están en `tests/e2e/`.
+- Pendiente: GitHub (sin remoto configurado), mecánicas por confirmar, revisión móvil real.

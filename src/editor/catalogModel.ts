@@ -104,6 +104,38 @@ export type BotonObj = Base & {
 export type ButtonStyle = { name: string } & Pick<BotonObj, 'bg' | 'color' | 'radius' | 'size' | 'borderColor' | 'borderWidth' | 'shadow' | 'icon' | 'iconSide' | 'hover' | 'anim'>;
 /** Ficha de producto: se abre al tocar un producto y muestra el que se eligió. */
 export type DetalleObj = Base & { type: 'detalle'; bg: string; color: string; accent: string; buttonLabel: string; backLabel: string };
+
+/** Bloques: 20 plantillas de contenido que comparten un solo tipo de objeto (`bloque`). */
+export const BLOQUE_KINDS = [
+  'titulo', 'cita', 'beneficios', 'pasos', 'faq', 'testimonio', 'estadisticas', 'contador', 'cupon', 'insignia',
+  'separador', 'banner', 'tarjeta', 'redes', 'mapa', 'video', 'precios', 'llamada', 'marquesina', 'caracteristica',
+] as const;
+export type BloqueKind = (typeof BLOQUE_KINDS)[number];
+export type BloqueObj = Base & { type: 'bloque'; kind: BloqueKind; titulo: string; texto: string; bg: string; color: string; accent: string; link: Link };
+type BloqueInfo = { label: string; hint: string; ayuda: string; icon: IconKey; w: number; h: number; titulo: string; texto: string; bg: string; color: string; accent: string; enlace: boolean };
+/** Datos por defecto y textos de ayuda de cada bloque. `ayuda` vacío = el bloque no usa el campo de texto. */
+export const BLOQUE_INFO: Record<BloqueKind, BloqueInfo> = {
+  titulo: { label: 'Título', hint: 'Título grande con subtítulo', ayuda: 'Subtítulo (opcional)', icon: 'etiqueta', w: 900, h: 170, titulo: 'Tu título aquí', texto: 'Un subtítulo corto', bg: '#ffffff', color: '#111827', accent: '#2563eb', enlace: false },
+  cita: { label: 'Cita', hint: 'Opinión o frase destacada', ayuda: 'Texto de la cita', icon: 'corazon', w: 760, h: 240, titulo: 'María L.', texto: 'Llegó rápido y la calidad es excelente.', bg: '#f8fafc', color: '#111827', accent: '#2563eb', enlace: false },
+  beneficios: { label: 'Lista de beneficios', hint: 'Viñetas con check', ayuda: 'Un beneficio por línea', icon: 'check', w: 640, h: 300, titulo: 'Por qué elegirnos', texto: 'Envío a domicilio\nDevolución en 7 días\nPago seguro', bg: '#ffffff', color: '#111827', accent: '#16a34a', enlace: false },
+  pasos: { label: 'Pasos', hint: 'Pasos numerados', ayuda: 'Un paso por línea', icon: 'flecha', w: 900, h: 280, titulo: 'Cómo comprar', texto: 'Elige tu producto\nAñádelo al carrito\nEnvíanos tu pedido', bg: '#ffffff', color: '#111827', accent: '#2563eb', enlace: false },
+  faq: { label: 'Pregunta frecuente', hint: 'Pregunta y respuesta', ayuda: 'Respuesta', icon: 'mensaje', w: 760, h: 200, titulo: '¿Hacen envíos?', texto: 'Sí, a toda la ciudad en 24 h.', bg: '#ffffff', color: '#111827', accent: '#2563eb', enlace: false },
+  testimonio: { label: 'Testimonio', hint: 'Estrellas y comentario', ayuda: 'Comentario', icon: 'estrella', w: 640, h: 280, titulo: 'Carlos R.', texto: 'Muy buena atención y entrega rápida.', bg: '#fff7ed', color: '#111827', accent: '#f59e0b', enlace: false },
+  estadisticas: { label: 'Estadística', hint: 'Cifra grande con etiqueta', ayuda: 'Etiqueta de la cifra', icon: 'rayo', w: 520, h: 220, titulo: '+500', texto: 'clientes satisfechos', bg: '#eff6ff', color: '#111827', accent: '#2563eb', enlace: false },
+  contador: { label: 'Cuenta atrás', hint: 'Tiempo que falta para una fecha', ayuda: 'Fecha límite (AAAA-MM-DD)', icon: 'reloj', w: 760, h: 200, titulo: 'La oferta termina en', texto: '2026-12-31', bg: '#111827', color: '#ffffff', accent: '#f59e0b', enlace: false },
+  cupon: { label: 'Cupón', hint: 'Código para copiar', ayuda: 'Descuento', icon: 'etiqueta', w: 480, h: 170, titulo: 'VERANO20', texto: '20% de descuento', bg: '#fefce8', color: '#713f12', accent: '#ca8a04', enlace: false },
+  insignia: { label: 'Insignia', hint: 'Etiqueta en forma de píldora', ayuda: '', icon: 'escudo', w: 300, h: 64, titulo: 'Envío gratis', texto: '', bg: '#16a34a', color: '#ffffff', accent: '#16a34a', enlace: true },
+  separador: { label: 'Separador', hint: 'Línea divisoria', ayuda: '', icon: 'sol', w: 900, h: 40, titulo: '', texto: '', bg: '#ffffff', color: '#111827', accent: '#cbd5e1', enlace: false },
+  banner: { label: 'Banner', hint: 'Franja con texto (enlace opcional)', ayuda: 'Texto del banner', icon: 'regalo', w: 1000, h: 130, titulo: 'Oferta de temporada', texto: 'Hasta 30% de descuento en toda la tienda', bg: '#2563eb', color: '#ffffff', accent: '#facc15', enlace: true },
+  tarjeta: { label: 'Tarjeta', hint: 'Título y texto (enlace opcional)', ayuda: 'Texto', icon: 'bolsa', w: 420, h: 220, titulo: 'Envíos', texto: 'Llegamos a toda la ciudad.', bg: '#ffffff', color: '#111827', accent: '#2563eb', enlace: true },
+  redes: { label: 'Redes sociales', hint: 'Enlaces a tus redes', ayuda: 'Una red por línea: Nombre | enlace', icon: 'instagram', w: 760, h: 200, titulo: 'Síguenos', texto: 'Instagram | https://instagram.com/\nWhatsApp | https://wa.me/5355555555\nTikTok | https://tiktok.com/', bg: '#ffffff', color: '#111827', accent: '#2563eb', enlace: false },
+  mapa: { label: 'Ubicación', hint: 'Dirección con enlace al mapa', ayuda: '', icon: 'ubicacion', w: 760, h: 240, titulo: 'Calle 23 #100, La Habana', texto: '', bg: '#f0fdfa', color: '#111827', accent: '#0d9488', enlace: false },
+  video: { label: 'Vídeo', hint: 'Miniatura que abre un vídeo', ayuda: 'Enlace del vídeo (https://)', icon: 'camara', w: 640, h: 360, titulo: 'Mira cómo funciona', texto: 'https://www.youtube.com/', bg: '#0f172a', color: '#ffffff', accent: '#ef4444', enlace: false },
+  precios: { label: 'Tabla de precios', hint: 'Productos y precios', ayuda: 'Una fila por línea: Producto | precio', icon: 'moneda', w: 640, h: 320, titulo: 'Precios', texto: 'Camiseta | 1.200 CUP\nGorra | 600 CUP\nBolso | 950 CUP', bg: '#ffffff', color: '#111827', accent: '#2563eb', enlace: false },
+  llamada: { label: 'Llamar', hint: 'Botón para llamar al negocio', ayuda: 'Teléfono', icon: 'telefono', w: 700, h: 170, titulo: 'Llámanos ahora', texto: '+53 5555 5555', bg: '#ecfdf5', color: '#064e3b', accent: '#059669', enlace: false },
+  marquesina: { label: 'Franja de texto', hint: 'Texto destacado en una línea', ayuda: '', icon: 'tienda', w: 1200, h: 70, titulo: 'Envío gratis • Pago seguro • Atención 24/7', texto: '', bg: '#2563eb', color: '#ffffff', accent: '#ffffff', enlace: false },
+  caracteristica: { label: 'Característica', hint: 'Icono con título y descripción', ayuda: 'Descripción', icon: 'usuario', w: 360, h: 220, titulo: 'Calidad', texto: 'Materiales seleccionados.', bg: '#ffffff', color: '#111827', accent: '#7c3aed', enlace: false },
+};
 export type NavItem = { id: string; label: string; link: Link };
 export type NavObj = Base & { type: 'navbar'; brand: string; bg: string; color: string; links: NavItem[] };
 export type FormaObj = Base & { type: 'forma'; fill: string; radius: number; shape: FormaShape };
@@ -124,15 +156,16 @@ export type MenuObj = Base & {
   panelColor: string;
   links: NavItem[];
 };
-export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CarritoObj | IconoObj | EmojiObj | MenuObj | DetalleObj;
+export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CarritoObj | IconoObj | EmojiObj | MenuObj | DetalleObj | BloqueObj;
 export type ObjType = CatalogObj['type'];
-export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle'];
+export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle', 'bloque'];
 
 export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition };
 export type CatalogDoc = { v: typeof DOC_VERSION; name: string; whatsapp: string; homeId: string; pages: Page[]; estilos?: ButtonStyle[] };
 export const MAX_STYLES = 12;
 
 export const OBJECT_LABELS: Record<ObjType, string> = {
+  bloque: 'Bloque',
   fondo: 'Fondo',
   texto: 'Texto',
   imagen: 'Imagen',
@@ -202,7 +235,7 @@ export function pageSlugFor(name: string, taken: string[]): string {
 
 // ---------- Objetos nuevos ----------
 
-export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizName?: string } = {}): CatalogObj {
+export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizName?: string; kind?: BloqueKind } = {}): CatalogObj {
   const id = newId();
   const x = opts.x ?? 0;
   const y = opts.y ?? 0;
@@ -250,6 +283,11 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
       return { id, type, x, y, w: 140, h: 140, glyph: '🛍️' };
     case 'detalle':
       return { id, type, x: 0, y: 0, w: CANVAS_W, h: 900, bg: '#ffffff', color: '#111827', accent: '#2563eb', buttonLabel: 'Añadir al pedido', backLabel: '← Volver' };
+    case 'bloque': {
+      const kind: BloqueKind = opts.kind && (BLOQUE_KINDS as readonly string[]).includes(opts.kind) ? opts.kind : 'titulo';
+      const info = BLOQUE_INFO[kind];
+      return { id, type, kind, x, y, w: info.w, h: info.h, titulo: info.titulo, texto: info.texto, bg: info.bg, color: info.color, accent: info.accent, link: { type: 'none' } };
+    }
     case 'hamburguesa':
       return {
         id,
@@ -282,6 +320,9 @@ export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: n
     if (legacy) out.hover = 'elevar';
     if (!BTN_ANIM_VALUES.includes(out.anim)) out.anim = 'ninguna';
   }
+  if (out.type === 'bloque' && !(BLOQUE_KINDS as readonly string[]).includes(out.kind)) out.kind = 'titulo';
+  // Un producto con texto blanco sobre fondo blanco (ejemplos antiguos) pasa a texto oscuro.
+  if (out.type === 'producto' && out.color.toLowerCase() === '#ffffff' && out.bg.toLowerCase() === '#ffffff') out.color = '#111827';
   return out;
 }
 const BTN_ANIM_VALUES: BtnAnim[] = ['ninguna', 'pulso', 'brillo', 'rebote', 'temblor'];

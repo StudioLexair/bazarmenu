@@ -33,8 +33,7 @@ import {
   unlinkPage,
   updateObject,
   type CatalogObj,
-  type TextoObj,
-} from './catalogModel';
+  type TextoObj, BLOQUE_KINDS, BLOQUE_INFO, type BloqueObj } from './catalogModel';
 
 describe('nombre del negocio como enlace', () => {
   it('quita tildes, pasa a minúsculas y cambia espacios por guion', () => {
@@ -340,5 +339,38 @@ describe('v4: ficha, escenas y botones', () => {
 
   it('la ficha de producto se crea con sus textos por defecto', () => {
     expect(makeObject('detalle')).toMatchObject({ type: 'detalle', buttonLabel: 'Añadir al pedido', backLabel: '← Volver' });
+  });
+});
+
+describe('v5: bloques y colores', () => {
+  it('hay 20 bloques, cada uno con nombre y tamaño', () => {
+    expect(BLOQUE_KINDS).toHaveLength(20);
+    for (const k of BLOQUE_KINDS) {
+      expect(BLOQUE_INFO[k].label.length).toBeGreaterThan(0);
+      expect(BLOQUE_INFO[k].w).toBeGreaterThan(0);
+      expect(BLOQUE_INFO[k].h).toBeGreaterThan(0);
+    }
+  });
+
+  it('makeObject crea el bloque pedido con su tamaño', () => {
+    const b = makeObject('bloque', { kind: 'precios', x: 10, y: 20 }) as BloqueObj;
+    expect(b).toMatchObject({ type: 'bloque', kind: 'precios', x: 10, y: 20, w: BLOQUE_INFO.precios.w });
+  });
+
+  it('un tipo de bloque desconocido vuelve a «titulo»', () => {
+    const b = normalizeObject({ id: 'b9', type: 'bloque', x: 1, y: 1, kind: 'raro' } as never);
+    expect(b).toMatchObject({ kind: 'titulo' });
+  });
+
+  it('un producto blanco sobre blanco pasa a texto oscuro', () => {
+    const p = normalizeObject({ id: 'p9', type: 'producto', x: 1, y: 1, bg: '#ffffff', color: '#ffffff' } as never);
+    expect(p).toMatchObject({ color: '#111827' });
+  });
+
+  it('parseDoc conserva los bloques guardados', () => {
+    const d = blankDoc('X');
+    d.pages[0].objects.push(makeObject('bloque', { kind: 'banner', x: 0, y: 0 }));
+    const parsed = parseDoc(JSON.parse(JSON.stringify(d)));
+    expect(parsed?.pages[0].objects[0]).toMatchObject({ type: 'bloque', kind: 'banner' });
   });
 });

@@ -1,0 +1,41 @@
+# Editor de catálogos: arquitectura y guía de trabajo
+
+## Archivos principales
+| Archivo | Qué contiene |
+|---|---|
+| `src/editor/catalogModel.ts` | Tipos de objetos, `makeObject`, `normalizeObject` (migraciones), `parseDoc`, páginas, imán a cuadrícula, historial. |
+| `src/editor/CatalogRender.tsx` | Renderizador compartido: edición (`edit`) y vista pública. Incluye botones, productos, ficha, menú, carrito y bloques. |
+| `src/editor/catalog.css` | Estilos de la vista pública (`cx-`) y del editor (`cxe-`). El bloque final es v5. |
+| `src/components/EditorPage.tsx` | Pantalla del editor: pestañas Añadir / Páginas / Objeto / Negocio, arrastre, panel de propiedades, vista «Probar». |
+| `src/components/CatalogPage.tsx` | Vista pública `/catalogo/:slug`. Navegación entre páginas, ficha de producto y carrito. |
+| `src/editor/catalogModel.test.ts` | Pruebas unitarias (Vitest). |
+| `tests/e2e/*.mjs` | Pruebas de navegador (Playwright). `cx-v5-test.mjs` es la más reciente. |
+
+## Tipos de objeto (`ObjType`)
+`fondo`, `texto`, `imagen`, `boton`, `navbar`, `forma`, `producto`, `carrito`, `icono`, `emoji`, `hamburguesa`, `detalle` (ficha de producto) y `bloque`.
+
+### Bloques (v5)
+`bloque` es un solo tipo con un campo `kind` que elige una de 20 plantillas (`BLOQUE_KINDS`): título, cita, beneficios, pasos, pregunta frecuente, testimonio, estadística, cuenta atrás, cupón, insignia, separador, banner, tarjeta, redes sociales, ubicación, vídeo, tabla de precios, llamar, franja de texto y característica.
+- Los textos por defecto, el tamaño, el icono y si usa enlace están en `BLOQUE_INFO`.
+- Campos comunes: `titulo`, `texto` (una línea por elemento, o `Nombre | valor`), `bg`, `color`, `accent`, `link`.
+- Un `kind` desconocido se normaliza a `titulo`.
+
+## Cómo añadir un tipo o un bloque nuevo
+1. Añade el tipo a `CatalogObj` y a `OBJ_TYPES` (si es un tipo nuevo), y su etiqueta en `OBJECT_LABELS`.
+2. En `makeObject` crea el objeto con valores por defecto. En `normalizeObject` corrige valores heredados.
+3. En `CatalogRender.tsx` añade el caso en `ObjectView` (o un componente como `BloqueView`).
+4. En `EditorPage.tsx` añade el icono (`ICON`), la ayuda (`HINT`), el caso del panel en `ObjectProps` y, si aplica, el mosaico en «Añadir».
+5. Pruebas: un caso en `catalogModel.test.ts` y una comprobación en `tests/e2e/`.
+
+## Gotchas conocidos
+- **Tema oscuro global** (`src/styles.css`): `h1–h3` y los campos heredan color claro. El bloque final de `catalog.css` lo corrige con `color: inherit` y colores fijos. Si añades un contenedor nuevo, usa esas clases.
+- **Escala**: el lienzo se diseña a 1200 px. `U(v)` convierte unidades de diseño a píxeles (`--cu`). No pongas píxeles fijos en el lienzo.
+- **Vista pública**: `openLink` y `runAction` son las únicas funciones que abren enlaces. Usan `safeUrl`; no abras URLs sin pasar por ahí.
+- **Pruebas e2e**: las vistas públicas se prueban con `page.route` sobre `**/functions/v1/catalog-links**`. No se usan datos reales.
+- **Migraciones**: un cambio de formato debe conservar los documentos guardados. Añade la migración en `normalizeObject` o `parseDoc`, y una prueba.
+
+## Pendientes conocidos (v5)
+- «Mecánicas» del editor: el usuario debe confirmar qué quiere (ver `docs/CAMBIOS.md`).
+- Subida de imágenes: hoy se guardan como data URL dentro del documento. Decidir almacenamiento aparte.
+- Probar el flujo completo con un catálogo publicado de verdad (requiere sesión).
+- Revisar la vista móvil en un teléfono real.

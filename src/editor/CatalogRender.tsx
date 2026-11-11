@@ -2,7 +2,7 @@
 // Todo se dibuja en unidades de diseño (1200 de ancho) y se escala con el contenedor (cqw).
 // El carrito y el panel del menú hamburguesa se montan en <body> (portal) para quedar fijos en la ventana,
 // aunque la página tenga scroll. En móvil (vista pública) la página pasa a columna (clase cx-flow).
-import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FONTS,
@@ -26,6 +26,8 @@ import {
   type BotonObj,
   type CarritoObj,
   type DetalleObj,
+  BLOQUE_INFO,
+  type BloqueObj,
 } from './catalogModel';
 
 export type RenderMode = 'edit' | 'view';
@@ -445,6 +447,9 @@ function ObjectView({
     case 'detalle':
       content = <DetailView o={o} edit={edit} product={props.product ?? null} cart={props.cart} goBack={props.goBack} />;
       break;
+    case 'bloque':
+      content = <BloqueView o={o} edit={edit} props={props} />;
+      break;
     case 'hamburguesa':
       content = <MenuTrigger o={o} edit={edit} menuOpen={menuOpen} props={props} />;
       break;
@@ -453,6 +458,220 @@ function ObjectView({
   return (
     <div className={cls} style={{ ...base, ...ratio }} {...wrapProps}>
       {content}
+    </div>
+  );
+}
+
+/** Bloque de contenido: una de las 20 plantillas (`o.kind`). En edición no responde al puntero. */
+function BloqueView({ o, edit, props }: { o: BloqueObj; edit: boolean; props: RenderProps }) {
+  const lines = o.texto.split('\n').map((l) => l.trim()).filter(Boolean);
+  const target: Link | null = o.kind === 'video'
+    ? (safeUrl(o.texto) ? { type: 'url', url: o.texto } : null)
+    : (o.kind === 'banner' || o.kind === 'tarjeta' || o.kind === 'insignia') && o.link.type !== 'none' ? o.link : null;
+  const go = !edit && target ? () => openLink(target, props.goPage) : undefined;
+  const transparent = o.kind === 'insignia' || o.kind === 'separador';
+  const ext: CSSProperties =
+    o.kind === 'tarjeta' ? { boxShadow: '0 8px 24px rgba(15,23,42,.10)', border: `${U(1)} solid rgba(15,23,42,.08)` }
+    : o.kind === 'titulo' ? { borderLeft: `${U(10)} solid ${o.accent}` }
+    : {};
+  const box: CSSProperties = {
+    width: '100%',
+    height: '100%',
+    boxSizing: 'border-box',
+    background: transparent ? 'transparent' : o.bg,
+    color: o.color,
+    fontFamily: FONTS.sans.css,
+    borderRadius: U(20),
+    padding: o.kind === 'separador' ? 0 : U(24),
+    overflow: 'hidden',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    alignItems: o.kind === 'insignia' ? 'center' : undefined,
+    gap: U(12),
+    cursor: go ? 'pointer' : undefined,
+    pointerEvents: edit ? 'none' : undefined,
+    ...ext,
+  };
+  const h = (fs: number): CSSProperties => ({ margin: 0, fontSize: U(fs), fontWeight: 800, lineHeight: 1.1 });
+  const sub: CSSProperties = { margin: 0, fontSize: U(28), opacity: 0.8, lineHeight: 1.3 };
+  const chip: CSSProperties = { display: 'inline-block', padding: `${U(10)} ${U(22)}`, borderRadius: 999, background: o.accent, color: '#fff', fontSize: U(26), fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' };
+  const pin = (
+    <svg viewBox="0 0 24 24" width={U(64)} height={U(64)} aria-hidden="true" focusable="false" style={{ flex: '0 0 auto', color: o.accent }}>
+      <path d={ICON_PATHS.ubicacion} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+  let body: ReactNode = null;
+  switch (o.kind) {
+    case 'titulo':
+      body = (<><h2 style={h(64)}>{o.titulo}</h2>{o.texto && <p style={sub}>{o.texto}</p>}</>);
+      break;
+    case 'cita':
+      body = (<>
+        <div style={{ fontSize: U(90), lineHeight: 0.6, color: o.accent, fontWeight: 800 }} aria-hidden="true">“</div>
+        <p style={{ ...sub, fontSize: U(34), fontStyle: 'italic', opacity: 1 }}>{o.texto}</p>
+        <strong style={{ fontSize: U(26) }}>— {o.titulo}</strong>
+      </>);
+      break;
+    case 'beneficios':
+      body = (<>
+        <h3 style={h(40)}>{o.titulo}</h3>
+        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: U(10) }}>
+          {lines.map((l, i) => (
+            <li key={i} style={{ display: 'flex', gap: U(12), alignItems: 'center', fontSize: U(30) }}>
+              <span style={{ color: o.accent, fontWeight: 800 }} aria-hidden="true">✓</span>{l}
+            </li>
+          ))}
+        </ul>
+      </>);
+      break;
+    case 'pasos':
+      body = (<>
+        <h3 style={h(40)}>{o.titulo}</h3>
+        <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: U(10) }}>
+          {lines.map((l, i) => (
+            <li key={i} style={{ display: 'flex', gap: U(14), alignItems: 'center', fontSize: U(30) }}>
+              <span style={{ width: U(48), height: U(48), borderRadius: '50%', background: o.accent, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: U(26), flex: '0 0 auto' }}>{i + 1}</span>{l}
+            </li>
+          ))}
+        </ol>
+      </>);
+      break;
+    case 'faq':
+      body = (<><h3 style={h(44)}><span style={{ color: o.accent }}>? </span>{o.titulo}</h3><p style={sub}>{o.texto}</p></>);
+      break;
+    case 'testimonio':
+      body = (<>
+        <div style={{ color: o.accent, fontSize: U(36), letterSpacing: U(4) }} aria-hidden="true">★★★★★</div>
+        <p style={{ ...sub, fontSize: U(30), opacity: 1 }}>{o.texto}</p>
+        <strong style={{ fontSize: U(26) }}>{o.titulo}</strong>
+      </>);
+      break;
+    case 'estadisticas':
+      body = (<><strong style={{ fontSize: U(96), lineHeight: 1, color: o.accent }}>{o.titulo}</strong><span style={sub}>{o.texto}</span></>);
+      break;
+    case 'contador':
+      body = (<><h3 style={h(38)}>{o.titulo}</h3><Countdown target={o.texto} edit={edit} accent={o.accent} /></>);
+      break;
+    case 'cupon':
+      body = (<>
+        <div style={{ border: `${U(4)} dashed ${o.accent}`, borderRadius: U(16), padding: U(20), textAlign: 'center' }}>
+          <strong style={{ fontSize: U(60), letterSpacing: U(6), fontFamily: 'ui-monospace, Menlo, Consolas, monospace' }}>{o.titulo}</strong>
+        </div>
+        <span style={{ ...sub, textAlign: 'center' }}>{o.texto}</span>
+      </>);
+      break;
+    case 'insignia':
+      body = (<span style={{ background: o.bg, color: o.color, borderRadius: 999, padding: `${U(12)} ${U(28)}`, fontSize: U(28), fontWeight: 700, whiteSpace: 'nowrap' }}>{o.titulo}</span>);
+      break;
+    case 'separador':
+      body = <div style={{ height: U(6), background: o.accent, borderRadius: U(3) }} />;
+      break;
+    case 'banner':
+      body = (<><h3 style={h(48)}>{o.titulo}</h3>{o.texto && <p style={sub}>{o.texto}</p>}{go && <span style={{ fontWeight: 700, color: o.accent }}>Ver más →</span>}</>);
+      break;
+    case 'tarjeta':
+      body = (<><h3 style={h(40)}>{o.titulo}</h3><p style={sub}>{o.texto}</p></>);
+      break;
+    case 'redes':
+      body = (<>
+        <h3 style={h(40)}>{o.titulo}</h3>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: U(10) }}>
+          {lines.map((l, i) => {
+            const [name, url = ''] = l.split('|').map((x) => x.trim());
+            const href = safeUrl(url);
+            return edit || !href
+              ? <span key={i} style={chip}>{name}</span>
+              : <a key={i} href={href} target="_blank" rel="noopener noreferrer" style={chip}>{name}</a>;
+          })}
+        </div>
+      </>);
+      break;
+    case 'mapa': {
+      const href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.titulo)}`;
+      body = (<>
+        <div style={{ display: 'flex', gap: U(16), alignItems: 'center' }}>
+          {pin}<strong style={{ fontSize: U(34), lineHeight: 1.2 }}>{o.titulo}</strong>
+        </div>
+        {edit ? <span style={{ ...chip, alignSelf: 'flex-start' }}>Ver en el mapa</span>
+          : <a href={href} target="_blank" rel="noopener noreferrer" style={{ ...chip, alignSelf: 'flex-start' }}>Ver en el mapa</a>}
+      </>);
+      break;
+    }
+    case 'video':
+      body = (<>
+        <div style={{ flex: 1, minHeight: 0, borderRadius: U(16), background: `linear-gradient(135deg, ${o.accent}, #111827)`, display: 'grid', placeItems: 'center' }}>
+          <div style={{ width: U(110), height: U(110), borderRadius: '50%', background: 'rgba(255,255,255,.92)', display: 'grid', placeItems: 'center' }}>
+            <svg viewBox="0 0 24 24" width={U(50)} height={U(50)} aria-hidden="true"><path d="M8 5v14l11-7z" fill={o.accent} /></svg>
+          </div>
+        </div>
+        <strong style={{ fontSize: U(30) }}>{o.titulo}</strong>
+      </>);
+      break;
+    case 'precios':
+      body = (<>
+        <h3 style={h(40)}>{o.titulo}</h3>
+        {lines.map((l, i) => {
+          const [name, price = ''] = l.split('|').map((x) => x.trim());
+          return (
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: U(16), borderBottom: `${U(1)} solid rgba(15,23,42,.12)`, padding: `${U(10)} 0`, fontSize: U(30) }}>
+              <span>{name}</span><strong style={{ color: o.accent, whiteSpace: 'nowrap' }}>{price}</strong>
+            </div>
+          );
+        })}
+      </>);
+      break;
+    case 'llamada': {
+      const digits = o.texto.replace(/[^\d+]/g, '');
+      const tel = digits.replace(/\D/g, '').length >= 6 ? safeUrl(`tel:${digits}`) : null;
+      body = (<>
+        <h3 style={h(40)}>{o.titulo}</h3>
+        <strong style={{ fontSize: U(44), color: o.accent }}>{o.texto}</strong>
+        {tel && !edit ? <a href={tel} style={{ ...chip, alignSelf: 'flex-start' }}>Llamar</a> : <span style={{ ...chip, alignSelf: 'flex-start' }}>Llamar</span>}
+      </>);
+      break;
+    }
+    case 'marquesina':
+      body = <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: U(34), fontWeight: 800, textAlign: 'center', letterSpacing: U(1) }}>{o.titulo}</div>;
+      break;
+    case 'caracteristica':
+      body = (<>
+        <span style={{ width: U(72), height: U(72), borderRadius: '50%', background: o.accent, display: 'grid', placeItems: 'center' }} aria-hidden="true">
+          <svg viewBox="0 0 24 24" width={U(40)} height={U(40)}><path d={ICON_PATHS[BLOQUE_INFO[o.kind].icon]} fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </span>
+        <h3 style={h(40)}>{o.titulo}</h3><p style={sub}>{o.texto}</p>
+      </>);
+      break;
+  }
+  return <div style={box} onClick={go} role={go ? 'link' : undefined} tabIndex={go ? 0 : undefined}>{body}</div>;
+}
+
+/** Cuenta atrás hasta el final del día indicado (AAAA-MM-DD). En edición muestra los números sin avanzar. */
+function Countdown({ target, edit, accent }: { target: string; edit: boolean; accent: string }) {
+  const end = new Date(`${target.trim()}T23:59:59`).getTime();
+  const valid = Number.isFinite(end);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (edit || !valid) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [edit, valid]);
+  if (!valid) return <p style={{ margin: 0, fontSize: U(28) }}>Fecha no válida (usa AAAA-MM-DD)</p>;
+  const left = Math.max(0, end - now);
+  const parts: [string, number][] = [
+    ['días', Math.floor(left / 86400000)],
+    ['horas', Math.floor((left % 86400000) / 3600000)],
+    ['min', Math.floor((left % 3600000) / 60000)],
+    ['seg', Math.floor((left % 60000) / 1000)],
+  ];
+  return (
+    <div style={{ display: 'flex', gap: U(12) }}>
+      {parts.map(([label, n]) => (
+        <div key={label} style={{ flex: 1, background: 'rgba(255,255,255,.12)', borderRadius: U(12), padding: `${U(12)} 0`, textAlign: 'center' }}>
+          <strong style={{ display: 'block', fontSize: U(54), lineHeight: 1, color: accent }}>{String(n).padStart(2, '0')}</strong>
+          <span style={{ fontSize: U(20), opacity: 0.8 }}>{label}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -684,7 +903,7 @@ function ProductCard({ o, edit, onAdd, onOpen }: { o: ProductoObj; edit: boolean
       <div style={{ padding: U(28), display: 'flex', flexDirection: 'column', gap: U(8), flex: '0 0 auto', fontFamily: FONTS.sans.css }}>
         <h3 style={{ margin: 0, fontSize: U(40), lineHeight: 1.1, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || 'Producto'}</h3>
         {o.note && <p style={{ margin: 0, fontSize: U(26), opacity: 0.72, lineHeight: 1.25, overflow: 'hidden' }}>{o.note}</p>}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: U(12), marginTop: U(10) }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: U(12), marginTop: U(10) }}>
           <strong style={{ fontSize: U(38), color: o.accent, whiteSpace: 'nowrap' }}>{formatMoney(o.price, o.currency)}</strong>
           {!edit && onAdd && (
             <button
