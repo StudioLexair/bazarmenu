@@ -233,3 +233,81 @@ describe('lectura de documentos guardados', () => {
     expect(parsed?.pages[0].objects.every((o) => Number.isFinite(o.x))).toBe(true);
   });
 });
+
+// ---------- v3: alineación, cuadrícula, tipos nuevos y datos antiguos ----------
+import { ICON_KEYS, ICON_PATHS, GRID, normalizeObject, snapGrid, snapMove } from './catalogModel';
+
+describe('alineación inteligente', () => {
+  const other = { x: 100, y: 200, w: 300, h: 100 };
+
+  it('se pega al borde izquierdo de otro objeto', () => {
+    const r = snapMove({ x: 103, y: 500, w: 50, h: 50 }, [other], { grid: false });
+    expect(r.x).toBe(100);
+    expect(r.guides.xs).toContain(100);
+  });
+
+  it('se pega al centro horizontal de la página', () => {
+    const r = snapMove({ x: 497, y: 500, w: 200, h: 50 }, [], { grid: false });
+    expect(r.x).toBe(500); // centro del objeto (597) se pega al centro de la página (600)
+    expect(r.guides.xs).toContain(600);
+  });
+
+  it('no se pega si está lejos de cualquier referencia', () => {
+    const r = snapMove({ x: 700, y: 700, w: 50, h: 50 }, [other], { grid: false });
+    expect(r).toMatchObject({ x: 700, y: 700 });
+    expect(r.guides).toEqual({ xs: [], ys: [] });
+  });
+
+  it('con imán activo ajusta a la cuadrícula si no hay alineación', () => {
+    const r = snapMove({ x: 333, y: 517, w: 50, h: 50 }, [], { grid: true });
+    expect(r.x % GRID).toBe(0);
+    expect(r.y % GRID).toBe(0);
+  });
+
+  it('la alineación gana a la cuadrícula en el mismo eje', () => {
+    const r = snapMove({ x: 103, y: 500, w: 50, h: 50 }, [other], { grid: true });
+    expect(r.x).toBe(100);
+  });
+
+  it('snapGrid redondea a múltiplos y mantiene un tamaño mínimo', () => {
+    expect(snapGrid({ x: 31, y: 49, w: 5, h: 81 })).toEqual({ x: 40, y: 40, w: GRID, h: 80 });
+  });
+});
+
+describe('tipos nuevos y datos antiguos', () => {
+  it('crea icono, emoji y menú hamburguesa con valores por defecto', () => {
+    expect(makeObject('icono')).toMatchObject({ type: 'icono', icon: 'estrella' });
+    expect(makeObject('emoji')).toMatchObject({ type: 'emoji' });
+    const m = makeObject('hamburguesa');
+    expect(m).toMatchObject({ type: 'hamburguesa', style: 'lineas', side: 'izquierda', anim: 'deslizar', links: [] });
+  });
+
+  it('todos los iconos tienen trazo', () => {
+    for (const k of ICON_KEYS) expect(ICON_PATHS[k].length).toBeGreaterThan(5);
+  });
+
+  it('completa campos que faltan en un botón o carrito guardado antes de v3', () => {
+    const b = normalizeObject({ id: 'b1', type: 'boton', x: 10, y: 10, w: 200, h: 60, label: 'Hola' } as never);
+    expect(b).toMatchObject({ id: 'b1', label: 'Hola', anim: 'ninguna', accion: 'enlace' });
+    const c = normalizeObject({ id: 'c1', type: 'carrito', x: 1, y: 1, w: 104, h: 104 } as never);
+    expect(c).toMatchObject({ pos: 'br' });
+    const f = normalizeObject({ id: 'f1', type: 'forma', x: 1, y: 1, w: 100, h: 100 } as never);
+    expect(f).toMatchObject({ shape: 'rect' });
+  });
+
+  it('parseDoc acepta los tipos nuevos y descarta los desconocidos', () => {
+    const d = blankDoc('Prueba');
+    const withNew = addObject(d, d.homeId, makeObject('hamburguesa', { x: 10, y: 10 }));
+    const raw = JSON.parse(JSON.stringify(withNew));
+    raw.pages[0].objects.push({ id: 'x', type: 'desconocido', x: 1, y: 1, w: 1, h: 1 });
+    const parsed = parseDoc(raw);
+    expect(parsed).not.toBeNull();
+    const types = parsed!.pages[0].objects.map((o) => o.type);
+    expect(types).toContain('hamburguesa');
+    expect(types).not.toContain('desconocido');
+  });
+
+  it('la demostración sigue siendo válida tras el cambio', () => {
+    expect(parseDoc(JSON.parse(JSON.stringify(demoDoc('Demo'))))).not.toBeNull();
+  });
+});

@@ -91,6 +91,8 @@ export function CatalogPage() {
         mode="view"
         flow={mobile}
         goPage={goPage}
+        homeId={doc.homeId}
+        whatsapp={doc.whatsapp}
         cart={{ count: cart.count, add: cart.add, open: () => cart.setOpen(true) }}
         bizName={doc.name}
       />

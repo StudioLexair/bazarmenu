@@ -28,17 +28,78 @@ export const FONTS: Record<FontKey, { label: string; css: string }> = {
 export type Link = { type: 'none' } | { type: 'page'; pageId: string } | { type: 'url'; url: string };
 
 type Base = { id: string; x: number; y: number; w: number; h: number };
+
+/** Iconos SVG de trazo (viewBox 24). Clave → trazo(s) en `d`. */
+export const ICON_PATHS = {
+  estrella: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+  corazon: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  carrito: 'M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H7M9.5 19h.01M17 19h.01',
+  casa: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  telefono: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z',
+  correo: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  ubicacion: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  usuario: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  reloj: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  check: 'M4 12l5 5L20 6',
+  regalo: 'M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9a3 3 0 1 1 0-6 3 3 0 0 1 0 6z',
+  bolsa: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2',
+  flecha: 'M5 12h14M13 6l6 6-6 6',
+  mensaje: 'M4 5h16v11H8l-4 4z',
+  sol: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  rayo: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  escudo: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  moneda: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9.5a3 3 0 0 1 6 0c0 2.5-6 2.5-6 5a3 3 0 0 0 6 0',
+  tienda: 'M4 9l1.5-5h13L20 9v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0zM5 11v9h14v-9',
+  etiqueta: 'M3 12V4h8l10 10-8 8zM7 8h.01',
+  instagram: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17 6.5v.01',
+  whatsapp: 'M4 20l1.3-4A8 8 0 1 1 8 18.7zM9 10c0 2 2 4 4 4l1-1.2-1.6-.8-.6.6a3 3 0 0 1-1.6-1.6l.6-.6-.8-1.6z',
+  camara: 'M4 7h3l2-2h6l2 2h3v12H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+} as const;
+export type IconKey = keyof typeof ICON_PATHS;
+export const ICON_KEYS = Object.keys(ICON_PATHS) as IconKey[];
+
+export type Corner = 'br' | 'bl' | 'tr' | 'tl';
+export type FormaShape = 'rect' | 'circulo' | 'triangulo' | 'rombo' | 'estrella';
+export type BtnAnim = 'ninguna' | 'pulso' | 'elevar' | 'brillo';
+export type BtnAction = 'enlace' | 'carrito' | 'inicio' | 'whatsapp';
+export type MenuStyle = 'lineas' | 'puntos' | 'cuadros';
+export type MenuSide = 'izquierda' | 'derecha' | 'arriba' | 'pantalla';
+export type MenuAnim = 'deslizar' | 'desvanecer' | 'zoom';
+
+export const SHAPE_LABELS: Record<FormaShape, string> = { rect: 'Rectángulo', circulo: 'Círculo', triangulo: 'Triángulo', rombo: 'Rombo', estrella: 'Estrella' };
+export const BTN_ANIM_LABELS: Record<BtnAnim, string> = { ninguna: 'Sin animación', pulso: 'Pulso', elevar: 'Elevar al pasar', brillo: 'Brillo' };
+export const BTN_ACTION_LABELS: Record<BtnAction, string> = { enlace: 'Ir a página o enlace', carrito: 'Abrir carrito', inicio: 'Volver al inicio', whatsapp: 'Pedir por WhatsApp' };
+export const MENU_STYLE_LABELS: Record<MenuStyle, string> = { lineas: 'Tres líneas', puntos: 'Tres puntos', cuadros: 'Cuadrícula' };
+export const MENU_SIDE_LABELS: Record<MenuSide, string> = { izquierda: 'Desde la izquierda', derecha: 'Desde la derecha', arriba: 'Desde arriba', pantalla: 'Pantalla completa' };
+export const MENU_ANIM_LABELS: Record<MenuAnim, string> = { deslizar: 'Deslizar', desvanecer: 'Desvanecer', zoom: 'Zoom' };
+
 export type FondoObj = Base & { type: 'fondo'; color: string; image: string; fit: Fit; overlay: number };
 export type TextoObj = Base & { type: 'texto'; text: string; font: FontKey; size: number; bold: boolean; italic: boolean; color: string; align: Align };
 export type ImagenObj = Base & { type: 'imagen'; src: string; fit: Fit; radius: number; link: Link };
-export type BotonObj = Base & { type: 'boton'; label: string; bg: string; color: string; radius: number; size: number; link: Link };
+export type BotonObj = Base & { type: 'boton'; label: string; bg: string; color: string; radius: number; size: number; link: Link; anim: BtnAnim; accion: BtnAction };
 export type NavItem = { id: string; label: string; link: Link };
 export type NavObj = Base & { type: 'navbar'; brand: string; bg: string; color: string; links: NavItem[] };
-export type FormaObj = Base & { type: 'forma'; fill: string; radius: number };
+export type FormaObj = Base & { type: 'forma'; fill: string; radius: number; shape: FormaShape };
 export type ProductoObj = Base & { type: 'producto'; name: string; price: number; currency: string; note: string; image: string; bg: string; color: string; accent: string };
-export type CarritoObj = Base & { type: 'carrito'; bg: string; color: string };
-export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CarritoObj;
+export type CarritoObj = Base & { type: 'carrito'; bg: string; color: string; pos: Corner };
+export type IconoObj = Base & { type: 'icono'; icon: IconKey; color: string };
+export type EmojiObj = Base & { type: 'emoji'; glyph: string };
+export type MenuObj = Base & {
+  type: 'hamburguesa';
+  style: MenuStyle;
+  color: string;
+  bg: string;
+  radius: number;
+  side: MenuSide;
+  anim: MenuAnim;
+  ms: number;
+  panelBg: string;
+  panelColor: string;
+  links: NavItem[];
+};
+export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CarritoObj | IconoObj | EmojiObj | MenuObj;
 export type ObjType = CatalogObj['type'];
+export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito', 'icono', 'emoji', 'hamburguesa'];
 
 export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[] };
 export type CatalogDoc = { v: typeof DOC_VERSION; name: string; whatsapp: string; homeId: string; pages: Page[] };
@@ -48,10 +109,13 @@ export const OBJECT_LABELS: Record<ObjType, string> = {
   texto: 'Texto',
   imagen: 'Imagen',
   boton: 'Botón',
-  navbar: 'Menú',
+  navbar: 'Barra de menú',
   forma: 'Forma',
   producto: 'Producto',
   carrito: 'Carrito',
+  icono: 'Icono',
+  emoji: 'Emoji',
+  hamburguesa: 'Menú hamburguesa',
 };
 
 export const PALETTE = ['#2563eb', '#0ea5b7', '#16a34a', '#f59e0b', '#ef4444', '#8b5cf6', '#db2777', '#111827', '#ffffff'];
@@ -121,16 +185,45 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
     case 'imagen':
       return { id, type, x, y, w: 420, h: 300, src: '', fit: 'cover', radius: 16, link: { type: 'none' } };
     case 'boton':
-      return { id, type, x, y, w: 300, h: 80, label: 'Botón', bg: '#2563eb', color: '#ffffff', radius: 999, size: 30, link: { type: 'none' } };
+      return { id, type, x, y, w: 300, h: 80, label: 'Botón', bg: '#2563eb', color: '#ffffff', radius: 999, size: 30, link: { type: 'none' }, anim: 'ninguna', accion: 'enlace' };
     case 'navbar':
       return { id, type, x: 0, y: 0, w: CANVAS_W, h: 96, brand: opts.bizName || 'Mi negocio', bg: '#ffffff', color: '#111827', links: [] };
     case 'forma':
-      return { id, type, x, y, w: 320, h: 200, fill: '#dbeafe', radius: 24 };
+      return { id, type, x, y, w: 320, h: 200, fill: '#dbeafe', radius: 24, shape: 'rect' };
     case 'producto':
       return { id, type, x, y, w: 320, h: 440, name: 'Producto', price: 0, currency: 'CUP', note: '', image: '', bg: '#ffffff', color: '#111827', accent: '#2563eb' };
     case 'carrito':
-      return { id, type, x, y, w: 104, h: 104, bg: '#2563eb', color: '#ffffff' };
+      return { id, type, x, y, w: 104, h: 104, bg: '#2563eb', color: '#ffffff', pos: 'br' };
+    case 'icono':
+      return { id, type, x, y, w: 120, h: 120, icon: 'estrella', color: '#2563eb' };
+    case 'emoji':
+      return { id, type, x, y, w: 140, h: 140, glyph: '🛍️' };
+    case 'hamburguesa':
+      return {
+        id,
+        type,
+        x,
+        y,
+        w: 96,
+        h: 96,
+        style: 'lineas',
+        color: '#111827',
+        bg: '#ffffff',
+        radius: 16,
+        side: 'izquierda',
+        anim: 'deslizar',
+        ms: 320,
+        panelBg: '#ffffff',
+        panelColor: '#111827',
+        links: [],
+      };
   }
+}
+
+/** Completa los campos que falten en un objeto guardado (versiones anteriores del editor). */
+export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: number; y: number }): CatalogObj {
+  const base = makeObject(raw.type, { x: raw.x, y: raw.y });
+  return { ...base, ...raw, id: typeof raw.id === 'string' ? raw.id : base.id } as CatalogObj;
 }
 
 /** Ubicación por defecto de un objeto nuevo: centro horizontal, debajo de lo que ya hay. */
@@ -238,7 +331,7 @@ export function duplicateObject(doc: CatalogDoc, pageId: string, objId: string):
   const src = page?.objects.find((o) => o.id === objId);
   if (!page || !src || page.objects.length >= MAX_OBJECTS) return { doc, id: null };
   const copy = { ...src, id: newId(), x: Math.min(CANVAS_W - src.w, src.x + 24), y: src.y + 24 } as CatalogObj;
-  if (copy.type === 'navbar') copy.links = copy.links.map((l) => ({ ...l, id: newId('l') }));
+  if (copy.type === 'navbar' || copy.type === 'hamburguesa') copy.links = copy.links.map((l) => ({ ...l, id: newId('l') }));
   if (copy.type === 'fondo') return { doc: updatePage(doc, pageId, (p) => ({ ...p, objects: [copy, ...p.objects] })), id: copy.id };
   return { doc: updatePage(doc, pageId, (p) => ({ ...p, objects: [...p.objects, copy] })), id: copy.id };
 }
@@ -345,7 +438,10 @@ export function parseDoc(raw: unknown): CatalogDoc | null {
       slug: String(p.slug ?? 'pagina'),
       bg: typeof p.bg === 'string' ? p.bg : '#ffffff',
       height: Number.isFinite(p.height) ? p.height : 900,
-      objects: p.objects.filter((o) => o && typeof o.type === 'string' && Number.isFinite(o.x) && Number.isFinite(o.y)).slice(0, MAX_OBJECTS),
+      objects: p.objects
+        .filter((o) => o && OBJ_TYPES.includes(o.type) && Number.isFinite(o.x) && Number.isFinite(o.y))
+        .slice(0, MAX_OBJECTS)
+        .map((o) => normalizeObject(o as Partial<CatalogObj> & { type: ObjType; x: number; y: number })),
     }));
   if (!pages.length) return null;
   const homeId = pages.some((p) => p.id === d.homeId) ? (d.homeId as string) : pages[0].id;
@@ -454,3 +550,49 @@ export function unlinkPage(doc: CatalogDoc, pageId: string): CatalogDoc {
       })),
   };
 }
+
+// ---------- Cuadrícula, imán y guías de alineación ----------
+
+export const GRID = 20;
+/** Distancia (en unidades de diseño) a la que una arista «se pega» a otra. */
+export const SNAP_TOL = 8;
+export type Guides = { xs: number[]; ys: number[] };
+type Rect = { x: number; y: number; w: number; h: number };
+
+/**
+ * Mueve un objeto con alineación inteligente: sus bordes y centro se pegan a los de los demás
+ * objetos y al centro de la página. Si el imán de cuadrícula está activo y no hay alineación en ese eje,
+ * ajusta a múltiplos de GRID. Devuelve las guías que hay que dibujar.
+ */
+export function snapMove(r: Rect, others: Rect[], opts: { grid: boolean; pageW?: number }): { x: number; y: number; guides: Guides } {
+  const pageW = opts.pageW ?? CANVAS_W;
+  const targetsX = [0, pageW / 2, pageW, ...others.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])];
+  const targetsY = [0, ...others.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])];
+  const axis = (pos: number, size: number, targets: number[], gridOn: boolean): { pos: number; hits: number[] } => {
+    const offsets = [0, size / 2, size];
+    let best: number | null = null;
+    for (const t of targets) {
+      for (const k of offsets) {
+        const d = t - (pos + k);
+        if (Math.abs(d) <= SNAP_TOL && (best === null || Math.abs(d) < Math.abs(best))) best = d;
+      }
+    }
+    if (best !== null) {
+      const p = pos + best;
+      const hits = new Set<number>();
+      for (const t of targets) for (const k of offsets) if (Math.abs(t - (p + k)) < 0.5) hits.add(t);
+      return { pos: p, hits: [...hits] };
+    }
+    return { pos: gridOn ? Math.round(pos / GRID) * GRID : pos, hits: [] };
+  };
+  const ax = axis(r.x, r.w, targetsX, opts.grid);
+  const ay = axis(r.y, r.h, targetsY, opts.grid);
+  return { x: ax.pos, y: ay.pos, guides: { xs: ax.hits, ys: ay.hits } };
+}
+
+/** Ajusta un rectángulo a la cuadrícula (al redimensionar). */
+export function snapGrid(r: Rect): Rect {
+  const q = (v: number) => Math.round(v / GRID) * GRID;
+  return { x: q(r.x), y: q(r.y), w: Math.max(GRID, q(r.w)), h: Math.max(GRID, q(r.h)) };
+}
+

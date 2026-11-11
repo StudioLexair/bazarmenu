@@ -61,3 +61,19 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Despliegue Cloudflare Pages: `76f6e375` (corrección de texto) y `dde8af58` (panel con cambio de nombre).
 - Pendiente de prueba en navegador: el flujo de cambio de nombre dentro del panel «Finalizar» (requiere sesión de prueba).
 - Pendiente: revisar visualmente las capturas del editor local tras el cambio de iconos y la barra móvil.
+
+### Editor v3: panel a la izquierda, cuadrícula, carrito fijo, menú hamburguesa, iconos y emoji (2026-10-13)
+- Panel de herramientas a la izquierda del lienzo.
+- Cuadrícula: botón «Cuadrícula visible/oculta» (solo ver u ocultar) y «Ajustar: cuadrícula/libre» (imán). En móvil, los dos interruptores pasan al panel de Página.
+- Guías de alineación: al mover un objeto aparecen líneas rojas cuando su borde o centro coincide con otro objeto o con el centro de la página, y se pega a ellas. Funcionan siempre; el imán añade el ajuste a la cuadrícula de 20 px.
+- Carrito: en la vista pública y en «Probar» va fijo en la ventana (portal en `<body>`), con esquina configurable. Antes quedaba dentro de la página con scroll.
+- Menú hamburguesa (objeto nuevo): icono de tres líneas animado a × (también puntos o cuadrícula), lado del panel (izquierda, derecha, arriba, pantalla completa), animación (deslizar, desvanecer, zoom), duración, colores del panel, enlaces a páginas, y «Ver panel en el lienzo».
+- Iconos SVG (22) y emoji (con selección rápida) como objetos nuevos. Formas: rectángulo, círculo, triángulo, rombo y estrella.
+- Botón: animación (pulso, elevar, brillo) y acción (enlace, abrir carrito, volver al inicio, pedir por WhatsApp).
+- Modelo: `normalizeObject` completa los campos de documentos guardados antes de v3. `snapMove` y `snapGrid` en `catalogModel.ts`.
+- Pruebas: Vitest 325/325; `tsc` OK; build OK. `cx-editor-local.mjs` 17/17 (se ajustó el texto «Ir a» y el arrastre con imán). `cx-v3-test.mjs` 17/17 (panel izquierda, cuadrícula, iconos, emoji, forma, menú en vista previa y en Probar, carrito fijo tras scroll, guías y alineación). Sin errores de página. Capturas en `/home/user/e2e-tools/shots-v3/`.
+- Pendiente (no hecho en esta entrega):
+  - Página de producto global y escenas con navegación por etiquetas (estilo Godot). Hace falta diseño propio.
+  - Lienzo en móvil: la página de 1200 px no se adapta al ancho y algunas tarjetas se cortan en la vista del editor.
+  - Flujo de cambio de nombre en el panel «Finalizar» sin probar en navegador.
+  - Revisión visual de la página pública con el carrito fijo y el menú en móvil real.

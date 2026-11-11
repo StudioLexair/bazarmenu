@@ -7,12 +7,20 @@ import { CatalogRender } from '../editor/CatalogRender';
 import { CartDrawer, useCart } from '../editor/CatalogCart';
 import { FinishDialog } from '../editor/CatalogLinkPanel';
 import {
+  BTN_ACTION_LABELS,
+  BTN_ANIM_LABELS,
   CANVAS_W,
   FONTS,
+  ICON_KEYS,
+  ICON_PATHS,
   MAX_NAV_LINKS,
   MAX_PAGES,
+  MENU_ANIM_LABELS,
+  MENU_SIDE_LABELS,
+  MENU_STYLE_LABELS,
   OBJECT_LABELS,
   PALETTE,
+  SHAPE_LABELS,
   addObject,
   blankDoc,
   commitHistory,
@@ -34,18 +42,28 @@ import {
   reorderLayer,
   resizeRect,
   saveDraftDoc,
+  snapGrid,
+  snapMove,
   undoHistory,
   unlinkPage,
   updateObject,
   updatePage,
   type Align,
+  type BtnAction,
+  type BtnAnim,
   type CatalogDoc,
   type CatalogObj,
+  type Corner,
   type Fit,
   type FontKey,
+  type FormaShape,
+  type Guides,
   type Handle,
   type History,
   type Link,
+  type MenuAnim,
+  type MenuSide,
+  type MenuStyle,
   type ObjType,
   type Page,
 } from '../editor/catalogModel';
@@ -64,7 +82,9 @@ type Drag = {
   moved: boolean;
 };
 
-const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito'];
+const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'carrito', 'icono', 'emoji'];
+const CORNERS: [Corner, string][] = [['tl', 'Arriba izquierda'], ['tr', 'Arriba derecha'], ['bl', 'Abajo izquierda'], ['br', 'Abajo derecha']];
+const EMOJIS = ['🛍️', '⭐', '🔥', '✅', '🎁', '🚚', '💬', '📍', '☕', '👗', '👟', '💎', '🌟', '🎉', '💸', '❤️', '🏷️', '📦', '🧴', '🍰'];
 // Iconos en SVG (no emoji: algunos sistemas no tienen esos glifos).
 const SVG = (d: string) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -77,19 +97,25 @@ const ICON: Record<ObjType, ReactNode> = {
   imagen: SVG('M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M9 9.5a1.5 1.5 0 1 0 0-.01'),
   boton: SVG('M3 9a6 6 0 0 1 6-6h6a6 6 0 0 1 0 12H9a6 6 0 0 1-6-6z'),
   navbar: SVG('M3 6h18M3 12h18M3 18h18'),
+  hamburguesa: SVG('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'),
   forma: SVG('M12 3l9 9-9 9-9-9z'),
   producto: SVG('M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2'),
   carrito: SVG('M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H7'),
+  icono: SVG(ICON_PATHS.estrella),
+  emoji: SVG('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 10h.01M15.5 10h.01M8.5 14.5a4 4 0 0 0 7 0'),
 };
 const HINT: Record<ObjType, string> = {
   fondo: 'Color o imagen de fondo',
   texto: 'Títulos y párrafos',
   imagen: 'Foto o logo',
-  boton: 'Enlace a otra página',
+  boton: 'Acción y animación',
   navbar: 'Menú superior',
-  forma: 'Bloque de color',
+  hamburguesa: 'Menú que se despliega',
+  forma: 'Cuadrado, círculo, estrella…',
   producto: 'Tarjeta con precio y Añadir',
-  carrito: 'Carrito flotante',
+  carrito: 'Fijo en la pantalla',
+  icono: 'Icono SVG de color',
+  emoji: 'Emoji o símbolo',
 };
 const DRAG_TYPE = 'application/x-cx-type';
 const IMG_MAX_CHARS = 380_000;
@@ -149,6 +175,11 @@ export function EditorPage() {
   const [finishing, setFinishing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [toast, setToast] = useState('');
+  // Cuadrícula visible, imán a la cuadrícula, guías de alineación mientras se arrastra y vista previa del menú.
+  const [grid, setGrid] = useState(false);
+  const [snapOn, setSnapOn] = useState(true);
+  const [guides, setGuides] = useState<Guides | null>(null);
+  const [menuPreviewId, setMenuPreviewId] = useState<string | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const sessionRef = useRef<CatalogDoc | null>(null);
@@ -189,6 +220,7 @@ export function EditorPage() {
   };
 
   const select = (id: string | null) => {
+    if (id !== selId) setMenuPreviewId(null);
     setSelId(id);
     if (id) setTab('props');
   };
@@ -314,14 +346,23 @@ export function EditorPage() {
     const dy = (e.clientY - d.sy) * d.scale;
     if (dx === 0 && dy === 0) return;
     d.moved = true;
-    const r =
-      d.kind === 'move'
-        ? fitRect({ x: d.orig.x + dx, y: d.orig.y + dy, w: d.orig.w, h: d.orig.h })
-        : resizeRect(d.orig, d.handle as Handle, dx, dy);
+    let r: { x: number; y: number; w: number; h: number };
+    if (d.kind === 'move') {
+      // Alineación inteligente con los demás objetos (sin el fondo) y, si el imán está activo, cuadrícula.
+      const f = fitRect({ x: d.orig.x + dx, y: d.orig.y + dy, w: d.orig.w, h: d.orig.h });
+      const others = page.objects.filter((o) => o.id !== d.id && o.type !== 'fondo');
+      const s = snapMove(f, others, { grid: snapOn });
+      r = fitRect({ ...f, x: s.x, y: s.y });
+      setGuides(s.guides.xs.length || s.guides.ys.length ? s.guides : null);
+    } else {
+      const rr = resizeRect(d.orig, d.handle as Handle, dx, dy);
+      r = snapOn ? fitRect(snapGrid(rr)) : rr;
+    }
     change(updateObject(doc, d.pageId, d.id, r));
   };
 
   const onPageUp = () => {
+    setGuides(null);
     const d = dragRef.current;
     dragRef.current = null;
     if (!d) return;
@@ -433,6 +474,12 @@ export function EditorPage() {
           </select>
         </label>
         <div className="cxe-tools">
+          <button type="button" className={`cxe-toggle${grid ? ' is-on' : ''}`} aria-pressed={grid} onClick={() => setGrid((v) => !v)} title="Mostrar u ocultar la cuadrícula">
+            Cuadrícula {grid ? 'visible' : 'oculta'}
+          </button>
+          <button type="button" className={`cxe-toggle${snapOn ? ' is-on' : ''}`} aria-pressed={snapOn} onClick={() => setSnapOn((v) => !v)} title="Imán: ajusta a la cuadrícula al mover y redimensionar. Las guías de alineación funcionan siempre.">
+            Ajustar: {snapOn ? 'cuadrícula' : 'libre'}
+          </button>
           <button type="button" className="cxe-undo" onClick={undo} disabled={!hist.past.length} aria-label="Deshacer" title="Deshacer (Ctrl+Z)">↶</button>
           <button type="button" className="cxe-undo" onClick={redo} disabled={!hist.future.length} aria-label="Rehacer" title="Rehacer (Ctrl+Y)">↷</button>
           <button type="button" className={testing ? 'is-on' : ''} onClick={() => { setTesting((v) => !v); setSelId(null); setEditingId(null); }} aria-pressed={testing}>
@@ -455,52 +502,6 @@ export function EditorPage() {
       )}
 
       <div className="cxe-body">
-        <main className="cxe-canvas" aria-label="Lienzo">
-          {testing ? (
-            <div className="cxe-testwrap">
-              <p className="cxe-hint">Modo prueba: así verá tu catálogo el cliente. Los botones, el menú y el carrito funcionan.</p>
-              <CatalogRender
-                page={page}
-                mode="view"
-                flow={mobile}
-                cart={{ count: cart.count, add: cart.add, open: () => cart.setOpen(true) }}
-                goPage={(id) => setPageId(id)}
-                bizName={doc.name}
-              />
-              <CartDrawer cart={cart} bizName={doc.name} whatsapp={doc.whatsapp} />
-            </div>
-          ) : (
-            <div
-              className="cxe-scroll"
-              onClick={(e) => { if (e.target === e.currentTarget) select(null); }}
-              onPointerMove={onPageMove}
-              onPointerUp={onPageUp}
-              onPointerCancel={onPageUp}
-            >
-              <CatalogRender
-                page={page}
-                mode="edit"
-                pageRef={pageRef}
-                selectedId={selId}
-                editingId={editingId}
-                onObjPointerDown={onObjDown}
-                onObjDoubleClick={onDouble}
-                onTextCommit={onTextCommit}
-                onHandlePointerDown={onHandleDown}
-                onPagePointerDown={onPageDown}
-                onPageDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_TYPE)) e.preventDefault(); }}
-                onPageDrop={onDrop}
-                bizName={doc.name}
-              />
-            </div>
-          )}
-          {!testing && selected && mobile && !panelOpen && (
-            <button type="button" className="cxe-fab" onClick={() => { setPanelOpen(true); setTab('props'); }}>
-              Editar {OBJECT_LABELS[selected.type].toLowerCase()}
-            </button>
-          )}
-        </main>
-
         <aside id="cxe-panel" className="cxe-panel" aria-label="Herramientas">
           <nav className="cxe-tabs" role="tablist">
             {([
@@ -572,8 +573,8 @@ export function EditorPage() {
 
             {tab === 'props' && (
               selected
-                ? <ObjectProps o={selected} doc={doc} patch={patch} patchNow={patchNow} settle={settle} onLayer={layer} onDuplicate={duplicateSel} onDelete={deleteSel} flash={flash} />
-                : <PageProps page={page} doc={doc} change={change} settle={settle} />
+                ? <ObjectProps o={selected} doc={doc} patch={patch} patchNow={patchNow} settle={settle} onLayer={layer} onDuplicate={duplicateSel} onDelete={deleteSel} flash={flash} menuPreviewing={menuPreviewId === selected.id} onPreviewMenu={(on) => setMenuPreviewId(on ? selected.id : null)} />
+                : <PageProps page={page} doc={doc} change={change} settle={settle} grid={grid} setGrid={setGrid} snapOn={snapOn} setSnapOn={setSnapOn} />
             )}
 
             {tab === 'biz' && (
@@ -605,6 +606,57 @@ export function EditorPage() {
             )}
           </div>
         </aside>
+
+        <main className="cxe-canvas" aria-label="Lienzo">
+          {testing ? (
+            <div className="cxe-testwrap">
+              <p className="cxe-hint">Modo prueba: así verá tu catálogo el cliente. Los botones, el menú y el carrito funcionan.</p>
+              <CatalogRender
+                page={page}
+                mode="view"
+                flow={mobile}
+                cart={{ count: cart.count, add: cart.add, open: () => cart.setOpen(true) }}
+                goPage={(id) => setPageId(id)}
+                homeId={doc.homeId}
+                whatsapp={doc.whatsapp}
+                bizName={doc.name}
+              />
+              <CartDrawer cart={cart} bizName={doc.name} whatsapp={doc.whatsapp} />
+            </div>
+          ) : (
+            <div
+              className="cxe-scroll"
+              onClick={(e) => { if (e.target === e.currentTarget) select(null); }}
+              onPointerMove={onPageMove}
+              onPointerUp={onPageUp}
+              onPointerCancel={onPageUp}
+            >
+              <CatalogRender
+                page={page}
+                mode="edit"
+                pageRef={pageRef}
+                selectedId={selId}
+                editingId={editingId}
+                grid={grid}
+                guides={guides ?? undefined}
+                menuOpenId={menuPreviewId}
+                onObjPointerDown={onObjDown}
+                onObjDoubleClick={onDouble}
+                onTextCommit={onTextCommit}
+                onHandlePointerDown={onHandleDown}
+                onPagePointerDown={onPageDown}
+                onPageDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_TYPE)) e.preventDefault(); }}
+                onPageDrop={onDrop}
+                bizName={doc.name}
+              />
+            </div>
+          )}
+          {!testing && selected && mobile && !panelOpen && (
+            <button type="button" className="cxe-fab" onClick={() => { setPanelOpen(true); setTab('props'); }}>
+              Editar {OBJECT_LABELS[selected.type].toLowerCase()}
+            </button>
+          )}
+        </main>
       </div>
 
       {toast && <div className="cxe-toast" role="status">{toast}</div>}
@@ -616,11 +668,34 @@ export function EditorPage() {
 
 // ---------- Propiedades de página ----------
 
-function PageProps({ page, doc, change, settle }: { page: Page; doc: CatalogDoc; change: (d: CatalogDoc) => void; settle: () => void }) {
+function PageProps({
+  page,
+  doc,
+  change,
+  settle,
+  grid,
+  setGrid,
+  snapOn,
+  setSnapOn,
+}: {
+  page: Page;
+  doc: CatalogDoc;
+  change: (d: CatalogDoc) => void;
+  settle: () => void;
+  grid: boolean;
+  setGrid: (v: boolean) => void;
+  snapOn: boolean;
+  setSnapOn: (v: boolean) => void;
+}) {
   const h = pageHeight(page);
   return (
     <div className="cxe-stack">
       <p className="cxe-hint">Toca un objeto del lienzo para editarlo. Aquí cambias la página «{page.name}».</p>
+      <div className="cxe-row">
+        <ToggleBtn on={grid} onClick={() => setGrid(!grid)} label="Ver cuadrícula" />
+        <ToggleBtn on={snapOn} onClick={() => setSnapOn(!snapOn)} label="Imán a cuadrícula" />
+      </div>
+      <small className="cxe-hint">El imán ajusta los objetos a la cuadrícula. Las guías rojas de alineación aparecen siempre al mover.</small>
       <Field label="Color de la página">
         <ColorField value={page.bg} onChange={(v) => change(updatePage(doc, page.id, (p) => ({ ...p, bg: v })))} onDone={settle} />
       </Field>
@@ -650,6 +725,8 @@ function ObjectProps({
   onDuplicate,
   onDelete,
   flash,
+  menuPreviewing,
+  onPreviewMenu,
 }: {
   o: CatalogObj;
   doc: CatalogDoc;
@@ -660,6 +737,8 @@ function ObjectProps({
   onDuplicate: () => void;
   onDelete: () => void;
   flash: (m: string) => void;
+  menuPreviewing: boolean;
+  onPreviewMenu: (on: boolean) => void;
 }) {
   const pages = doc.pages;
   const geo = (
@@ -750,7 +829,17 @@ function ObjectProps({
           </Field>
           <NumField label="Tamaño de letra" value={o.size} min={8} max={120} onChange={(v) => patch({ size: v })} onDone={settle} />
           <Range label="Esquinas" value={Math.round(o.radius)} min={0} max={200} onChange={(v) => patch({ radius: v })} onDone={settle} />
-          <LinkField label="Al tocar, ir a" link={o.link} pages={pages} onChange={(l) => patchNow({ link: l })} onDone={settle} />
+          <Field label="Al tocar">
+            <select value={o.accion ?? 'enlace'} onChange={(e) => patchNow({ accion: e.target.value as BtnAction })}>
+              {(Object.keys(BTN_ACTION_LABELS) as BtnAction[]).map((k) => <option key={k} value={k}>{BTN_ACTION_LABELS[k]}</option>)}
+            </select>
+          </Field>
+          {(o.accion ?? 'enlace') === 'enlace' && <LinkField label="Ir a" link={o.link} pages={pages} onChange={(l) => patchNow({ link: l })} onDone={settle} />}
+          <Field label="Animación">
+            <select value={o.anim ?? 'ninguna'} onChange={(e) => patchNow({ anim: e.target.value as BtnAnim })}>
+              {(Object.keys(BTN_ANIM_LABELS) as BtnAnim[]).map((k) => <option key={k} value={k}>{BTN_ANIM_LABELS[k]}</option>)}
+            </select>
+          </Field>
         </>
       );
       break;
@@ -806,7 +895,12 @@ function ObjectProps({
           <Field label="Color">
             <ColorField value={o.fill} onChange={(v) => patch({ fill: v })} onDone={settle} />
           </Field>
-          <Range label="Esquinas" value={Math.round(o.radius)} min={0} max={300} onChange={(v) => patch({ radius: v })} onDone={settle} />
+          <Field label="Figura">
+            <select value={o.shape ?? 'rect'} onChange={(e) => patchNow({ shape: e.target.value as FormaShape })}>
+              {(Object.keys(SHAPE_LABELS) as (keyof typeof SHAPE_LABELS)[]).map((k) => <option key={k} value={k}>{SHAPE_LABELS[k]}</option>)}
+            </select>
+          </Field>
+          <Range label="Esquinas (solo rectángulo)" value={Math.round(o.radius)} min={0} max={300} onChange={(v) => patch({ radius: v })} onDone={settle} />
         </>
       );
       break;
@@ -844,7 +938,120 @@ function ObjectProps({
           <Field label="Color del icono">
             <ColorField value={o.color} onChange={(v) => patch({ color: v })} onDone={settle} />
           </Field>
-          <p className="cxe-hint">El carrito muestra la cantidad de productos y abre el pedido. Puedes ponerlo en cualquier sitio.</p>
+          <Field label="Posición fija en la pantalla">
+            <div className="cxe-seg">
+              {CORNERS.map(([k, label]) => (
+                <button key={k} type="button" className={(o.pos ?? 'br') === k ? 'is-on' : ''} onClick={() => patchNow({ pos: k })}>{label}</button>
+              ))}
+            </div>
+          </Field>
+          <p className="cxe-hint">El carrito se queda fijo en la pantalla al hacer scroll. En el lienzo lo ves donde lo dejes.</p>
+        </>
+      );
+      break;
+    case 'icono':
+      body = (
+        <>
+          <Field label="Icono">
+            <div className="cxe-iconpick">
+              {ICON_KEYS.map((k) => (
+                <button key={k} type="button" className={o.icon === k ? 'is-on' : ''} aria-label={`Icono ${k}`} title={k} onClick={() => patchNow({ icon: k })}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={ICON_PATHS[k]} />
+                  </svg>
+                </button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Color">
+            <ColorField value={o.color} onChange={(v) => patch({ color: v })} onDone={settle} />
+          </Field>
+        </>
+      );
+      break;
+    case 'emoji':
+      body = (
+        <>
+          <Field label="Emoji o símbolo">
+            <input value={o.glyph} maxLength={8} onChange={(e) => patch({ glyph: e.target.value.slice(0, 8) })} onBlur={settle} />
+          </Field>
+          <div className="cxe-emojis" aria-label="Emojis rápidos">
+            {EMOJIS.map((g) => (
+              <button key={g} type="button" onClick={() => patchNow({ glyph: g })} aria-label={`Usar ${g}`}>{g}</button>
+            ))}
+          </div>
+        </>
+      );
+      break;
+    case 'hamburguesa':
+      body = (
+        <>
+          <Field label="Icono del botón">
+            <div className="cxe-seg">
+              {(Object.keys(MENU_STYLE_LABELS) as MenuStyle[]).map((k) => (
+                <button key={k} type="button" className={o.style === k ? 'is-on' : ''} onClick={() => patchNow({ style: k })}>{MENU_STYLE_LABELS[k]}</button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Color del icono">
+            <ColorField value={o.color} onChange={(v) => patch({ color: v })} onDone={settle} />
+          </Field>
+          <Field label="Fondo del botón">
+            <ColorField value={o.bg} onChange={(v) => patch({ bg: v })} onDone={settle} />
+          </Field>
+          <Range label="Esquinas del botón" value={Math.round(o.radius)} min={0} max={200} onChange={(v) => patch({ radius: v })} onDone={settle} />
+          <Field label="Dónde sale el panel">
+            <select value={o.side} onChange={(e) => patchNow({ side: e.target.value as MenuSide })}>
+              {(Object.keys(MENU_SIDE_LABELS) as MenuSide[]).map((k) => <option key={k} value={k}>{MENU_SIDE_LABELS[k]}</option>)}
+            </select>
+          </Field>
+          <Field label="Animación del panel">
+            <select value={o.anim} onChange={(e) => patchNow({ anim: e.target.value as MenuAnim })}>
+              {(Object.keys(MENU_ANIM_LABELS) as MenuAnim[]).map((k) => <option key={k} value={k}>{MENU_ANIM_LABELS[k]}</option>)}
+            </select>
+          </Field>
+          <NumField label="Duración (ms)" value={o.ms} min={80} max={1500} step={10} onChange={(v) => patch({ ms: v })} onDone={settle} />
+          <Field label="Fondo del panel">
+            <ColorField value={o.panelBg} onChange={(v) => patch({ panelBg: v })} onDone={settle} />
+          </Field>
+          <Field label="Color del texto del panel">
+            <ColorField value={o.panelColor} onChange={(v) => patch({ panelColor: v })} onDone={settle} />
+          </Field>
+          <div className="cxe-stack">
+            <span className="cxe-label">Enlaces del panel</span>
+            {o.links.map((l, i) => (
+              <div key={l.id} className="cxe-linkrow">
+                <input
+                  value={l.label}
+                  maxLength={30}
+                  aria-label={`Texto del enlace ${i + 1}`}
+                  onChange={(e) => patch({ links: o.links.map((x) => (x.id === l.id ? { ...x, label: e.target.value } : x)) })}
+                  onBlur={settle}
+                />
+                <LinkSelect
+                  link={l.link}
+                  pages={pages}
+                  onChange={(lk) => patchNow({ links: o.links.map((x) => (x.id === l.id ? { ...x, link: lk } : x)) })}
+                />
+                <div className="cxe-row">
+                  <button type="button" onClick={() => i > 0 && patchNow({ links: swap(o.links, i, i - 1) })} disabled={i === 0} aria-label="Subir enlace">↑</button>
+                  <button type="button" onClick={() => i < o.links.length - 1 && patchNow({ links: swap(o.links, i, i + 1) })} disabled={i === o.links.length - 1} aria-label="Bajar enlace">↓</button>
+                  <button type="button" className="cxe-danger" onClick={() => patchNow({ links: o.links.filter((x) => x.id !== l.id) })} aria-label="Quitar enlace">Quitar</button>
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              disabled={o.links.length >= MAX_NAV_LINKS}
+              onClick={() => patchNow({ links: [...o.links, { id: newId('l'), label: 'Enlace', link: { type: 'none' } }] })}
+            >
+              + Añadir enlace
+            </button>
+          </div>
+          <button type="button" className={menuPreviewing ? 'is-on' : ''} aria-pressed={menuPreviewing} onClick={() => onPreviewMenu(!menuPreviewing)}>
+            {menuPreviewing ? 'Ocultar panel en el lienzo' : 'Ver panel en el lienzo'}
+          </button>
+          <p className="cxe-hint">En la vista pública el panel se abre al tocar el botón. Se cierra con la ×, tocando fuera o con Escape.</p>
         </>
       );
       break;

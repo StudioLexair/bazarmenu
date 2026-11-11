@@ -1,19 +1,30 @@
 // Renderiza una página del catálogo. Lo usan el editor (modo «edit») y la página pública (modo «view»).
 // Todo se dibuja en unidades de diseño (1200 de ancho) y se escala con el contenedor (cqw).
-// En móvil, la vista pública pasa a columna (clase cx-flow) para que el texto se lea.
-import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode, Ref } from 'react';
+// El carrito y el panel del menú hamburguesa se montan en <body> (portal) para quedar fijos en la ventana,
+// aunque la página tenga scroll. En móvil (vista pública) la página pasa a columna (clase cx-flow).
+import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FONTS,
+  ICON_PATHS,
   formatMoney,
   pageHeight,
   safeImage,
   safeUrl,
+  type BtnAction,
   type CatalogObj,
+  type Corner,
+  type FormaShape,
+  type Guides,
   type Handle,
   type Link,
+  type MenuObj,
+  type NavItem,
   type Page,
   type ProductoObj,
   type Align,
+  type BotonObj,
+  type CarritoObj,
 } from './catalogModel';
 
 export type RenderMode = 'edit' | 'view';
@@ -32,8 +43,17 @@ export type RenderProps = {
   cart?: CartApi;
   /** Lleva a otra página del catálogo (vista pública). */
   goPage?: (pageId: string) => void;
+  homeId?: string;
+  /** Número de WhatsApp del negocio, para el botón «Pedir por WhatsApp». */
+  whatsapp?: string;
   selectedId?: string | null;
   editingId?: string | null;
+  /** Solo edición: muestra la cuadrícula. */
+  grid?: boolean;
+  /** Solo edición: guías de alineación activas mientras se arrastra. */
+  guides?: Guides;
+  /** Solo edición: menú hamburguesa abierto en el lienzo (vista previa). */
+  menuOpenId?: string | null;
   onObjPointerDown?: (id: string, e: PointerEvent<HTMLDivElement>) => void;
   onObjDoubleClick?: (id: string) => void;
   onTextCommit?: (id: string, text: string) => void;
@@ -57,10 +77,32 @@ function openLink(link: Link, goPage?: (id: string) => void) {
   }
 }
 
+/** Acción de un botón: enlace, carrito, inicio o WhatsApp. */
+function runAction(o: BotonObj, p: RenderProps) {
+  const action: BtnAction = o.accion ?? 'enlace';
+  if (action === 'carrito') return p.cart?.open();
+  if (action === 'inicio') return p.homeId && p.goPage?.(p.homeId);
+  if (action === 'whatsapp') {
+    const num = (p.whatsapp ?? '').replace(/\D/g, '');
+    if (num) window.open(`https://wa.me/${num}?text=${encodeURIComponent(`Hola, quiero hacer un pedido. ${p.bizName}`)}`, '_blank', 'noopener,noreferrer');
+    else p.cart?.open();
+    return;
+  }
+  openLink(o.link, p.goPage);
+}
+
 function bgImage(src: string): CSSProperties {
   const s = safeImage(src);
   return s ? { backgroundImage: `url("${s}")`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' } : {};
 }
+
+const SHAPE_CLIP: Record<FormaShape, string | undefined> = {
+  rect: undefined,
+  circulo: undefined,
+  triangulo: 'polygon(50% 0, 100% 100%, 0 100%)',
+  rombo: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)',
+  estrella: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+};
 
 export function CatalogRender(p: RenderProps) {
   const { page, mode, flow = false } = p;
@@ -70,6 +112,9 @@ export function CatalogRender(p: RenderProps) {
   const ordered = flow
     ? [...page.objects].sort((a, b) => (a.type === 'fondo' ? -1 : b.type === 'fondo' ? 1 : a.y - b.y || a.x - b.x))
     : page.objects;
+  // En la vista pública el carrito es fijo en la ventana: se monta aparte, en <body>.
+  const floating = ordered.filter((o): o is CarritoObj => o.type === 'carrito' && !edit);
+  const inPage = ordered.filter((o) => !(o.type === 'carrito' && !edit));
 
   return (
     <div className="cx-stage">
@@ -82,7 +127,8 @@ export function CatalogRender(p: RenderProps) {
         onDrop={p.onPageDrop}
         data-mode={mode}
       >
-        {ordered.map((o, i) => (
+        {edit && p.grid && <div className="cx-grid" aria-hidden="true" />}
+        {inPage.map((o, i) => (
           <ObjectView
             key={o.id}
             o={o}
@@ -91,11 +137,24 @@ export function CatalogRender(p: RenderProps) {
             flow={flow}
             selected={o.id === p.selectedId}
             editing={o.id === p.editingId}
+            menuOpen={edit && p.menuOpenId === o.id}
             props={p}
           />
         ))}
+        {edit &&
+          p.menuOpenId &&
+          page.objects
+            .filter((o): o is MenuObj => o.type === 'hamburguesa' && o.id === p.menuOpenId)
+            .map((m) => <MenuPanel key={m.id} o={m} open portal={false} onClose={() => undefined} props={p} />)}
+        {edit &&
+          p.guides?.xs.map((x) => <div key={`gx${x}`} className="cx-guide cx-guide--v" style={{ left: U(x) }} aria-hidden="true" />)}
+        {edit &&
+          p.guides?.ys.map((y) => <div key={`gy${y}`} className="cx-guide cx-guide--h" style={{ top: U(y) }} aria-hidden="true" />)}
         {edit && selected && <Selection o={selected} onHandle={p.onHandlePointerDown} />}
       </div>
+      {floating.map((o) => (
+        <CartFloat key={o.id} o={o} cart={p.cart} />
+      ))}
     </div>
   );
 }
@@ -111,6 +170,67 @@ function Selection({ o, onHandle }: { o: CatalogObj; onHandle?: (h: Handle, e: P
   );
 }
 
+/** Carrito fijo en la ventana (vista pública y prueba). */
+function CartFloat({ o, cart }: { o: CarritoObj; cart?: CartApi }) {
+  const size = Math.min(96, Math.max(56, Math.round(o.w * 0.62)));
+  const at = (o.pos ?? 'br') as Corner;
+  const place: CSSProperties = {
+    ...(at[0] === 't' ? { top: 20 } : { bottom: 20 }),
+    ...(at[1] === 'l' ? { left: 20 } : { right: 20 }),
+  };
+  const count = cart?.count ?? 0;
+  return createPortal(
+    <button
+      type="button"
+      aria-label={`Carrito, ${count} artículos`}
+      onClick={() => cart?.open()}
+      style={{
+        position: 'fixed',
+        width: size,
+        height: size,
+        ...place,
+        zIndex: 900,
+        borderRadius: '50%',
+        border: 0,
+        padding: 0,
+        background: o.bg,
+        color: o.color,
+        display: 'grid',
+        placeItems: 'center',
+        cursor: 'pointer',
+        boxShadow: '0 10px 30px rgba(15,23,42,.25)',
+      }}
+    >
+      <svg width="46%" height="46%" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d={ICON_PATHS.carrito} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {count > 0 && (
+        <span
+          style={{
+            position: 'absolute',
+            top: -4,
+            right: -4,
+            minWidth: 22,
+            height: 22,
+            padding: '0 6px',
+            boxSizing: 'border-box',
+            borderRadius: 999,
+            background: '#ef4444',
+            color: '#fff',
+            fontSize: 13,
+            fontWeight: 700,
+            display: 'grid',
+            placeItems: 'center',
+          }}
+        >
+          {count}
+        </span>
+      )}
+    </button>,
+    document.body,
+  );
+}
+
 function ObjectView({
   o,
   z,
@@ -118,6 +238,7 @@ function ObjectView({
   flow,
   selected,
   editing,
+  menuOpen,
   props,
 }: {
   o: CatalogObj;
@@ -126,6 +247,7 @@ function ObjectView({
   flow: boolean;
   selected: boolean;
   editing: boolean;
+  menuOpen: boolean;
   props: RenderProps;
 }) {
   const base: CSSProperties = {
@@ -138,7 +260,7 @@ function ObjectView({
   const cls = `cx-o cx-o--${o.type}${selected ? ' is-sel' : ''}${flow ? ' cx-o--flow' : ''}`;
   const pe: CSSProperties = edit ? { pointerEvents: 'none' } : {};
   // En móvil el tamaño sigue al contenido: se pasa el alto de referencia como proporción.
-  const ratio: CSSProperties = flow && (o.type === 'imagen' || o.type === 'forma') ? { aspectRatio: `${o.w} / ${o.h}` } : {};
+  const ratio: CSSProperties = flow && ['imagen', 'forma', 'icono', 'emoji', 'hamburguesa'].includes(o.type) ? { aspectRatio: `${o.w} / ${o.h}` } : {};
 
   const wrapProps = edit
     ? {
@@ -190,8 +312,8 @@ function ObjectView({
         <button
           type="button"
           tabIndex={edit ? -1 : 0}
-          onClick={edit ? undefined : () => openLink(o.link, props.goPage)}
-          className="cx-btn"
+          onClick={edit ? undefined : () => runAction(o, props)}
+          className={`cx-btn cx-anim--${o.anim ?? 'ninguna'}`}
           style={{
             ...pe,
             width: '100%',
@@ -236,31 +358,57 @@ function ObjectView({
         </header>
       );
       break;
-    case 'forma':
-      content = <div style={{ width: '100%', height: '100%', background: o.fill, borderRadius: U(o.radius) }} />;
+    case 'forma': {
+      const shape = o.shape ?? 'rect';
+      const clip = SHAPE_CLIP[shape];
+      content = (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            background: o.fill,
+            borderRadius: shape === 'circulo' ? '50%' : shape === 'rect' ? U(o.radius) : undefined,
+            clipPath: clip,
+          }}
+        />
+      );
       break;
+    }
     case 'producto':
       content = <ProductCard o={o} edit={edit} onAdd={props.cart && !edit ? () => props.cart?.add({ id: o.id, name: o.name, price: o.price, currency: o.currency }) : undefined} />;
       break;
     case 'carrito':
+      // Solo en edición: en la vista pública va fijo en la ventana (CartFloat).
       content = (
-        <button
-          type="button"
-          aria-label={edit ? 'Carrito' : `Carrito, ${props.cart?.count ?? 0} artículos`}
-          tabIndex={edit ? -1 : 0}
-          onClick={edit ? undefined : () => props.cart?.open()}
-          style={{ ...pe, width: '100%', height: '100%', borderRadius: '50%', border: 0, background: o.bg, color: o.color, display: 'grid', placeItems: 'center', cursor: edit ? 'move' : 'pointer', boxShadow: '0 10px 30px rgba(15,23,42,.25)', position: 'relative', padding: 0 }}
+        <div
+          style={{ width: '100%', height: '100%', borderRadius: '50%', background: o.bg, color: o.color, display: 'grid', placeItems: 'center', boxShadow: '0 10px 30px rgba(15,23,42,.25)', cursor: 'move' }}
         >
           <svg width="46%" height="46%" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="9.5" cy="19" r="1.4" fill="currentColor" />
-            <circle cx="17" cy="19" r="1.4" fill="currentColor" />
+            <path d={ICON_PATHS.carrito} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          {!edit && (props.cart?.count ?? 0) > 0 && (
-            <span className="cx-badge">{props.cart?.count}</span>
-          )}
-        </button>
+        </div>
       );
+      break;
+    case 'icono':
+      content = (
+        <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true" focusable="false" style={{ ...pe, color: o.color, display: 'block', overflow: 'visible' }}>
+          <path d={ICON_PATHS[o.icon] ?? ICON_PATHS.estrella} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+      break;
+    case 'emoji':
+      content = (
+        <div
+          role="img"
+          aria-label={o.glyph}
+          style={{ ...pe, width: '100%', height: '100%', display: 'grid', placeItems: 'center', fontSize: U(Math.min(o.w, o.h) * 0.8), lineHeight: 1, fontFamily: '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif', overflow: 'hidden' }}
+        >
+          {o.glyph}
+        </div>
+      );
+      break;
+    case 'hamburguesa':
+      content = <MenuTrigger o={o} edit={edit} menuOpen={menuOpen} props={props} />;
       break;
   }
 
@@ -305,6 +453,165 @@ function TextBlock({ o, editing, onCommit }: { o: Extract<CatalogObj, { type: 't
     );
   }
   return <div style={style}>{o.text}</div>;
+}
+
+/** Botón del menú hamburguesa en la página. Al tocarlo abre el panel (en la vista pública o en la vista previa). */
+function MenuTrigger({ o, edit, menuOpen, props }: { o: MenuObj; edit: boolean; menuOpen: boolean; props: RenderProps }) {
+  const [open, setOpen] = useState(false);
+  const isOpen = edit ? menuOpen : open;
+  const bars = o.style ?? 'lineas';
+  const rotate = bars === 'lineas' ? 0 : isOpen ? 90 : 0;
+  return (
+    <>
+      <button
+        type="button"
+        className="cx-burger"
+        aria-label="Abrir menú"
+        aria-expanded={isOpen}
+        tabIndex={edit ? -1 : 0}
+        onClick={edit ? undefined : () => setOpen((v) => !v)}
+        style={{
+          width: '100%',
+          height: '100%',
+          border: 0,
+          padding: 0,
+          background: o.bg,
+          color: o.color,
+          borderRadius: U(o.radius),
+          display: 'grid',
+          placeItems: 'center',
+          cursor: edit ? 'move' : 'pointer',
+          pointerEvents: edit ? 'none' : 'auto',
+          boxShadow: '0 6px 18px rgba(15,23,42,.12)',
+        }}
+      >
+        <svg viewBox="0 0 24 24" width="52%" height="52%" aria-hidden="true" focusable="false" style={{ transform: `rotate(${rotate}deg)`, transition: `transform ${o.ms ?? 320}ms ease` }}>
+          {bars === 'puntos' || bars === 'cuadros' ? (
+            bars === 'puntos' ? (
+              <>
+                <circle cx="12" cy="5" r="2" fill="currentColor" />
+                <circle cx="12" cy="12" r="2" fill="currentColor" />
+                <circle cx="12" cy="19" r="2" fill="currentColor" />
+              </>
+            ) : (
+              <>
+                <rect x="4" y="4" width="6" height="6" rx="1.5" fill="currentColor" />
+                <rect x="14" y="4" width="6" height="6" rx="1.5" fill="currentColor" />
+                <rect x="4" y="14" width="6" height="6" rx="1.5" fill="currentColor" />
+                <rect x="14" y="14" width="6" height="6" rx="1.5" fill="currentColor" />
+              </>
+            )
+          ) : (
+            <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" style={{ transformOrigin: '12px 12px', transition: `transform ${o.ms ?? 320}ms ease` }}>
+              <path d="M4 7h16" style={{ transform: isOpen ? 'translateY(5px) rotate(45deg)' : 'none', transformOrigin: '12px 7px', transformBox: 'view-box', transition: `transform ${o.ms ?? 320}ms ease` }} />
+              <path d="M4 12h16" style={{ opacity: isOpen ? 0 : 1, transition: `opacity ${o.ms ?? 320}ms ease` }} />
+              <path d="M4 17h16" style={{ transform: isOpen ? 'translateY(-5px) rotate(-45deg)' : 'none', transformOrigin: '12px 17px', transformBox: 'view-box', transition: `transform ${o.ms ?? 320}ms ease` }} />
+            </g>
+          )}
+        </svg>
+      </button>
+      {/* En edición, el panel de vista previa lo dibuja CatalogRender dentro de la página (ver ahí). */}
+      {!edit && <MenuPanel o={o} open={isOpen} portal onClose={() => setOpen(false)} props={props} />}
+    </>
+  );
+}
+
+/** Panel del menú: se desliza, aparece con fundido o con zoom, según la configuración. */
+function MenuPanel({ o, open, portal, onClose, props }: { o: MenuObj; open: boolean; portal: boolean; onClose: () => void; props: RenderProps }) {
+  const ms = o.ms ?? 320;
+  const side = o.side ?? 'izquierda';
+  const anim = o.anim ?? 'deslizar';
+  // Posición del panel y punto de partida de la animación.
+  const geo: CSSProperties = portal
+    ? side === 'pantalla'
+      ? { inset: 0 }
+      : side === 'arriba'
+        ? { top: 0, left: 0, right: 0, maxHeight: '80vh' }
+        : { top: 0, bottom: 0, width: 'min(86vw, 380px)', [side === 'izquierda' ? 'left' : 'right']: 0 }
+    : side === 'pantalla'
+      ? { inset: 0 }
+      : side === 'arriba'
+        ? { top: 0, left: 0, right: 0 }
+        : { top: 0, bottom: 0, width: '60%', [side === 'izquierda' ? 'left' : 'right']: 0 };
+  const hidden: string =
+    anim === 'desvanecer'
+      ? 'none'
+      : anim === 'zoom'
+        ? 'scale(.92)'
+        : side === 'izquierda'
+          ? 'translateX(-104%)'
+          : side === 'derecha'
+            ? 'translateX(104%)'
+            : side === 'arriba'
+              ? 'translateY(-104%)'
+              : 'translateY(16px)';
+  const panelStyle: CSSProperties = {
+    position: portal ? 'fixed' : 'absolute',
+    ...geo,
+    background: o.panelBg,
+    color: o.panelColor,
+    boxSizing: 'border-box',
+    padding: portal ? '72px 28px 28px' : '44px 18px 18px',
+    overflowY: 'auto',
+    boxShadow: '0 20px 60px rgba(15,23,42,.25)',
+    zIndex: 1000,
+    transform: open ? 'none' : hidden,
+    opacity: open ? 1 : 0,
+    visibility: open ? 'visible' : 'hidden',
+    transition: `transform ${ms}ms ease, opacity ${ms}ms ease, visibility 0s linear ${open ? 0 : ms}ms`,
+    fontFamily: FONTS.sans.css,
+  };
+  const overlayStyle: CSSProperties = {
+    position: portal ? 'fixed' : 'absolute',
+    inset: 0,
+    background: 'rgba(15,23,42,.42)',
+    zIndex: 999,
+    opacity: open ? 1 : 0,
+    visibility: open ? 'visible' : 'hidden',
+    transition: `opacity ${ms}ms ease, visibility 0s linear ${open ? 0 : ms}ms`,
+  };
+
+  // Escape cierra el panel en la vista pública.
+  const onKey = portal
+    ? (e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'Escape') onClose();
+      }
+    : undefined;
+
+  const node = (
+    <>
+      <div style={overlayStyle} onClick={portal ? onClose : undefined} aria-hidden="true" />
+      <nav style={panelStyle} aria-label="Menú" aria-hidden={!open} onKeyDown={onKey} className="cx-menu-panel">
+        {portal && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar menú"
+            style={{ position: 'absolute', top: 16, right: 16, width: 44, height: 44, borderRadius: '50%', border: 0, background: 'rgba(15,23,42,.08)', color: 'inherit', fontSize: 26, cursor: 'pointer', lineHeight: 1 }}
+          >
+            ×
+          </button>
+        )}
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+          {o.links.length === 0 && <li style={{ opacity: 0.6, fontSize: 15 }}>Sin enlaces. Añádelos en Propiedades.</li>}
+          {o.links.map((l: NavItem) => (
+            <li key={l.id}>
+              <button
+                type="button"
+                tabIndex={open && portal ? 0 : -1}
+                onClick={portal ? () => { onClose(); openLink(l.link, props.goPage); } : undefined}
+                style={{ width: '100%', textAlign: 'left', background: 'none', border: 0, borderBottom: '1px solid rgba(127,127,127,.2)', padding: '16px 6px', color: 'inherit', fontSize: 20, fontWeight: 600, cursor: portal ? 'pointer' : 'default', fontFamily: 'inherit' }}
+              >
+                {l.label || 'Enlace'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </>
+  );
+  if (!portal) return node;
+  return createPortal(node, document.body);
 }
 
 function ProductCard({ o, edit, onAdd }: { o: ProductoObj; edit: boolean; onAdd?: () => void }) {
@@ -356,3 +663,4 @@ function ProductCard({ o, edit, onAdd }: { o: ProductoObj; edit: boolean; onAdd?
     </article>
   );
 }
+
