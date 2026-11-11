@@ -49,8 +49,8 @@ export function AppRoutes() {
         <Route path="admin" element={<AdminPage />} />
         {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
         <Route path="editor" element={<EditorPage />} />
-        {/* Catálogo temporal de 24 h (enlace compartido, solo lectura). */}
-        <Route path="catalogo/:token" element={<CatalogPage />} />
+        {/* Catálogo temporal de 24 h con nombre propio (enlace compartido, solo lectura). */}
+        <Route path="catalogo/:slug" element={<CatalogPage />} />
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="servicios" element={<ServicesPage />} />

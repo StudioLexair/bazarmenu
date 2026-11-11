@@ -1,19 +1,30 @@
-// Panel de «Finalizar»: inicia sesión (o se registra) y crea el enlace temporal de 24 h de tu catálogo.
+// Diálogo «Finalizar»: comprueba el nombre del enlace, pide sesión si hace falta y crea el enlace de 24 h.
+// Con sesión, el enlace se crea solo. Sin sesión, se crea solo al entrar o registrarse.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { currentUser, onAuthChange, signIn, signUp, type PortalUser } from '../lib/collab';
-import { absoluteCatalogUrl, createCatalogLink, type CatalogLink } from '../lib/catalogLink';
-import type { EditorDoc } from './editorState';
+import { absoluteCatalogUrl, checkSlug, createCatalogLink, CatalogLinkError, type CatalogLink } from '../lib/catalogLink';
+import { cleanSlug, docChars, MAX_DOC_CHARS, slugProblem, suggestSlugs, type CatalogDoc } from './catalogModel';
 
-export function CatalogLinkPanel({ doc }: { doc: EditorDoc }) {
+const HOST = 'studiolexair.ddns.net';
+
+type Step = 'check' | 'name' | 'auth' | 'creating' | 'done';
+
+export function FinishDialog({ doc, onSlugChange, onClose }: { doc: CatalogDoc; onSlugChange?: (s: string) => void; onClose: () => void }) {
+  const [slug, setSlug] = useState(() => cleanSlug(doc.name) || 'mi-catalogo');
   const [user, setUser] = useState<PortalUser | null | undefined>(undefined);
+  const [step, setStep] = useState<Step>('check');
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [suggest, setSuggest] = useState<string[]>([]);
   const [link, setLink] = useState<(CatalogLink & { full: string }) | null>(null);
   const [copied, setCopied] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [renamedFrom, setRenamedFrom] = useState<string | null>(null);
+  const started = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -25,15 +36,92 @@ export function CatalogLinkPanel({ doc }: { doc: EditorDoc }) {
     };
   }, []);
 
-  // Con sesión iniciada, el enlace se crea solo (una sola vez por apertura del panel).
-  const autoRef = useRef(false);
-  useEffect(() => {
-    if (user && !autoRef.current) {
-      autoRef.current = true;
-      void create();
+  /** Revisa formato, tamaño y disponibilidad; después pide sesión o crea el enlace. */
+  const proceed = async (candidate: string) => {
+    setError('');
+    setNotice('');
+    setSuggest([]);
+    const clean = cleanSlug(candidate);
+    setSlug(clean);
+    onSlugChange?.(clean);
+    const problem = slugProblem(clean);
+    if (problem) {
+      setError(problem);
+      setStep('name');
+      return;
     }
-    // create usa el doc actual; se dispara al obtener sesión.
+    if (docChars(doc) > MAX_DOC_CHARS) {
+      setError('El catálogo pesa demasiado por las imágenes. Quita o reduce alguna imagen.');
+      setStep('name');
+      return;
+    }
+    setBusy(true);
+    setStep('check');
+    try {
+      const r = await checkSlug(clean);
+      if (!r.available) {
+        setError(r.reason === 'invalid' ? 'Ese nombre no sirve para el enlace. Usa letras, números, _ o -.' : `«${clean}» ya lo usa otro negocio. Cambia el nombre, o agrega _ o un número.`);
+        const opts = suggestSlugs(clean);
+        const free: string[] = [];
+        for (const o of opts) {
+          const c = await checkSlug(o).catch(() => ({ available: false }));
+          if (c.available) free.push(o);
+        }
+        setSuggest(free);
+        setStep('name');
+        return;
+      }
+      if (user) {
+        await create(clean);
+      } else {
+        setStep('auth');
+      }
+    } catch (err) {
+      setError((err as Error).message || 'No pudimos comprobar el nombre.');
+      setStep('name');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Al abrir: revisa el nombre una vez. Si ya hay sesión, el enlace se crea solo.
+  useEffect(() => {
+    if (user === undefined || started.current) return;
+    started.current = true;
+    void proceed(slug);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  // Sesión iniciada mientras el diálogo esperaba: crea el enlace sin más clics.
+  useEffect(() => {
+    if (user && step === 'auth') void create(slug);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  async function create(name: string) {
+    setError('');
+    setCopied(false);
+    setBusy(true);
+    setStep('creating');
+    const previous = link?.slug ?? null;
+    try {
+      const r = await createCatalogLink(doc, name);
+      setRenamedFrom(previous && previous !== r.slug ? previous : null);
+      setLink({ ...r, full: absoluteCatalogUrl(r.url) });
+      setStep('done');
+    } catch (err) {
+      const e = err as CatalogLinkError;
+      if (e.code === 'login') {
+        setStep('auth');
+      } else {
+        setError(e.message || 'No pudimos crear tu enlace. Intenta de nuevo.');
+        setStep(e.code === 'taken' ? 'name' : 'done');
+        if (e.code === 'taken') setSuggest(suggestSlugs(name).slice(0, 2));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const submitAuth = async (e: FormEvent) => {
     e.preventDefault();
@@ -46,26 +134,12 @@ export function CatalogLinkPanel({ doc }: { doc: EditorDoc }) {
       } else {
         const active = await signUp(email, password);
         if (!active) {
-          setNotice('Te enviamos un correo para confirmar tu cuenta. Confírmala y vuelve aquí para crear tu enlace.');
+          setNotice('Te enviamos un correo para confirmar tu cuenta. Confírmala y vuelve aquí: el enlace se creará al entrar.');
           setMode('login');
         }
       }
     } catch (err) {
       setError((err as Error).message || 'No pudimos iniciar sesión.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const create = async () => {
-    setError('');
-    setCopied(false);
-    setBusy(true);
-    try {
-      const r = await createCatalogLink(doc);
-      setLink({ ...r, full: absoluteCatalogUrl(r.url) });
-    } catch (err) {
-      setError((err as Error).message || 'No pudimos crear tu enlace.');
     } finally {
       setBusy(false);
     }
@@ -77,58 +151,110 @@ export function CatalogLinkPanel({ doc }: { doc: EditorDoc }) {
       await navigator.clipboard.writeText(link.full);
       setCopied(true);
     } catch {
-      setCopied(false);
       setError('No pudimos copiar. Selecciona el enlace y cópialo a mano.');
     }
   };
 
-  if (user === undefined) return <p className="ed-hint">Revisando tu sesión…</p>;
-
-  if (!user) {
-    return (
-      <form className="ed-link-panel" onSubmit={submitAuth} aria-label="Inicia sesión para crear tu enlace">
-        <p className="ed-hint">Para crear el enlace de 24 h entra o regístrate. Al entrar, el enlace se crea solo y queda uno por cliente.</p>
-        <div className="ed-seg" role="tablist" aria-label="Acceso">
-          <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-on' : ''} onClick={() => setMode('login')}>Iniciar sesión</button>
-          <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'is-on' : ''} onClick={() => setMode('signup')}>Crear cuenta</button>
-        </div>
-        <label className="ed-field">
-          <span>Correo</span>
-          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <label className="ed-field">
-          <span>Contraseña</span>
-          <input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </label>
-        {error && <p className="ed-error" role="alert">{error}</p>}
-        {notice && <p className="ed-hint" role="status">{notice}</p>}
-        <button type="submit" className="ed-primary" disabled={busy}>{busy ? 'Un momento…' : mode === 'login' ? 'Entrar' : 'Crear cuenta'}</button>
-      </form>
-    );
-  }
-
   return (
-    <div className="ed-link-panel">
-      <p className="ed-hint">Sesión iniciada como {user.email}. El enlace caduca 24 horas después de crearlo.</p>
-      {!link && busy && <p className="ed-hint" role="status">Creando tu enlace…</p>}
-      {!link && !busy && error && (
-        <button type="button" className="ed-primary" onClick={create}>Reintentar</button>
-      )}
-      {link && (
-        <div className="ed-link-result">
-          <label className="ed-field">
-            <span>{link.reused ? 'Tu enlace (catálogo actualizado)' : 'Tu enlace nuevo'}</span>
-            <input readOnly value={link.full} onFocus={(e) => e.currentTarget.select()} />
-          </label>
-          <p className="ed-hint">Caduca: {new Date(link.expires_at).toLocaleString('es')}</p>
-          <div className="ed-row__actions">
-            <button type="button" className="ed-primary" onClick={copy}>{copied ? 'Copiado' : 'Copiar enlace'}</button>
-            <a className="ed-ghost" href={link.url} target="_blank" rel="noopener">Abrir</a>
-            <button type="button" onClick={create} disabled={busy}>Actualizar catálogo</button>
+    <div className="cx-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="cx-finish-title">
+      <button type="button" className="cx-drawer-bg" aria-label="Cerrar" onClick={onClose} />
+      <section className="cx-modal">
+        <header>
+          <h2 id="cx-finish-title">Tu enlace de catálogo</h2>
+          <button type="button" className="cx-x" onClick={onClose} aria-label="Cerrar">×</button>
+        </header>
+
+        {(step === 'name' || step === 'check' || step === 'creating') && (
+          <form
+            className="cx-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void proceed(slug);
+            }}
+          >
+            <label className="cx-field">
+              <span>Nombre en el enlace</span>
+              <div className="cx-slug">
+                <small>{HOST}/catalogo/</small>
+                <input value={slug} onChange={(e) => setSlug(cleanSlug(e.target.value))} maxLength={40} aria-describedby="cx-slug-help" />
+              </div>
+              <small id="cx-slug-help" className="cx-muted">Sin espacios ni tildes. Puedes usar letras, números, _ o -.</small>
+            </label>
+            {step === 'check' && <p className="cx-muted" role="status">Comprobando el nombre…</p>}
+            {step === 'creating' && <p className="cx-muted" role="status">Creando tu enlace…</p>}
+            {error && <p className="cx-error" role="alert">{error}</p>}
+            {suggest.length > 0 && (
+              <div className="cx-suggest">
+                <span>Puedes usar:</span>
+                {suggest.map((s) => (
+                  <button key={s} type="button" className="cx-chip" onClick={() => void proceed(s)}>{s}</button>
+                ))}
+              </div>
+            )}
+            <button type="submit" className="cx-btn-main" disabled={busy || step !== 'name'}>Usar este nombre</button>
+          </form>
+        )}
+
+        {step === 'auth' && (
+          <form className="cx-stack" onSubmit={submitAuth} aria-label="Inicia sesión para crear tu enlace">
+            <p className="cx-muted">Tu enlace es <strong>{HOST}/catalogo/{slug}</strong>. Entra o regístrate y se creará solo.</p>
+            <div className="cx-seg" role="tablist" aria-label="Acceso">
+              <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-on' : ''} onClick={() => setMode('login')}>Entrar</button>
+              <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'is-on' : ''} onClick={() => setMode('signup')}>Crear cuenta</button>
+            </div>
+            <label className="cx-field">
+              <span>Correo</span>
+              <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </label>
+            <label className="cx-field">
+              <span>Contraseña</span>
+              <input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
+            </label>
+            {error && <p className="cx-error" role="alert">{error}</p>}
+            {notice && <p className="cx-muted" role="status">{notice}</p>}
+            <button type="submit" className="cx-btn-main" disabled={busy}>{busy ? 'Un momento…' : mode === 'login' ? 'Entrar y crear enlace' : 'Crear cuenta y enlace'}</button>
+          </form>
+        )}
+
+        {step === 'done' && link && (
+          <div className="cx-stack">
+            <p className="cx-ok">{link.reused ? 'Catálogo actualizado.' : '¡Listo! Tu enlace está activo.'}</p>
+            <label className="cx-field">
+              <span>Tu enlace</span>
+              <input readOnly value={link.full} onFocus={(e) => e.currentTarget.select()} />
+            </label>
+            {renamedFrom && <p className="cx-ok" role="status">Nombre cambiado. El enlace anterior (/catalogo/{renamedFrom}) dejó de funcionar.</p>}
+            <p className="cx-muted">Caduca: {new Date(link.expires_at).toLocaleString('es')}. Cuando cambies el catálogo, vuelve a «Finalizar» para actualizarlo.</p>
+            {error && <p className="cx-error" role="alert">{error}</p>}
+            <div className="cx-row">
+              <button type="button" className="cx-btn-main" onClick={copy}>{copied ? 'Copiado' : 'Copiar enlace'}</button>
+              <a className="cx-btn-ghost" href={link.url} target="_blank" rel="noopener noreferrer">Abrir</a>
+              <button type="button" className="cx-btn-ghost" onClick={() => void create(slug)} disabled={busy}>Actualizar catálogo</button>
+            </div>
+            <form
+              className="cx-stack"
+              aria-label="Cambiar nombre del enlace"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const next = cleanSlug(newName);
+                if (next) void proceed(next);
+              }}
+            >
+              <label className="cx-field">
+                <span>Cambiar nombre del negocio en el enlace</span>
+                <div className="cx-slug">
+                  <small>{HOST}/catalogo/</small>
+                  <input value={newName} onChange={(e) => setNewName(cleanSlug(e.target.value))} maxLength={40} placeholder={link.slug} />
+                </div>
+              </label>
+              <p className="cx-muted">Si cambias el nombre se crea un enlace nuevo de 24 h y el anterior se borra y deja de funcionar.</p>
+              <button type="submit" className="cx-btn-ghost" disabled={busy || !newName || newName === link.slug}>Cambiar nombre y crear enlace nuevo</button>
+            </form>
           </div>
-        </div>
-      )}
-      {error && <p className="ed-error" role="alert">{error}</p>}
+        )}
+
+        {step === 'done' && !link && error && <p className="cx-error" role="alert">{error}</p>}
+      </section>
     </div>
   );
 }

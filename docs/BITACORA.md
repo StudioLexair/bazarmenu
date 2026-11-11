@@ -50,3 +50,14 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - T30: carrito móvil (`.ed-top` de 155 px lo tapa) y compactar la barra móvil.
 - Embajadores: revisión visual del bloque de pago. Confirmar si las ilustraciones cumplen «no puedes crear otra imagen».
 - Limpieza: `t33-navegacion.mjs`, `FormPage` sin usar, `/home/user/e2e-tools/dbg-*.mjs`, `deploy.py` (obsoleto), `/tmp/sbp.env` (token de Supabase, borrar al final).
+
+### Catálogo: enlace por nombre, editor v2 y vista pública a pantalla completa (2026-10-13)
+- Decisión confirmada por el usuario: el enlace usa el nombre del negocio, `studiolexair.ddns.net/catalogo/<nombre>`. Si el nombre cambia, se crea un enlace nuevo de 24 h y el anterior se borra y deja de funcionar. Los enlaces con token antiguos siguen resolviendo.
+- Backend: migración `supabase/migration_catalogos3.sql` (columna `slug` única, `catalog_claim_link(p_owner, p_expires, p_slug)`). Función `catalog-links`: POST `{doc, slug}` → 201 nuevo, 200 `reused`, 409 `taken`, 400 inválido, 413 si supera 1.000.000 caracteres, 401 sin sesión. GET `?check=`, `?s=` y `?t=`. Límites: 12 páginas y 150 objetos por página.
+- Frontend: modelo v2 del lienzo (`src/editor/catalogModel.ts`, 22 pruebas), renderizador compartido (`CatalogRender.tsx`), carrito (`CatalogCart.tsx`), vista pública a pantalla completa (`CatalogPage.tsx`, ruta `/catalogo/:slug`), editor con hamburguesa, fichas arrastrables (`data-reorder`) e iconos SVG. Se eliminaron `CatalogCanvas.tsx`, `editorState.ts` y `editor.css`.
+- Panel «Finalizar» (`CatalogLinkPanel.tsx`): comprueba el nombre, pide sesión si hace falta y crea el enlace solo al entrar. Tras crearlo, permite cambiar el nombre y avisa de que el enlace anterior dejará de funcionar.
+- Vista pública: se quitó `overflow: hidden` de los bloques de texto, que cortaba el subtítulo de la portada.
+- Pruebas: `tsc` OK; Vitest 314/314; `vite build` OK; `test-catalog-slug.mjs` 11/11 (contra Supabase); `cx-editor-local.mjs` 17/17; `cx-public-prod.mjs` OK (menú, carrito 2.150 CUP, móvil sin desbordamiento, sin errores de página).
+- Despliegue Cloudflare Pages: `76f6e375` (corrección de texto) y `dde8af58` (panel con cambio de nombre).
+- Pendiente de prueba en navegador: el flujo de cambio de nombre dentro del panel «Finalizar» (requiere sesión de prueba).
+- Pendiente: revisar visualmente las capturas del editor local tras el cambio de iconos y la barra móvil.

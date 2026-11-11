@@ -1,7 +1,9 @@
-// Enlaces temporales de catálogo (24 h), uno por usuario.
-// POST (con sesión): crea el enlace o actualiza el catálogo del enlace activo. Reparto round robin entre 10 bases D1.
-// GET ?t=TOKEN (público): devuelve el catálogo mientras no haya caducado.
-// Supabase guarda dueño, shard y caducidad. D1 guarda el contenido.
+// Catálogos temporales (24 h), uno por usuario, con nombre propio: /catalogo/nombre-del-negocio.
+// POST (con sesión): crea o actualiza el catálogo del enlace activo (body: { doc, slug }).
+// GET ?s=nombre (público): devuelve el catálogo por nombre. GET ?t=token: por token (enlaces antiguos).
+// GET ?check=nombre: indica si el nombre está libre (si envías sesión, tu propio nombre cuenta como libre).
+// POST ?action=purge (con clave): borra en las 10 bases D1 los catálogos vencidos. Lo llama pg_cron cada hora.
+// Supabase guarda dueño, nombre, shard y caducidad. D1 guarda el contenido.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -13,18 +15,29 @@ const CF_ACCOUNT = Deno.env.get('CLOUDFLARE_ACCOUNT_ID') ?? '';
 const SHARDS = (Deno.env.get('D1_SHARD_IDS') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 
 const TTL_MS = 24 * 60 * 60 * 1000;
-const MAX_BODY = 200_000;
-const MAX_PRODUCTS = 12;
+const MAX_BODY = 1_000_000; // caracteres (incluye imágenes en base64)
+const MAX_PAGES = 12;
+const MAX_OBJECTS = 150;
 const ALLOWED_ORIGINS = ['https://studiolexair.ddns.net', 'https://studiolexair.pages.dev'];
 const TOKEN_RE = /^s(\d{2})-[A-Za-z0-9_-]{20,40}$/;
+const SLUG_RE = /^[a-z0-9][a-z0-9_-]{2,39}$/;
+const RESERVED = new Set([
+  'admin', 'api', 'editor', 'catalogo', 'colaboradores', 'embajadores', 'login', 'registro', 'planes',
+  'servicios', 'proceso', 'contacto', 'preguntas', 'condiciones', 'resumen', 'portafolio', 'inicio',
+  'studiolexair', 'lexair', 'soporte', 'ayuda', 'admin-panel', 'www', 'mail', 'static', 'assets',
+]);
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+
+function slugOk(s: string): boolean {
+  return SLUG_RE.test(s) && !s.endsWith('-') && !RESERVED.has(s) && !/^s\d{2}-/.test(s);
+}
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',
+    'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info, x-purge-key',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     Vary: 'Origin',
   };
@@ -50,73 +63,88 @@ async function d1(shard: number, sql: string, params: unknown[] = []): Promise<R
   return j.result?.[0]?.results ?? [];
 }
 
-// Validación de forma: el editor manda brand, hero, nav, sections, products, colors y cart.
+// Forma del catálogo v2 (páginas con objetos en un lienzo). Las cadenas las valida el cliente y se muestran como texto.
 function validDoc(doc: any): boolean {
-  if (!doc || typeof doc !== 'object') return false;
-  if (!doc.brand || typeof doc.brand.name !== 'string') return false;
-  if (!doc.hero || typeof doc.hero.title !== 'string') return false;
-  if (!Array.isArray(doc.products) || doc.products.length > MAX_PRODUCTS) return false;
-  if (!Array.isArray(doc.nav) || !Array.isArray(doc.sections)) return false;
+  if (!doc || typeof doc !== 'object' || doc.v !== 2 || typeof doc.name !== 'string') return false;
+  if (!Array.isArray(doc.pages) || doc.pages.length < 1 || doc.pages.length > MAX_PAGES) return false;
+  for (const p of doc.pages) {
+    if (!p || typeof p.id !== 'string' || !Array.isArray(p.objects) || p.objects.length > MAX_OBJECTS) return false;
+    for (const o of p.objects) {
+      if (!o || typeof o.type !== 'string' || ![o.x, o.y, o.w, o.h].every((n) => Number.isFinite(n))) return false;
+    }
+  }
   return true;
 }
 
-async function handlePost(req: Request, origin: string | null): Promise<Response> {
+async function userFromJwt(req: Request): Promise<string | null> {
   const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!jwt) return json({ error: 'Inicia sesión para crear tu enlace.' }, 401, origin);
-  const { data: me, error: meErr } = await admin.auth.getUser(jwt);
-  if (meErr || !me.user) return json({ error: 'Tu sesión venció. Vuelve a entrar.' }, 401, origin);
+  if (!jwt) return null;
+  const { data, error } = await admin.auth.getUser(jwt);
+  if (error || !data.user) return null;
+  return data.user.id;
+}
+
+async function handlePost(req: Request, origin: string | null): Promise<Response> {
+  const uid = await userFromJwt(req);
+  if (!uid) return json({ error: 'Inicia sesión para crear tu enlace.' }, 401, origin);
 
   const raw = await req.text();
-  if (raw.length > MAX_BODY) return json({ error: 'El catálogo es demasiado grande.' }, 413, origin);
+  if (raw.length > MAX_BODY) return json({ error: 'El catálogo es demasiado grande. Quita o reduce alguna imagen.' }, 413, origin);
   let body: any;
   try { body = JSON.parse(raw); } catch { return json({ error: 'Datos inválidos.' }, 400, origin); }
   if (!validDoc(body?.doc)) return json({ error: 'El catálogo no tiene el formato esperado.' }, 400, origin);
+  const slug = typeof body?.slug === 'string' ? body.slug : '';
+  if (!slugOk(slug)) return json({ error: 'Ese nombre no sirve para el enlace. Usa letras, números, _ o -.' }, 400, origin);
+
   const payload = JSON.stringify(body.doc);
   const now = Date.now();
-
-  // Alta atómica: un candado por usuario en Postgres. Si ya hay enlace activo, se devuelve ese (sin duplicar).
-  // El shard (round robin) y el token los asigna la función SQL dentro del candado.
+  // Alta atómica: candado por usuario y por nombre en Postgres. El shard (round robin) y el token los asigna la función SQL.
   const { data: claimRows, error: claimErr } = await admin.rpc('catalog_claim_link', {
-    p_owner: me.user.id,
+    p_owner: uid,
     p_expires: new Date(now + TTL_MS).toISOString(),
+    p_slug: slug,
   });
+  if (claimErr) {
+    if (/slug_taken/.test(claimErr.message) || claimErr.code === '23505') {
+      return json({ error: 'Ese nombre ya lo usa otro negocio.', code: 'taken' }, 409, origin);
+    }
+    console.error('claim', claimErr.message);
+    return json({ error: 'No pudimos crear el enlace. Intenta de nuevo.' }, 500, origin);
+  }
   const claim = Array.isArray(claimRows) ? claimRows[0] : null;
-  if (claimErr || !claim) return json({ error: 'No pudimos crear el enlace. Intenta de nuevo.' }, 500, origin);
+  if (!claim) return json({ error: 'No pudimos crear el enlace. Intenta de nuevo.' }, 500, origin);
 
   const expires = Date.parse(claim.expires_at);
   try {
-    // Escribe o actualiza el contenido en la base D1 del enlace (upsert por token).
     await d1(Number(claim.shard), 'INSERT INTO catalogs (token, doc, expires_at) VALUES (?, ?, ?) ON CONFLICT(token) DO UPDATE SET doc = excluded.doc, expires_at = excluded.expires_at', [claim.token, payload, expires]);
   } catch (e) {
     if (claim.created) await admin.rpc('catalog_release_link', { p_token: claim.token });
     throw e;
   }
-  return json({ url: `/catalogo/${claim.token}`, expires_at: new Date(expires).toISOString(), reused: !claim.created }, claim.created ? 201 : 200, origin);
+  return json({ url: `/catalogo/${slug}`, slug, expires_at: new Date(expires).toISOString(), reused: !claim.created }, claim.created ? 201 : 200, origin);
 }
 
-// Purga de catálogos vencidos en las 10 bases D1. La llama pg_cron cada hora con la clave de Vault.
+// Purga de catálogos vencidos en las 10 bases D1.
 async function handlePurge(req: Request, origin: string | null): Promise<Response> {
   const key = req.headers.get('x-purge-key') ?? '';
   if (!PURGE_KEY || key.length !== PURGE_KEY.length || key !== PURGE_KEY) return json({ error: 'No autorizado.' }, 401, origin);
   const now = Date.now();
   const results: Record<string, string> = {};
   for (let i = 1; i <= SHARDS.length; i++) {
+    const name = `shard-${String(i).padStart(2, '0')}`;
     try {
       await d1(i, 'DELETE FROM catalogs WHERE expires_at < ?', [now]);
-      results[`shard-${String(i).padStart(2, '0')}`] = 'ok';
+      results[name] = 'ok';
     } catch (e) {
-      results[`shard-${String(i).padStart(2, '0')}`] = (e as Error).message.slice(0, 120);
+      results[name] = (e as Error).message.slice(0, 120);
     }
   }
   return json({ purged: results }, 200, origin);
 }
 
-async function handleGet(url: URL, origin: string | null): Promise<Response> {
-  const t = url.searchParams.get('t') ?? '';
-  const m = TOKEN_RE.exec(t);
-  if (!m) return json({ error: 'Enlace no válido.' }, 404, origin);
-  const shard = parseInt(m[1], 10);
-  const rows = await d1(shard, 'SELECT doc, expires_at FROM catalogs WHERE token = ?', [t]);
+async function readToken(token: string, shard: number, origin: string | null, expiresAt?: string | null): Promise<Response> {
+  if (expiresAt && Date.parse(expiresAt) < Date.now()) return json({ error: 'Este enlace caducó.' }, 410, origin);
+  const rows = await d1(shard, 'SELECT doc, expires_at FROM catalogs WHERE token = ?', [token]);
   if (!rows.length) return json({ error: 'Enlace no encontrado.' }, 404, origin);
   if (Number(rows[0].expires_at) < Date.now()) return json({ error: 'Este enlace caducó.' }, 410, origin);
   return new Response(String(rows[0].doc), {
@@ -125,12 +153,40 @@ async function handleGet(url: URL, origin: string | null): Promise<Response> {
   });
 }
 
+async function handleGet(req: Request, url: URL, origin: string | null): Promise<Response> {
+  const check = url.searchParams.get('check');
+  if (check !== null) {
+    const s = check.toLowerCase();
+    if (!slugOk(s)) return json({ available: false, reason: 'invalid' }, 200, origin);
+    const { data } = await admin.from('web_catalog_links').select('owner_id, expires_at').eq('slug', s).limit(1);
+    const row = data?.[0];
+    if (!row || Date.parse(row.expires_at) < Date.now()) return json({ available: true }, 200, origin);
+    const uid = await userFromJwt(req);
+    if (uid && uid === row.owner_id) return json({ available: true, mine: true }, 200, origin);
+    return json({ available: false, reason: 'taken' }, 200, origin);
+  }
+
+  const s = url.searchParams.get('s');
+  if (s !== null) {
+    if (!slugOk(s)) return json({ error: 'Enlace no encontrado.' }, 404, origin);
+    const { data } = await admin.from('web_catalog_links').select('token, shard, expires_at').eq('slug', s).order('created_at', { ascending: false }).limit(1);
+    const row = data?.[0];
+    if (!row) return json({ error: 'Enlace no encontrado.' }, 404, origin);
+    return readToken(row.token, Number(row.shard), origin, row.expires_at);
+  }
+
+  const t = url.searchParams.get('t') ?? '';
+  const m = TOKEN_RE.exec(t);
+  if (!m) return json({ error: 'Enlace no válido.' }, 404, origin);
+  return readToken(t, parseInt(m[1], 10), origin);
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
   try {
     const url = new URL(req.url);
-    if (req.method === 'GET') return await handleGet(url, origin);
+    if (req.method === 'GET') return await handleGet(req, url, origin);
     if (req.method === 'POST' && url.searchParams.get('action') === 'purge') return await handlePurge(req, origin);
     if (req.method === 'POST') return await handlePost(req, origin);
     return json({ error: 'Método no permitido.' }, 405, origin);
