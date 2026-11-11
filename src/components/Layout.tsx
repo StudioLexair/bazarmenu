@@ -6,19 +6,19 @@ import { Icon } from './Icon';
 import { PwaStatus } from './PwaStatus';
 import { Preloader } from './Preloader';
 
-// Enlaces principales (incluidos colaboradores y embajadores); el resto va en «Más».
+// Enlaces principales; Preguntas, Colaboradores y Embajadores van en «Más».
 const NAV_ITEMS = [
   { to: '/servicios', label: 'Servicios' },
   { to: '/portafolio', label: 'Portafolio' },
   { to: '/planes', label: 'Planes' },
   { to: '/proceso', label: 'Proceso' },
-  { to: '/faq', label: 'Preguntas' },
   { to: '/contacto', label: 'Contacto' },
-  { to: '/colaboradores', label: 'Colaboradores' },
-  { to: '/embajadores', label: 'Embajadores' },
 ];
 
 const MORE_ITEMS = [
+  { to: '/embajadores', label: 'Embajadores', hint: 'Recomienda y gana por cada cliente' },
+  { to: '/colaboradores', label: 'Colaboradores', hint: 'Clientes que ya contrataron' },
+  { to: '/faq', label: 'Preguntas', hint: 'Respuestas frecuentes' },
   { to: '/condiciones', label: 'Condiciones', hint: 'Pagos, garantía y propiedad' },
   { to: '/resumen', label: 'Resumen comercial', hint: 'Todo en una sola página' },
 ];

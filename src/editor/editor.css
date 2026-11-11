@@ -120,3 +120,56 @@
 @media (prefers-reduced-motion: no-preference) {
   .ed-cart { transition: box-shadow 0.2s ease; }
 }
+
+/* ---- Vista previa: sigue el tema de la portada (claro u oscuro) ---- */
+.ed-canvas { --cv-bg: #ffffff; --cv-text: #0f172a; --cv-muted: #475569; --cv-card: #f8fafc; --cv-line: #e2e8f0; background: var(--cv-bg); color: var(--cv-text); }
+.ed-canvas--dark { --cv-bg: #0b1424; --cv-text: #e2e8f0; --cv-muted: #94a3b8; --cv-card: #142238; --cv-line: #22314f; }
+.ed-canvas h2, .ed-canvas h3, .ed-canvas strong, .ed-canvas span { color: var(--cv-text); }
+.ed-canvas p { color: var(--cv-muted); }
+.ed-canvas .ed-site-nav { border-bottom-color: var(--cv-line); }
+.ed-canvas .ed-site-nav nav span { color: var(--cv-muted); }
+.ed-canvas .ed-logo { color: var(--brand, #2563eb); }
+.ed-canvas .ed-hero { background: linear-gradient(135deg, color-mix(in srgb, var(--brand, #2563eb) 16%, var(--cv-bg)), var(--cv-bg)); }
+.ed-canvas .ed-hero__cta { color: #fff; }
+.ed-canvas .ed-block { border-top-color: var(--cv-line); }
+.ed-canvas .ed-block__cards i { background: var(--cv-card); }
+.ed-canvas .ed-cart { color: #fff; }
+
+/* Productos como tarjetas */
+.ed-products { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ed-product { border: 1px solid var(--cv-line); border-radius: 14px; overflow: hidden; background: var(--cv-card); display: grid; gap: 4px; padding-bottom: 10px; }
+.ed-product__img { aspect-ratio: 4 / 3; background: color-mix(in srgb, var(--brand, #2563eb) 18%, var(--cv-bg)); }
+.ed-product h3 { margin: 6px 10px 0; font-size: 0.98rem; overflow-wrap: anywhere; }
+.ed-product p { margin: 0 10px; font-size: 0.85rem; }
+.ed-product strong { margin: 0 10px; color: var(--brand, #2563eb); }
+
+/* Filas arrastrables */
+.ed .ed-grip { cursor: grab; touch-action: none; }
+.ed-grip { color: var(--ed-muted); letter-spacing: -2px; font-weight: 700; user-select: none; justify-self: start; }
+.ed-row--product { grid-template-columns: auto 1fr; }
+.ed-row--product .ed-field { grid-column: 2; }
+.ed-row__actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Finalizar y pantalla de configuración */
+.ed .ed-finish { background: var(--brand, #2563eb); color: #fff; border-color: transparent; font-weight: 700; }
+.ed-finishing { position: fixed; inset: 0; z-index: 60; background: rgba(4, 10, 20, 0.78); display: grid; place-items: center; padding: 16px; }
+.ed-finishing__card { width: min(100%, 420px); background: var(--ed-panel); border: 1px solid var(--ed-line); border-radius: 18px; padding: 22px; display: grid; gap: 12px; color: var(--ed-text); }
+.ed-finishing__card button { min-height: 44px; }
+.ed-finishing__title { margin: 0; font-weight: 800; font-size: 1.1rem; }
+.ed-finishing ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; color: var(--ed-muted); }
+.ed-finishing li.is-done { color: #86efac; }
+@media (prefers-reduced-motion: no-preference) {
+  .ed-finishing__card { animation: ed-pop 0.25s ease-out; }
+}
+@keyframes ed-pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Filas compactas del navbar: asa, nombre, mostrar y acciones en una línea (se ajusta en móvil). */
+.ed-row--nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ed-row--nav > input:not([type='checkbox']) { flex: 1 1 140px; min-width: 0; min-height: 40px; }
+.ed-row--nav .ed-check { min-height: 40px; }
+.ed-row--nav > button { min-height: 40px; }
+
+/* Escritorio: las seis pestañas caben en varias filas en vez de quedar cortadas. */
+@media (min-width: 900px) {
+  .ed-tabs { flex-wrap: wrap; overflow: visible; }
+}

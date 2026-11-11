@@ -4,6 +4,9 @@
 export type NavLink = { id: string; label: string; visible: boolean };
 export type SectionId = 'hero' | 'planes' | 'portafolio' | 'contacto';
 export type SectionItem = { id: SectionId; label: string; visible: boolean };
+export type Product = { id: string; name: string; price: string; note: string };
+export const MAX_PRODUCTS = 12;
+export const MAX_NAV = 8;
 
 export type EditorDoc = {
   brand: { name: string; color: string };
@@ -11,6 +14,7 @@ export type EditorDoc = {
   hero: { title: string; subtitle: string; cta: string };
   sections: SectionItem[];
   cart: { visible: boolean; x: number; y: number }; // posición en porcentaje del lienzo
+  products: Product[];
 };
 
 export type History = { past: EditorDoc[]; present: EditorDoc; future: EditorDoc[] };
@@ -35,6 +39,11 @@ export const DEFAULT_DOC: EditorDoc = {
     { id: 'contacto', label: 'Contacto y mapa', visible: true },
   ],
   cart: { visible: true, x: 88, y: 80 },
+  products: [
+    { id: 'p1', name: 'Camiseta básica', price: '1.200 CUP', note: 'Algodón, varias tallas' },
+    { id: 'p2', name: 'Gorra', price: '600 CUP', note: 'Ajustable' },
+    { id: 'p3', name: 'Bolso de tela', price: '950 CUP', note: 'Reforzado' },
+  ],
 };
 
 export const PALETTE = ['#2563eb', '#0ea5b7', '#16a34a', '#f59e0b', '#ef4444', '#8b5cf6', '#db2777', '#111827'];
@@ -77,6 +86,22 @@ export function canRedo(h: History): boolean {
 
 type Stored = { savedAt: number; doc: EditorDoc };
 
+/** Pone en el documento los campos que faltan en borradores antiguos. */
+export function normalizeDoc(d: EditorDoc): EditorDoc {
+  return { ...d, products: Array.isArray(d.products) ? d.products : DEFAULT_DOC.products };
+}
+
+/** Mueve el elemento `fromId` a la posición de `toId` (arrastrar y soltar). */
+export function reorder<T extends { id: string }>(list: T[], fromId: string, toId: string): T[] {
+  const from = list.findIndex((x) => x.id === fromId);
+  const to = list.findIndex((x) => x.id === toId);
+  if (from < 0 || to < 0 || from === to) return list;
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
 function isDoc(v: unknown): v is EditorDoc {
   if (!v || typeof v !== 'object') return false;
   const d = v as Partial<EditorDoc>;
@@ -97,7 +122,7 @@ export function loadDraft(storage: Pick<Storage, 'getItem' | 'removeItem'>, now:
       storage.removeItem(STORAGE_KEY);
       return null;
     }
-    return parsed.doc;
+    return normalizeDoc(parsed.doc);
   } catch {
     return null;
   }

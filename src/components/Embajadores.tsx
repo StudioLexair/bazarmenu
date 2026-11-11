@@ -65,61 +65,116 @@ export function EmbajadoresPage() {
 function ProgramDocs() {
   return (
     <div className="amb-docs" aria-label="Documentación del programa">
-      <section className="card amb-card" aria-labelledby="amb-como-titulo">
+      <figure className="amb-figure">
+        <img
+          src="/brand/embajadores/flujo.webp"
+          width={1200}
+          height={670}
+          loading="lazy"
+          decoding="async"
+          alt="Tu enlace llega a tu cliente, tu panel sigue el proceso y la comisión se activa cuando el pago se confirma"
+        />
+      </figure>
+
+      <section className="card amb-card amb-card--wide" aria-labelledby="amb-como-titulo">
         <h2 id="amb-como-titulo" className="amb-card__title">Cómo funciona</h2>
-        <ol className="amb-steps">
-          <li><strong>Regístrate</strong> y recibe tu enlace personal con código EMB-.</li>
-          <li><strong>Comparte tu enlace</strong> o registra a tu cliente desde tu panel. Quien entre con tu enlace queda vinculado a ti durante 30 días.</li>
-          <li><strong>Cuando tu cliente contrata y paga</strong>, la comisión de su rango se aprueba y se paga por transferencia.</li>
+        <ol className="amb-step-cards">
+          <li>
+            <span className="amb-step__num" aria-hidden="true">1</span>
+            <strong>Regístrate</strong>
+            <span className="portal-muted">Recibes tu enlace personal con código EMB-.</span>
+          </li>
+          <li>
+            <span className="amb-step__num" aria-hidden="true">2</span>
+            <strong>Comparte tu enlace</strong>
+            <span className="portal-muted">O registra a tu cliente desde tu panel. Quien entre con tu enlace queda vinculado a ti durante 30 días.</span>
+          </li>
+          <li>
+            <span className="amb-step__num" aria-hidden="true">3</span>
+            <strong>Cobra al contratar y pagar</strong>
+            <span className="portal-muted">Cuando tu cliente contrata y paga, la comisión de su rango se aprueba y se paga por transferencia.</span>
+          </li>
         </ol>
       </section>
 
-      <section className="card amb-card" aria-labelledby="amb-rangos-titulo">
+      <section className="card amb-card amb-card--wide" aria-labelledby="amb-rangos-titulo">
         <h2 id="amb-rangos-titulo" className="amb-card__title">Escala de rangos</h2>
+        <figure className="amb-figure amb-figure--inline">
+          <img
+            src="/brand/embajadores/ascenso.webp"
+            width={1200}
+            height={670}
+            loading="lazy"
+            decoding="async"
+            alt="Escalera de cinco niveles: cada rango supera al anterior con más clientes que ya pagaron"
+          />
+        </figure>
         <p className="portal-muted">Subes de rango con los clientes que ya pagaron. Empiezas en Inicial.</p>
-        <div className="adm-table-wrap">
-          <table className="amb-table">
-            <thead>
-              <tr><th scope="col">Rango</th><th scope="col">Clientes con pago real</th><th scope="col">Comisión por cliente</th></tr>
-            </thead>
-            <tbody>
-              {AMBASSADOR_TIERS.map((t, i) => {
-                const next = AMBASSADOR_TIERS[i + 1];
-                const range = next ? `${t.minPaid} a ${next.minPaid - 1}` : `${t.minPaid} o más`;
-                return (
-                  <tr key={t.rank}>
-                    <td><strong>{t.rank}. {t.name}</strong></td>
-                    <td>{range}</td>
-                    <td>{formatCup(t.cup)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ol className="amb-ladder" aria-label="Rangos, clientes con pago real y comisión por cliente">
+          {AMBASSADOR_TIERS.map((t, i) => {
+            const next = AMBASSADOR_TIERS[i + 1];
+            const range = next ? `${t.minPaid} a ${next.minPaid - 1}` : `${t.minPaid} o más`;
+            return (
+              <li key={t.rank}>
+                <span className="amb-ladder__bar" style={{ height: `${70 + i * 30}px` }} aria-hidden="true" />
+                <strong className="amb-ladder__name">{t.rank}. {t.name}</strong>
+                <span className="amb-ladder__range">{range} clientes</span>
+                <span className="amb-ladder__cup">{formatCup(t.cup)}</span>
+              </li>
+            );
+          })}
+        </ol>
         <p className="portal-muted">La comisión de cada cliente se fija cuando su pago queda confirmado, según tu rango en ese momento.</p>
-      </section>
-
-      <section className="card amb-card" aria-labelledby="amb-atribucion-titulo">
-        <h2 id="amb-atribucion-titulo" className="amb-card__title">Cómo sabemos que es tu referido</h2>
-        <p>Cuando alguien entra con tu enlace, guardamos un identificador de su navegador, una huella del IP (no la dirección original) y el tipo de navegador. Si vuelve desde ese mismo navegador en los 30 días siguientes, o deja sus datos en la web, queda vinculado a ti. Tú solo ves el número de visitas y de personas distintas, nunca sus datos técnicos.</p>
       </section>
 
       <section className="card amb-card" aria-labelledby="amb-regla-titulo">
         <h2 id="amb-regla-titulo" className="amb-card__title">Regla de cobro</h2>
-        <p>La comisión se aprueba y se paga <strong>únicamente cuando el cliente referido contrata y realiza el pago real del servicio</strong>. Un contacto, una cotización o una visita no generan comisión.</p>
+        <div className="amb-rule">
+          <div className="amb-rule__no">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            <span>Contacto, cotización o visita</span>
+            <b>Sin comisión</b>
+          </div>
+          <div className="amb-rule__yes">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <span>Pago real del servicio</span>
+            <b>Genera comisión</b>
+          </div>
+        </div>
+        <p>La comisión se aprueba y se paga <strong>únicamente cuando el cliente referido contrata y realiza el pago real del servicio</strong>.</p>
+      </section>
+
+      <section className="card amb-card" aria-labelledby="amb-atribucion-titulo">
+        <h2 id="amb-atribucion-titulo" className="amb-card__title">Cómo sabemos que es tu referido</h2>
+        <p>Si tu cliente vuelve desde el mismo navegador en los 30 días siguientes, o deja sus datos en la web, queda vinculado a ti.</p>
+        <details className="amb-details">
+          <summary>Qué datos técnicos usamos</summary>
+          <p>Guardamos un identificador de su navegador, una huella del IP (no la dirección original) y el tipo de navegador. Tú solo ves el número de visitas y de personas distintas, nunca sus datos técnicos.</p>
+        </details>
       </section>
 
       <section className="card amb-card" aria-labelledby="amb-pago-titulo">
         <h2 id="amb-pago-titulo" className="amb-card__title">Método de pago</h2>
-        <p>Pagamos por transferencia a <strong>Tarjeta CUP, Transfermóvil o EnZona</strong>. En tu perfil guardas el titular, el teléfono y el número de tu tarjeta CUP, cifrados. Después de guardarlos, la web solo te muestra los últimos 4 dígitos. El número completo lo copia el administrador únicamente cuando hay una comisión aprobada pendiente de transferir, y cada copia queda registrada.</p>
+        <ul className="amb-chips" aria-label="Formas de cobro">
+          {PAYOUT_METHODS.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+        <p>Pagamos por transferencia a <strong>Tarjeta CUP, Transfermóvil o EnZona</strong>. En tu perfil guardas el titular, el teléfono y el número de tu tarjeta CUP, cifrados. La web solo te muestra los últimos 4 dígitos.</p>
+        <details className="amb-details">
+          <summary>Cómo se copia tu número completo</summary>
+          <p>El número completo lo copia el administrador únicamente cuando hay una comisión aprobada pendiente de transferir, y cada copia queda registrada.</p>
+        </details>
       </section>
 
-      <section className="card amb-card" aria-labelledby="amb-seguimiento-titulo">
+      <section className="card amb-card amb-card--wide" aria-labelledby="amb-seguimiento-titulo">
         <h2 id="amb-seguimiento-titulo" className="amb-card__title">Seguimiento de tu cliente</h2>
-        <ol className="amb-track amb-track--static">
+        <ol className="amb-pipe">
           {AMBASSADOR_STAGES.map((s) => (
-            <li key={s.stage}><span className="amb-track__num" aria-hidden="true">{s.stage}</span><span>{s.label}</span></li>
+            <li key={s.stage}>
+              <span className="amb-track__num" aria-hidden="true">{s.stage}</span>
+              <span>{s.label}</span>
+            </li>
           ))}
         </ol>
       </section>

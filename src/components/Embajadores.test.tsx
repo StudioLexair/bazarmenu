@@ -38,9 +38,9 @@ describe('página de embajadores', () => {
     expect(screen.getByText(/únicamente cuando el cliente referido contrata y realiza el pago real/)).toBeTruthy();
     expect(screen.getByText(/Tarjeta CUP, Transfermóvil o EnZona/)).toBeTruthy();
     expect(screen.getByText('Cliente pagó (comisión aprobada)')).toBeTruthy();
-    const table = screen.getByRole('table');
-    expect(within(table).getByText('3.000 CUP')).toBeTruthy();
-    expect(within(table).getByText('5.000 CUP')).toBeTruthy();
+    const ladder = screen.getByRole('list', { name: /Rangos/ });
+    expect(within(ladder).getByText('3.000 CUP')).toBeTruthy();
+    expect(within(ladder).getByText('5.000 CUP')).toBeTruthy();
     expect(EMOJI.test(container.textContent ?? '')).toBe(false);
   });
 

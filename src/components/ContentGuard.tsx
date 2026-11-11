@@ -11,7 +11,8 @@ function isOpenPath(path: string): boolean {
 }
 
 // Elementos donde el usuario escribe o copia a propósito: nunca se bloquean.
-const FREE_TARGET = 'input, textarea, select, [contenteditable="true"], [data-copiable]';
+// Las asas de reordenar del editor (data-reorder) también son libres: arrastrar filas no es copiar contenido.
+const FREE_TARGET = 'input, textarea, select, [contenteditable="true"], [data-copiable], [data-reorder]';
 
 function isFreeTarget(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(FREE_TARGET) !== null;

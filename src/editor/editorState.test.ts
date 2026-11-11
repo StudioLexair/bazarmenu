@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_DOC,
+  normalizeDoc,
+  reorder,
   STORAGE_KEY,
   TTL_MS,
   canRedo,
@@ -112,5 +114,24 @@ describe('utilidades', () => {
     expect(hexOk('#2563eb')).toBe(true);
     expect(hexOk('azul')).toBe(false);
     expect(hexOk('#fff')).toBe(false);
+  });
+});
+
+describe('reordenar y compatibilidad', () => {
+  it('reorder mueve un elemento a la posición de otro', () => {
+    const l = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(reorder(l, 'a', 'c').map((x) => x.id)).toEqual(['b', 'c', 'a']);
+    expect(reorder(l, 'c', 'a').map((x) => x.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('reorder ignora ids inexistentes o el mismo elemento', () => {
+    const l = [{ id: 'a' }, { id: 'b' }];
+    expect(reorder(l, 'a', 'a')).toBe(l);
+    expect(reorder(l, 'x', 'a')).toBe(l);
+  });
+
+  it('un borrador sin productos recibe los de ejemplo', () => {
+    const old = { ...DEFAULT_DOC, products: undefined } as unknown as EditorDoc;
+    expect(normalizeDoc(old).products.length).toBe(DEFAULT_DOC.products.length);
   });
 });
