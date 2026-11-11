@@ -19,12 +19,12 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Decisión: catálogo temporal de 24 h
 - Supabase: autenticación de cada cliente y directorio. Guarda a qué base D1 se asignó cada catálogo.
-- Cloudflare D1: 10 bases de datos. Cada catálogo temporal se guarda en una de ellas.
+- Cloudflare D1: 10 bases de datos existentes (`lexair-shard-01` a `lexair-shard-10`). Cada catálogo temporal se guarda en una de ellas.
 - Reparto: round robin entre las 10 bases al crear un catálogo.
 - Caducidad: 24 h desde la creación. Al vencer, el enlace deja de funcionar y el registro se borra.
 - Estado: decisión tomada; implementación pendiente.
 
 ## Pendiente
-- Verificar acceso del token de Cloudflare a D1 (listar y crear bases).
+- Acceso a D1 verificado: el token lista las 10 bases `lexair-shard-01` a `lexair-shard-10` (ya existen).
 - Diseñar el esquema de Supabase (directorio y asignación) y de D1 (catálogos con `expires_at`).
 - Implementar la creación del enlace, la expiración y la limpieza.
