@@ -89,10 +89,17 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Pendiente: probar con un catálogo real publicado (requiere sesión); la vista pública móvil se probó con emulación, no con un teléfono real.
 
 
-### Editor v5: arreglo de textos invisibles, 20 bloques y documentación (2026-10-13)
+### Editor v5: arreglo de textos invisibles, 20 bloques y documentación (2026-11-11)
 - Arreglado: texto de campos del panel y títulos de productos invisibles por el tema oscuro global (captura del usuario). El catálogo y el editor usan ahora colores fijos.
 - Arreglado: precio y botón «Añadir» salían de la tarjeta de producto.
 - Nuevo: 20 bloques (títulos, cita, listas, pasos, preguntas, testimonio, estadísticas, cuenta atrás, cupón, insignia, separador, banner, tarjeta, redes, ubicación, vídeo, precios, llamar, franja de texto y característica), con panel propio y enlace opcional.
 - Documentación para agentes: `AGENTS.md` (reglas, revisión cruzada, sin secretos en el repositorio), `docs/EDITOR.md` (arquitectura y gotchas), `docs/CAMBIOS.md` (registro entre agentes).
 - Pruebas: `cx-v5-test.mjs` 9/9; `cx-editor-local.mjs` 17/17; `cx-v3-test.mjs` 17/17; Vitest 335/335; `tsc` y build OK. Las pruebas están en `tests/e2e/`.
 - Pendiente: GitHub (sin remoto configurado), mecánicas por confirmar, revisión móvil real.
+
+
+## 2026-11-11 · Revisión independiente de v5
+- Se actualizó la copia a `97da173`, se revisó el diff y se corrigió la fecha de la entrada v5 según la fecha UTC del commit.
+- TypeScript, 335 pruebas Vitest y build correctos. Navegador: v4 15/15, v5 9/9, editor local 17/17, v3 17/17, sin errores de página; prueba nueva: contraste y funcionamiento de ajuste de imagen y altura, 17,85:1.
+- Revisión pendiente de aprobación: los bloques enlazados no se activan con Enter; la prueba del contador no demuestra que avance y las pruebas existentes no fallan por errores de página. Las pruebas públicas usan datos simulados, no un catálogo real.
+- Pendientes y límites adicionales en `docs/CAMBIOS.md`; no se tocaron pagos ni autenticación, ni se desplegó.
