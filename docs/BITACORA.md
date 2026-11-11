@@ -33,8 +33,20 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Frontend: «Finalizar» muestra el panel del enlace (`src/editor/CatalogLinkPanel.tsx`): inicio de sesión o registro, crear enlace, copiar, actualizar. Ruta pública `/catalogo/:token` (`src/components/CatalogPage.tsx`, solo lectura, noindex). Vista previa compartida en `src/editor/CatalogCanvas.tsx`. Cliente en `src/lib/catalogLink.ts`.
 - CORS: la función acepta `studiolexair.ddns.net`, `studiolexair.pages.dev` y, solo para pruebas, `localhost:4173` y `localhost:5173`.
 - Prueba E2E (`test-catalog-ui.mjs`, usuario y fila de prueba borrados): 10/10. Crear, reutilizar, leer, noindex, enlace inexistente y sin errores de página.
-- Límites conocidos: el borrado de D1 ocurre al crear enlaces en esa base (purga de vencidos) y no todavía con un job programado. Dos altas simultáneas del mismo usuario podrían crear dos enlaces.
+- Límites resueltos en la siguiente entrega (ver abajo).
+
+
+### Catálogo: alta automática, candado y purga programada (hecho)
+- Alta automática: al iniciar sesión o registrarse desde «Finalizar», el panel crea el enlace solo. Ya no hace falta pulsar «Crear enlace». Si falla, aparece «Reintentar».
+- Candado por usuario: migración `supabase/migration_catalogos2.sql` aplicada. `catalog_claim_link(owner, expires)` toma `pg_advisory_xact_lock` por usuario, reutiliza el enlace activo o crea uno con shard round robin y token `sNN-…`. `catalog_release_link(token)` libera la fila si falla la escritura en D1. Seis altas simultáneas del mismo usuario dan un solo enlace.
+- Purga programada: job `catalog-purge` en pg_cron, cada hora a los :05 (`supabase/migration_catalogos_purga.sql`). Llama a `POST /functions/v1/catalog-links?action=purge` con la clave guardada en Vault (`catalog_purge_key`) y en el secreto de la función `CATALOG_PURGE_KEY`. La purga recorre las 10 bases D1 y borra las filas vencidas. Sin clave responde 401.
+- CORS: se quitaron `localhost:4173` y `localhost:5173`. El preflight desde localhost ya no recibe ese origen y el navegador lo bloquea.
+- Despliegue Cloudflare Pages `f7f8afb0` (rama `main`), bundle `index-BQWTXbDc.js`.
+- Pruebas: `test-catalog-race.mjs` 5/5 (concurrencia, 401 sin clave, purga con clave y fila vencida borrada). `test-catalog-ui.mjs` 10/10 en `https://studiolexair.ddns.net`, sin pulsar botón: el enlace aparece tras entrar (201) y se reutiliza (200). Vitest 305/305, build OK.
+- Observación: el reloj del sandbox y de la base de datos marca 11 nov 2026, mientras que la fecha de referencia del proyecto es 13 oct 2026. La caducidad se calcula con el reloj del servidor (`now + 24 h`), así que el TTL es correcto respecto a ese reloj.
 
 ## Pendiente
-- Acceso a D1 verificado: el token lista las 10 bases `lexair-shard-01` a `lexair-shard-10` (ya existen).
-- Job programado de purga de D1 (hoy solo purga al crear).
+- Catálogo: conectar el panel de «Finalizar» con los pasos de configuración de `runFinish`.
+- T30: carrito móvil (`.ed-top` de 155 px lo tapa) y compactar la barra móvil.
+- Embajadores: revisión visual del bloque de pago. Confirmar si las ilustraciones cumplen «no puedes crear otra imagen».
+- Limpieza: `t33-navegacion.mjs`, `FormPage` sin usar, `/home/user/e2e-tools/dbg-*.mjs`, `deploy.py` (obsoleto), `/tmp/sbp.env` (token de Supabase, borrar al final).

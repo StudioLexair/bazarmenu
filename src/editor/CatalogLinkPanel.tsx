@@ -1,5 +1,5 @@
 // Panel de «Finalizar»: inicia sesión (o se registra) y crea el enlace temporal de 24 h de tu catálogo.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { currentUser, onAuthChange, signIn, signUp, type PortalUser } from '../lib/collab';
 import { absoluteCatalogUrl, createCatalogLink, type CatalogLink } from '../lib/catalogLink';
 import type { EditorDoc } from './editorState';
@@ -24,6 +24,16 @@ export function CatalogLinkPanel({ doc }: { doc: EditorDoc }) {
       off();
     };
   }, []);
+
+  // Con sesión iniciada, el enlace se crea solo (una sola vez por apertura del panel).
+  const autoRef = useRef(false);
+  useEffect(() => {
+    if (user && !autoRef.current) {
+      autoRef.current = true;
+      void create();
+    }
+    // create usa el doc actual; se dispara al obtener sesión.
+  }, [user]);
 
   const submitAuth = async (e: FormEvent) => {
     e.preventDefault();
@@ -77,7 +87,7 @@ export function CatalogLinkPanel({ doc }: { doc: EditorDoc }) {
   if (!user) {
     return (
       <form className="ed-link-panel" onSubmit={submitAuth} aria-label="Inicia sesión para crear tu enlace">
-        <p className="ed-hint">Para crear el enlace de 24 h necesitas una cuenta. Así cada cliente tiene un solo enlace.</p>
+        <p className="ed-hint">Para crear el enlace de 24 h entra o regístrate. Al entrar, el enlace se crea solo y queda uno por cliente.</p>
         <div className="ed-seg" role="tablist" aria-label="Acceso">
           <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-on' : ''} onClick={() => setMode('login')}>Iniciar sesión</button>
           <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'is-on' : ''} onClick={() => setMode('signup')}>Crear cuenta</button>
@@ -100,10 +110,9 @@ export function CatalogLinkPanel({ doc }: { doc: EditorDoc }) {
   return (
     <div className="ed-link-panel">
       <p className="ed-hint">Sesión iniciada como {user.email}. El enlace caduca 24 horas después de crearlo.</p>
-      {!link && (
-        <button type="button" className="ed-primary" onClick={create} disabled={busy}>
-          {busy ? 'Creando enlace…' : 'Crear enlace de 24 h'}
-        </button>
+      {!link && busy && <p className="ed-hint" role="status">Creando tu enlace…</p>}
+      {!link && !busy && error && (
+        <button type="button" className="ed-primary" onClick={create}>Reintentar</button>
       )}
       {link && (
         <div className="ed-link-result">

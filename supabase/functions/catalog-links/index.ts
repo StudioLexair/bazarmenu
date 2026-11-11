@@ -7,6 +7,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const CF_TOKEN = Deno.env.get('CLOUDFLARE_API_TOKEN') ?? '';
+const PURGE_KEY = Deno.env.get('CATALOG_PURGE_KEY') ?? '';
 const CF_ACCOUNT = Deno.env.get('CLOUDFLARE_ACCOUNT_ID') ?? '';
 // IDs de D1 en orden lexair-shard-01 .. lexair-shard-10 (separados por coma).
 const SHARDS = (Deno.env.get('D1_SHARD_IDS') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -14,8 +15,7 @@ const SHARDS = (Deno.env.get('D1_SHARD_IDS') ?? '').split(',').map((x) => x.trim
 const TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_BODY = 200_000;
 const MAX_PRODUCTS = 12;
-// Orígenes de desarrollo (vite preview/dev) incluidos para pruebas locales.
-const ALLOWED_ORIGINS = ['https://studiolexair.ddns.net', 'https://studiolexair.pages.dev', 'http://localhost:4173', 'http://localhost:5173'];
+const ALLOWED_ORIGINS = ['https://studiolexair.ddns.net', 'https://studiolexair.pages.dev'];
 const TOKEN_RE = /^s(\d{2})-[A-Za-z0-9_-]{20,40}$/;
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -35,12 +35,6 @@ function json(body: unknown, status: number, origin: string | null): Response {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...corsHeaders(origin) },
   });
-}
-
-function randomToken(shard: number): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(18));
-  const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `s${String(shard).padStart(2, '0')}-${b64}`;
 }
 
 async function d1(shard: number, sql: string, params: unknown[] = []): Promise<Record<string, unknown>[]> {
@@ -80,44 +74,41 @@ async function handlePost(req: Request, origin: string | null): Promise<Response
   const payload = JSON.stringify(body.doc);
   const now = Date.now();
 
-  // Enlace activo del usuario: se actualiza su contenido y mantiene su caducidad.
-  const { data: active, error: actErr } = await admin
-    .from('web_catalog_links')
-    .select('token, shard, expires_at')
-    .eq('owner_id', me.user.id)
-    .gt('expires_at', new Date(now).toISOString())
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (actErr) return json({ error: 'No pudimos revisar tu enlace. Intenta de nuevo.' }, 500, origin);
-
-  if (active) {
-    const expires = Date.parse(active.expires_at);
-    await d1(active.shard, 'INSERT INTO catalogs (token, doc, expires_at) VALUES (?, ?, ?) ON CONFLICT(token) DO UPDATE SET doc = excluded.doc', [active.token, payload, expires]);
-    return json({ url: `/catalogo/${active.token}`, expires_at: new Date(expires).toISOString(), reused: true }, 200, origin);
-  }
-
-  // Enlace nuevo: round robin entre bases D1 (secuencia de Postgres módulo 10).
-  const { data: shard, error: shardErr } = await admin.rpc('catalog_next_shard');
-  if (shardErr || typeof shard !== 'number') return json({ error: 'No pudimos crear el enlace. Intenta de nuevo.' }, 500, origin);
-
-  const token = randomToken(shard);
-  const expires = now + TTL_MS;
-  // Limpieza de vencidos en esa base antes de insertar.
-  await d1(shard, 'DELETE FROM catalogs WHERE expires_at < ?', [now]);
-  await d1(shard, 'INSERT INTO catalogs (token, doc, expires_at) VALUES (?, ?, ?)', [token, payload, expires]);
-
-  const { error: insErr } = await admin.from('web_catalog_links').insert({
-    owner_id: me.user.id,
-    token,
-    shard,
-    expires_at: new Date(expires).toISOString(),
+  // Alta atómica: un candado por usuario en Postgres. Si ya hay enlace activo, se devuelve ese (sin duplicar).
+  // El shard (round robin) y el token los asigna la función SQL dentro del candado.
+  const { data: claimRows, error: claimErr } = await admin.rpc('catalog_claim_link', {
+    p_owner: me.user.id,
+    p_expires: new Date(now + TTL_MS).toISOString(),
   });
-  if (insErr) {
-    await d1(shard, 'DELETE FROM catalogs WHERE token = ?', [token]).catch(() => {});
-    return json({ error: 'No pudimos guardar tu enlace. Intenta de nuevo.' }, 500, origin);
+  const claim = Array.isArray(claimRows) ? claimRows[0] : null;
+  if (claimErr || !claim) return json({ error: 'No pudimos crear el enlace. Intenta de nuevo.' }, 500, origin);
+
+  const expires = Date.parse(claim.expires_at);
+  try {
+    // Escribe o actualiza el contenido en la base D1 del enlace (upsert por token).
+    await d1(Number(claim.shard), 'INSERT INTO catalogs (token, doc, expires_at) VALUES (?, ?, ?) ON CONFLICT(token) DO UPDATE SET doc = excluded.doc, expires_at = excluded.expires_at', [claim.token, payload, expires]);
+  } catch (e) {
+    if (claim.created) await admin.rpc('catalog_release_link', { p_token: claim.token });
+    throw e;
   }
-  return json({ url: `/catalogo/${token}`, expires_at: new Date(expires).toISOString(), reused: false }, 201, origin);
+  return json({ url: `/catalogo/${claim.token}`, expires_at: new Date(expires).toISOString(), reused: !claim.created }, claim.created ? 201 : 200, origin);
+}
+
+// Purga de catálogos vencidos en las 10 bases D1. La llama pg_cron cada hora con la clave de Vault.
+async function handlePurge(req: Request, origin: string | null): Promise<Response> {
+  const key = req.headers.get('x-purge-key') ?? '';
+  if (!PURGE_KEY || key.length !== PURGE_KEY.length || key !== PURGE_KEY) return json({ error: 'No autorizado.' }, 401, origin);
+  const now = Date.now();
+  const results: Record<string, string> = {};
+  for (let i = 1; i <= SHARDS.length; i++) {
+    try {
+      await d1(i, 'DELETE FROM catalogs WHERE expires_at < ?', [now]);
+      results[`shard-${String(i).padStart(2, '0')}`] = 'ok';
+    } catch (e) {
+      results[`shard-${String(i).padStart(2, '0')}`] = (e as Error).message.slice(0, 120);
+    }
+  }
+  return json({ purged: results }, 200, origin);
 }
 
 async function handleGet(url: URL, origin: string | null): Promise<Response> {
@@ -140,6 +131,7 @@ Deno.serve(async (req: Request) => {
   try {
     const url = new URL(req.url);
     if (req.method === 'GET') return await handleGet(url, origin);
+    if (req.method === 'POST' && url.searchParams.get('action') === 'purge') return await handlePurge(req, origin);
     if (req.method === 'POST') return await handlePost(req, origin);
     return json({ error: 'Método no permitido.' }, 405, origin);
   } catch (e) {
