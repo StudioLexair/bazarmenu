@@ -10,6 +10,10 @@ import {
   BTN_ACTION_LABELS,
   BTN_ANIM_LABELS,
   CANVAS_W,
+  HOVER_LABELS,
+  MAX_STYLES,
+  SHADOW_LABELS,
+  TRANSITION_LABELS,
   FONTS,
   ICON_KEYS,
   ICON_PATHS,
@@ -23,6 +27,7 @@ import {
   SHAPE_LABELS,
   addObject,
   blankDoc,
+  cleanSlug,
   commitHistory,
   createHistory,
   defaultSpot,
@@ -51,7 +56,14 @@ import {
   type Align,
   type BtnAction,
   type BtnAnim,
+  type BtnHover,
+  type BtnShadow,
   type CatalogDoc,
+  type IconKey,
+  type IconSide,
+  type ProductoObj,
+  type Transition,
+  type ButtonStyle,
   type CatalogObj,
   type Corner,
   type Fit,
@@ -82,7 +94,7 @@ type Drag = {
   moved: boolean;
 };
 
-const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'carrito', 'icono', 'emoji'];
+const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'detalle', 'carrito', 'icono', 'emoji'];
 const CORNERS: [Corner, string][] = [['tl', 'Arriba izquierda'], ['tr', 'Arriba derecha'], ['bl', 'Abajo izquierda'], ['br', 'Abajo derecha']];
 const EMOJIS = ['🛍️', '⭐', '🔥', '✅', '🎁', '🚚', '💬', '📍', '☕', '👗', '👟', '💎', '🌟', '🎉', '💸', '❤️', '🏷️', '📦', '🧴', '🍰'];
 // Iconos en SVG (no emoji: algunos sistemas no tienen esos glifos).
@@ -103,6 +115,7 @@ const ICON: Record<ObjType, ReactNode> = {
   carrito: SVG('M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H7'),
   icono: SVG(ICON_PATHS.estrella),
   emoji: SVG('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 10h.01M15.5 10h.01M8.5 14.5a4 4 0 0 0 7 0'),
+  detalle: SVG('M4 4h16v16H4zM4 15l5-5 4 4 3-3 4 4M14 8h.01'),
 };
 const HINT: Record<ObjType, string> = {
   fondo: 'Color o imagen de fondo',
@@ -112,7 +125,8 @@ const HINT: Record<ObjType, string> = {
   navbar: 'Menú superior',
   hamburguesa: 'Menú que se despliega',
   forma: 'Cuadrado, círculo, estrella…',
-  producto: 'Tarjeta con precio y Añadir',
+  producto: 'Tarjeta; al tocarla abre la ficha',
+  detalle: 'Ficha que muestra el producto tocado',
   carrito: 'Fijo en la pantalla',
   icono: 'Icono SVG de color',
   emoji: 'Emoji o símbolo',
@@ -180,6 +194,9 @@ export function EditorPage() {
   const [snapOn, setSnapOn] = useState(true);
   const [guides, setGuides] = useState<Guides | null>(null);
   const [menuPreviewId, setMenuPreviewId] = useState<string | null>(null);
+  // Ficha de producto (vista de prueba): producto abierto y escena desde la que se abrió.
+  const [productId, setProductId] = useState<string | null>(null);
+  const returnRef = useRef<string | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const sessionRef = useRef<CatalogDoc | null>(null);
@@ -450,6 +467,33 @@ export function EditorPage() {
 
   const canDeletePage = page.id !== doc.homeId && doc.pages.length > 1;
 
+  // Estilos de botón guardados en el documento (se reutilizan en otros botones).
+  const saveStyle = (name: string) => {
+    if (!selected || selected.type !== 'boton') return;
+    const st: ButtonStyle = {
+      name,
+      bg: selected.bg,
+      color: selected.color,
+      radius: selected.radius,
+      size: selected.size,
+      borderColor: selected.borderColor,
+      borderWidth: selected.borderWidth,
+      shadow: selected.shadow,
+      icon: selected.icon,
+      iconSide: selected.iconSide,
+      hover: selected.hover,
+      anim: selected.anim,
+    };
+    commit({ ...doc, estilos: [...(doc.estilos ?? []), st].slice(-MAX_STYLES) });
+    flash(`Estilo «${name}» guardado.`);
+  };
+  const deleteStyle = (i: number) => commit({ ...doc, estilos: (doc.estilos ?? []).filter((_, k) => k !== i) });
+  const applyStyle = (st: ButtonStyle) => {
+    if (!selected || selected.type !== 'boton') return;
+    const { name: _name, ...rest } = st;
+    patchNow(rest);
+  };
+
   return (
     <div className="cxe" data-panel={panelOpen ? 'open' : 'closed'}>
       <header className="cxe-top">
@@ -558,6 +602,25 @@ export function EditorPage() {
                         onBlur={settle}
                         onFocus={() => { sessionRef.current = sessionRef.current ?? doc; }}
                       />
+                      <label className="cxe-field">
+                        <span>Etiqueta de la escena (para los enlaces)</span>
+                        <input
+                          value={p.slug}
+                          maxLength={40}
+                          aria-label="Etiqueta de la escena"
+                          onChange={(e) => {
+                            const v = cleanSlug(e.target.value);
+                            if (!v) return;
+                            if (doc.pages.some((x) => x.id !== p.id && x.slug === v)) return flash(`La etiqueta «${v}» ya la usa otra escena.`);
+                            commit(updatePage(doc, p.id, (x) => ({ ...x, slug: v })));
+                          }}
+                        />
+                      </label>
+                      <Field label="Transición al entrar">
+                        <select value={p.transition} onChange={(e) => commit(updatePage(doc, p.id, (x) => ({ ...x, transition: e.target.value as Transition })))}>
+                          {(Object.keys(TRANSITION_LABELS) as Transition[]).map((k) => <option key={k} value={k}>{TRANSITION_LABELS[k]}</option>)}
+                        </select>
+                      </Field>
                       <div className="cxe-row">
                         <button type="button" onClick={() => { setPageId(p.id); setSelId(null); }}>Abrir</button>
                         {p.id === doc.homeId ? <span className="cxe-tag">Inicio</span> : <button type="button" onClick={() => commit({ ...doc, homeId: p.id })}>Hacer inicio</button>}
@@ -573,7 +636,7 @@ export function EditorPage() {
 
             {tab === 'props' && (
               selected
-                ? <ObjectProps o={selected} doc={doc} patch={patch} patchNow={patchNow} settle={settle} onLayer={layer} onDuplicate={duplicateSel} onDelete={deleteSel} flash={flash} menuPreviewing={menuPreviewId === selected.id} onPreviewMenu={(on) => setMenuPreviewId(on ? selected.id : null)} />
+                ? <ObjectProps o={selected} doc={doc} patch={patch} patchNow={patchNow} settle={settle} onLayer={layer} onDuplicate={duplicateSel} onDelete={deleteSel} flash={flash} menuPreviewing={menuPreviewId === selected.id} onPreviewMenu={(on) => setMenuPreviewId(on ? selected.id : null)} onSaveStyle={saveStyle} onDeleteStyle={deleteStyle} onApplyStyle={applyStyle} />
                 : <PageProps page={page} doc={doc} change={change} settle={settle} grid={grid} setGrid={setGrid} snapOn={snapOn} setSnapOn={setSnapOn} />
             )}
 
@@ -612,11 +675,24 @@ export function EditorPage() {
             <div className="cxe-testwrap">
               <p className="cxe-hint">Modo prueba: así verá tu catálogo el cliente. Los botones, el menú y el carrito funcionan.</p>
               <CatalogRender
+                key={page.id}
                 page={page}
                 mode="view"
                 flow={mobile}
                 cart={{ count: cart.count, add: cart.add, open: () => cart.setOpen(true) }}
                 goPage={(id) => setPageId(id)}
+                product={productId ? ((doc.pages.flatMap((x) => x.objects).find((o) => o.type === 'producto' && o.id === productId) as ProductoObj | undefined) ?? null) : null}
+                onOpenProduct={(id) => {
+                  const dp = doc.pages.find((x) => x.objects.some((o) => o.type === 'detalle'));
+                  if (!dp) return flash('Añade una «Ficha de producto» en alguna escena para ver los productos.');
+                  returnRef.current = page.id;
+                  setProductId(id);
+                  setPageId(dp.id);
+                }}
+                goBack={() => {
+                  const back = returnRef.current;
+                  setPageId(back && findPage(doc, back) ? back : doc.homeId);
+                }}
                 homeId={doc.homeId}
                 whatsapp={doc.whatsapp}
                 bizName={doc.name}
@@ -727,6 +803,9 @@ function ObjectProps({
   flash,
   menuPreviewing,
   onPreviewMenu,
+  onSaveStyle,
+  onDeleteStyle,
+  onApplyStyle,
 }: {
   o: CatalogObj;
   doc: CatalogDoc;
@@ -739,8 +818,12 @@ function ObjectProps({
   flash: (m: string) => void;
   menuPreviewing: boolean;
   onPreviewMenu: (on: boolean) => void;
+  onSaveStyle: (name: string) => void;
+  onDeleteStyle: (i: number) => void;
+  onApplyStyle: (st: ButtonStyle) => void;
 }) {
   const pages = doc.pages;
+  const [styleName, setStyleName] = useState('');
   const geo = (
     <fieldset className="cxe-geo">
       <legend>Posición y tamaño</legend>
@@ -839,6 +922,52 @@ function ObjectProps({
             <select value={o.anim ?? 'ninguna'} onChange={(e) => patchNow({ anim: e.target.value as BtnAnim })}>
               {(Object.keys(BTN_ANIM_LABELS) as BtnAnim[]).map((k) => <option key={k} value={k}>{BTN_ANIM_LABELS[k]}</option>)}
             </select>
+          </Field>
+          <Field label="Efecto al pasar el cursor">
+            <select value={o.hover ?? 'ninguno'} onChange={(e) => patchNow({ hover: e.target.value as BtnHover })}>
+              {(Object.keys(HOVER_LABELS) as BtnHover[]).map((k) => <option key={k} value={k}>{HOVER_LABELS[k]}</option>)}
+            </select>
+          </Field>
+          <Range label="Grosor del borde" value={o.borderWidth ?? 0} min={0} max={20} onChange={(v) => patch({ borderWidth: v })} onDone={settle} />
+          <Field label="Color del borde">
+            <ColorField value={o.borderColor ?? '#1d4ed8'} onChange={(v) => patch({ borderColor: v })} onDone={settle} />
+          </Field>
+          <Field label="Sombra">
+            <select value={o.shadow ?? 'ninguna'} onChange={(e) => patchNow({ shadow: e.target.value as BtnShadow })}>
+              {(Object.keys(SHADOW_LABELS) as BtnShadow[]).map((k) => <option key={k} value={k}>{SHADOW_LABELS[k]}</option>)}
+            </select>
+          </Field>
+          <Field label="Icono">
+            <div className="cxe-row">
+              <select value={o.icon ?? ''} onChange={(e) => patchNow({ icon: e.target.value as IconKey | '' })} aria-label="Icono del botón">
+                <option value="">Sin icono</option>
+                {ICON_KEYS.map((k) => <option key={k} value={k}>{k}</option>)}
+              </select>
+              <select value={o.iconSide ?? 'izquierda'} onChange={(e) => patchNow({ iconSide: e.target.value as IconSide })} aria-label="Lado del icono">
+                <option value="izquierda">A la izquierda</option>
+                <option value="derecha">A la derecha</option>
+              </select>
+            </div>
+          </Field>
+          <Field label="Acción al tocar">
+            <select value={o.accion ?? 'enlace'} onChange={(e) => patchNow({ accion: e.target.value as BtnAction })} aria-label="Acción al tocar">
+              {(Object.keys(BTN_ACTION_LABELS) as BtnAction[]).map((k) => <option key={k} value={k}>{BTN_ACTION_LABELS[k]}</option>)}
+            </select>
+          </Field>
+          <Field label="Estilos guardados">
+            <div className="cxe-estilos">
+              {(doc.estilos ?? []).length === 0 && <small className="cxe-hint">Guarda el aspecto de este botón para usarlo en otros.</small>}
+              {(doc.estilos ?? []).map((st, i) => (
+                <div key={`${st.name}${i}`} className="cxe-row">
+                  <button type="button" onClick={() => onApplyStyle(st)}>Aplicar «{st.name}»</button>
+                  <button type="button" className="cxe-danger" onClick={() => onDeleteStyle(i)} aria-label={`Quitar estilo ${st.name}`}>Quitar</button>
+                </div>
+              ))}
+              <div className="cxe-row">
+                <input value={styleName} maxLength={30} placeholder="Nombre del estilo" aria-label="Nombre del estilo" onChange={(e) => setStyleName(e.target.value)} />
+                <button type="button" disabled={(doc.estilos ?? []).length >= MAX_STYLES} onClick={() => { onSaveStyle(styleName.trim() || 'Mi estilo'); setStyleName(''); }}>Guardar estilo</button>
+              </div>
+            </div>
           </Field>
         </>
       );
@@ -946,6 +1075,28 @@ function ObjectProps({
             </div>
           </Field>
           <p className="cxe-hint">El carrito se queda fijo en la pantalla al hacer scroll. En el lienzo lo ves donde lo dejes.</p>
+        </>
+      );
+      break;
+    case 'detalle':
+      body = (
+        <>
+          <Field label="Color de fondo">
+            <ColorField value={o.bg} onChange={(v) => patch({ bg: v })} onDone={settle} />
+          </Field>
+          <Field label="Color del texto">
+            <ColorField value={o.color} onChange={(v) => patch({ color: v })} onDone={settle} />
+          </Field>
+          <Field label="Color de acento (precio y botón)">
+            <ColorField value={o.accent} onChange={(v) => patch({ accent: v })} onDone={settle} />
+          </Field>
+          <Field label="Texto del botón">
+            <input value={o.buttonLabel} maxLength={30} onChange={(e) => patch({ buttonLabel: e.target.value })} onBlur={settle} />
+          </Field>
+          <Field label="Texto para volver">
+            <input value={o.backLabel} maxLength={30} onChange={(e) => patch({ backLabel: e.target.value })} onBlur={settle} />
+          </Field>
+          <p className="cxe-hint">Una sola ficha sirve para todos los productos: al tocar uno, el cliente la ve con ese producto. En el editor se muestra un ejemplo.</p>
         </>
       );
       break;
@@ -1194,7 +1345,7 @@ function LinkSelect({ link, pages, onChange }: { link: Link; pages: Page[]; onCh
         }}
       >
         <option value="none">Sin enlace</option>
-        {pages.map((p) => <option key={p.id} value={`page:${p.id}`}>Ir a: {p.name}</option>)}
+        {pages.map((p) => <option key={p.id} value={`page:${p.id}`}>Ir a escena: {p.name} (#{p.slug})</option>)}
         <option value="url">Enlace web…</option>
       </select>
       {link.type === 'url' && (

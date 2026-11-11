@@ -1,9 +1,9 @@
 // Página pública del catálogo (/catalogo/nombre). Solo lectura para el visitante, con menú, botones y carrito funcionando.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CatalogRender } from '../editor/CatalogRender';
 import { CartDrawer, useCart } from '../editor/CatalogCart';
-import { findPage, homePage, parseDoc, type CatalogDoc, type Page } from '../editor/catalogModel';
+import { findPage, homePage, parseDoc, type CatalogDoc, type Page, type ProductoObj } from '../editor/catalogModel';
 import { CatalogLinkError, fetchCatalogBy } from '../lib/catalogLink';
 import { setRobots } from '../lib/pageMeta';
 import '../editor/catalog.css';
@@ -28,6 +28,8 @@ export function CatalogPage() {
   const { slug = '' } = useParams();
   const [doc, setDoc] = useState<CatalogDoc | null>(null);
   const [pageId, setPageId] = useState<string | null>(null);
+  const [productId, setProductId] = useState<string | null>(null);
+  const returnRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const mobile = useMobile();
   const cart = useCart(slug);
@@ -75,6 +77,18 @@ export function CatalogPage() {
   if (!doc || !pageId) return <main className="cx-msg"><p>Cargando catálogo…</p></main>;
 
   const page = findPage(doc, pageId) ?? homePage(doc);
+  const detailPage = doc.pages.find((p) => p.objects.some((o) => o.type === 'detalle'));
+  const product = productId ? (doc.pages.flatMap((p) => p.objects).find((o) => o.type === 'producto' && o.id === productId) as ProductoObj | undefined) ?? null : null;
+  const openProduct = (id: string) => {
+    if (!detailPage) return;
+    returnRef.current = page.id;
+    setProductId(id);
+    goPage(detailPage.id);
+  };
+  const goBack = () => {
+    const back = returnRef.current;
+    goPage(back && findPage(doc, back) ? back : doc.homeId);
+  };
   const goPage = (id: string) => {
     const target = findPage(doc, id);
     if (!target) return;
@@ -87,10 +101,14 @@ export function CatalogPage() {
   return (
     <div className="cx-public">
       <CatalogRender
+        key={page.id}
         page={page}
         mode="view"
         flow={mobile}
         goPage={goPage}
+        product={product}
+        onOpenProduct={openProduct}
+        goBack={goBack}
         homeId={doc.homeId}
         whatsapp={doc.whatsapp}
         cart={{ count: cart.count, add: cart.add, open: () => cart.setOpen(true) }}

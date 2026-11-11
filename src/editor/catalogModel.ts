@@ -60,15 +60,22 @@ export const ICON_KEYS = Object.keys(ICON_PATHS) as IconKey[];
 
 export type Corner = 'br' | 'bl' | 'tr' | 'tl';
 export type FormaShape = 'rect' | 'circulo' | 'triangulo' | 'rombo' | 'estrella';
-export type BtnAnim = 'ninguna' | 'pulso' | 'elevar' | 'brillo';
-export type BtnAction = 'enlace' | 'carrito' | 'inicio' | 'whatsapp';
+export type BtnAnim = 'ninguna' | 'pulso' | 'brillo' | 'rebote' | 'temblor';
+export type BtnAction = 'enlace' | 'carrito' | 'inicio' | 'whatsapp' | 'llamar';
+export type BtnShadow = 'ninguna' | 'suave' | 'fuerte';
+export type BtnHover = 'ninguno' | 'elevar' | 'escalar' | 'atenuar';
+export type IconSide = 'izquierda' | 'derecha';
+export type Transition = 'ninguna' | 'fundido' | 'deslizar';
+export const TRANSITION_LABELS: Record<Transition, string> = { ninguna: 'Sin transición', fundido: 'Fundido', deslizar: 'Deslizar' };
+export const SHADOW_LABELS: Record<BtnShadow, string> = { ninguna: 'Sin sombra', suave: 'Suave', fuerte: 'Fuerte' };
+export const HOVER_LABELS: Record<BtnHover, string> = { ninguno: 'Sin efecto', elevar: 'Elevar', escalar: 'Agrandar', atenuar: 'Atenuar' };
 export type MenuStyle = 'lineas' | 'puntos' | 'cuadros';
 export type MenuSide = 'izquierda' | 'derecha' | 'arriba' | 'pantalla';
 export type MenuAnim = 'deslizar' | 'desvanecer' | 'zoom';
 
 export const SHAPE_LABELS: Record<FormaShape, string> = { rect: 'Rectángulo', circulo: 'Círculo', triangulo: 'Triángulo', rombo: 'Rombo', estrella: 'Estrella' };
-export const BTN_ANIM_LABELS: Record<BtnAnim, string> = { ninguna: 'Sin animación', pulso: 'Pulso', elevar: 'Elevar al pasar', brillo: 'Brillo' };
-export const BTN_ACTION_LABELS: Record<BtnAction, string> = { enlace: 'Ir a página o enlace', carrito: 'Abrir carrito', inicio: 'Volver al inicio', whatsapp: 'Pedir por WhatsApp' };
+export const BTN_ANIM_LABELS: Record<BtnAnim, string> = { ninguna: 'Sin animación', pulso: 'Pulso', brillo: 'Brillo', rebote: 'Rebote', temblor: 'Temblor' };
+export const BTN_ACTION_LABELS: Record<BtnAction, string> = { enlace: 'Ir a escena o enlace', carrito: 'Abrir carrito', inicio: 'Volver al inicio', whatsapp: 'Pedir por WhatsApp', llamar: 'Llamar (teléfono)' };
 export const MENU_STYLE_LABELS: Record<MenuStyle, string> = { lineas: 'Tres líneas', puntos: 'Tres puntos', cuadros: 'Cuadrícula' };
 export const MENU_SIDE_LABELS: Record<MenuSide, string> = { izquierda: 'Desde la izquierda', derecha: 'Desde la derecha', arriba: 'Desde arriba', pantalla: 'Pantalla completa' };
 export const MENU_ANIM_LABELS: Record<MenuAnim, string> = { deslizar: 'Deslizar', desvanecer: 'Desvanecer', zoom: 'Zoom' };
@@ -76,7 +83,27 @@ export const MENU_ANIM_LABELS: Record<MenuAnim, string> = { deslizar: 'Deslizar'
 export type FondoObj = Base & { type: 'fondo'; color: string; image: string; fit: Fit; overlay: number };
 export type TextoObj = Base & { type: 'texto'; text: string; font: FontKey; size: number; bold: boolean; italic: boolean; color: string; align: Align };
 export type ImagenObj = Base & { type: 'imagen'; src: string; fit: Fit; radius: number; link: Link };
-export type BotonObj = Base & { type: 'boton'; label: string; bg: string; color: string; radius: number; size: number; link: Link; anim: BtnAnim; accion: BtnAction };
+export type BotonObj = Base & {
+  type: 'boton';
+  label: string;
+  bg: string;
+  color: string;
+  radius: number;
+  size: number;
+  link: Link;
+  anim: BtnAnim;
+  accion: BtnAction;
+  borderColor: string;
+  borderWidth: number;
+  shadow: BtnShadow;
+  icon: IconKey | '';
+  iconSide: IconSide;
+  hover: BtnHover;
+};
+/** Estilo de botón guardado para reutilizarlo (sin texto, enlace ni posición). */
+export type ButtonStyle = { name: string } & Pick<BotonObj, 'bg' | 'color' | 'radius' | 'size' | 'borderColor' | 'borderWidth' | 'shadow' | 'icon' | 'iconSide' | 'hover' | 'anim'>;
+/** Ficha de producto: se abre al tocar un producto y muestra el que se eligió. */
+export type DetalleObj = Base & { type: 'detalle'; bg: string; color: string; accent: string; buttonLabel: string; backLabel: string };
 export type NavItem = { id: string; label: string; link: Link };
 export type NavObj = Base & { type: 'navbar'; brand: string; bg: string; color: string; links: NavItem[] };
 export type FormaObj = Base & { type: 'forma'; fill: string; radius: number; shape: FormaShape };
@@ -97,12 +124,13 @@ export type MenuObj = Base & {
   panelColor: string;
   links: NavItem[];
 };
-export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CarritoObj | IconoObj | EmojiObj | MenuObj;
+export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CarritoObj | IconoObj | EmojiObj | MenuObj | DetalleObj;
 export type ObjType = CatalogObj['type'];
-export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito', 'icono', 'emoji', 'hamburguesa'];
+export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle'];
 
-export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[] };
-export type CatalogDoc = { v: typeof DOC_VERSION; name: string; whatsapp: string; homeId: string; pages: Page[] };
+export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition };
+export type CatalogDoc = { v: typeof DOC_VERSION; name: string; whatsapp: string; homeId: string; pages: Page[]; estilos?: ButtonStyle[] };
+export const MAX_STYLES = 12;
 
 export const OBJECT_LABELS: Record<ObjType, string> = {
   fondo: 'Fondo',
@@ -116,6 +144,7 @@ export const OBJECT_LABELS: Record<ObjType, string> = {
   icono: 'Icono',
   emoji: 'Emoji',
   hamburguesa: 'Menú hamburguesa',
+  detalle: 'Ficha de producto',
 };
 
 export const PALETTE = ['#2563eb', '#0ea5b7', '#16a34a', '#f59e0b', '#ef4444', '#8b5cf6', '#db2777', '#111827', '#ffffff'];
@@ -185,7 +214,28 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
     case 'imagen':
       return { id, type, x, y, w: 420, h: 300, src: '', fit: 'cover', radius: 16, link: { type: 'none' } };
     case 'boton':
-      return { id, type, x, y, w: 300, h: 80, label: 'Botón', bg: '#2563eb', color: '#ffffff', radius: 999, size: 30, link: { type: 'none' }, anim: 'ninguna', accion: 'enlace' };
+      return {
+        id,
+        type,
+        x,
+        y,
+        w: 300,
+        h: 80,
+        label: 'Botón',
+        bg: '#2563eb',
+        color: '#ffffff',
+        radius: 999,
+        size: 30,
+        link: { type: 'none' },
+        anim: 'ninguna',
+        accion: 'enlace',
+        borderColor: '#1d4ed8',
+        borderWidth: 0,
+        shadow: 'ninguna',
+        icon: '',
+        iconSide: 'izquierda',
+        hover: 'ninguno',
+      };
     case 'navbar':
       return { id, type, x: 0, y: 0, w: CANVAS_W, h: 96, brand: opts.bizName || 'Mi negocio', bg: '#ffffff', color: '#111827', links: [] };
     case 'forma':
@@ -198,6 +248,8 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
       return { id, type, x, y, w: 120, h: 120, icon: 'estrella', color: '#2563eb' };
     case 'emoji':
       return { id, type, x, y, w: 140, h: 140, glyph: '🛍️' };
+    case 'detalle':
+      return { id, type, x: 0, y: 0, w: CANVAS_W, h: 900, bg: '#ffffff', color: '#111827', accent: '#2563eb', buttonLabel: 'Añadir al pedido', backLabel: '← Volver' };
     case 'hamburguesa':
       return {
         id,
@@ -223,8 +275,16 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
 /** Completa los campos que falten en un objeto guardado (versiones anteriores del editor). */
 export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: number; y: number }): CatalogObj {
   const base = makeObject(raw.type, { x: raw.x, y: raw.y });
-  return { ...base, ...raw, id: typeof raw.id === 'string' ? raw.id : base.id } as CatalogObj;
+  const out = { ...base, ...raw, id: typeof raw.id === 'string' ? raw.id : base.id } as CatalogObj;
+  if (out.type === 'boton') {
+    // La animación «elevar» pasó a ser un efecto al pasar el cursor.
+    const legacy = (raw as { anim?: string }).anim === 'elevar';
+    if (legacy) out.hover = 'elevar';
+    if (!BTN_ANIM_VALUES.includes(out.anim)) out.anim = 'ninguna';
+  }
+  return out;
 }
+const BTN_ANIM_VALUES: BtnAnim[] = ['ninguna', 'pulso', 'brillo', 'rebote', 'temblor'];
 
 /** Ubicación por defecto de un objeto nuevo: centro horizontal, debajo de lo que ya hay. */
 export function defaultSpot(page: Page, type: ObjType): { x: number; y: number } {
@@ -236,7 +296,7 @@ export function defaultSpot(page: Page, type: ObjType): { x: number; y: number }
 // ---------- Páginas y documentos ----------
 
 export function makePage(name: string, taken: string[]): Page {
-  return { id: newId('p'), name, slug: pageSlugFor(name, taken), bg: '#ffffff', height: 900, objects: [] };
+  return { id: newId('p'), name, slug: pageSlugFor(name, taken), bg: '#ffffff', height: 900, objects: [], transition: 'fundido' };
 }
 
 /** Documento en blanco: una sola página vacía (lienzo blanco). */
@@ -436,6 +496,7 @@ export function parseDoc(raw: unknown): CatalogDoc | null {
       ...p,
       name: String(p.name ?? 'Página'),
       slug: String(p.slug ?? 'pagina'),
+      transition: (['ninguna', 'fundido', 'deslizar'] as Transition[]).includes(p.transition as Transition) ? (p.transition as Transition) : 'fundido',
       bg: typeof p.bg === 'string' ? p.bg : '#ffffff',
       height: Number.isFinite(p.height) ? p.height : 900,
       objects: p.objects
@@ -445,7 +506,10 @@ export function parseDoc(raw: unknown): CatalogDoc | null {
     }));
   if (!pages.length) return null;
   const homeId = pages.some((p) => p.id === d.homeId) ? (d.homeId as string) : pages[0].id;
-  return { v: DOC_VERSION, name: d.name, whatsapp: String(d.whatsapp ?? '').replace(/\D/g, '').slice(0, 20), homeId, pages };
+  const estilos = Array.isArray(d.estilos)
+    ? d.estilos.filter((e): e is ButtonStyle => !!e && typeof e.name === 'string' && typeof e.bg === 'string').slice(0, MAX_STYLES)
+    : [];
+  return { v: DOC_VERSION, name: d.name, whatsapp: String(d.whatsapp ?? '').replace(/\D/g, '').slice(0, 20), homeId, pages, estilos };
 }
 
 export function docChars(doc: CatalogDoc): number {

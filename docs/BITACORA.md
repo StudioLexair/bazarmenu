@@ -77,3 +77,13 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
   - Lienzo en móvil: la página de 1200 px no se adapta al ancho y algunas tarjetas se cortan en la vista del editor.
   - Flujo de cambio de nombre en el panel «Finalizar» sin probar en navegador.
   - Revisión visual de la página pública con el carrito fijo y el menú en móvil real.
+
+### Editor v4: ficha de producto, escenas con transición, botón con estilos y lienzo móvil (2026-10-13)
+- Ficha de producto (objeto «Ficha de producto»): una sola ficha sirve para todos los productos. Al tocar la tarjeta de un producto se abre la escena que tiene la ficha, con la foto grande, nombre, precio, descripción y «Añadir al pedido». «← Volver» regresa a la escena de origen. Funciona en la vista pública y en «Probar».
+- Escenas (pestaña «Páginas»): cada escena tiene etiqueta editable (única, se usa en los enlaces: «Ir a escena: Nombre (#etiqueta)») y transición al entrar (ninguna, fundido o deslizar).
+- Botón personalizable: grosor y color del borde, sombra (ninguna, suave, fuerte), icono SVG a la izquierda o derecha, efecto al pasar el cursor (elevar, agrandar, atenuar), animación (pulso, brillo, rebote, temblor) y acción (enlace, carrito, inicio, WhatsApp, llamar).
+- Estilos guardados: «Guardar estilo» guarda el aspecto del botón en el documento (hasta 12) y «Aplicar» lo copia a otro botón.
+- Migración: la animación «elevar» antigua pasa a efecto al pasar el cursor. Escenas sin transición reciben «fundido». `normalizeObject` completa los campos que falten.
+- Lienzo móvil del editor: el diseño mantiene 720 px de ancho mínimo y se desplaza en horizontal, para que las tarjetas no se aplasten.
+- Pruebas: Vitest 330/330 (38 del modelo); `tsc` OK; build OK. `cx-editor-local.mjs` 17/17 (selectores ajustados a la etiqueta de escena y al texto «Ir a escena»). `cx-v3-test.mjs` 17/17. `cx-v4-test.mjs` 15/15 (editor y vista pública simulada con ruta interceptada, móvil sin desbordamiento). Sin errores de página. Capturas en `/home/user/e2e-tools/shots-v3/10–14`.
+- Pendiente: probar con un catálogo real publicado (requiere sesión); la vista pública móvil se probó con emulación, no con un teléfono real.

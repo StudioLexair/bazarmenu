@@ -289,3 +289,35 @@
 @media (max-width: 480px) {
   .cxe-toggle { display: none; }
 }
+
+/* ---------- Botones, escenas y ficha de producto (v4) ---------- */
+.cx-hover--elevar:hover { transform: translateY(-3px); box-shadow: 0 14px 26px rgba(15, 23, 42, 0.28) !important; }
+.cx-hover--escalar:hover { transform: scale(1.06); }
+.cx-hover--atenuar:hover { opacity: 0.8; }
+.cx-hover--elevar, .cx-hover--escalar, .cx-hover--atenuar { transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease; }
+.cx-anim--rebote { animation: cx-bounce 1.4s ease-in-out infinite; }
+.cx-anim--temblor { animation: cx-shake 2.4s ease-in-out infinite; }
+@keyframes cx-bounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-10px); }
+}
+@keyframes cx-shake {
+  0%, 80%, 100% { transform: translateX(0); }
+  84% { transform: translateX(-4px); }
+  88% { transform: translateX(4px); }
+  92% { transform: translateX(-3px); }
+  96% { transform: translateX(3px); }
+}
+.cx-page[data-anim='fundido'] { animation: cx-fade 0.35s ease both; }
+.cx-page[data-anim='deslizar'] { animation: cx-slide 0.4s ease both; }
+@keyframes cx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cx-slide { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.cx-page.cx-flow .cx-detalle { grid-template-columns: 1fr !important; }
+@media (max-width: 899px) {
+  .cxe-scroll .cx-stage { min-width: 720px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-anim--rebote, .cx-anim--temblor, .cx-page[data-anim] { animation: none !important; }
+}
+.cxe-estilos { display: grid; gap: 6px; }
+

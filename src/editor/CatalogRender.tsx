@@ -25,6 +25,7 @@ import {
   type Align,
   type BotonObj,
   type CarritoObj,
+  type DetalleObj,
 } from './catalogModel';
 
 export type RenderMode = 'edit' | 'view';
@@ -44,6 +45,12 @@ export type RenderProps = {
   /** Lleva a otra página del catálogo (vista pública). */
   goPage?: (pageId: string) => void;
   homeId?: string;
+  /** Producto que muestra la ficha de producto (detalle). */
+  product?: ProductoObj | null;
+  /** Abre la ficha de un producto al tocar su tarjeta. */
+  onOpenProduct?: (id: string) => void;
+  /** Vuelve a la escena desde la que se abrió la ficha. */
+  goBack?: () => void;
   /** Número de WhatsApp del negocio, para el botón «Pedir por WhatsApp». */
   whatsapp?: string;
   selectedId?: string | null;
@@ -82,6 +89,11 @@ function runAction(o: BotonObj, p: RenderProps) {
   const action: BtnAction = o.accion ?? 'enlace';
   if (action === 'carrito') return p.cart?.open();
   if (action === 'inicio') return p.homeId && p.goPage?.(p.homeId);
+  if (action === 'llamar') {
+    const num = (p.whatsapp ?? '').replace(/\D/g, '');
+    if (num) window.location.href = `tel:+${num}`;
+    return;
+  }
   if (action === 'whatsapp') {
     const num = (p.whatsapp ?? '').replace(/\D/g, '');
     if (num) window.open(`https://wa.me/${num}?text=${encodeURIComponent(`Hola, quiero hacer un pedido. ${p.bizName}`)}`, '_blank', 'noopener,noreferrer');
@@ -126,6 +138,7 @@ export function CatalogRender(p: RenderProps) {
         onDragOver={p.onPageDragOver}
         onDrop={p.onPageDrop}
         data-mode={mode}
+        data-anim={mode === 'view' ? page.transition ?? 'fundido' : 'ninguna'}
       >
         {edit && p.grid && <div className="cx-grid" aria-hidden="true" />}
         {inPage.map((o, i) => (
@@ -307,13 +320,20 @@ function ObjectView({
       ) : null;
       break;
     }
-    case 'boton':
+    case 'boton': {
+      const icon = o.icon ? ICON_PATHS[o.icon] : '';
+      const iconSvg = icon ? (
+        <svg viewBox="0 0 24 24" width={U(o.size * 1.1)} height={U(o.size * 1.1)} aria-hidden="true" focusable="false" style={{ flex: '0 0 auto' }}>
+          <path d={icon} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : null;
+      const shadow = { ninguna: 'none', suave: '0 6px 16px rgba(15,23,42,.18)', fuerte: '0 14px 30px rgba(15,23,42,.35)' }[o.shadow ?? 'ninguna'];
       content = (
         <button
           type="button"
           tabIndex={edit ? -1 : 0}
           onClick={edit ? undefined : () => runAction(o, props)}
-          className={`cx-btn cx-anim--${o.anim ?? 'ninguna'}`}
+          className={`cx-btn cx-anim--${o.anim ?? 'ninguna'} cx-hover--${o.hover ?? 'ninguno'}`}
           style={{
             ...pe,
             width: '100%',
@@ -321,6 +341,8 @@ function ObjectView({
             background: o.bg,
             color: o.color,
             borderRadius: U(o.radius),
+            border: o.borderWidth > 0 ? `${U(o.borderWidth)} solid ${o.borderColor}` : '0',
+            boxShadow: shadow,
             fontSize: U(o.size),
             fontFamily: FONTS.sans.css,
             fontWeight: 700,
@@ -328,13 +350,19 @@ function ObjectView({
             padding: `0 ${U(24)}`,
             overflow: 'hidden',
             whiteSpace: 'nowrap',
-            textOverflow: 'ellipsis',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: U(12),
           }}
         >
-          {o.label || 'Botón'}
+          {o.iconSide !== 'derecha' && iconSvg}
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.label || 'Botón'}</span>
+          {o.iconSide === 'derecha' && iconSvg}
         </button>
       );
       break;
+    }
     case 'navbar':
       content = (
         <header
@@ -375,7 +403,14 @@ function ObjectView({
       break;
     }
     case 'producto':
-      content = <ProductCard o={o} edit={edit} onAdd={props.cart && !edit ? () => props.cart?.add({ id: o.id, name: o.name, price: o.price, currency: o.currency }) : undefined} />;
+      content = (
+        <ProductCard
+          o={o}
+          edit={edit}
+          onAdd={props.cart && !edit ? () => props.cart?.add({ id: o.id, name: o.name, price: o.price, currency: o.currency }) : undefined}
+          onOpen={props.onOpenProduct && !edit ? () => props.onOpenProduct?.(o.id) : undefined}
+        />
+      );
       break;
     case 'carrito':
       // Solo en edición: en la vista pública va fijo en la ventana (CartFloat).
@@ -406,6 +441,9 @@ function ObjectView({
           {o.glyph}
         </div>
       );
+      break;
+    case 'detalle':
+      content = <DetailView o={o} edit={edit} product={props.product ?? null} cart={props.cart} goBack={props.goBack} />;
       break;
     case 'hamburguesa':
       content = <MenuTrigger o={o} edit={edit} menuOpen={menuOpen} props={props} />;
@@ -614,11 +652,13 @@ function MenuPanel({ o, open, portal, onClose, props }: { o: MenuObj; open: bool
   return createPortal(node, document.body);
 }
 
-function ProductCard({ o, edit, onAdd }: { o: ProductoObj; edit: boolean; onAdd?: () => void }) {
+function ProductCard({ o, edit, onAdd, onOpen }: { o: ProductoObj; edit: boolean; onAdd?: () => void; onOpen?: () => void }) {
   const img = safeImage(o.image);
   return (
     <article
+      onClick={onOpen}
       style={{
+        cursor: onOpen ? 'pointer' : undefined,
         width: '100%',
         height: '100%',
         background: o.bg,
@@ -649,7 +689,10 @@ function ProductCard({ o, edit, onAdd }: { o: ProductoObj; edit: boolean; onAdd?
           {!edit && onAdd && (
             <button
               type="button"
-              onClick={onAdd}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAdd();
+              }}
               style={{ background: o.accent, color: '#fff', border: 0, borderRadius: 999, padding: `${U(12)} ${U(26)}`, fontSize: U(26), fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
             >
               Añadir
@@ -661,6 +704,92 @@ function ProductCard({ o, edit, onAdd }: { o: ProductoObj; edit: boolean; onAdd?
         </div>
       </div>
     </article>
+  );
+}
+
+const SAMPLE_PRODUCT: ProductoObj = {
+  id: 'ejemplo',
+  type: 'producto',
+  x: 0,
+  y: 0,
+  w: 0,
+  h: 0,
+  name: 'Producto de ejemplo',
+  price: 1500,
+  currency: 'CUP',
+  note: 'Así se verá la ficha cuando el cliente toque un producto.',
+  image: '',
+  bg: '#ffffff',
+  color: '#111827',
+  accent: '#2563eb',
+};
+
+/** Ficha de producto: muestra el producto que tocó el cliente. En el editor enseña un ejemplo. */
+function DetailView({
+  o,
+  edit,
+  product,
+  cart,
+  goBack,
+}: {
+  o: DetalleObj;
+  edit: boolean;
+  product: ProductoObj | null;
+  cart?: CartApi;
+  goBack?: () => void;
+}) {
+  const p = product ?? (edit ? SAMPLE_PRODUCT : null);
+  const img = p ? safeImage(p.image) : '';
+  const linkStyle: CSSProperties = {
+    background: 'rgba(127,127,127,.12)',
+    border: 0,
+    borderRadius: 999,
+    padding: `${U(12)} ${U(26)}`,
+    fontSize: U(26),
+    fontWeight: 700,
+    color: 'inherit',
+    cursor: 'pointer',
+    fontFamily: FONTS.sans.css,
+  };
+  return (
+    <div style={{ width: '100%', height: '100%', background: o.bg, color: o.color, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', fontFamily: FONTS.sans.css }}>
+      <div style={{ padding: `${U(28)} ${U(40)}`, display: 'flex', alignItems: 'center' }}>
+        {!edit && goBack ? (
+          <button type="button" onClick={goBack} style={linkStyle}>{o.backLabel}</button>
+        ) : (
+          <span style={{ ...linkStyle, cursor: 'default' }}>{o.backLabel}</span>
+        )}
+      </div>
+      {p ? (
+        <div className="cx-detalle" style={{ flex: '1 1 auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: U(40), padding: `0 ${U(40)} ${U(40)}`, minHeight: 0 }}>
+          <div
+            role="img"
+            aria-label={p.name}
+            style={{ minHeight: 0, borderRadius: U(28), background: img ? undefined : `linear-gradient(135deg, ${o.accent}33, ${o.accent}aa)`, ...bgImage(p.image) }}
+          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: U(22), justifyContent: 'center', minWidth: 0 }}>
+            <h2 style={{ margin: 0, fontSize: U(72), lineHeight: 1.05, overflowWrap: 'anywhere' }}>{p.name || 'Producto'}</h2>
+            <strong style={{ fontSize: U(60), color: o.accent }}>{formatMoney(p.price, p.currency)}</strong>
+            {p.note && <p style={{ margin: 0, fontSize: U(30), opacity: 0.78, lineHeight: 1.4 }}>{p.note}</p>}
+            {!edit && cart ? (
+              <button
+                type="button"
+                onClick={() => cart.add({ id: p.id, name: p.name, price: p.price, currency: p.currency })}
+                style={{ ...linkStyle, background: o.accent, color: '#fff', alignSelf: 'flex-start', padding: `${U(20)} ${U(40)}`, fontSize: U(32) }}
+              >
+                {o.buttonLabel}
+              </button>
+            ) : (
+              <span style={{ ...linkStyle, background: o.accent, color: '#fff', alignSelf: 'flex-start', padding: `${U(20)} ${U(40)}`, fontSize: U(32), cursor: 'default' }}>{o.buttonLabel}</span>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div style={{ flex: '1 1 auto', display: 'grid', placeItems: 'center', padding: U(40), textAlign: 'center', fontSize: U(36), opacity: 0.7 }}>
+          Toca un producto para ver su ficha.
+        </div>
+      )}
+    </div>
   );
 }
 

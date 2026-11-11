@@ -311,3 +311,34 @@ describe('tipos nuevos y datos antiguos', () => {
     expect(parseDoc(JSON.parse(JSON.stringify(demoDoc('Demo'))))).not.toBeNull();
   });
 });
+
+describe('v4: ficha, escenas y botones', () => {
+  it('convierte la animación «elevar» antigua en efecto al pasar el cursor', () => {
+    const b = normalizeObject({ id: 'b2', type: 'boton', x: 1, y: 1, w: 200, h: 60, anim: 'elevar' } as never);
+    expect(b).toMatchObject({ anim: 'ninguna', hover: 'elevar' });
+  });
+
+  it('descarta animaciones de botón desconocidas', () => {
+    const b = normalizeObject({ id: 'b3', type: 'boton', x: 1, y: 1, w: 200, h: 60, anim: 'raro' } as never);
+    expect(b).toMatchObject({ anim: 'ninguna' });
+  });
+
+  it('las escenas antiguas reciben transición por defecto', () => {
+    const d = blankDoc('X');
+    const raw = JSON.parse(JSON.stringify(d));
+    delete raw.pages[0].transition;
+    const parsed = parseDoc(raw);
+    expect(parsed?.pages[0].transition).toBe('fundido');
+  });
+
+  it('guarda estilos de botón y descarta los que no tienen nombre', () => {
+    const d = blankDoc('X');
+    const raw = JSON.parse(JSON.stringify(d));
+    raw.estilos = [{ name: 'Azul', bg: '#2563eb' }, { bg: 'sin nombre' }];
+    expect(parseDoc(raw)?.estilos?.map((e) => e.name)).toEqual(['Azul']);
+  });
+
+  it('la ficha de producto se crea con sus textos por defecto', () => {
+    expect(makeObject('detalle')).toMatchObject({ type: 'detalle', buttonLabel: 'Añadir al pedido', backLabel: '← Volver' });
+  });
+});
