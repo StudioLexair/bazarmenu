@@ -170,3 +170,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/editor/catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-producto-variantes.mjs`, documentación.
 - **Verificación:** TypeScript OK, Vitest 354/354, build OK. Prueba de navegador cubre configuración, selección obligatoria, tarjeta/ficha, dos combinaciones, importe, persistencia de carrito y vista pública simulada; unitarias comprueban texto de pedido y opciones inválidas. Regresiones de galería/oferta, v3/v4/v5, editor, contraste, responsive, vistas, modo libre, selección y contenedores OK. Captura `/home/user/studiolexair-evidencias/talla-color.png`.
 - **Pendientes:** buscador/categorías y cuadrícula automática, almacenamiento de imágenes, prueba en móvil físico y carga real. Galería/oferta se incluyó en la compilación pero aún no se había desplegado antes de esta fase.
+
+
+## 2026-11-11 · Despliegue parcial del paquete 2 · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build `60e76a9`, despliegue `119b3411`, incluye `3acbf5d` (galería/oferta) y selección de talla/color.
+- Pruebas de variantes y galería/oferta OK en URL del despliegue; variantes OK en dominio principal. En ambos casos el catálogo fue simulado, sin alterar datos de clientes. No se cambiaron pagos, autenticación ni backend.
+- Paquete 2 sigue incompleto: buscador/categorías y cuadrícula automática pendientes. Sin inventario ni precios por variante; teléfono físico, almacenamiento de imágenes y diagnóstico de intermitencia también pendientes.

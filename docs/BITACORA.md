@@ -201,3 +201,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 2: talla y color (2026-11-11)
 - Opciones por producto, selección obligatoria en tarjeta y ficha y combinaciones separadas en carrito/pedido; productos anteriores sin cambios. Mismo precio para todas las opciones; sin inventario.
 - TypeScript, Vitest 354/354, build y pruebas de navegador OK. Faltan buscador/categorías y cuadrícula automática; ver `docs/CAMBIOS.md`.
+
+
+### Despliegue parcial del paquete 2 (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `60e76a9`, despliegue `119b3411`: galería, ofertas, tallas y colores. Pruebas de navegador con datos simulados pasaron en URL de despliegue y dominio principal. Falta buscador/categorías y cuadrícula.
