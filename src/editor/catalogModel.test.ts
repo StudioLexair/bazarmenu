@@ -3,6 +3,7 @@ import {
   CANVAS_W,
   MAX_OBJECTS,
   addObject,
+  alignObjects,
   blankDoc,
   cartAdd,
   cartCount,
@@ -403,5 +404,37 @@ describe('duplicar páginas', () => {
     expect(duplicatePage(d, 'no-existe')).toEqual({doc:d,id:null});
     const full = { ...d, pages: Array.from({length:MAX_PAGES}, (_,i) => ({...d.pages[0],id:`p${i}`})) };
     expect(duplicatePage(full, 'p0')).toEqual({doc:full,id:null});
+  });
+});
+
+
+describe('capas y alineación múltiple', () => {
+  const build = () => {
+    const d = blankDoc();
+    const p = d.pages[0];
+    const a = { ...makeObject('texto'), id:'a', x:10, y:20, w:100, h:50 };
+    const b = { ...makeObject('texto'), id:'b', x:250, y:120, w:150, h:50 };
+    const c = { ...makeObject('texto'), id:'c', x:500, y:220, w:100, h:50 };
+    return { ...d, pages:[{ ...p, objects:[a,b,c] }] };
+  };
+  it('alinea los bordes sin modificar otros objetos ni el documento original', () => {
+    const d=build(); const r=alignObjects(d,d.homeId,['a','b'],'left');
+    expect(r.pages[0].objects.map(o=>o.x)).toEqual([10,10,500]);
+    expect(d.pages[0].objects[1].x).toBe(250);
+  });
+  it('distribuye espacios uniformes y necesita al menos tres objetos', () => {
+    const d=build(); const r=alignObjects(d,d.homeId,['a','b','c'],'distribute-x');
+    expect(r.pages[0].objects.map(o=>o.x)).toEqual([10,230,500]);
+    expect(alignObjects(d,d.homeId,['a','b'],'distribute-x')).toBe(d);
+  });
+  it('excluye objetos bloqueados u ocultos', () => {
+    const d=build(); d.pages[0].objects[1].locked=true;
+    expect(alignObjects(d,d.homeId,['a','b'],'left')).toBe(d);
+    d.pages[0].objects[1].locked=false; d.pages[0].objects[1].hidden=true;
+    expect(alignObjects(d,d.homeId,['a','b'],'left')).toBe(d);
+  });
+  it('conserva oculto y bloqueado al leer un documento guardado', () => {
+    const d=build(); d.pages[0].objects[0].hidden=true; d.pages[0].objects[0].locked=true;
+    expect(parseDoc(JSON.parse(JSON.stringify(d)))?.pages[0].objects[0]).toMatchObject({hidden:true,locked:true});
   });
 });

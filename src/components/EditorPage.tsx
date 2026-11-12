@@ -26,6 +26,8 @@ import {
   PALETTE,
   SHAPE_LABELS,
   addObject,
+  alignObjects,
+  type AlignAction,
   blankDoc,
   cleanSlug,
   commitHistory,
@@ -84,7 +86,7 @@ import {
   type BloqueKind,
 } from '../editor/catalogModel';
 
-type Tab = 'add' | 'pages' | 'props' | 'biz';
+type Tab = 'add' | 'pages' | 'props' | 'layers' | 'biz';
 type Drag = {
   kind: 'move' | 'resize';
   id: string;
@@ -188,6 +190,7 @@ export function EditorPage() {
   const [pageId, setPageId] = useState<string>(() => doc.homeId);
   const page: Page = findPage(doc, pageId) ?? homePage(doc);
   const [selId, setSelId] = useState<string | null>(null);
+  const [multiIds, setMultiIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 900);
   const [tab, setTab] = useState<Tab>('add');
@@ -210,6 +213,8 @@ export function EditorPage() {
   const mobile = useMobile();
   const cart = useCart('editor-prueba');
   const selected = selId ? page.objects.find((o) => o.id === selId) : undefined;
+
+  useEffect(() => { setMultiIds([]); }, [page.id]);
 
   useEffect(() => {
     setRobots('noindex, nofollow');
@@ -267,7 +272,7 @@ export function EditorPage() {
         setEditingId(null);
         return;
       }
-      if (!selId) return;
+      if (!selId || page.objects.find((o) => o.id === selId)?.locked) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         deleteSel();
@@ -351,7 +356,7 @@ export function EditorPage() {
     if (e.button !== 0 || editingId === id) return;
     e.stopPropagation();
     const o = page.objects.find((x) => x.id === id);
-    if (!o) return;
+    if (!o || o.locked) return;
     const firstTouch = e.pointerType === 'touch' && selId !== id;
     select(id);
     if (firstTouch) return; // en táctil, el primer toque solo selecciona; el segundo arrastra
@@ -359,7 +364,7 @@ export function EditorPage() {
   };
 
   const onHandleDown = (h: Handle, e: PointerEvent<HTMLDivElement>) => {
-    if (!selected) return;
+    if (!selected || selected.locked) return;
     e.stopPropagation();
     startDrag({ kind: 'resize', id: selected.id, handle: h, sx: e.clientX, sy: e.clientY, orig: { x: selected.x, y: selected.y, w: selected.w, h: selected.h } }, e);
   };
@@ -420,7 +425,7 @@ export function EditorPage() {
   // ---- Texto en el lienzo ----
   const onDouble = (id: string) => {
     const o = page.objects.find((x) => x.id === id);
-    if (o?.type === 'texto') {
+    if (o?.type === 'texto' && !o.locked) {
       select(id);
       setEditingId(id);
     }
@@ -571,6 +576,7 @@ export function EditorPage() {
               ['add', 'Añadir'],
               ['pages', 'Páginas'],
               ['props', selected ? 'Objeto' : 'Página'],
+              ['layers', 'Capas'],
               ['biz', 'Negocio'],
             ] as [Tab, string][]).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
@@ -684,6 +690,47 @@ export function EditorPage() {
                 : <PageProps page={page} doc={doc} change={change} settle={settle} grid={grid} setGrid={setGrid} snapOn={snapOn} setSnapOn={setSnapOn} />
             )}
 
+            {tab === 'layers' && (
+              <div className="cxe-stack">
+                <p className="cxe-hint">Las capas de arriba se dibujan delante. Marca dos o más para alinear; tres para distribuir. El fondo y el carrito fijo no se mueven con estas acciones.</p>
+                <div className="cxe-layer-actions" aria-label="Alinear y distribuir">
+                  {([
+                    ['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha'],
+                    ['top', 'Arriba'], ['middle', 'Medio'], ['bottom', 'Abajo'],
+                    ['distribute-x', 'Distribuir horizontal'], ['distribute-y', 'Distribuir vertical'],
+                  ] as [AlignAction, string][]).map(([action, label]) => (
+                    <button key={action} type="button" disabled={testing || multiIds.length < (action.startsWith('distribute') ? 3 : 2)}
+                      onClick={() => commit(alignObjects(doc, page.id, multiIds, action))}>{label}</button>
+                  ))}
+                </div>
+                <ul className="cxe-layer-list" aria-label="Lista de capas">
+                  {[...page.objects].reverse().map((o) => {
+                    const label = `${OBJECT_LABELS[o.type]} ${page.objects.findIndex((x) => x.id === o.id) + 1}`;
+                    const selectable = !o.locked && !o.hidden && o.type !== 'fondo' && o.type !== 'carrito';
+                    return <li key={o.id} className="cxe-layer-item">
+                      <label><input type="checkbox" aria-label={`Seleccionar ${label}`} checked={multiIds.includes(o.id)} disabled={testing || !selectable}
+                        onChange={(e) => setMultiIds((ids) => e.target.checked ? [...ids, o.id] : ids.filter((id) => id !== o.id))} /> <strong>{label}</strong></label>
+                      <div className="cxe-row">
+                        <button type="button" disabled={testing || !!o.hidden || !!o.locked} aria-label={`Editar ${label}`} onClick={() => select(o.id)}>Editar</button>
+                        <button type="button" disabled={testing} aria-label={`${o.locked ? 'Desbloquear' : 'Bloquear'} ${label}`} onClick={() => {
+                          commit(updateObject(doc, page.id, o.id, { locked: !o.locked }));
+                          setMultiIds((ids) => ids.filter((id) => id !== o.id));
+                          if (selId === o.id) { setSelId(null); setEditingId(null); }
+                        }}>{o.locked ? 'Desbloquear' : 'Bloquear'}</button>
+                        {o.type !== 'carrito' && <button type="button" disabled={testing} aria-label={`${o.hidden ? 'Mostrar' : 'Ocultar'} ${label}`} onClick={() => {
+                          commit(updateObject(doc, page.id, o.id, { hidden: !o.hidden }));
+                          setMultiIds((ids) => ids.filter((id) => id !== o.id));
+                          if (selId === o.id) { setSelId(null); setEditingId(null); }
+                        }}>{o.hidden ? 'Mostrar' : 'Ocultar'}</button>}
+                        <button type="button" disabled={testing || page.objects.at(-1)?.id === o.id} aria-label={`Subir capa ${label}`} onClick={() => commit(reorderLayer(doc, page.id, o.id, 1))}>↑</button>
+                        <button type="button" disabled={testing || page.objects[0]?.id === o.id} aria-label={`Bajar capa ${label}`} onClick={() => commit(reorderLayer(doc, page.id, o.id, -1))}>↓</button>
+                      </div>
+                    </li>;
+                  })}
+                </ul>
+              </div>
+            )}
+
             {tab === 'biz' && (
               <div className="cxe-stack">
                 <label className="cxe-field">
@@ -763,6 +810,7 @@ export function EditorPage() {
                 mode="edit"
                 pageRef={pageRef}
                 selectedId={selId}
+                selectedIds={multiIds}
                 editingId={editingId}
                 grid={grid}
                 guides={guides ?? undefined}

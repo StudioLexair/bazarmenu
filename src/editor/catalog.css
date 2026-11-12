@@ -203,7 +203,7 @@
 
 .cxe-panel { width: 340px; flex: 0 0 340px; background: #fff; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; min-height: 0; }
 .cxe[data-panel='closed'] .cxe-panel { display: none; }
-.cxe-tabs { display: flex; border-bottom: 1px solid #e2e8f0; }
+.cxe-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid #e2e8f0; }
 .cxe-tabs button { flex: 1; border: 0; border-radius: 0; padding: 11px 4px; background: #fff; color: #475569; font-size: 13px; }
 .cxe-tabs button.is-on { color: #1d4ed8; box-shadow: inset 0 -2px 0 #2563eb; font-weight: 700; background: #fff; border-color: transparent; }
 .cxe-pane { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
@@ -363,3 +363,13 @@
 .cx-modal h1, .cx-modal h2, .cx-modal h3, .cx-modal p { color: inherit; }
 .cxe input, .cxe select, .cxe textarea, .cx-modal input, .cx-modal select, .cx-modal textarea { color: #0f172a; background-color: #fff; }
 .cxe-sub { font-size: 14px; margin: 16px 0 2px; color: #0f172a; }
+
+/* Panel de capas y selección múltiple */
+.cxe-layer-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cxe-layer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cxe-layer-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px; display: grid; gap: 8px; }
+.cxe-layer-item label { display: flex; align-items: center; gap: 6px; }
+.cxe-layer-item input { width: 18px; height: 18px; }
+.cxe-layer-item .cxe-row button { font-size: 12px; padding: 6px 8px; }
+.cx-page[data-mode='edit'] .cx-o.is-sel { outline: 2px dashed #2563eb; outline-offset: 2px; }
+.cx-page[data-mode='edit'] .cx-o.is-locked { cursor: not-allowed; }

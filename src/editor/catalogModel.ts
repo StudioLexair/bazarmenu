@@ -27,7 +27,7 @@ export const FONTS: Record<FontKey, { label: string; css: string }> = {
 
 export type Link = { type: 'none' } | { type: 'page'; pageId: string } | { type: 'url'; url: string };
 
-type Base = { id: string; x: number; y: number; w: number; h: number };
+type Base = { id: string; x: number; y: number; w: number; h: number; hidden?: boolean; locked?: boolean };
 
 /** Iconos SVG de trazo (viewBox 24). Clave → trazo(s) en `d`. */
 export const ICON_PATHS = {
@@ -458,6 +458,44 @@ export function duplicatePage(doc: CatalogDoc, pageId: string): { doc: CatalogDo
   const pages = [...doc.pages];
   pages.splice(index + 1, 0, copy);
   return { doc: { ...doc, pages }, id: copy.id };
+}
+
+export type AlignAction = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom' | 'distribute-x' | 'distribute-y';
+/** Alinea o distribuye objetos seleccionados sin modificar fondos, carritos ni capas bloqueadas. */
+export function alignObjects(doc: CatalogDoc, pageId: string, ids: readonly string[], action: AlignAction): CatalogDoc {
+  const page = findPage(doc, pageId);
+  if (!page) return doc;
+  const selected = page.objects.filter((o) => ids.includes(o.id) && !o.hidden && !o.locked && o.type !== 'fondo' && o.type !== 'carrito');
+  const distribute = action === 'distribute-x' || action === 'distribute-y';
+  if (selected.length < (distribute ? 3 : 2)) return doc;
+  const left = Math.min(...selected.map((o) => o.x));
+  const right = Math.max(...selected.map((o) => o.x + o.w));
+  const top = Math.min(...selected.map((o) => o.y));
+  const bottom = Math.max(...selected.map((o) => o.y + o.h));
+  const positions = new Map<string, { x: number; y: number }>();
+  if (distribute) {
+    const horizontal = action === 'distribute-x';
+    const sorted = [...selected].sort((a, b) => horizontal ? a.x - b.x : a.y - b.y);
+    const start = horizontal ? left : top;
+    const extent = horizontal ? right - left : bottom - top;
+    const total = sorted.reduce((n, o) => n + (horizontal ? o.w : o.h), 0);
+    const gap = (extent - total) / (sorted.length - 1);
+    let cursor = start;
+    for (const o of sorted) {
+      positions.set(o.id, { x: horizontal ? Math.round(cursor) : o.x, y: horizontal ? o.y : Math.round(cursor) });
+      cursor += (horizontal ? o.w : o.h) + gap;
+    }
+  } else {
+    for (const o of selected) {
+      const x = action === 'left' ? left : action === 'right' ? right - o.w : action === 'center' ? (left + right - o.w) / 2 : o.x;
+      const y = action === 'top' ? top : action === 'bottom' ? bottom - o.h : action === 'middle' ? (top + bottom - o.h) / 2 : o.y;
+      positions.set(o.id, { x: Math.round(x), y: Math.round(y) });
+    }
+  }
+  return updatePage(doc, pageId, (p) => ({ ...p, objects: p.objects.map((o) => {
+    const pos = positions.get(o.id);
+    return pos ? { ...o, ...pos } : o;
+  }) }));
 }
 
 /** Orden de capas: dir -1 baja una posición (más atrás), +1 sube, 'front' y 'back' al extremo. */

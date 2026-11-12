@@ -141,3 +141,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: vista por dispositivo y duplicación de página (2026-11-11)
 - Cloudflare Pages `studiolexair`, build de `9011fc0`, despliegue `1db71893`; pruebas de duplicación, vistas y responsive OK en el despliegue. Resto del paquete pendiente.
+
+
+### Paquete 1: capas y alineación (2026-11-11)
+- Panel izquierdo «Capas»: orden, ocultar, bloquear y selección múltiple por casillas; alinear y distribuir con historial. Carrito siempre visible. Modelo compatible con documentos anteriores.
+- Verificados TypeScript, Vitest 341/341, build y pruebas de navegador v3/v4/v5, editor, responsive, vistas y capas; móvil emulado. Pendientes ajustes responsive independientes, contenedores y selección/arrastre conjunto en el lienzo.

@@ -78,3 +78,11 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build de `9011fc0`, despliegue `1db71893`.
 - Comprobación en URL del despliegue: `cx-vista-duplicar.mjs` y `cx-responsive.mjs` OK, con datos simulados. No se cambió el backend.
 - Pendientes: resto del paquete 1, teléfono real, carrito de vista previa dentro del marco simulado y diagnóstico de intermitencia del backend.
+
+
+## 2026-11-11 · Paquete 1: capas, selección múltiple y alineación · agente: Arena
+- **Cambios:** nueva pestaña «Capas» en el panel izquierdo: ordenar adelante/atrás, bloquear/desbloquear y ocultar/mostrar. Las capas ocultas tampoco aparecen en la vista pública; el carrito no puede ocultarse desde el panel y continúa fijo. Casillas para seleccionar varios objetos y alinear seis bordes/centros o distribuir horizontal/verticalmente. Los cambios se pueden deshacer. El fondo, carrito, capas ocultas y bloqueadas se excluyen de estas operaciones. Bloqueado impide edición directa y arrastre, no el orden de capa.
+- **Modelo:** propiedades opcionales `hidden` y `locked` en los objetos; documentos antiguos sin ellas se mantienen visibles y editables. No se cambiaron autenticación ni backend.
+- **Archivos:** `src/editor/catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-capas.mjs`, registros.
+- **Verificación:** TypeScript OK; Vitest 341/341; build OK. Navegador v3 17/17, v4 15/15, v5 10/10, editor local 17/17, contraste, responsive, vista/duplicación y nueva prueba de capas OK; prueba en escritorio y móvil emulado, sin errores de página. Captura `/home/user/studiolexair-evidencias/capas-editor.png`.
+- **Pendientes:** selección por Mayús/clic y mover o agrupar varios objetos a la vez no están implementados; tampoco ajustes independientes por dispositivo ni contenedores inteligentes. La selección múltiple actual se hace desde casillas de Capas y sirve para alinear/distribuir. Pendientes revisión cruzada, teléfono físico y diagnóstico backend intermitente.
