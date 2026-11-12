@@ -214,3 +214,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/editor/businessHours.ts`, `businessHours.test.ts`, `catalogModel.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-horario-atencion.mjs`, documentación.
 - **Verificación:** TypeScript, Vitest 365/365 y build OK. Unitarias prueban límites, medianoche, zona y transición de verano. E2e prueba editor, persistencia, zona inválida, turno nocturno y cambios de estado con reloj y catálogo simulados en 320/390/768/1024; regresiones de preguntas, productos, responsive, v3/v4/v5, editor, contraste y capas OK. Captura `/home/user/studiolexair-evidencias/horario-movil.png`.
 - **Pendientes:** ficha de contacto, compartir producto y reserva por WhatsApp; teléfono físico, catálogo real e intermitencia del backend. El horario no se ha desplegado en esta fase.
+
+
+## 2026-11-11 · Despliegue de preguntas desplegables · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build independiente del commit `67a8a37`, despliegue `88d303b5`. Este despliegue no incluye el horario posterior `670194a`, que permanece sin desplegar.
+- Prueba de preguntas OK en URL de despliegue y dominio principal, y prueba de cuadrícula OK en despliegue; catálogo simulado. No se tocaron backend, pagos, autenticación ni catálogos de clientes.
+- Pendiente desplegar horario cuando se autorice y completar ficha de contacto, compartir y reserva por WhatsApp; prueba en teléfono físico y diagnóstico de intermitencia.

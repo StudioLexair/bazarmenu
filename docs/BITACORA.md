@@ -229,3 +229,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 3: horario de atención (2026-11-11)
 - Objeto con siete días, franja nocturna, zona horaria del negocio e indicador abierto/cerrado por reloj del visitante. Sin días activos por defecto; no contempla festivos.
 - TypeScript, Vitest 365/365, build y regresiones de navegador OK con reloj/catálogo simulados. Commit en GitHub; horario aún sin desplegar.
+
+
+### Despliegue: preguntas desplegables (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `67a8a37`, despliegue `88d303b5`; pruebas de preguntas en dominio principal y despliegue, y de cuadrícula en despliegue, OK con datos simulados. El horario `670194a` permanece en GitHub sin desplegar.
