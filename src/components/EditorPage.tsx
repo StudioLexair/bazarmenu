@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type Poi
 import { setRobots } from '../lib/pageMeta';
 import '../editor/catalog.css';
 import { CatalogRender } from '../editor/CatalogRender';
+import { findTemplate, templateDoc } from '../editor/templates';
 import { useCatalogDevice } from '../editor/useCatalogDevice';
 import { WEEKDAYS, isValidZone } from '../editor/businessHours';
 import { contactPhoneHref, contactEmailHref } from '../editor/contact';
@@ -211,6 +212,7 @@ export function EditorPage() {
   const [previewDevice, setPreviewDevice] = useState<'auto' | 'mobile' | 'tablet' | 'desktop'>('auto');
   const [finishing, setFinishing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [pendingTemplate, setPendingTemplate] = useState(() => new URLSearchParams(window.location.search).get('plantilla') ?? '');
   const [toast, setToast] = useState('');
   // Cuadrícula visible, imán a la cuadrícula, guías de alineación mientras se arrastra y vista previa del menú.
   const [grid, setGrid] = useState(false);
@@ -541,6 +543,17 @@ export function EditorPage() {
     flash('Catálogo de demostración cargado.');
   };
 
+  const closeTemplatePrompt = () => {
+    setPendingTemplate('');
+    const url = new URL(window.location.href); url.searchParams.delete('plantilla');
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  };
+  const acceptTemplate = () => {
+    const copy = templateDoc(pendingTemplate);
+    if (!copy) { closeTemplatePrompt(); return; }
+    commit(copy); setPageId(copy.homeId); setSelId(null); setMultiIds([]); setEditingId(null); setTesting(false);
+    closeTemplatePrompt(); flash('Plantilla cargada. Personaliza los datos de ejemplo.');
+  };
   const undo = () => setHist((h) => undoHistory(h));
   const redo = () => setHist((h) => redoHistory(h));
 
@@ -612,11 +625,15 @@ export function EditorPage() {
           <button type="button" className={testing ? 'is-on' : ''} onClick={() => { setTesting((v) => !v); setSelId(null); setEditingId(null); }} aria-pressed={testing}>
             {testing ? 'Editar' : 'Probar'}
           </button>
+          <a href="/catalogo/plantilla" target="_blank" rel="noopener noreferrer">Plantillas</a>
           <button type="button" onClick={() => setConfirmClear(true)}>Eliminar todo</button>
           <button type="button" className="cxe-primary" onClick={() => setFinishing(true)}>Finalizar</button>
         </div>
       </header>
 
+      {pendingTemplate && <div className="cxe-confirm" role="alertdialog" aria-label="Cargar plantilla">
+        {findTemplate(pendingTemplate) ? <><p>¿Cargar «{findTemplate(pendingTemplate)?.category}»? Se reemplazará el borrador actual en este navegador. Puedes deshacer la carga mientras permanezcas en el editor. La plantilla original no cambia.</p><div className="cxe-row"><button type="button" className="cxe-primary" onClick={acceptTemplate}>Sí, cargar copia</button><button type="button" onClick={closeTemplatePrompt}>Cancelar</button></div></> : <><p>No encontramos esa plantilla. Tu borrador no se modificó.</p><button type="button" onClick={closeTemplatePrompt}>Cerrar</button></>}
+      </div>}
       {confirmClear && (
         <div className="cxe-confirm" role="alertdialog" aria-label="Confirmar">
           <p>¿Quitar todo y empezar desde cero? El catálogo de demostración se quita. Tu nombre de negocio se conserva.</p>

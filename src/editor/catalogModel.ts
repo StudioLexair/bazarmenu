@@ -759,6 +759,7 @@ export function safeImage(src: string): string {
   if (typeof src !== 'string') return '';
   if (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)) return src;
   if (/^https:\/\/[^\s"'<>]+$/.test(src)) return src;
+  if (/^\/plantillas\/[a-z-]+\.jpg$/.test(src)) return src;
   return '';
 }
 

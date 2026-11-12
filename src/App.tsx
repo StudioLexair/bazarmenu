@@ -6,6 +6,7 @@ import { SyncPill } from './components/SyncPill';
 import { ResumenPage } from './SalesPages';
 const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
 const EditorPage = lazy(() => import('./components/EditorPage').then((m) => ({ default: m.EditorPage })));
+const TemplatesPage = lazy(() => import('./components/TemplatesPage').then((m) => ({ default: m.TemplatesPage })));
 const CatalogPage = lazy(() => import('./components/CatalogPage').then((m) => ({ default: m.CatalogPage })));
 // Páginas pesadas o privadas: se cargan solo cuando se visitan.
 const ColaboradoresPage = lazy(() => import('./components/Colaboradores').then((m) => ({ default: m.ColaboradoresPage })));
@@ -50,6 +51,8 @@ export function AppRoutes() {
         {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
         <Route path="editor" element={<EditorPage />} />
         {/* Catálogo temporal de 24 h con nombre propio (enlace compartido, solo lectura). */}
+        <Route path="catalogo/plantilla" element={<TemplatesPage />} />
+        <Route path="catalogo/plantilla/:slug" element={<CatalogPage template />} />
         <Route path="catalogo/:slug" element={<CatalogPage />} />
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />

@@ -249,3 +249,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 3: compartir producto (2026-11-11)
 - Enlace directo desde ficha pública, diálogo nativo o copia, con campo de respaldo. Respeta visibilidad del dispositivo y la caducidad del catálogo; no genera previsualización enriquecida.
 - TypeScript, Vitest 369/369, build y pruebas de navegador con catálogo simulado OK. Código en GitHub, sin desplegar; queda reserva por WhatsApp y revisión por otro agente.
+
+### Biblioteca de 12 plantillas (2026-11-11)
+- Ejemplos con rutas estables por rubro, galería y carga editable mediante confirmación. Son independientes de cuentas y no modifican la caducidad de 24 h de catálogos normales.
+- Una foto ilustrativa por rubro reutilizada en tres variantes, precios ficticios; fuentes de imágenes en `docs/EDITOR.md`. TypeScript, 371 pruebas, build y pruebas de navegador OK. Pendiente despliegue, prueba real y revisión de otro agente; reserva por WhatsApp sigue pendiente.

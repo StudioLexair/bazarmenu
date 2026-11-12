@@ -7,6 +7,8 @@ import { CartDrawer, useCart } from '../editor/CatalogCart';
 import { findPage, homePage, parseDoc, type CatalogDoc, type Page, type ProductoObj } from '../editor/catalogModel';
 import { CatalogLinkError, fetchCatalogBy } from '../lib/catalogLink';
 import { setRobots } from '../lib/pageMeta';
+import { findTemplate, templateDoc } from '../editor/templates';
+import './templates.css';
 import '../editor/catalog.css';
 
 function pageFromHash(doc: CatalogDoc): Page {
@@ -15,7 +17,7 @@ function pageFromHash(doc: CatalogDoc): Page {
 }
 
 
-export function CatalogPage() {
+export function CatalogPage({ template = false }: { template?: boolean }) {
   const { slug = '' } = useParams();
   const [doc, setDoc] = useState<CatalogDoc | null>(null);
   const [pageId, setPageId] = useState<string | null>(null);
@@ -23,19 +25,19 @@ export function CatalogPage() {
   const returnRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const device = useCatalogDevice();
-  const cart = useCart(slug);
+  const cart = useCart(template ? `plantilla-${slug}` : slug);
 
   useEffect(() => {
     setRobots('noindex, nofollow');
     let alive = true;
     setDoc(null);
     setError(null);
-    fetchCatalogBy(slug)
+    (template ? Promise.resolve(templateDoc(slug)) : fetchCatalogBy(slug))
       .then((raw) => {
         if (!alive) return;
         const d = parseDoc(raw);
         if (!d) {
-          setError('Este catálogo usa una versión anterior. Pide a quien te lo compartió un enlace nuevo.');
+          setError(template ? 'No encontramos esta plantilla.' : 'Este catálogo usa una versión anterior. Pide a quien te lo compartió un enlace nuevo.');
           return;
         }
         setDoc(d);
@@ -46,7 +48,7 @@ export function CatalogPage() {
     return () => {
       alive = false;
     };
-  }, [slug]);
+  }, [slug, template]);
 
   // El fragmento de producto permite volver/avanzar y no modifica el enlace de catálogo.
   useEffect(() => {
@@ -113,6 +115,7 @@ export function CatalogPage() {
 
   return (
     <div className="cx-public">
+      {template && <div className="template-notice"><span><strong>Ejemplo · {findTemplate(slug)?.category}</strong> — imágenes y precios ilustrativos; no se realizan pedidos.</span><div><a href="/catalogo/plantilla">Ver ejemplos</a><a className="template-notice-cta" href={`/editor?plantilla=${encodeURIComponent(slug)}`}>Usar esta plantilla</a></div></div>}
       <CatalogRender
         key={page.id}
         page={page}
