@@ -237,3 +237,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: horario de atención (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `670194a`, despliegue `f7e023b8`; horario OK en dominio principal y despliegue, preguntas OK en despliegue, con datos y reloj simulados.
+
+
+### Paquete 3: ficha de contacto (2026-11-11)
+- Objeto con dirección, teléfono y correo; enlaces de llamada/correo validados y mapa externo solo al pulsar. Sin formulario ni backend.
+- TypeScript, Vitest 369/369, build y pruebas de navegador con datos ficticios OK. Código en GitHub, sin desplegar; faltan compartir producto y reserva por WhatsApp.

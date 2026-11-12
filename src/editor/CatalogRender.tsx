@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { businessHoursStatus, validTime, WEEKDAYS } from './businessHours';
+import { contactEmailHref, contactMapHref, contactPhoneHref } from './contact';
 import {
   FONTS,
   ICON_PATHS,
@@ -483,6 +484,25 @@ function ObjectView({
           }}
         />
       );
+      break;
+    }
+    case 'contacto': {
+      const map = contactMapHref(o.address);
+      const phone = contactPhoneHref(o.phone);
+      const email = contactEmailHref(o.email);
+      const link = (label: string, href: string | null, external = false) => href && (edit
+        ? <span className="cx-contact-link">{label}</span>
+        : <a className="cx-contact-link" href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{label}</a>);
+      content = <section className="cx-contact" aria-label={o.title || 'Ficha de contacto'} tabIndex={edit ? -1 : 0}
+        style={{ background: o.bg, color: o.color, '--contact-accent': o.accent, pointerEvents: edit ? 'none' : undefined } as CSSProperties}>
+        {o.title && <h2>{o.title}</h2>}
+        <ul>
+          {o.address.trim() && <li><strong>Dirección</strong><span>{o.address}</span>{link('Ver en el mapa', map, true)}</li>}
+          {o.phone.trim() && <li><strong>Teléfono</strong><span>{o.phone}</span>{link('Llamar', phone)}</li>}
+          {o.email.trim() && <li><strong>Correo</strong><span>{o.email}</span>{link('Enviar correo', email)}</li>}
+        </ul>
+        {!o.address.trim() && !o.phone.trim() && !o.email.trim() && <p>Datos de contacto sin configurar.</p>}
+      </section>;
       break;
     }
     case 'horario': {

@@ -6,6 +6,7 @@ import '../editor/catalog.css';
 import { CatalogRender } from '../editor/CatalogRender';
 import { useCatalogDevice } from '../editor/useCatalogDevice';
 import { WEEKDAYS, isValidZone } from '../editor/businessHours';
+import { contactPhoneHref, contactEmailHref } from '../editor/contact';
 import { CartDrawer, useCart } from '../editor/CatalogCart';
 import { FinishDialog } from '../editor/CatalogLinkPanel';
 import {
@@ -114,7 +115,7 @@ type Drag = {
   moved: boolean;
 };
 
-const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'cuadricula', 'faq_lista', 'horario', 'detalle', 'carrito', 'icono', 'emoji'];
+const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'cuadricula', 'faq_lista', 'horario', 'contacto', 'detalle', 'carrito', 'icono', 'emoji'];
 const CORNERS: [Corner, string][] = [['tl', 'Arriba izquierda'], ['tr', 'Arriba derecha'], ['bl', 'Abajo izquierda'], ['br', 'Abajo derecha']];
 const EMOJIS = ['🛍️', '⭐', '🔥', '✅', '🎁', '🚚', '💬', '📍', '☕', '👗', '👟', '💎', '🌟', '🎉', '💸', '❤️', '🏷️', '📦', '🧴', '🍰'];
 // Iconos en SVG (no emoji: algunos sistemas no tienen esos glifos).
@@ -135,6 +136,7 @@ const ICON: Record<ObjType, ReactNode> = {
   cuadricula: SVG('M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z'),
   faq_lista: SVG('M4 5h16v11H8l-4 4zM9 9a3 3 0 1 1 4 2.8V14M12 17h.01'),
   horario: SVG(ICON_PATHS.reloj),
+  contacto: SVG(ICON_PATHS.telefono),
   carrito: SVG('M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H7'),
   icono: SVG(ICON_PATHS.estrella),
   emoji: SVG('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 10h.01M15.5 10h.01M8.5 14.5a4 4 0 0 0 7 0'),
@@ -154,6 +156,7 @@ const HINT: Record<ObjType, string> = {
   cuadricula: 'Organiza los productos de esta página',
   faq_lista: 'Preguntas y respuestas que se abren al tocar',
   horario: 'Días y horas con estado abierto o cerrado',
+  contacto: 'Dirección, teléfono y correo con enlaces',
   detalle: 'Ficha que muestra el producto tocado',
   carrito: 'Fijo en la pantalla',
   icono: 'Icono SVG de color',
@@ -1233,6 +1236,23 @@ function ObjectProps({
             </select>
           </Field>
           <Range label="Esquinas (solo rectángulo)" value={Math.round(o.radius)} min={0} max={300} onChange={(v) => patch({ radius: v })} onDone={settle} />
+        </>
+      );
+      break;
+    case 'contacto':
+      body = (
+        <>
+          <Field label="Título de contacto"><input value={o.title} maxLength={100} onChange={(e) => patch({ title: e.target.value })} onBlur={settle} /></Field>
+          <Field label="Dirección de contacto"><input value={o.address} maxLength={200} placeholder="Dirección del negocio" onChange={(e) => patch({ address: e.target.value })} onBlur={settle} /></Field>
+          <Field label="Teléfono de contacto"><input type="tel" value={o.phone} maxLength={40} placeholder="Ejemplo: +34 600 123 456" onChange={(e) => patch({ phone: e.target.value })} onBlur={settle} /></Field>
+          {o.phone.trim() && !contactPhoneHref(o.phone) && <small role="alert">Indica un teléfono válido con entre 5 y 15 dígitos.</small>}
+          <Field label="Correo de contacto"><input type="email" value={o.email} maxLength={254} placeholder="nombre@ejemplo.com" onChange={(e) => patch({ email: e.target.value })} onBlur={settle} /></Field>
+          {o.email.trim() && !contactEmailHref(o.email) && <small role="alert">Indica un correo válido para habilitar su enlace.</small>}
+          <p className="cxe-hint">El enlace de mapa abre Google Maps solo si el visitante lo pulsa. Teléfono y correo abren las aplicaciones del dispositivo. No se envía ni almacena ningún formulario.</p>
+          <Field label="Color de fondo"><ColorField value={o.bg} onChange={(v) => patch({ bg: v })} onDone={settle} /></Field>
+          <Field label="Color del texto"><ColorField value={o.color} onChange={(v) => patch({ color: v })} onDone={settle} /></Field>
+          <Field label="Color de acento"><ColorField value={o.accent} onChange={(v) => patch({ accent: v })} onDone={settle} /></Field>
+          <p className="cxe-hint">En escritorio y modo libre la ficha puede desplazarse dentro de su caja; en modo automático crece con el contenido.</p>
         </>
       );
       break;

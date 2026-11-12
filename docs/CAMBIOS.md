@@ -226,3 +226,11 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build `670194a`, despliegue `f7e023b8`.
 - Horario probado en dominio principal y URL del despliegue con reloj y catálogo simulados; preguntas desplegables también OK en la URL del despliegue. No se cambiaron backend, pagos, autenticación ni datos de clientes.
 - Pendientes: ficha de contacto, compartir producto, reserva por WhatsApp, revisión en teléfono físico y diagnóstico de intermitencia. El horario no contempla festivos ni varios turnos.
+
+
+## 2026-11-11 · Paquete 3: ficha de contacto · agente: Arena
+- **Cambios:** nuevo objeto «Ficha de contacto» con título, dirección, teléfono, correo y colores. Muestra enlaces a mapa, llamada y correo cuando los datos son válidos; los campos comienzan vacíos. Vista pública y «Probar» usan renderizador compartido.
+- **Seguridad y privacidad:** URLs construidas de forma restringida; se codifica la dirección y la parte local del correo, se rechazan teléfonos/correos inválidos y caracteres de control. Google Maps solo se abre al pulsar; no hay formulario ni envío automático. La validación de correo es conservadora y puede rechazar formatos poco comunes. Los datos publicados son públicos. Sin cambios de pagos, autenticación ni backend.
+- **Archivos:** `src/editor/contact.ts`, `contact.test.ts`, `catalogModel.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-ficha-contacto.mjs`, documentación.
+- **Verificación:** TypeScript OK, Vitest 369/369 y build OK. Nueva prueba de navegador: edición, validación, enlaces, foco de teclado, persistencia, ausencia de carga automática de mapa y catálogo simulado en 320/390/768/1024; tests unitarios de codificación, datos inválidos y duplicación. Regresiones de horario, preguntas, productos, responsive, v3/v4/v5, editor, contraste, capas y contenedores OK. Captura `/home/user/studiolexair-evidencias/ficha-contacto.png`.
+- **Pendientes:** compartir producto y reserva por WhatsApp; teléfono físico, prueba con catálogo real, intermitencia del backend y almacenamiento de imágenes. Esta ficha aún no se ha desplegado.

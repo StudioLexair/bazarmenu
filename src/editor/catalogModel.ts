@@ -146,6 +146,7 @@ export type FormaObj = Base & { type: 'forma'; fill: string; radius: number; sha
 export type ProductoObj = Base & { type: 'producto'; name: string; category?: string; price: number; currency: string; note: string; image: string; gallery?: string[]; previousPrice?: number; badge?: 'nuevo' | 'oferta'; sizes?: string[]; colors?: string[]; bg: string; color: string; accent: string };
 export const MAX_PRODUCT_GALLERY_IMAGES = 4; // además de la imagen principal
 export const MAX_PRODUCT_OPTIONS = 12;
+export type ContactoObj = Base & { type: 'contacto'; title: string; address: string; phone: string; email: string; bg: string; color: string; accent: string };
 export type HorarioObj = Base & { type: 'horario'; title: string; timeZone: string; days: ScheduleDay[]; bg: string; color: string; accent: string };
 export type FaqItem = { question: string; answer: string };
 export type FaqListObj = Base & { type: 'faq_lista'; title: string; items: FaqItem[]; bg: string; color: string; accent: string };
@@ -167,9 +168,9 @@ export type MenuObj = Base & {
   panelColor: string;
   links: NavItem[];
 };
-export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CuadriculaObj | FaqListObj | HorarioObj | CarritoObj | IconoObj | EmojiObj | MenuObj | DetalleObj | BloqueObj;
+export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CuadriculaObj | FaqListObj | HorarioObj | ContactoObj | CarritoObj | IconoObj | EmojiObj | MenuObj | DetalleObj | BloqueObj;
 export type ObjType = CatalogObj['type'];
-export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'cuadricula', 'faq_lista', 'horario', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle', 'bloque'];
+export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'cuadricula', 'faq_lista', 'horario', 'contacto', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle', 'bloque'];
 
 export type FlowGroup = { id: string; name: string; objectIds: string[]; direction: 'row' | 'column'; gap: number };
 export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition; flowGroups?: FlowGroup[]; deviceLayout?: Partial<Record<ResponsiveDevice, 'free'>>; productFilters?: boolean };
@@ -188,6 +189,7 @@ export const OBJECT_LABELS: Record<ObjType, string> = {
   cuadricula: 'Cuadrícula de productos',
   faq_lista: 'Preguntas desplegables',
   horario: 'Horario de atención',
+  contacto: 'Ficha de contacto',
   carrito: 'Carrito',
   icono: 'Icono',
   emoji: 'Emoji',
@@ -290,6 +292,8 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
       return { id, type, x, y, w: 320, h: 200, fill: '#dbeafe', radius: 24, shape: 'rect' };
     case 'producto':
       return { id, type, x, y, w: 320, h: 440, name: 'Producto', price: 0, currency: 'CUP', note: '', image: '', bg: '#ffffff', color: '#111827', accent: '#2563eb' };
+    case 'contacto':
+      return { id, type, x, y, w: 760, h: 440, title: 'Contacto', address: '', phone: '', email: '', bg: '#ffffff', color: '#111827', accent: '#2563eb' };
     case 'horario':
       return { id, type, x, y, w: 760, h: 540, title: 'Horario de atención', timeZone: 'UTC', days: defaultSchedule(), bg: '#ffffff', color: '#111827', accent: '#2563eb' };
     case 'faq_lista':
@@ -384,6 +388,10 @@ export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: n
   }
   if (out.type === 'bloque' && !(BLOQUE_KINDS as readonly string[]).includes(out.kind)) out.kind = 'titulo';
   if (out.type === 'cuadricula' && ![2, 3, 4].includes(out.columns)) out.columns = 3;
+  if (out.type === 'contacto') {
+    const clean = (v: unknown, max: number) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, max) : '';
+    out.title = clean(out.title, 100); out.address = clean(out.address, 200); out.phone = clean(out.phone, 40); out.email = clean(out.email, 254);
+  }
   if (out.type === 'horario') {
     out.title = typeof out.title === 'string' ? out.title.slice(0, 100) : 'Horario de atención';
     out.timeZone = isValidZone(out.timeZone) ? out.timeZone : '';

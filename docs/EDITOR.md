@@ -92,3 +92,9 @@
 - `horario` es un objeto de página con título, colores, zona horaria y 7 días. Cada día tiene una sola franja; cierre anterior a apertura significa día siguiente y horas iguales no son válidas. Los días empiezan sin habilitar; al crear el objeto en el editor se propone la zona horaria del navegador y el negocio debe confirmarla.
 - `businessHoursStatus` calcula abierto/cerrado por zona IANA mediante `Intl`, incluidos cambios de horario de verano y turnos nocturnos. La vista compartida actualiza el estado cada 30 s usando el reloj del visitante. Si faltan horarios muestra «sin configurar»; si hay datos incompletos o zona inválida, «no válido». No soporta festivos, excepciones ni varios turnos por día.
 - El lienzo adaptable crece con el contenido; en escritorio y modo libre el objeto puede desplazarse internamente. Documentos anteriores no cambian; los que usen este nuevo tipo necesitan una versión que lo reconozca.
+
+
+## Ficha de contacto (paquete 3)
+- `contacto` es un objeto de página con título, dirección, teléfono, correo y colores. Empieza sin datos; se editan en propiedades, y el objeto se puede mover, duplicar, ocultar y ajustar por dispositivo. La vista compartida presenta enlaces solo cuando la información pasa las comprobaciones.
+- `contactPhoneHref` acepta teléfono con formato conservador y 5–15 dígitos; `contactEmailHref` valida un formato de correo conservador y codifica el local para evitar inyección. `contactMapHref` construye únicamente una búsqueda en Google Maps con dirección codificada; no se solicita Google hasta pulsar el enlace. Los enlaces de llamada/correo dependen de aplicaciones instaladas en el dispositivo.
+- Sin formulario, persistencia de mensajes ni integración backend. En escritorio/modo libre puede desplazarse en su caja; en flujo automático crece. Los datos de contacto que se publiquen son públicos.
