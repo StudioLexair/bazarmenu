@@ -113,3 +113,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/editor/useCatalogDevice.ts`, `catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `CatalogPage.tsx`, `tests/e2e/cx-ajustes-dispositivo.mjs`, docs.
 - **Verificación:** TypeScript OK, Vitest 343/343, build OK. Navegador: v3 17/17, v4 15/15, v5 10/10, editor local 17/17, contraste, responsive, capas, selección/arrastre, vistas y ajustes independientes OK. Prueba nueva cubre persistencia, móvil/tableta/escritorio y vista pública simulada. Captura `/home/user/studiolexair-evidencias/ajustes-tableta.png`.
 - **Pendientes:** esto no implementa posición y dimensiones libres independientes, ni contenedores inteligentes o grupos permanentes; revisión en teléfono físico y del backend intermitente. Antes de despliegue no se modifica ningún catálogo publicado.
+
+
+## 2026-11-11 · Despliegue de ajustes por dispositivo · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build de `99a4e77`, despliegue `aecd99ef`.
+- `cx-ajustes-dispositivo.mjs` pasó en el dominio principal y en la URL del despliegue; allí también pasaron responsive y movimiento conjunto. Las pruebas usan documentos simulados y no modifican catálogos de clientes. No se desplegó backend ni se cambiaron pagos o autenticación.
+- Pendientes: coordenadas y dimensiones libres por dispositivo, contenedores inteligentes, grupos persistentes, teléfono físico y diagnóstico de intermitencias del backend.
