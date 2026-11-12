@@ -148,8 +148,10 @@ try {
   await mp.screenshot({ path: out('11-movil-probar') });
 } catch (e) {
   console.log('ERROR', e.message.slice(0, 400));
+  process.exitCode = 1;
 } finally {
   await browser.close();
   console.log(`Resultado: ${res.filter(Boolean).length}/${res.length}`);
   console.log('errores de página:', errs.slice(0, 8));
+  if (res.some(r => !r) || errs.length) process.exitCode = 1;
 }

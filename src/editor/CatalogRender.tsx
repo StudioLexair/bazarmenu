@@ -643,7 +643,9 @@ function BloqueView({ o, edit, props }: { o: BloqueObj; edit: boolean; props: Re
       </>);
       break;
   }
-  return <div style={box} onClick={go} role={go ? 'link' : undefined} tabIndex={go ? 0 : undefined}>{body}</div>;
+  return <div style={box} onClick={go} onKeyDown={go ? (e) => {
+    if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); go(); }
+  } : undefined} role={go ? 'link' : undefined} tabIndex={go ? 0 : undefined}>{body}</div>;
 }
 
 /** Cuenta atrás hasta el final del día indicado (AAAA-MM-DD). En edición muestra los números sin avanzar. */

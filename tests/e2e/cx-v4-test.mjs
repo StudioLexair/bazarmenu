@@ -133,4 +133,4 @@ await browser.close();
 const failed = results.filter((r) => !r[0]).length;
 console.log(`\nResultado: ${results.length - failed}/${results.length}`);
 console.log(`errores de página: ${JSON.stringify(errors.slice(0, 5))}`);
-process.exit(failed ? 1 : 0);
+process.exit(failed || errors.length ? 1 : 0);

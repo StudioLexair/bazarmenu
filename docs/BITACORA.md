@@ -103,3 +103,9 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - TypeScript, 335 pruebas Vitest y build correctos. Navegador: v4 15/15, v5 9/9, editor local 17/17, v3 17/17, sin errores de página; prueba nueva: contraste y funcionamiento de ajuste de imagen y altura, 17,85:1.
 - Revisión pendiente de aprobación: los bloques enlazados no se activan con Enter; la prueba del contador no demuestra que avance y las pruebas existentes no fallan por errores de página. Las pruebas públicas usan datos simulados, no un catálogo real.
 - Pendientes y límites adicionales en `docs/CAMBIOS.md`; no se tocaron pagos ni autenticación, ni se desplegó.
+
+
+### Bloques accesibles y pruebas más estrictas (2026-11-11)
+- Los bloques enlazados responden a Enter; la prueba v5 verifica activación y progresión real del contador. Las pruebas e2e ahora retornan fallo ante errores capturados o aserciones fallidas.
+- Verificado: TypeScript OK, Vitest 335/335, build OK; navegador v5 10/10, v4 15/15, v3 17/17, editor local 17/17 y contraste OK, sin errores de página.
+- No se cambió autenticación ni se desplegó. Pendientes y alcance en `docs/CAMBIOS.md`.
