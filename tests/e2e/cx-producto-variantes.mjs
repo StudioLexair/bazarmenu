@@ -1,0 +1,25 @@
+// Talla y color: selección obligatoria, carrito con líneas distintas y pedido; datos simulados.
+import {chromium} from 'playwright';import assert from 'node:assert/strict';
+const base=process.env.BASE||'http://localhost:4173';const b=await chromium.launch();const errors=[];
+try {
+ const ctx=await b.newContext({viewport:{width:1440,height:900}});const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(`${base}/editor`);await p.getByRole('button',{name:'Eliminar todo'}).click();await p.getByRole('button',{name:'Sí, empezar en blanco'}).click();
+ await p.getByRole('tab',{name:'Añadir'}).click();await p.getByRole('button',{name:'Añadir Producto',exact:true}).click();
+ await p.getByLabel('Nombre del producto').fill('Camiseta');await p.getByLabel('Nombre del producto').blur();await p.getByLabel('Precio',{exact:true}).fill('600');await p.getByLabel('Precio',{exact:true}).blur();
+ await p.getByLabel('Tallas disponibles').fill('S\nM\nL');await p.getByLabel('Tallas disponibles').blur();await p.getByLabel('Colores disponibles').fill('Rojo\nAzul');await p.getByLabel('Colores disponibles').blur();
+ await p.getByRole('tab',{name:'Añadir'}).click();await p.getByRole('button',{name:'Añadir Carrito',exact:true}).click();
+ await p.getByRole('tab',{name:'Páginas'}).click();await p.getByRole('button',{name:'+ Nueva página'}).click();await p.getByRole('tab',{name:'Añadir'}).click();await p.getByRole('button',{name:'Añadir Ficha de producto',exact:true}).click();await p.getByRole('tab',{name:'Añadir'}).click();await p.getByRole('button',{name:'Añadir Carrito',exact:true}).click();
+ await p.waitForFunction(()=>{const d=JSON.parse(localStorage.getItem('lx_catalogo_v2')||'{}').doc;return d?.pages?.length===2 && d.pages[1].objects.length===2});
+ const draft=await p.evaluate(()=>JSON.parse(localStorage.getItem('lx_catalogo_v2')).doc);assert.deepEqual(draft.pages[0].objects[0].sizes,['S','M','L']);assert.deepEqual(draft.pages[0].objects[0].colors,['Rojo','Azul']);
+ await p.locator('.cxe-pagesel select').selectOption({label:'Inicio (inicio)'});await p.getByRole('button',{name:'Probar',exact:true}).click();const devices=p.getByRole('group',{name:'Dispositivo de vista previa'});await devices.getByRole('button',{name:'Móvil',exact:true}).click();
+ const card=p.locator('.cx-o--producto');const add=card.getByRole('button',{name:'Añadir',exact:true});assert.equal(await add.isDisabled(),true);
+ await card.getByLabel('Talla de Camiseta').selectOption('S');assert.equal(await add.isDisabled(),true);await card.getByLabel('Color de Camiseta').selectOption('Rojo');assert.equal(await add.isEnabled(),true);await add.click();await card.getByLabel('Color de Camiseta').selectOption('Azul');await add.click();
+ await p.getByRole('button',{name:/Carrito, 2 artículos/}).click();let dialog=p.getByRole('dialog',{name:'Tu carrito'});assert.match(await dialog.innerText(),/Talla: S, Color: Rojo/);assert.match(await dialog.innerText(),/Talla: S, Color: Azul/);assert.match(await dialog.innerText(),/1\.200 CUP/);await p.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await card.locator('article').click({position:{x:10,y:10}});const detail=p.locator('.cx-o--detalle');const detailAdd=detail.getByRole('button',{name:'Añadir al pedido'});assert.equal(await detailAdd.isDisabled(),true);
+ await detail.getByLabel('Talla de Camiseta').selectOption('M');await detail.getByLabel('Color de Camiseta').selectOption('Rojo');await detailAdd.click();await p.getByRole('button',{name:/Carrito, 3 artículos/}).click();dialog=p.getByRole('dialog',{name:'Tu carrito'});assert.match(await dialog.innerText(),/Talla: M, Color: Rojo/);await p.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await ctx.route('**/functions/v1/catalog-links**',route=>route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},contentType:'application/json',body:JSON.stringify(draft)}));
+ const pub=await ctx.newPage();pub.on('pageerror',e=>errors.push(e.message));await pub.setViewportSize({width:390,height:844});await pub.goto(`${base}/catalogo/prueba`);await pub.locator('.cx-o--producto').waitFor();
+ const publicCard=pub.locator('.cx-o--producto');assert.equal(await publicCard.getByRole('button',{name:'Añadir',exact:true}).isDisabled(),true);await publicCard.getByLabel('Talla de Camiseta').selectOption('L');await publicCard.getByLabel('Color de Camiseta').selectOption('Azul');await pub.screenshot({path:'/home/user/studiolexair-evidencias/talla-color.png',animations:'disabled'});await publicCard.getByRole('button',{name:'Añadir',exact:true}).click();
+ await pub.reload();await pub.getByRole('button',{name:/Carrito, 1 artículos/}).click();assert.match(await pub.getByRole('dialog',{name:'Tu carrito'}).innerText(),/Talla: L, Color: Azul/);assert.ok(await pub.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.deepEqual(errors,[]);console.log('OK variantes: selección obligatoria, tarjeta y ficha, carrito, persistencia, combinaciones y vista pública simulada');
+}finally{await b.close();}

@@ -8,6 +8,7 @@ import {
   FONTS,
   ICON_PATHS,
   formatMoney,
+  productCartEntry,
   defaultDeviceRect,
   DEVICE_CANVAS_WIDTH,
   normalizeFlowGroups,
@@ -447,7 +448,7 @@ function ObjectView({
         <ProductCard
           o={o}
           edit={edit}
-          onAdd={props.cart && !edit ? () => props.cart?.add({ id: o.id, name: o.name, price: o.price, currency: o.currency }) : undefined}
+          onAdd={props.cart && !edit ? (entry) => props.cart?.add(entry) : undefined}
           onOpen={props.onOpenProduct && !edit ? () => props.onOpenProduct?.(o.id) : undefined}
         />
       );
@@ -483,7 +484,7 @@ function ObjectView({
       );
       break;
     case 'detalle':
-      content = <DetailView o={o} edit={edit} product={props.product ?? null} cart={props.cart} goBack={props.goBack} />;
+      content = <DetailView key={props.product?.id ?? 'none'} o={o} edit={edit} product={props.product ?? null} cart={props.cart} goBack={props.goBack} />;
       break;
     case 'bloque':
       content = <BloqueView o={o} edit={edit} props={props} />;
@@ -911,8 +912,27 @@ function MenuPanel({ o, open, portal, onClose, props }: { o: MenuObj; open: bool
   return createPortal(node, document.body);
 }
 
-function ProductCard({ o, edit, onAdd, onOpen }: { o: ProductoObj; edit: boolean; onAdd?: () => void; onOpen?: () => void }) {
+function ProductOptions({ product, size, color, onSize, onColor, disabled }: {
+  product: ProductoObj; size: string; color: string; onSize: (value: string) => void; onColor: (value: string) => void; disabled: boolean;
+}) {
+  if (!product.sizes?.length && !product.colors?.length) return null;
+  return <div className="cx-product-options" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+    {!!product.sizes?.length && <label>Talla
+      <select aria-label={`Talla de ${product.name}`} value={size} disabled={disabled} onChange={(e) => onSize(e.target.value)}>
+        <option value="">Seleccionar talla</option>{product.sizes.map((v) => <option key={v} value={v}>{v}</option>)}
+      </select></label>}
+    {!!product.colors?.length && <label>Color
+      <select aria-label={`Color de ${product.name}`} value={color} disabled={disabled} onChange={(e) => onColor(e.target.value)}>
+        <option value="">Seleccionar color</option>{product.colors.map((v) => <option key={v} value={v}>{v}</option>)}
+      </select></label>}
+  </div>;
+}
+
+function ProductCard({ o, edit, onAdd, onOpen }: { o: ProductoObj; edit: boolean; onAdd?: (entry: { id: string; name: string; price: number; currency: string }) => void; onOpen?: () => void }) {
   const img = safeImage(o.image);
+  const [size, setSize] = useState('');
+  const [color, setColor] = useState('');
+  const entry = productCartEntry(o, size, color);
   return (
     <article
       onClick={onOpen}
@@ -943,6 +963,7 @@ function ProductCard({ o, edit, onAdd, onOpen }: { o: ProductoObj; edit: boolean
       <div style={{ padding: U(28), display: 'flex', flexDirection: 'column', gap: U(8), flex: '0 0 auto', fontFamily: FONTS.sans.css }}>
         <h3 style={{ margin: 0, fontSize: U(40), lineHeight: 1.1, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || 'Producto'}</h3>
         {o.note && <p style={{ margin: 0, fontSize: U(26), opacity: 0.72, lineHeight: 1.25, overflow: 'hidden' }}>{o.note}</p>}
+        <ProductOptions product={o} size={size} color={color} onSize={setSize} onColor={setColor} disabled={edit} />
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: U(12), marginTop: U(10) }}>
           <span className="cx-product-prices"><strong style={{ fontSize: U(38), color: o.accent, whiteSpace: 'nowrap' }}>{formatMoney(o.price, o.currency)}</strong>
             {typeof o.previousPrice === 'number' && o.previousPrice > o.price && <del className="cx-previous-price" aria-label={`Precio anterior: ${formatMoney(o.previousPrice, o.currency)}`}>{formatMoney(o.previousPrice, o.currency)}</del>}
@@ -950,9 +971,10 @@ function ProductCard({ o, edit, onAdd, onOpen }: { o: ProductoObj; edit: boolean
           {!edit && onAdd && (
             <button
               type="button"
+              disabled={!entry}
               onClick={(e) => {
                 e.stopPropagation();
-                onAdd();
+                if (entry) onAdd(entry);
               }}
               style={{ background: o.accent, color: '#fff', border: 0, borderRadius: 999, padding: `${U(12)} ${U(26)}`, fontSize: U(26), fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
             >
@@ -1020,6 +1042,9 @@ function DetailView({
   goBack?: () => void;
 }) {
   const p = product ?? (edit ? SAMPLE_PRODUCT : null);
+  const [size, setSize] = useState('');
+  const [color, setColor] = useState('');
+  const entry = p ? productCartEntry(p, size, color) : null;
   const img = p ? safeImage(p.image) : '';
   const linkStyle: CSSProperties = {
     background: 'rgba(127,127,127,.12)',
@@ -1054,10 +1079,12 @@ function DetailView({
             <strong style={{ fontSize: U(60), color: o.accent }}>{formatMoney(p.price, p.currency)}</strong>
             {typeof p.previousPrice === 'number' && p.previousPrice > p.price && <del className="cx-previous-price" aria-label={`Precio anterior: ${formatMoney(p.previousPrice, p.currency)}`}>{formatMoney(p.previousPrice, p.currency)}</del>}
             {p.note && <p style={{ margin: 0, fontSize: U(30), opacity: 0.78, lineHeight: 1.4 }}>{p.note}</p>}
+            <ProductOptions product={p} size={size} color={color} onSize={setSize} onColor={setColor} disabled={edit} />
             {!edit && cart ? (
               <button
                 type="button"
-                onClick={() => cart.add({ id: p.id, name: p.name, price: p.price, currency: p.currency })}
+                disabled={!entry}
+                onClick={() => { if (entry) cart.add(entry); }}
                 style={{ ...linkStyle, background: o.accent, color: '#fff', alignSelf: 'flex-start', padding: `${U(20)} ${U(40)}`, fontSize: U(32) }}
               >
                 {o.buttonLabel}

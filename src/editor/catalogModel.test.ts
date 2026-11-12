@@ -15,6 +15,8 @@ import {
   createFlowGroup,
   normalizeFlowGroups,
   normalizeDeviceRect,
+  normalizeProductOptions,
+  productCartEntry,
   defaultDeviceRect,
   setDeviceLayout,
   demoDoc,
@@ -568,5 +570,26 @@ describe('galería y oferta de producto', () => {
     const p=parseDoc(raw)!.pages[0].objects[0];if(p.type!=='producto') throw Error('producto esperado');
     expect(p.previousPrice).toBeUndefined();expect(p.badge).toBeUndefined();expect(p.gallery).toEqual([]);
     raw.pages[0].objects=[old];expect(parseDoc(raw)!.pages[0].objects[0].type).toBe('producto');
+  });
+});
+
+
+describe('tallas y colores del producto', () => {
+  it('limita y normaliza opciones con compatibilidad de documentos antiguos', () => {
+    expect(normalizeProductOptions([' S ', 's','M', '', 8, 'Rojo\nclaro'])).toEqual(['S','M','Rojo claro']);
+    expect(normalizeProductOptions(Array.from({length:20},(_,i)=>`T${i}`))).toHaveLength(12);
+    const doc=blankDoc();const old=makeObject('producto');doc.pages[0].objects=[old];
+    const p=parseDoc(JSON.parse(JSON.stringify(doc)))!.pages[0].objects[0];
+    if(p.type!=='producto') throw Error('producto');expect(p.sizes).toEqual([]);expect(p.colors).toEqual([]);
+  });
+  it('requiere selecciones válidas y separa combinaciones en el carrito y pedido', () => {
+    const p=makeObject('producto');if(p.type!=='producto') throw Error('producto');
+    p.name='Camiseta';p.price=600;p.sizes=['S','M'];p.colors=['Rojo','Azul'];
+    expect(productCartEntry(p,'','')).toBeNull();expect(productCartEntry(p,'S','no')).toBeNull();
+    const red=productCartEntry(p,'S','Rojo')!,blue=productCartEntry(p,'S','Azul')!;
+    expect(red.id).not.toBe(blue.id);let cart=cartAdd([],red);cart=cartAdd(cart,blue);cart=cartAdd(cart,red);
+    expect(cart).toHaveLength(2);expect(cart[0].qty).toBe(2);expect(cartTotal(cart)).toBe(1800);
+    expect(orderText('Tienda',cart)).toContain('Talla: S, Color: Rojo');
+    delete p.sizes;delete p.colors;expect(productCartEntry(p,'','')?.id).toBe(p.id);
   });
 });

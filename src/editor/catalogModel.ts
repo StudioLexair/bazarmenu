@@ -142,8 +142,9 @@ export const BLOQUE_INFO: Record<BloqueKind, BloqueInfo> = {
 export type NavItem = { id: string; label: string; link: Link };
 export type NavObj = Base & { type: 'navbar'; brand: string; bg: string; color: string; links: NavItem[] };
 export type FormaObj = Base & { type: 'forma'; fill: string; radius: number; shape: FormaShape };
-export type ProductoObj = Base & { type: 'producto'; name: string; price: number; currency: string; note: string; image: string; gallery?: string[]; previousPrice?: number; badge?: 'nuevo' | 'oferta'; bg: string; color: string; accent: string };
+export type ProductoObj = Base & { type: 'producto'; name: string; price: number; currency: string; note: string; image: string; gallery?: string[]; previousPrice?: number; badge?: 'nuevo' | 'oferta'; sizes?: string[]; colors?: string[]; bg: string; color: string; accent: string };
 export const MAX_PRODUCT_GALLERY_IMAGES = 4; // además de la imagen principal
+export const MAX_PRODUCT_OPTIONS = 12;
 export type CarritoObj = Base & { type: 'carrito'; bg: string; color: string; pos: Corner };
 export type IconoObj = Base & { type: 'icono'; icon: IconKey; color: string };
 export type EmojiObj = Base & { type: 'emoji'; glyph: string };
@@ -315,6 +316,22 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
   }
 }
 
+/** Opciones legibles y acotadas, sin duplicados ni caracteres de control. */
+export function normalizeProductOptions(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of raw.slice(0, 100)) {
+    if (typeof value !== 'string') continue;
+    const text = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 30).trim();
+    const key = text.toLocaleLowerCase();
+    if (!text || seen.has(key)) continue;
+    seen.add(key); result.push(text);
+    if (result.length >= MAX_PRODUCT_OPTIONS) break;
+  }
+  return result;
+}
+
 /** Completa los campos que falten en un objeto guardado (versiones anteriores del editor). */
 export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: number; y: number }): CatalogObj {
   const base = makeObject(raw.type, { x: raw.x, y: raw.y });
@@ -342,6 +359,8 @@ export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: n
   }
   if (out.type === 'bloque' && !(BLOQUE_KINDS as readonly string[]).includes(out.kind)) out.kind = 'titulo';
   if (out.type === 'producto') {
+    out.sizes = normalizeProductOptions(out.sizes);
+    out.colors = normalizeProductOptions(out.colors);
     out.gallery = Array.isArray(out.gallery) ? out.gallery.filter((s): s is string => typeof s === 'string' && !!safeImage(s)).slice(0, MAX_PRODUCT_GALLERY_IMAGES) : [];
     if (typeof out.previousPrice !== 'number' || !Number.isFinite(out.previousPrice) || out.previousPrice <= 0 || out.previousPrice > 99_999_999) delete out.previousPrice;
     else out.previousPrice = Math.round(out.previousPrice);
@@ -743,6 +762,18 @@ export function docChars(doc: CatalogDoc): number {
 // ---------- Carrito (vista pública) ----------
 
 export type CartItem = { id: string; name: string; price: number; currency: string; qty: number };
+
+/** Una combinación es una línea distinta; sin opciones conserva el id anterior. */
+export function productCartEntry(p: ProductoObj, size: string, color: string): Omit<CartItem, 'qty'> | null {
+  const sizes = normalizeProductOptions(p.sizes);
+  const colors = normalizeProductOptions(p.colors);
+  if ((sizes.length && !sizes.includes(size)) || (colors.length && !colors.includes(color))) return null;
+  const selectedSize = sizes.length ? size : '';
+  const selectedColor = colors.length ? color : '';
+  const details = [selectedSize && `Talla: ${selectedSize}`, selectedColor && `Color: ${selectedColor}`].filter(Boolean);
+  return { id: details.length ? `variant:${JSON.stringify([p.id, selectedSize, selectedColor])}` : p.id,
+    name: `${p.name}${details.length ? ` (${details.join(', ')})` : ''}`, price: p.price, currency: p.currency };
+}
 
 export function cartAdd(items: CartItem[], p: Omit<CartItem, 'qty'>): CartItem[] {
   const hit = items.find((i) => i.id === p.id);

@@ -25,6 +25,7 @@ import {
   MAX_NAV_LINKS,
   MAX_PAGES,
   MAX_PRODUCT_GALLERY_IMAGES,
+  normalizeProductOptions,
   MENU_ANIM_LABELS,
   MENU_SIDE_LABELS,
   MENU_STYLE_LABELS,
@@ -1232,6 +1233,9 @@ function ObjectProps({
               <input value={o.currency} maxLength={8} onChange={(e) => patch({ currency: e.target.value })} onBlur={settle} />
             </Field>
           </div>
+          <OptionsField key={`${o.id}-sizes`} label="Tallas disponibles" values={o.sizes ?? []} onCommit={(sizes) => patchNow({ sizes })} />
+          <OptionsField key={`${o.id}-colors`} label="Colores disponibles" values={o.colors ?? []} onCommit={(colors) => patchNow({ colors })} />
+          <small className="cxe-hint">Escribe una opción por línea, hasta 12. Si hay opciones, el cliente debe elegirlas antes de añadir al carrito. No controlan existencias ni modifican el precio.</small>
           <Field label="Precio anterior (opcional)">
             <input type="number" aria-label="Precio anterior (opcional)" min={0} max={99_999_999} value={o.previousPrice ?? ''} onChange={(e) => {
               const value = e.target.value; const number = Number(value);
@@ -1520,6 +1524,16 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       {children}
     </label>
   );
+}
+
+function OptionsField({ label, values, onCommit }: { label: string; values: string[]; onCommit: (values: string[]) => void }) {
+  const serialized = values.join('\n');
+  const [text, setText] = useState(serialized);
+  useEffect(() => setText(serialized), [serialized]);
+  return <Field label={label}><textarea value={text} maxLength={1000} rows={3} onChange={(e) => setText(e.target.value)} onBlur={() => {
+    const next = normalizeProductOptions(text.split('\n')); setText(next.join('\n'));
+    if (next.join('\n') !== serialized) onCommit(next);
+  }} /></Field>;
 }
 
 function ColorField({ value, onChange, onDone }: { value: string; onChange: (v: string) => void; onDone: () => void }) {

@@ -196,3 +196,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 2: galería y oferta de producto (2026-11-11)
 - Primera fase: imagen principal + cuatro fotos en ficha con miniaturas y gesto táctil; precio anterior y etiquetas opcionales en producto. El carrito conserva el precio actual.
 - TypeScript OK, Vitest 352/352, build y regresiones de navegador OK; catálogo público y gesto ensayados con simulación. Commit en GitHub; sin desplegar. Faltan talla/color, buscador/categorías y cuadrícula, y revisar almacenamiento de imágenes.
+
+
+### Paquete 2: talla y color (2026-11-11)
+- Opciones por producto, selección obligatoria en tarjeta y ficha y combinaciones separadas en carrito/pedido; productos anteriores sin cambios. Mismo precio para todas las opciones; sin inventario.
+- TypeScript, Vitest 354/354, build y pruebas de navegador OK. Faltan buscador/categorías y cuadrícula automática; ver `docs/CAMBIOS.md`.

@@ -63,3 +63,9 @@
 - `ProductoObj.image` sigue siendo la imagen principal; `gallery` opcional admite hasta cuatro imágenes adicionales válidas. En propiedades del producto se añaden/quitan imágenes procesadas con el mismo mecanismo de imagen existente. Las imágenes se guardan dentro del documento y cuentan para el límite global; no se ha creado almacenamiento externo.
 - `DetailView` muestra miniaturas con botones accesibles y deslizamiento táctil; el producto y la ficha se dibujan con `CatalogRender`. `previousPrice` es opcional y solo aparece tachado cuando es mayor que `price`; `badge` admite `nuevo` u `oferta`. El precio del carrito y el pedido sigue siendo `price`. La etiqueta por sí sola no calcula descuento.
 - Los documentos anteriores sin estas propiedades siguen funcionando. `normalizeObject` filtra imágenes no admitidas, limita cantidad y descarta importe o etiqueta inválidos. En la primera versión la tarjeta conserva solo la foto principal; la galería requiere una escena con ficha de producto.
+
+
+## Tallas y colores (paquete 2)
+- `ProductoObj.sizes` y `.colors` son listas opcionales de hasta 12 nombres cada una, de hasta 30 caracteres. Se editan en propiedades, una opción por línea; se normalizan, eliminan duplicados y caracteres de control.
+- Cuando hay opciones, la tarjeta y la ficha exigen elegir talla/color antes de añadir. Cada combinación es una línea independiente en el carrito y el nombre de la línea incluye las selecciones, por lo que aparecen también en el texto de pedido. Los productos sin opciones siguen usando el id anterior y no exigen selección.
+- Esta versión no maneja inventario, disponibilidad por combinación, fotos por variante ni precios por variante. Todas las combinaciones usan el mismo precio del producto; no cambia pagos ni autenticación.
