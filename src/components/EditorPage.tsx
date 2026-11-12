@@ -33,6 +33,7 @@ import {
   defaultSpot,
   demoDoc,
   duplicateObject,
+  duplicatePage,
   findPage,
   fitRect,
   homePage,
@@ -191,6 +192,7 @@ export function EditorPage() {
   const [panelOpen, setPanelOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 900);
   const [tab, setTab] = useState<Tab>('add');
   const [testing, setTesting] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState<'auto' | 'mobile' | 'tablet' | 'desktop'>('auto');
   const [finishing, setFinishing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [toast, setToast] = useState('');
@@ -441,6 +443,15 @@ export function EditorPage() {
     setSelId(null);
   };
 
+  const copyPage = (id: string) => {
+    const result = duplicatePage(doc, id);
+    if (!result.id) return flash('No se puede duplicar: máximo de páginas alcanzado.');
+    commit(result.doc);
+    setPageId(result.id);
+    setSelId(null);
+    flash('Página duplicada.');
+  };
+
   const deletePage = (id: string) => {
     if (id === doc.homeId || doc.pages.length <= 1) return;
     const target = doc.pages.find((p) => p.id === id);
@@ -655,6 +666,7 @@ export function EditorPage() {
                       </Field>
                       <div className="cxe-row">
                         <button type="button" onClick={() => { setPageId(p.id); setSelId(null); }}>Abrir</button>
+                        <button type="button" onClick={() => copyPage(p.id)} disabled={doc.pages.length >= MAX_PAGES} aria-label={`Duplicar página ${p.name}`}>Duplicar</button>
                         {p.id === doc.homeId ? <span className="cxe-tag">Inicio</span> : <button type="button" onClick={() => commit({ ...doc, homeId: p.id })}>Hacer inicio</button>}
                         {p.id !== doc.homeId && <button type="button" className="cxe-danger" disabled={doc.pages.length <= 1} onClick={() => deletePage(p.id)}>Borrar</button>}
                       </div>
@@ -705,12 +717,18 @@ export function EditorPage() {
         <main className="cxe-canvas" aria-label="Lienzo">
           {testing ? (
             <div className="cxe-testwrap">
-              <p className="cxe-hint">Modo prueba: así verá tu catálogo el cliente. Los botones, el menú y el carrito funcionan.</p>
+              <p className="cxe-hint">Modo prueba: los botones, el menú y el carrito funcionan. El tamaño se ajusta al espacio disponible.</p>
+              <div className="cxe-preview-devices" role="group" aria-label="Dispositivo de vista previa">
+                {([['auto', 'Automático'], ['mobile', 'Móvil'], ['tablet', 'Tableta'], ['desktop', 'Escritorio']] as const).map(([id, label]) => (
+                  <button key={id} type="button" className={previewDevice === id ? 'is-on' : ''} aria-pressed={previewDevice === id} onClick={() => setPreviewDevice(id)}>{label}</button>
+                ))}
+              </div>
+              <div className="cxe-preview-frame" style={{ maxWidth: previewDevice === 'mobile' ? 390 : previewDevice === 'tablet' ? 768 : 1200 }}>
               <CatalogRender
                 key={page.id}
                 page={page}
                 mode="view"
-                flow={mobile}
+                flow={previewDevice === 'auto' ? mobile : previewDevice !== 'desktop'}
                 cart={{ count: cart.count, add: cart.add, open: () => cart.setOpen(true) }}
                 goPage={(id) => setPageId(id)}
                 product={productId ? ((doc.pages.flatMap((x) => x.objects).find((o) => o.type === 'producto' && o.id === productId) as ProductoObj | undefined) ?? null) : null}
@@ -729,6 +747,7 @@ export function EditorPage() {
                 whatsapp={doc.whatsapp}
                 bizName={doc.name}
               />
+              </div>
               <CartDrawer cart={cart} bizName={doc.name} whatsapp={doc.whatsapp} />
             </div>
           ) : (

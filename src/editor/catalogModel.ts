@@ -437,6 +437,29 @@ export function duplicateObject(doc: CatalogDoc, pageId: string, objId: string):
   return { doc: updatePage(doc, pageId, (p) => ({ ...p, objects: [...p.objects, copy] })), id: copy.id };
 }
 
+/** Duplica una escena con identificadores nuevos y enlaces internos coherentes. */
+export function duplicatePage(doc: CatalogDoc, pageId: string): { doc: CatalogDoc; id: string | null } {
+  const src = findPage(doc, pageId);
+  if (!src || doc.pages.length >= MAX_PAGES) return { doc, id: null };
+  const copy: Page = structuredClone(src);
+  copy.id = newId('p');
+  copy.name = `${src.name.slice(0, 32)} copia`;
+  copy.slug = pageSlugFor(copy.name, doc.pages.map((page) => page.slug));
+  const remap = (link: Link): Link => link.type === 'page' && link.pageId === src.id ? { ...link, pageId: copy.id } : link;
+  copy.objects = copy.objects.map((obj) => {
+    obj.id = newId('o');
+    if (obj.type === 'navbar' || obj.type === 'hamburguesa') {
+      obj.links = obj.links.map((item) => ({ ...item, id: newId('l'), link: remap(item.link) }));
+    }
+    if (obj.type === 'boton' || obj.type === 'imagen' || obj.type === 'bloque') obj.link = remap(obj.link);
+    return obj;
+  });
+  const index = doc.pages.findIndex((page) => page.id === src.id);
+  const pages = [...doc.pages];
+  pages.splice(index + 1, 0, copy);
+  return { doc: { ...doc, pages }, id: copy.id };
+}
+
 /** Orden de capas: dir -1 baja una posición (más atrás), +1 sube, 'front' y 'back' al extremo. */
 export function reorderLayer(doc: CatalogDoc, pageId: string, objId: string, dir: -1 | 1 | 'front' | 'back'): CatalogDoc {
   return updatePage(doc, pageId, (p) => {

@@ -13,6 +13,8 @@ import {
   createHistory,
   demoDoc,
   duplicateObject,
+  duplicatePage,
+  MAX_PAGES,
   fitRect,
   formatMoney,
   homePage,
@@ -372,5 +374,34 @@ describe('v5: bloques y colores', () => {
     d.pages[0].objects.push(makeObject('bloque', { kind: 'banner', x: 0, y: 0 }));
     const parsed = parseDoc(JSON.parse(JSON.stringify(d)));
     expect(parsed?.pages[0].objects[0]).toMatchObject({ type: 'bloque', kind: 'banner' });
+  });
+});
+
+
+describe('duplicar páginas', () => {
+  it('genera ids nuevos y conserva enlaces externos, remapeando enlaces a la propia página', () => {
+    const d = demoDoc('Tienda');
+    const source = d.pages[0];
+    const r = duplicatePage(d, source.id);
+    expect(r.id).not.toBeNull();
+    const copy = r.doc.pages.find(p => p.id === r.id)!;
+    expect(copy.slug).not.toBe(source.slug);
+    expect(copy.objects.map(o => o.id)).not.toEqual(source.objects.map(o => o.id));
+    expect(r.doc.homeId).toBe(d.homeId);
+    const nav = copy.objects.find(o => o.type === 'navbar');
+    expect(nav?.type).toBe('navbar');
+    if (nav?.type === 'navbar') {
+      expect(nav.links[0].link).toEqual({ type: 'page', pageId: copy.id });
+      expect(nav.links[1].link).toEqual({ type: 'page', pageId: d.pages[1].id });
+      const original = source.objects.find(o => o.type === 'navbar');
+      expect(original?.type === 'navbar' && nav.links[0].id).not.toBe(original?.type === 'navbar' && original.links[0].id);
+    }
+    expect(d.pages.length).toBe(2);
+  });
+  it('no cambia el documento si falta la página o se alcanza el máximo', () => {
+    const d = blankDoc();
+    expect(duplicatePage(d, 'no-existe')).toEqual({doc:d,id:null});
+    const full = { ...d, pages: Array.from({length:MAX_PAGES}, (_,i) => ({...d.pages[0],id:`p${i}`})) };
+    expect(duplicatePage(full, 'p0')).toEqual({doc:full,id:null});
   });
 });

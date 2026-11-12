@@ -108,7 +108,7 @@
 .cx-page.cx-flow .cx-o--producto strong { font-size: 16px !important; }
 .cx-page.cx-flow .cx-o--producto button { font-size: 14px !important; min-height: 40px; padding: 8px 12px !important; }
 .cx-page.cx-flow .cx-detalle > [role='img'] { min-height: 200px !important; aspect-ratio: 4 / 3; }
-@media (min-width: 600px) {
+@container (min-width: 600px) {
   .cx-page.cx-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 340px) {
@@ -196,6 +196,8 @@
 .cxe-scroll { padding: 24px; box-sizing: border-box; min-height: 100%; }
 .cxe-scroll .cx-stage { max-width: 1200px; margin: 0 auto; box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18); background: #fff; }
 .cxe-testwrap { max-width: 1200px; margin: 0 auto; padding: 16px 24px; }
+.cxe-preview-devices { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.cxe-preview-frame { width: 100%; margin-inline: auto; }
 .cxe-testwrap .cx-stage { box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18); background: #fff; }
 .cxe-hint { color: #64748b; font-size: 13px; margin: 0 0 10px; line-height: 1.4; }
 

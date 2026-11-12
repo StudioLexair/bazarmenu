@@ -59,6 +59,7 @@ try {
     console.log(`OK ${width}px: distribución y sin desbordamiento`);
   }
   await page.setViewportSize({width:390,height:844});
+  await page.locator('.cx-flow').waitFor({state:'attached',timeout:5000});
   assert.equal(await page.locator('.cx-flow').count(),1,'reaccionar a cambio de tamaño');
   const editor=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});editor.on('pageerror',e=>errors.push(e.message));
   await editor.goto(`${base}/editor`);await editor.locator('.cxe-canvas').waitFor();
