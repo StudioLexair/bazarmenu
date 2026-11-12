@@ -75,3 +75,9 @@
 - Cada producto tiene `category` opcional, texto normalizado de hasta 40 caracteres. En propiedades de página `productFilters` activa un buscador y un selector de categorías encima del lienzo de vista pública y «Probar». La búsqueda compara nombres sin distinguir tildes, espacios o mayúsculas.
 - Las categorías se generan a partir de los productos visibles de la página actual en el dispositivo; no busca en otras páginas ni convierte la ocultación en un mecanismo de privacidad. Filtra en memoria, sin backend. Oculta tarjetas que no coinciden pero no afecta al carrito ni al resto de objetos; en modo automático el flujo se recompone, en escritorio y modo libre pueden quedar espacios. Al cambiar de página el filtro se restablece.
 - Documentos anteriores sin `productFilters` no muestran controles. La cuadrícula automática aún no está implementada.
+
+
+## Cuadrícula de productos (paquete 2)
+- `cuadricula` es un objeto de página, movible y redimensionable en el editor; se admite una por página y `columns` configura 2/3/4 columnas para contenedores anchos. En vista adaptable se ajusta a 2 o 3 según el ancho del contenedor.
+- En «Probar» y catálogo, la cuadrícula visible reutiliza los objetos producto visibles de esa misma página y sustituye sus tarjetas individuales, sin copiar ni borrar datos. Sus tarjetas conservan tallas/colores, oferta, carrito y apertura de ficha. Búsqueda y categoría filtran sus contenidos. Si se oculta o quita la cuadrícula, se ven de nuevo las tarjetas individuales.
+- En escritorio y modo libre la cuadrícula tiene la altura de su caja y puede desplazarse internamente; en distribución automática crece con el contenido. Productos ocultos no se incluyen; la ocultación no garantiza privacidad. Compatibilidad: documentos sin cuadrícula mantienen comportamiento; si hay varias en datos externos solo se usa la primera visible. Un documento con el nuevo tipo requiere una versión del sitio que lo conozca.

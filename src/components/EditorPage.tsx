@@ -112,7 +112,7 @@ type Drag = {
   moved: boolean;
 };
 
-const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'detalle', 'carrito', 'icono', 'emoji'];
+const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'cuadricula', 'detalle', 'carrito', 'icono', 'emoji'];
 const CORNERS: [Corner, string][] = [['tl', 'Arriba izquierda'], ['tr', 'Arriba derecha'], ['bl', 'Abajo izquierda'], ['br', 'Abajo derecha']];
 const EMOJIS = ['🛍️', '⭐', '🔥', '✅', '🎁', '🚚', '💬', '📍', '☕', '👗', '👟', '💎', '🌟', '🎉', '💸', '❤️', '🏷️', '📦', '🧴', '🍰'];
 // Iconos en SVG (no emoji: algunos sistemas no tienen esos glifos).
@@ -130,6 +130,7 @@ const ICON: Record<ObjType, ReactNode> = {
   hamburguesa: SVG('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'),
   forma: SVG('M12 3l9 9-9 9-9-9z'),
   producto: SVG('M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2'),
+  cuadricula: SVG('M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z'),
   carrito: SVG('M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H7'),
   icono: SVG(ICON_PATHS.estrella),
   emoji: SVG('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 10h.01M15.5 10h.01M8.5 14.5a4 4 0 0 0 7 0'),
@@ -146,6 +147,7 @@ const HINT: Record<ObjType, string> = {
   hamburguesa: 'Menú que se despliega',
   forma: 'Cuadrado, círculo, estrella…',
   producto: 'Tarjeta; al tocarla abre la ficha',
+  cuadricula: 'Organiza los productos de esta página',
   detalle: 'Ficha que muestra el producto tocado',
   carrito: 'Fijo en la pantalla',
   icono: 'Icono SVG de color',
@@ -301,6 +303,7 @@ export function EditorPage() {
 
   // ---- Acciones sobre objetos ----
   const addType = (type: ObjType, at?: { x: number; y: number }, kind?: BloqueKind) => {
+    if (type === 'cuadricula' && page.objects.some((o) => o.type === 'cuadricula')) return flash('Ya hay una cuadrícula en esta página.');
     const spot = at ?? defaultSpot(page, type);
     const obj = makeObject(type, { x: spot.x, y: spot.y, bizName: doc.name, kind });
     if (type === 'bloque' && !at) obj.x = Math.max(0, Math.round((CANVAS_W - obj.w) / 2));
@@ -334,7 +337,7 @@ export function EditorPage() {
     if (r.id) {
       commit(r.doc);
       select(r.id);
-    }
+    } else if (selected?.type === 'cuadricula') flash('Solo se permite una cuadrícula por página.');
   };
 
   const layer = (dir: -1 | 1 | 'front' | 'back') => {
@@ -1220,6 +1223,19 @@ function ObjectProps({
             </select>
           </Field>
           <Range label="Esquinas (solo rectángulo)" value={Math.round(o.radius)} min={0} max={300} onChange={(v) => patch({ radius: v })} onDone={settle} />
+        </>
+      );
+      break;
+    case 'cuadricula':
+      body = (
+        <>
+          <p className="cxe-hint">En «Probar» organiza los productos visibles de esta página y sustituye sus tarjetas individuales. Los productos siguen editándose por separado. Si ocultas o quitas la cuadrícula, vuelven a mostrarse sus tarjetas. Solo una cuadrícula por página.</p>
+          <Field label="Columnas en escritorio">
+            <select value={o.columns} onChange={(e) => patchNow({ columns: Number(e.target.value) as 2 | 3 | 4 })}>
+              {[2, 3, 4].map((n) => <option key={n} value={n}>{n} columnas</option>)}
+            </select>
+          </Field>
+          <small className="cxe-hint">En móviles y tabletas las columnas se adaptan al ancho disponible. En escritorio o modo libre, si hay muchos productos, la cuadrícula se desplaza dentro de su caja.</small>
         </>
       );
       break;

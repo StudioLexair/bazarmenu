@@ -210,3 +210,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 2: buscador y categorías por página (2026-11-11)
 - Búsqueda por nombre y filtro de categoría opcionales, disponibles en vista pública y prueba, solo para productos visibles de la página actual. Catálogos anteriores no cambian.
 - TypeScript, Vitest 357/357, build y pruebas de navegador OK con catálogo simulado. Código publicado en GitHub; pendiente desplegar, probar móvil físico y crear cuadrícula automática.
+
+
+### Paquete 2: cuadrícula automática de productos (2026-11-11)
+- Nuevo objeto de página organiza los productos visibles sin duplicarlos; funciona con filtro, variantes, carrito y ficha. Al quitarlo se recuperan las tarjetas individuales.
+- TypeScript, Vitest 359/359, build y regresiones de navegador OK. Los cinco apartados del paquete 2 cuentan con versiones básicas; faltan prueba física y diagnóstico de intermitencia.

@@ -150,9 +150,14 @@ export function CatalogRender(p: RenderProps) {
   const category = categories.has(filter.category) ? filter.category : '';
   const query = productSearchKey(filter.query);
   const matches = (o: ProductoObj) => (!query || productSearchKey(o.name).includes(query)) && (!category || productSearchKey(o.category) === category);
-  const visibleObjects = activeFilters ? baseVisibleObjects.filter((o) => o.type !== 'producto' || matches(o)) : baseVisibleObjects;
+  const filteredObjects = activeFilters ? baseVisibleObjects.filter((o) => o.type !== 'producto' || matches(o)) : baseVisibleObjects;
+  const grid = !edit ? filteredObjects.find((o) => o.type === 'cuadricula') : undefined;
+  const gridProducts = grid ? filteredObjects.filter((o): o is ProductoObj => o.type === 'producto') : [];
+  // Las tarjetas originales son las fuentes de datos; se dibujan una sola vez en la cuadrícula visible.
+  const visibleObjects = grid ? filteredObjects.filter((o) => o.type !== 'producto' && (o.type !== 'cuadricula' || o.id === grid.id)) : filteredObjects;
   const resultCount = activeFilters ? products.filter(matches).length : 0;
   const rank = (o: CatalogObj) => o.type === 'fondo' ? -2 : o.responsive?.[device ?? 'mobile']?.order === 'first' ? -1 : o.responsive?.[device ?? 'mobile']?.order === 'last' ? 1 : 0;
+  gridProducts.sort((a, b) => rank(a) - rank(b) || a.y - b.y || a.x - b.x);
   const ordered = flow && !manual
     ? [...visibleObjects].sort((a, b) => rank(a) - rank(b) || a.y - b.y || a.x - b.x)
     : visibleObjects;
@@ -174,7 +179,7 @@ export function CatalogRender(p: RenderProps) {
   const renderObject = (o: CatalogObj, grouped = false) => (
     <ObjectView key={o.id} o={o} z={layerIndex.get(o.id) ?? 1} edit={edit} flow={flow} manual={manual} grouped={grouped}
       selected={o.id === p.selectedId || !!p.selectedIds?.includes(o.id)} editing={o.id === p.editingId}
-      menuOpen={edit && p.menuOpenId === o.id} props={p} />
+      menuOpen={edit && p.menuOpenId === o.id} gridProducts={gridProducts} props={p} />
   );
 
   const referenceWidth = device ? DEVICE_CANVAS_WIDTH[device] : 1200;
@@ -309,6 +314,7 @@ function ObjectView({
   selected,
   editing,
   menuOpen,
+  gridProducts,
   props,
 }: {
   o: CatalogObj;
@@ -320,6 +326,7 @@ function ObjectView({
   selected: boolean;
   editing: boolean;
   menuOpen: boolean;
+  gridProducts: ProductoObj[];
   props: RenderProps;
 }) {
   const device = props.flowDevice ?? 'mobile';
@@ -468,6 +475,19 @@ function ObjectView({
       );
       break;
     }
+    case 'cuadricula':
+      content = edit ? <div className="cx-placeholder" style={{ pointerEvents: 'none' }}>Cuadrícula de productos de esta página. Configúrala y abre «Probar» para verla.</div> : (
+        <section className="cx-product-grid" aria-label="Cuadrícula de productos" tabIndex={0} style={{ '--grid-columns': o.columns } as CSSProperties}>
+          {gridProducts.length ? <div className="cx-product-grid-items">
+            {gridProducts.map((product) => <div className="cx-grid-product" key={product.id}>
+              <ProductCard o={product} edit={false}
+                onAdd={props.cart ? (entry) => props.cart?.add(entry) : undefined}
+                onOpen={props.onOpenProduct ? () => props.onOpenProduct?.(product.id) : undefined} />
+            </div>)}
+          </div> : <p className="cx-product-grid-empty">No hay productos para mostrar.</p>}
+        </section>
+      );
+      break;
     case 'producto':
       content = (
         <ProductCard

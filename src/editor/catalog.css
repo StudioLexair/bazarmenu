@@ -422,3 +422,19 @@
 .cx-product-filters input, .cx-product-filters select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; border: 1px solid #64748b; border-radius: 8px; padding: 8px 10px; background: #fff; color: #111827; font: 400 16px system-ui,sans-serif; }
 .cx-product-filters input:focus-visible, .cx-product-filters select:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 .cx-product-filters p { flex: 1 1 100%; margin: 0; font-weight: 400; color: #334155; }
+
+/* Una cuadrícula puede reemplazar las tarjetas individuales de su página en vista pública. */
+.cx-product-grid { box-sizing: border-box; width: 100%; height: 100%; overflow: auto; container: products / inline-size; }
+.cx-product-grid:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+.cx-product-grid-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 4px; }
+.cx-grid-product { min-width: 0; min-height: 300px; }
+.cx-grid-product article > div:first-child { flex: none !important; aspect-ratio: 4 / 3; }
+.cx-grid-product article > div:nth-child(2) { padding: 12px !important; gap: 6px !important; }
+.cx-grid-product h3 { font-size: 16px !important; white-space: normal !important; overflow-wrap: anywhere; }
+.cx-grid-product p { font-size: 13px !important; }
+.cx-grid-product strong { font-size: 16px !important; }
+.cx-grid-product button { font-size: 14px !important; min-height: 40px; padding: 8px 12px !important; }
+.cx-product-grid-empty { color: #475569; font: 16px system-ui,sans-serif; padding: 16px; }
+.cx-page.cx-flow .cx-product-grid { height: auto; overflow: visible; }
+@container products (min-width: 540px) { .cx-product-grid-items { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container products (min-width: 850px) { .cx-product-grid-items { grid-template-columns: repeat(var(--grid-columns, 3), minmax(0, 1fr)); } }

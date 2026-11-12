@@ -145,6 +145,7 @@ export type FormaObj = Base & { type: 'forma'; fill: string; radius: number; sha
 export type ProductoObj = Base & { type: 'producto'; name: string; category?: string; price: number; currency: string; note: string; image: string; gallery?: string[]; previousPrice?: number; badge?: 'nuevo' | 'oferta'; sizes?: string[]; colors?: string[]; bg: string; color: string; accent: string };
 export const MAX_PRODUCT_GALLERY_IMAGES = 4; // además de la imagen principal
 export const MAX_PRODUCT_OPTIONS = 12;
+export type CuadriculaObj = Base & { type: 'cuadricula'; columns: 2 | 3 | 4 };
 export type CarritoObj = Base & { type: 'carrito'; bg: string; color: string; pos: Corner };
 export type IconoObj = Base & { type: 'icono'; icon: IconKey; color: string };
 export type EmojiObj = Base & { type: 'emoji'; glyph: string };
@@ -161,9 +162,9 @@ export type MenuObj = Base & {
   panelColor: string;
   links: NavItem[];
 };
-export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CarritoObj | IconoObj | EmojiObj | MenuObj | DetalleObj | BloqueObj;
+export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | FormaObj | ProductoObj | CuadriculaObj | CarritoObj | IconoObj | EmojiObj | MenuObj | DetalleObj | BloqueObj;
 export type ObjType = CatalogObj['type'];
-export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle', 'bloque'];
+export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'cuadricula', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle', 'bloque'];
 
 export type FlowGroup = { id: string; name: string; objectIds: string[]; direction: 'row' | 'column'; gap: number };
 export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition; flowGroups?: FlowGroup[]; deviceLayout?: Partial<Record<ResponsiveDevice, 'free'>>; productFilters?: boolean };
@@ -179,6 +180,7 @@ export const OBJECT_LABELS: Record<ObjType, string> = {
   navbar: 'Barra de menú',
   forma: 'Forma',
   producto: 'Producto',
+  cuadricula: 'Cuadrícula de productos',
   carrito: 'Carrito',
   icono: 'Icono',
   emoji: 'Emoji',
@@ -281,6 +283,8 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
       return { id, type, x, y, w: 320, h: 200, fill: '#dbeafe', radius: 24, shape: 'rect' };
     case 'producto':
       return { id, type, x, y, w: 320, h: 440, name: 'Producto', price: 0, currency: 'CUP', note: '', image: '', bg: '#ffffff', color: '#111827', accent: '#2563eb' };
+    case 'cuadricula':
+      return { id, type, x, y, w: 1080, h: 800, columns: 3 };
     case 'carrito':
       return { id, type, x, y, w: 104, h: 104, bg: '#2563eb', color: '#ffffff', pos: 'br' };
     case 'icono':
@@ -368,6 +372,7 @@ export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: n
     if (!BTN_ANIM_VALUES.includes(out.anim)) out.anim = 'ninguna';
   }
   if (out.type === 'bloque' && !(BLOQUE_KINDS as readonly string[]).includes(out.kind)) out.kind = 'titulo';
+  if (out.type === 'cuadricula' && ![2, 3, 4].includes(out.columns)) out.columns = 3;
   if (out.type === 'producto') {
     out.category = normalizeProductCategory(out.category);
     out.sizes = normalizeProductOptions(out.sizes);
@@ -485,7 +490,7 @@ export function setDeviceLayout(doc: CatalogDoc, pageId: string, device: Respons
 
 export function addObject(doc: CatalogDoc, pageId: string, obj: CatalogObj): CatalogDoc {
   return updatePage(doc, pageId, (p) => {
-    if (p.objects.length >= MAX_OBJECTS) return p;
+    if (p.objects.length >= MAX_OBJECTS || (obj.type === 'cuadricula' && p.objects.some((o) => o.type === 'cuadricula'))) return p;
     // El fondo va al fondo (debajo de todo); el resto, encima.
     let placed = obj;
     if (obj.type !== 'fondo' && obj.type !== 'carrito') {
@@ -510,7 +515,7 @@ export function removeObject(doc: CatalogDoc, pageId: string, objId: string): Ca
 export function duplicateObject(doc: CatalogDoc, pageId: string, objId: string): { doc: CatalogDoc; id: string | null } {
   const page = findPage(doc, pageId);
   const src = page?.objects.find((o) => o.id === objId);
-  if (!page || !src || page.objects.length >= MAX_OBJECTS) return { doc, id: null };
+  if (!page || !src || src.type === 'cuadricula' || page.objects.length >= MAX_OBJECTS) return { doc, id: null };
   const copy = { ...src, id: newId(), x: Math.min(CANVAS_W - src.w, src.x + 24), y: src.y + 24 } as CatalogObj;
   if (copy.responsive) {
     copy.responsive = { ...copy.responsive };

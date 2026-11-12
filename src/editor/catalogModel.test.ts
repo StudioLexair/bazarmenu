@@ -619,3 +619,21 @@ describe('búsqueda y categorías de producto', () => {
     delete raw.pages[0].productFilters;expect(parseDoc(raw)!.pages[0].productFilters).toBe(false);
   });
 });
+
+
+describe('cuadrícula automática de productos', () => {
+  it('permite una cuadrícula por página, pero copiar página conserva una cuadrícula', () => {
+    const d=blankDoc();const grid=makeObject('cuadricula');
+    const withGrid=addObject(d,d.homeId,grid);const again=addObject(withGrid,d.homeId,makeObject('cuadricula'));
+    expect(again.pages[0].objects).toHaveLength(1);
+    expect(duplicateObject(withGrid,d.homeId,grid.id).id).toBeNull();
+    const copied=duplicatePage(withGrid,d.homeId).doc.pages[1];expect(copied.objects).toHaveLength(1);expect(copied.objects[0].type).toBe('cuadricula');expect(copied.objects[0].id).not.toBe(grid.id);
+    expect(removeObject(withGrid,d.homeId,grid.id).pages[0].objects).toEqual([]);
+  });
+  it('valida columnas al importar y conserva productos de la página', () => {
+    const d=blankDoc();const g=makeObject('cuadricula');const p=makeObject('producto');
+    const raw=JSON.parse(JSON.stringify(d));raw.pages[0].objects=[{...g,columns:999},p];
+    const parsed=parseDoc(raw)!.pages[0];const grid=parsed.objects[0];
+    expect(grid.type==='cuadricula' && grid.columns).toBe(3);expect(parsed.objects[1].type).toBe('producto');
+  });
+});
