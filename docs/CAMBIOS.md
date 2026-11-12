@@ -148,3 +148,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/components/EditorPage.tsx`, `src/editor/catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `tests/e2e/cx-libre-dispositivo.mjs`, `cx-libre-interacciones.mjs`, documentación.
 - **Verificación:** TypeScript, Vitest 350/350, build OK; e2e nueva de posición y dimensiones, recarga, deshacer/rehacer, escalado, cambio automático/libre y catálogo público simulado; e2e carrito fijo y contenedor preservado; regresiones v3, v4, v5, editor, contraste, capas, grupo, responsive, vistas, ajustes y contenedores OK. Captura `/home/user/studiolexair-evidencias/modo-libre-movil.png`.
 - **Pendientes:** arrastre y redimensionado visual en lienzo específico, ajuste de contenidos complejos, validación en móvil físico, diagnóstico de intermitencias y revisión cruzada. La prueba pública usó respuesta simulada; no se cambiaron catálogos de clientes ni backend.
+
+
+## 2026-11-11 · Despliegue inicial de modo libre por dispositivo · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build `256c444`, despliegue `19343f0e`.
+- `cx-libre-dispositivo.mjs` pasó en dominio principal y despliegue con catálogo simulado; `cx-libre-interacciones.mjs` y `cx-contenedores.mjs` también pasaron en despliegue. No se cambiaron backend, autenticación, pagos ni catálogos existentes.
+- Pendientes: arrastre y redimensionado visual en vistas de dispositivo, revisión de contenidos complejos para evitar recortes, prueba física móvil e investigación de intermitencias.

@@ -187,3 +187,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Modo libre por dispositivo: primera versión (2026-11-11)
 - Selector libre/automático en propiedades de página y geometría numérica independiente por objeto y dispositivo. Vista previa y pública comparten renderizador; las geometrías y contenedores se conservan al alternar.
 - TypeScript OK, Vitest 350/350, build y e2e relevantes OK. Limitaciones y pendientes en `docs/CAMBIOS.md`; aún sin arrastre visual específico ni validación en teléfono físico.
+
+
+### Despliegue: modo libre inicial (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `256c444`, despliegue `19343f0e`; pruebas de modo libre con datos simulados en dominio principal y despliegue, interacción y contenedores en despliegue OK.
