@@ -39,3 +39,9 @@
 - Subida de imágenes: hoy se guardan como data URL dentro del documento. Decidir almacenamiento aparte.
 - Probar el flujo completo con un catálogo publicado de verdad (requiere sesión).
 - Revisar la vista móvil en un teléfono real.
+
+
+## Ajustes por dispositivo
+- `useCatalogDevice.ts` detecta ancho: móvil ≤599 px, tableta 600–899 px, escritorio ≥900 px y responde a cambios. La vista «Probar» permite elegir explícitamente el dispositivo.
+- `CatalogObj.responsive` es opcional y puede guardar `mobile` y `tablet`: `hidden`, `order` (`first`/`last`) y `width` (50/75/100). La normalización descarta valores no admitidos y los documentos antiguos mantienen el comportamiento automático. Los ajustes no cambian coordenadas de escritorio. El carrito sigue visible y fijo.
+- El orden afecta a la composición responsive, no cambia el orden de capas; el ancho se mide respecto a la columna asignada. Por ahora no hay coordenadas libres ni tamaño independiente por dispositivo.

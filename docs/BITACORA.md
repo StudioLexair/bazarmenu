@@ -159,3 +159,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: arrastre conjunto (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `354cadd`, despliegue `2b7952bc`. Pruebas de selección, movimiento conjunto, capas y táctil emulado OK en el despliegue.
+
+
+### Ajustes separados para móvil y tableta (2026-11-11)
+- Visibilidad, orden y ancho relativo por objeto y dispositivo, sin alterar el diseño de escritorio; vista previa y catálogo usan el mismo comportamiento. Configuración opcional compatible con documentos anteriores, carrito fijo protegido.
+- TypeScript OK, Vitest 343/343, build y regresiones de navegador OK. Aún faltan posición libre por dispositivo y contenedores inteligentes; detalle en `docs/CAMBIOS.md`.

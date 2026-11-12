@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type Poi
 import { setRobots } from '../lib/pageMeta';
 import '../editor/catalog.css';
 import { CatalogRender } from '../editor/CatalogRender';
+import { useCatalogDevice } from '../editor/useCatalogDevice';
 import { CartDrawer, useCart } from '../editor/CatalogCart';
 import { FinishDialog } from '../editor/CatalogLinkPanel';
 import {
@@ -81,6 +82,8 @@ import {
   type MenuStyle,
   type ObjType,
   type Page,
+  type ResponsiveDevice,
+  type ResponsiveSettings,
   BLOQUE_KINDS,
   BLOQUE_INFO,
   type BloqueKind,
@@ -151,16 +154,6 @@ function initialDoc(): CatalogDoc {
   }
 }
 
-function useMobile(): boolean {
-  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 899px)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 899px)');
-    const on = () => setM(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return m;
-}
 
 /** Lee una imagen, la reduce y la guarda como WEBP (o JPEG) en línea. Así el catálogo cabe en la base. */
 async function fileToDataUrl(file: File): Promise<string> {
@@ -211,7 +204,9 @@ export function EditorPage() {
   const pageRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const sessionRef = useRef<CatalogDoc | null>(null);
-  const mobile = useMobile();
+  const device = useCatalogDevice();
+  const mobile = device !== 'desktop';
+  const previewMode = previewDevice === 'auto' ? device : previewDevice;
   const cart = useCart('editor-prueba');
   const selected = selId ? page.objects.find((o) => o.id === selId) : undefined;
 
@@ -815,7 +810,8 @@ export function EditorPage() {
                 key={page.id}
                 page={page}
                 mode="view"
-                flow={previewDevice === 'auto' ? mobile : previewDevice !== 'desktop'}
+                flow={previewMode !== 'desktop'}
+                flowDevice={previewMode === 'desktop' ? undefined : previewMode}
                 cart={{ count: cart.count, add: cart.add, open: () => cart.setOpen(true) }}
                 goPage={(id) => setPageId(id)}
                 product={productId ? ((doc.pages.flatMap((x) => x.objects).find((o) => o.type === 'producto' && o.id === productId) as ProductoObj | undefined) ?? null) : null}
@@ -1385,6 +1381,30 @@ function ObjectProps({
       <p className="cxe-objname">{OBJECT_LABELS[o.type]}</p>
       {body}
       {geo}
+      <fieldset className="cxe-responsive-settings">
+        <legend>Adaptación por dispositivo</legend>
+        <p className="cxe-hint">Estos ajustes afectan la vista pública y «Probar», no cambian el diseño de escritorio. El ancho es relativo a la columna disponible.</p>
+        {(['mobile', 'tablet'] as ResponsiveDevice[]).map((device) => {
+          const label = device === 'mobile' ? 'Móvil' : 'Tableta';
+          const settings = o.responsive?.[device] ?? {};
+          const apply = (changes: Partial<ResponsiveSettings>) => patchNow({ responsive: { ...o.responsive, [device]: { ...settings, ...changes } } });
+          const canResize = !['fondo', 'forma', 'icono', 'emoji', 'hamburguesa', 'carrito'].includes(o.type);
+          return <div key={device} className="cxe-responsive-device">
+            <strong>{label}</strong>
+            {o.type !== 'carrito' && <label><input type="checkbox" aria-label={`Ocultar en ${label.toLowerCase()}`} checked={settings.hidden === true} onChange={(e) => apply({ hidden: e.target.checked })} /> Ocultar en {label.toLowerCase()}</label>}
+            {o.type !== 'carrito' && o.type !== 'fondo' && <Field label={`Orden en ${label.toLowerCase()}`}>
+              <select value={settings.order ?? 'auto'} onChange={(e) => apply({ order: e.target.value === 'auto' ? undefined : e.target.value as 'first' | 'last' })}>
+                <option value="auto">Automático</option><option value="first">Antes del contenido</option><option value="last">Después del contenido</option>
+              </select>
+            </Field>}
+            {canResize && <Field label={`Ancho en ${label.toLowerCase()}`}>
+              <select value={settings.width ?? 'auto'} onChange={(e) => apply({ width: e.target.value === 'auto' ? undefined : Number(e.target.value) as 50 | 75 | 100 })}>
+                <option value="auto">Automático</option><option value="50">50 % de su columna</option><option value="75">75 % de su columna</option><option value="100">100 % de su columna</option>
+              </select>
+            </Field>}
+          </div>;
+        })}
+      </fieldset>
       <div className="cxe-row cxe-layers">
         <button type="button" onClick={() => onLayer('front')}>Traer al frente</button>
         <button type="button" onClick={() => onLayer(1)}>Subir</button>

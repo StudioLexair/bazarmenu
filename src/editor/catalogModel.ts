@@ -27,7 +27,9 @@ export const FONTS: Record<FontKey, { label: string; css: string }> = {
 
 export type Link = { type: 'none' } | { type: 'page'; pageId: string } | { type: 'url'; url: string };
 
-type Base = { id: string; x: number; y: number; w: number; h: number; hidden?: boolean; locked?: boolean };
+export type ResponsiveSettings = { hidden?: boolean; order?: 'first' | 'last'; width?: 50 | 75 | 100 };
+export type ResponsiveDevice = 'mobile' | 'tablet';
+type Base = { id: string; x: number; y: number; w: number; h: number; hidden?: boolean; locked?: boolean; responsive?: Partial<Record<ResponsiveDevice, ResponsiveSettings>> };
 
 /** Iconos SVG de trazo (viewBox 24). Clave → trazo(s) en `d`. */
 export const ICON_PATHS = {
@@ -314,6 +316,19 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
 export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: number; y: number }): CatalogObj {
   const base = makeObject(raw.type, { x: raw.x, y: raw.y });
   const out = { ...base, ...raw, id: typeof raw.id === 'string' ? raw.id : base.id } as CatalogObj;
+  if (out.responsive) {
+    const next: Partial<Record<ResponsiveDevice, ResponsiveSettings>> = {};
+    for (const device of ['mobile', 'tablet'] as const) {
+      const value = out.responsive[device];
+      if (!value || typeof value !== 'object') continue;
+      const settings: ResponsiveSettings = {};
+      if (value.hidden === true) settings.hidden = true;
+      if (value.order === 'first' || value.order === 'last') settings.order = value.order;
+      if (value.width === 50 || value.width === 75 || value.width === 100) settings.width = value.width;
+      next[device] = settings;
+    }
+    out.responsive = next;
+  }
   if (out.type === 'boton') {
     // La animación «elevar» pasó a ser un efecto al pasar el cursor.
     const legacy = (raw as { anim?: string }).anim === 'elevar';

@@ -14,6 +14,7 @@ import {
   type BtnAction,
   type CatalogObj,
   type Corner,
+  type ResponsiveDevice,
   type FormaShape,
   type Guides,
   type Handle,
@@ -42,6 +43,7 @@ export type RenderProps = {
   page: Page;
   mode: RenderMode;
   flow?: boolean;
+  flowDevice?: ResponsiveDevice;
   pageRef?: Ref<HTMLDivElement>;
   cart?: CartApi;
   /** Lleva a otra página del catálogo (vista pública). */
@@ -124,9 +126,12 @@ export function CatalogRender(p: RenderProps) {
   const edit = mode === 'edit';
   const selected = p.selectedId ? page.objects.find((o) => o.id === p.selectedId) : undefined;
   // En móvil (vista pública) el fondo va primero y el resto sigue el orden de arriba abajo.
-  const visibleObjects = page.objects.filter((o) => !o.hidden || o.type === 'carrito');
+  const device = flow ? (p.flowDevice ?? 'mobile') : null;
+  const layerIndex = new Map(page.objects.map((o, index) => [o.id, index + 1]));
+  const visibleObjects = page.objects.filter((o) => o.type === 'carrito' || (!o.hidden && !(device && o.responsive?.[device]?.hidden)));
+  const rank = (o: CatalogObj) => o.type === 'fondo' ? -2 : o.responsive?.[device ?? 'mobile']?.order === 'first' ? -1 : o.responsive?.[device ?? 'mobile']?.order === 'last' ? 1 : 0;
   const ordered = flow
-    ? [...visibleObjects].sort((a, b) => (a.type === 'fondo' ? -1 : b.type === 'fondo' ? 1 : a.y - b.y || a.x - b.x))
+    ? [...visibleObjects].sort((a, b) => rank(a) - rank(b) || a.y - b.y || a.x - b.x)
     : visibleObjects;
   // En la vista pública el carrito es fijo en la ventana: se monta aparte, en <body>.
   const floating = ordered.filter((o): o is CarritoObj => o.type === 'carrito' && !edit);
@@ -145,11 +150,11 @@ export function CatalogRender(p: RenderProps) {
         data-anim={mode === 'view' ? page.transition ?? 'fundido' : 'ninguna'}
       >
         {edit && p.grid && <div className="cx-grid" aria-hidden="true" />}
-        {inPage.map((o, i) => (
+        {inPage.map((o) => (
           <ObjectView
             key={o.id}
             o={o}
-            z={i + 1}
+            z={layerIndex.get(o.id) ?? 1}
             edit={edit}
             flow={flow}
             selected={o.id === p.selectedId || !!p.selectedIds?.includes(o.id)}
@@ -275,7 +280,9 @@ function ObjectView({
     zIndex: z,
   };
   const flowBand = flow && o.type === 'forma' && o.x === 0 && o.y <= 100 && o.w >= 1000 && o.h >= 240;
-  const cls = `cx-o cx-o--${o.type}${selected ? ' is-sel' : ''}${o.locked ? ' is-locked' : ''}${flow ? ' cx-o--flow' : ''}${flowBand ? ' cx-o--flow-band' : ''}`;
+  const canAdjustWidth = !['fondo', 'forma', 'icono', 'emoji', 'hamburguesa', 'carrito'].includes(o.type);
+  const flowWidth = flow && canAdjustWidth ? o.responsive?.[props.flowDevice ?? 'mobile']?.width : undefined;
+  const cls = `cx-o cx-o--${o.type}${flowWidth ? ' cx-o--custom-width' : ''}${selected ? ' is-sel' : ''}${o.locked ? ' is-locked' : ''}${flow ? ' cx-o--flow' : ''}${flowBand ? ' cx-o--flow-band' : ''}`;
   const pe: CSSProperties = edit ? { pointerEvents: 'none' } : {};
   // En móvil el tamaño sigue al contenido: se pasa el alto de referencia como proporción.
   const ratio: CSSProperties = flow && ['imagen', 'forma', 'icono', 'emoji', 'hamburguesa'].includes(o.type) ? { aspectRatio: `${o.w} / ${o.h}` } : {};
@@ -460,7 +467,7 @@ function ObjectView({
   }
 
   return (
-    <div className={cls} style={{ ...base, ...ratio }} {...wrapProps}>
+    <div className={cls} style={{ ...base, ...ratio, ...(flowWidth ? { '--cx-flow-width': `${flowWidth}%` } : {}) } as CSSProperties} {...wrapProps}>
       {content}
     </div>
   );

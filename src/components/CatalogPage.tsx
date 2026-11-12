@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CatalogRender } from '../editor/CatalogRender';
+import { useCatalogDevice } from '../editor/useCatalogDevice';
 import { CartDrawer, useCart } from '../editor/CatalogCart';
 import { findPage, homePage, parseDoc, type CatalogDoc, type Page, type ProductoObj } from '../editor/catalogModel';
 import { CatalogLinkError, fetchCatalogBy } from '../lib/catalogLink';
@@ -13,16 +14,6 @@ function pageFromHash(doc: CatalogDoc): Page {
   return doc.pages.find((p) => p.slug === slug) ?? homePage(doc);
 }
 
-function useMobile(): boolean {
-  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 899px)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 899px)');
-    const on = () => setM(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return m;
-}
 
 export function CatalogPage() {
   const { slug = '' } = useParams();
@@ -31,7 +22,7 @@ export function CatalogPage() {
   const [productId, setProductId] = useState<string | null>(null);
   const returnRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const mobile = useMobile();
+  const device = useCatalogDevice();
   const cart = useCart(slug);
 
   useEffect(() => {
@@ -104,7 +95,8 @@ export function CatalogPage() {
         key={page.id}
         page={page}
         mode="view"
-        flow={mobile}
+        flow={device !== 'desktop'}
+        flowDevice={device === 'desktop' ? undefined : device}
         goPage={goPage}
         product={product}
         onOpenProduct={openProduct}

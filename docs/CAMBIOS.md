@@ -105,3 +105,11 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build de `354cadd`, despliegue `2b7952bc`.
 - Tras desplegar, `cx-grupo-mover.mjs` y `cx-capas.mjs` pasaron en la URL del despliegue con datos locales y eventos táctiles emulados. No se cambió backend ni autenticación.
 - Pendientes: grupos persistentes, contenedores inteligentes, ajustes responsive por dispositivo, teléfono físico, revisión cruzada y diagnóstico de intermitencias.
+
+
+## 2026-11-11 · Ajustes independientes de móvil y tableta · agente: Arena
+- **Cambios:** en propiedades del objeto se puede ocultar en móvil o tableta por separado, situarlo antes/después del contenido y escoger ancho 50/75/100 % de su columna (en tipos compatibles). El escritorio mantiene geometría y visibilidad originales. El carrito no se puede ocultar y sigue fijo. Detecta cambios de tamaño/orientación; la vista «Probar» aplica el dispositivo elegido. La composición responsive mantiene el orden de capas original del documento.
+- **Modelo:** metadatos opcionales `responsive.mobile`/`responsive.tablet`; normalización valida valores, documentos anteriores sin ajustes conservan distribución automática. Las opciones ocultas siguen dentro del documento, no son privacidad.
+- **Archivos:** `src/editor/useCatalogDevice.ts`, `catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `CatalogPage.tsx`, `tests/e2e/cx-ajustes-dispositivo.mjs`, docs.
+- **Verificación:** TypeScript OK, Vitest 343/343, build OK. Navegador: v3 17/17, v4 15/15, v5 10/10, editor local 17/17, contraste, responsive, capas, selección/arrastre, vistas y ajustes independientes OK. Prueba nueva cubre persistencia, móvil/tableta/escritorio y vista pública simulada. Captura `/home/user/studiolexair-evidencias/ajustes-tableta.png`.
+- **Pendientes:** esto no implementa posición y dimensiones libres independientes, ni contenedores inteligentes o grupos permanentes; revisión en teléfono físico y del backend intermitente. Antes de despliegue no se modifica ningún catálogo publicado.

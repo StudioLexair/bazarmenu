@@ -438,3 +438,24 @@ describe('capas y alineación múltiple', () => {
     expect(parseDoc(JSON.parse(JSON.stringify(d)))?.pages[0].objects[0]).toMatchObject({hidden:true,locked:true});
   });
 });
+
+
+describe('ajustes de dispositivos', () => {
+  it('conserva ajustes válidos al guardar y leer sin cambiar la geometría original', () => {
+    const d=blankDoc();
+    const o=makeObject('texto');
+    o.responsive={mobile:{hidden:true},tablet:{width:50,order:'first'}};
+    d.pages[0].objects=[o];
+    const loaded=parseDoc(JSON.parse(JSON.stringify(d)))!;
+    expect(loaded.pages[0].objects[0]).toMatchObject({x:o.x,y:o.y,w:o.w,h:o.h,responsive:o.responsive});
+  });
+  it('descarta valores no admitidos al leer catálogos externos', () => {
+    const d=blankDoc();
+    const o=makeObject('texto');
+    d.pages[0].objects=[o];
+    const raw=JSON.parse(JSON.stringify(d));
+    raw.pages[0].objects[0].responsive={mobile:{hidden:'true',width:9999,order:'unknown'}};
+    const parsed=parseDoc(raw)!;
+    expect(parsed.pages[0].objects[0].responsive?.mobile).toEqual({});
+  });
+});
