@@ -272,7 +272,8 @@ function ObjectView({
     height: U(o.h),
     zIndex: z,
   };
-  const cls = `cx-o cx-o--${o.type}${selected ? ' is-sel' : ''}${flow ? ' cx-o--flow' : ''}`;
+  const flowBand = flow && o.type === 'forma' && o.x === 0 && o.y <= 100 && o.w >= 1000 && o.h >= 240;
+  const cls = `cx-o cx-o--${o.type}${selected ? ' is-sel' : ''}${flow ? ' cx-o--flow' : ''}${flowBand ? ' cx-o--flow-band' : ''}`;
   const pe: CSSProperties = edit ? { pointerEvents: 'none' } : {};
   // En móvil el tamaño sigue al contenido: se pasa el alto de referencia como proporción.
   const ratio: CSSProperties = flow && ['imagen', 'forma', 'icono', 'emoji', 'hamburguesa'].includes(o.type) ? { aspectRatio: `${o.w} / ${o.h}` } : {};
@@ -302,6 +303,7 @@ function ObjectView({
         <TextBlock
           o={o}
           editing={editing}
+          flow={flow}
           onCommit={(t) => props.onTextCommit?.(o.id, t)}
         />
       );
@@ -678,12 +680,12 @@ function Countdown({ target, edit, accent }: { target: string; edit: boolean; ac
   );
 }
 
-function TextBlock({ o, editing, onCommit }: { o: Extract<CatalogObj, { type: 'texto' }>; editing: boolean; onCommit: (t: string) => void }) {
+function TextBlock({ o, editing, flow, onCommit }: { o: Extract<CatalogObj, { type: 'texto' }>; editing: boolean; flow: boolean; onCommit: (t: string) => void }) {
   const style: CSSProperties = {
     width: '100%',
     height: '100%',
     fontFamily: FONTS[o.font].css,
-    fontSize: U(o.size),
+    fontSize: flow ? `max(15px, ${U(o.size)})` : U(o.size),
     fontWeight: o.bold ? 700 : 400,
     fontStyle: o.italic ? 'italic' : 'normal',
     color: o.color,

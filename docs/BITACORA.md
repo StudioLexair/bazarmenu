@@ -121,3 +121,9 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Cloudflare Pages `studiolexair`, rama `main`, build de `bebd9c3`, despliegue `18bed114`.
 - Verificados v5 10/10 y v4 15/15 con datos simulados en la URL de despliegue; catálogo real y carrito en escritorio y móvil emulado en `studiolexair.ddns.net`. Se tomaron capturas posteriores al despliegue.
 - La URL específica del despliegue no tiene CORS para la función de catálogos, por lo que la prueba real se hizo en el dominio autorizado. Un primer intento en el dominio principal agotó el tiempo de espera; la repetición pasó.
+
+
+### Catálogo y editor adaptables (2026-11-11)
+- Móvil y tableta: contenido reorganizado, productos a dos o tres columnas, tamaños prácticos, menú compacto y carrito fijo. El lienzo del editor entra en la pantalla y el panel se abre a la izquierda; «Probar» usa la presentación adaptable. Sin cambios en documentos guardados.
+- TypeScript, 335 pruebas Vitest y build OK; pruebas e2e v3 17/17, v4 15/15, v5 10/10, editor 17/17 y contraste OK. Prueba nueva de 320 a 1440 px, navegación y carrito; capturas guardadas fuera del repositorio.
+- Queda pendiente revisión en teléfono real y controlar composiciones complejas; al consultar el catálogo real se observó un HTTP 500 intermitente, ajeno al cambio de diseño.

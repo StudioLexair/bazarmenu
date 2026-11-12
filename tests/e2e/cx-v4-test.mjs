@@ -79,7 +79,7 @@ mp.on('pageerror', (e) => errors.push(e.message));
 await mp.goto(`${BASE}/editor`, { waitUntil: 'load' });
 await mp.waitForTimeout(300);
 const stageW = await mp.locator('.cxe-scroll .cx-stage').first().evaluate((el) => el.getBoundingClientRect().width).catch(() => 0);
-ok('lienzo móvil con ancho de diseño (≥ 700 px)', stageW >= 700, `(${Math.round(stageW)} px)`);
+ok('lienzo móvil cabe en la pantalla', stageW > 0 && stageW <= 390, `(${Math.round(stageW)} px)`);
 await mp.screenshot({ path: out('12-movil-lienzo') });
 
 // ---------- 4. Vista pública simulada: ficha, volver, transición ----------

@@ -148,9 +148,9 @@ function initialDoc(): CatalogDoc {
 }
 
 function useMobile(): boolean {
-  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 759px)').matches);
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 899px)').matches);
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 759px)');
+    const mq = window.matchMedia('(max-width: 899px)');
     const on = () => setM(mq.matches);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
