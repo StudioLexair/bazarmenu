@@ -48,13 +48,31 @@ export function CatalogPage() {
     };
   }, [slug]);
 
-  // Navegación por páginas con el hash (#nombre-de-la-pagina): el botón atrás funciona.
+  // El fragmento de producto permite volver/avanzar y no modifica el enlace de catálogo.
   useEffect(() => {
     if (!doc) return;
-    const onHash = () => setPageId(pageFromHash(doc).id);
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, [doc]);
+    const syncLocation = () => {
+      const hash = window.location.hash;
+      if (hash.startsWith('#producto=')) {
+        let id = '';
+        try { id = decodeURIComponent(hash.slice('#producto='.length)); } catch { /* enlace inválido */ }
+        const source = doc.pages.find((p) => p.objects.some((o) => o.type === 'producto' && o.id === id && !o.hidden && (device === 'desktop' || !o.responsive?.[device]?.hidden)));
+        const detail = doc.pages.find((p) => p.objects.some((o) => o.type === 'detalle' && !o.hidden && (device === 'desktop' || !o.responsive?.[device]?.hidden)));
+        if (source && detail) {
+          returnRef.current = source.id;
+          setProductId(id);
+          setPageId(detail.id);
+          return;
+        }
+      }
+      setProductId(null);
+      setPageId(pageFromHash(doc).id);
+    };
+    syncLocation();
+    window.addEventListener('hashchange', syncLocation);
+    window.addEventListener('popstate', syncLocation);
+    return () => { window.removeEventListener('hashchange', syncLocation); window.removeEventListener('popstate', syncLocation); };
+  }, [doc, device]);
 
   if (error) {
     return (
@@ -68,13 +86,16 @@ export function CatalogPage() {
   if (!doc || !pageId) return <main className="cx-msg"><p>Cargando catálogo…</p></main>;
 
   const page = findPage(doc, pageId) ?? homePage(doc);
-  const detailPage = doc.pages.find((p) => p.objects.some((o) => o.type === 'detalle'));
+  const detailPage = doc.pages.find((p) => p.objects.some((o) => o.type === 'detalle' && !o.hidden && (device === 'desktop' || !o.responsive?.[device]?.hidden)));
   const product = productId ? (doc.pages.flatMap((p) => p.objects).find((o) => o.type === 'producto' && o.id === productId) as ProductoObj | undefined) ?? null : null;
   const openProduct = (id: string) => {
     if (!detailPage) return;
     returnRef.current = page.id;
     setProductId(id);
-    goPage(detailPage.id);
+    const next = `#producto=${encodeURIComponent(id)}`;
+    window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${next}`);
+    setPageId(detailPage.id);
+    window.scrollTo({ top: 0 });
   };
   const goBack = () => {
     const back = returnRef.current;
@@ -84,7 +105,8 @@ export function CatalogPage() {
     const target = findPage(doc, id);
     if (!target) return;
     const next = target.id === doc.homeId ? '' : `#${target.slug}`;
-    if (window.location.hash !== next) window.history.pushState(null, '', `${window.location.pathname}${next}`);
+    if (window.location.hash !== next) window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${next}`);
+    setProductId(null);
     setPageId(target.id);
     window.scrollTo({ top: 0 });
   };
@@ -99,6 +121,7 @@ export function CatalogPage() {
         flowDevice={device === 'desktop' ? undefined : device}
         goPage={goPage}
         product={product}
+        shareUrl={product && page.id === detailPage?.id ? `${window.location.origin}${window.location.pathname}#producto=${encodeURIComponent(product.id)}` : undefined}
         onOpenProduct={openProduct}
         goBack={goBack}
         homeId={doc.homeId}

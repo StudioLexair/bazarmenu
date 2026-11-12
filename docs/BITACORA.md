@@ -245,3 +245,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: ficha de contacto (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `593c6bb`, despliegue `602e76b0`; ficha verificada en dominio principal y despliegue con datos simulados. Faltan compartir producto y reserva por WhatsApp.
+
+### Paquete 3: compartir producto (2026-11-11)
+- Enlace directo desde ficha pública, diálogo nativo o copia, con campo de respaldo. Respeta visibilidad del dispositivo y la caducidad del catálogo; no genera previsualización enriquecida.
+- TypeScript, Vitest 369/369, build y pruebas de navegador con catálogo simulado OK. Código en GitHub, sin desplegar; queda reserva por WhatsApp y revisión por otro agente.

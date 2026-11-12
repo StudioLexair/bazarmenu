@@ -476,3 +476,9 @@
 .cx-contact-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border-radius: 8px; background: #1d4ed8; color: #fff; font-weight: 700; text-decoration: none; }
 .cx-contact-link:focus-visible, .cx-contact:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 .cx-page.cx-flow .cx-contact { height: auto; overflow: visible; }
+
+/* Enlace directo del producto: visible incluso si no hay API de compartir/copiar. */
+.cx-share-product { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font: 14px/1.4 system-ui,sans-serif; }
+.cx-share-product button { border:1px solid currentColor; border-radius:8px; padding:8px 12px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.cx-share-product label { display:flex; flex-wrap:wrap; align-items:center; gap:6px; max-width:100%; }
+.cx-share-product input { width: min(270px, 100%); max-width:100%; border:1px solid #777; border-radius:6px; padding:6px; background:#fff; color:#111; font:inherit; }

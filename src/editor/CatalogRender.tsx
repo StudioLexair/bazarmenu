@@ -60,6 +60,8 @@ export type RenderProps = {
   homeId?: string;
   /** Producto que muestra la ficha de producto (detalle). */
   product?: ProductoObj | null;
+  /** Solo catálogo publicado: enlace directo del producto. */
+  shareUrl?: string;
   /** Abre la ficha de un producto al tocar su tarjeta. */
   onOpenProduct?: (id: string) => void;
   /** Vuelve a la escena desde la que se abrió la ficha. */
@@ -588,7 +590,7 @@ function ObjectView({
       );
       break;
     case 'detalle':
-      content = <DetailView key={props.product?.id ?? 'none'} o={o} edit={edit} product={props.product ?? null} cart={props.cart} goBack={props.goBack} />;
+      content = <DetailView key={props.product?.id ?? 'none'} o={o} edit={edit} product={props.product ?? null} cart={props.cart} goBack={props.goBack} shareUrl={props.shareUrl} />;
       break;
     case 'bloque':
       content = <BloqueView o={o} edit={edit} props={props} />;
@@ -1138,16 +1140,19 @@ function DetailView({
   product,
   cart,
   goBack,
+  shareUrl,
 }: {
   o: DetalleObj;
   edit: boolean;
   product: ProductoObj | null;
   cart?: CartApi;
   goBack?: () => void;
+  shareUrl?: string;
 }) {
   const p = product ?? (edit ? SAMPLE_PRODUCT : null);
   const [size, setSize] = useState('');
   const [color, setColor] = useState('');
+  const [shareStatus, setShareStatus] = useState('');
   const entry = p ? productCartEntry(p, size, color) : null;
   const img = p ? safeImage(p.image) : '';
   const linkStyle: CSSProperties = {
@@ -1183,6 +1188,18 @@ function DetailView({
             <strong style={{ fontSize: U(60), color: o.accent }}>{formatMoney(p.price, p.currency)}</strong>
             {typeof p.previousPrice === 'number' && p.previousPrice > p.price && <del className="cx-previous-price" aria-label={`Precio anterior: ${formatMoney(p.previousPrice, p.currency)}`}>{formatMoney(p.previousPrice, p.currency)}</del>}
             {p.note && <p style={{ margin: 0, fontSize: U(30), opacity: 0.78, lineHeight: 1.4 }}>{p.note}</p>}
+            {!edit && shareUrl && <div className="cx-share-product">
+              <button type="button" onClick={async () => {
+                if (navigator.share) {
+                  try { await navigator.share({ title: p.name || 'Producto', url: shareUrl }); setShareStatus(''); return; }
+                  catch (error) { if (error instanceof Error && error.name === 'AbortError') return; }
+                }
+                try { await navigator.clipboard.writeText(shareUrl); setShareStatus('Enlace copiado.'); }
+                catch { setShareStatus('Selecciona y copia el enlace.'); }
+              }}>Compartir producto</button>
+              <label>Enlace del producto<input readOnly value={shareUrl} onFocus={(e) => e.currentTarget.select()} /></label>
+              <span role="status" aria-live="polite">{shareStatus}</span>
+            </div>}
             <ProductOptions product={p} size={size} color={color} onSize={setSize} onColor={setColor} disabled={edit} />
             {!edit && cart ? (
               <button
