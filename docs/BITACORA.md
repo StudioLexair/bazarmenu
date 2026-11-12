@@ -109,3 +109,9 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Los bloques enlazados responden a Enter; la prueba v5 verifica activación y progresión real del contador. Las pruebas e2e ahora retornan fallo ante errores capturados o aserciones fallidas.
 - Verificado: TypeScript OK, Vitest 335/335, build OK; navegador v5 10/10, v4 15/15, v3 17/17, editor local 17/17 y contraste OK, sin errores de página.
 - No se cambió autenticación ni se desplegó. Pendientes y alcance en `docs/CAMBIOS.md`.
+
+
+### Catálogo real de prueba (2026-11-11)
+- Con autorización se creó una cuenta de prueba aislada; se inició sesión en producción y se publicó `/catalogo/lexair-prueba-cf9258c9de` por unas 24 h. La cuenta original y su catálogo no se modificaron.
+- La nueva prueba de solo lectura `test-catalog-ui.mjs` verificó escritorio y móvil emulado, añadir al carrito y abrirlo, sin errores de página ni desbordamiento móvil. Capturas guardadas fuera del repositorio.
+- No se probó el cambio de nombre ni el flujo en teléfono real. El despliegue solicitado se registrará por separado.
