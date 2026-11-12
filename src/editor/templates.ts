@@ -24,16 +24,16 @@ export function templateDoc(slug: string): CatalogDoc | null {
  const obj = <T extends CatalogObj>(type: T['type'], id: string, patch: Partial<T>): T => ({ ...makeObject(type), id, ...patch } as T);
  const homeId='inicio', detailId='detalle'; const image=`/plantillas/${t.image}.jpg`;
  const brand=obj<TextoObj>('texto','marca',{x:70,y:24,w:630,h:55,text:t.name,font:'sans',size:25,color:t.accent});
- const title=obj<TextoObj>('texto','titulo',{x:70,y:100,w:630,h:180,text:t.headline,font:'serif',size:68,color:'#20201e'});
- const intro=obj<TextoObj>('texto','intro',{x:70,y:270,w:580,h:90,text:t.description,size:27,bold:false,color:'#585750'});
+ const title=obj<TextoObj>('texto','titulo',{x:70,y:100,w:630,h:200,text:t.headline,font:'serif',size:52,color:'#20201e'});
+ const intro=obj<TextoObj>('texto','intro',{x:70,y:315,w:580,h:90,text:t.description,size:27,bold:false,color:'#585750'});
  const hero=obj<ImagenObj>('imagen','portada',{x:760,y:60,w:370,h:330,src:image,fit:'cover',radius:24});
  const section=obj<TextoObj>('texto','coleccion',{x:70,y:440,w:950,h:70,text:'Descubre la colección',font:'serif',size:44,color:'#20201e'});
  const products=t.products.map(([name,price,note],i)=>obj<ProductoObj>('producto',`producto-${i+1}`,{x:70+i*350,y:550,w:320,h:440,name,price,currency:'CUP',note:`${note} Imagen ilustrativa.`,image,accent:t.accent,bg:'#ffffff',color:'#20201e',category:t.category}));
  const grid=obj<CuadriculaObj>('cuadricula','cuadricula',{x:70,y:550,w:1060,h:520,columns:3});
  const faq=obj<FaqListObj>('faq_lista','preguntas',{x:70,y:1120,w:1060,h:290,title:'Antes de elegir',bg:'#ffffff',color:'#20201e',accent:t.accent,items:[{question:'¿Cómo personalizo esta plantilla?',answer:'Abre Usar esta plantilla y cambia los textos, imágenes, precios y datos por los de tu negocio.'},{question:'¿Son reales estos productos y precios?',answer:'No. Este catálogo es una demostración; las imágenes y los precios son ilustrativos.'}]});
- const cart=obj<CarritoObj>('carrito','carrito',{bg:t.accent});
+ const cart=obj<CarritoObj>('carrito','carrito',{x:1040,y:1330,bg:t.accent});
  const detail=obj<DetalleObj>('detalle','ficha',{accent:t.accent});
  const home:Page={id:homeId,name:'Inicio',slug:'inicio',bg:t.background,height:1460,transition:'fundido',objects:[brand,title,intro,hero,section,grid,...products,faq,cart]};
- const detailPage:Page={id:detailId,name:'Ficha de producto',slug:'ficha',bg:'#ffffff',height:900,transition:'fundido',objects:[detail,{...cart,id:'carrito-ficha'}]};
+ const detailPage:Page={id:detailId,name:'Ficha de producto',slug:'ficha',bg:'#ffffff',height:900,transition:'fundido',objects:[detail,{...cart,id:'carrito-ficha',y:780}]};
  return {v:DOC_VERSION,name:t.name,whatsapp:'',homeId,pages:[home,detailPage]};
 }

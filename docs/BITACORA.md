@@ -256,3 +256,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: biblioteca de plantillas (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `6209597`, despliegue `61c52087`. Las 12 rutas y compartir producto se verificaron en dominio principal y despliegue; copia/pedidos con simulación, no clientes reales. Primera prueba remota tuvo carrera al cargar fotos; corregida y repetida OK. Falta móvil físico y reserva por WhatsApp.
+
+### Corrección de plantillas en editor (2026-11-11)
+- A petición del usuario, corregidos título/subtítulo y carrito de las nuevas copias, apariencia de tarjetas con cuadrícula y contraste de controles. No se cambian borradores existentes automáticamente.
+- TypeScript, 371 pruebas, build, e2e de las 12 copias y regresiones OK. Pendiente verificación en móvil físico y revisión por otro agente.

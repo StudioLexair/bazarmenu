@@ -482,3 +482,16 @@
 .cx-share-product button { border:1px solid currentColor; border-radius:8px; padding:8px 12px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
 .cx-share-product label { display:flex; flex-wrap:wrap; align-items:center; gap:6px; max-width:100%; }
 .cx-share-product input { width: min(270px, 100%); max-width:100%; border:1px solid #777; border-radius:6px; padding:6px; background:#fff; color:#111; font:inherit; }
+
+/* Controles del editor: estado deshabilitado legible, sin alterar botones del catálogo. */
+.cxe-top button:disabled, .cxe-panel button:disabled, .cxe-confirm button:disabled { opacity: 1; color: #475569; background: #f1f5f9; border-color: #cbd5e1; }
+.cxe-tools a { color: #1d4ed8; font-weight: 600; }
+.cxe-hint, .cxe-tile small, .cxe-geo legend { color: #475569; }
+/* Cuando hay cuadrícula, las tarjetas fuente se editan con la proporción y tipografía de la vista pública. */
+.cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--cuadricula .cx-placeholder { color: transparent; background: transparent; }
+.cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--producto article > div:first-child { flex: none !important; aspect-ratio: 4 / 3; }
+.cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--producto article > div:nth-child(2) { padding: 12px !important; gap: 6px !important; }
+.cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--producto h3 { font-size: 16px !important; white-space: normal !important; overflow-wrap: anywhere; }
+.cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--producto p { font-size: 13px !important; }
+.cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--producto strong { font-size: 16px !important; }
+.cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--producto .cx-product-prices + span { font-size: 14px !important; padding: 8px 12px !important; }
