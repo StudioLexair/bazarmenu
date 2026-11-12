@@ -115,3 +115,9 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Con autorización se creó una cuenta de prueba aislada; se inició sesión en producción y se publicó `/catalogo/lexair-prueba-cf9258c9de` por unas 24 h. La cuenta original y su catálogo no se modificaron.
 - La nueva prueba de solo lectura `test-catalog-ui.mjs` verificó escritorio y móvil emulado, añadir al carrito y abrirlo, sin errores de página ni desbordamiento móvil. Capturas guardadas fuera del repositorio.
 - No se probó el cambio de nombre ni el flujo en teléfono real. El despliegue solicitado se registrará por separado.
+
+
+### Despliegue de producción (2026-11-11)
+- Cloudflare Pages `studiolexair`, rama `main`, build de `bebd9c3`, despliegue `18bed114`.
+- Verificados v5 10/10 y v4 15/15 con datos simulados en la URL de despliegue; catálogo real y carrito en escritorio y móvil emulado en `studiolexair.ddns.net`. Se tomaron capturas posteriores al despliegue.
+- La URL específica del despliegue no tiene CORS para la función de catálogos, por lo que la prueba real se hizo en el dominio autorizado. Un primer intento en el dominio principal agotó el tiempo de espera; la repetición pasó.
