@@ -95,6 +95,7 @@ type Drag = {
   sx: number;
   sy: number;
   orig: { x: number; y: number; w: number; h: number };
+  group?: { id: string; x: number; y: number; w: number; h: number }[];
   scale: number;
   start: CatalogDoc;
   moved: boolean;
@@ -269,6 +270,7 @@ export function EditorPage() {
       }
       if (e.key === 'Escape') {
         setSelId(null);
+        setMultiIds([]);
         setEditingId(null);
         return;
       }
@@ -357,6 +359,24 @@ export function EditorPage() {
     e.stopPropagation();
     const o = page.objects.find((x) => x.id === id);
     if (!o || o.locked) return;
+    const eligible = (item: CatalogObj) => !item.locked && !item.hidden && item.type !== 'fondo' && item.type !== 'carrito';
+    if (e.shiftKey && eligible(o)) {
+      const previous = page.objects.find((item) => item.id === selId && eligible(item));
+      const initial = multiIds.length ? multiIds : previous ? [previous.id] : [];
+      setMultiIds(initial.includes(id) ? initial.filter((itemId) => itemId !== id) : [...initial, id]);
+      setSelId(null);
+      setEditingId(null);
+      setTab('layers');
+      return;
+    }
+    const group = multiIds.includes(id) ? page.objects.filter((item) => multiIds.includes(item.id) && eligible(item)) : [];
+    if (group.length >= 2) {
+      setSelId(null);
+      startDrag({ kind: 'move', id, sx: e.clientX, sy: e.clientY,
+        orig: { x: o.x, y: o.y, w: o.w, h: o.h }, group: group.map(({ id: itemId, x, y, w, h }) => ({ id: itemId, x, y, w, h })) }, e);
+      return;
+    }
+    setMultiIds([]);
     const firstTouch = e.pointerType === 'touch' && selId !== id;
     select(id);
     if (firstTouch) return; // en táctil, el primer toque solo selecciona; el segundo arrastra
@@ -376,6 +396,25 @@ export function EditorPage() {
     const dy = (e.clientY - d.sy) * d.scale;
     if (dx === 0 && dy === 0) return;
     d.moved = true;
+    if (d.group && d.group.length >= 2 && d.kind === 'move') {
+      const ids = new Set(d.group.map((item) => item.id));
+      const minX = Math.min(...d.group.map((item) => item.x));
+      const maxX = Math.max(...d.group.map((item) => item.x + item.w));
+      const minY = Math.min(...d.group.map((item) => item.y));
+      const f = fitRect({ ...d.orig, x: d.orig.x + dx, y: d.orig.y + dy });
+      const others = page.objects.filter((item) => !ids.has(item.id) && !item.hidden && item.type !== 'fondo');
+      const snapped = snapMove(f, others, { grid: snapOn });
+      const moveX = Math.round(Math.max(-minX, Math.min(CANVAS_W - maxX, snapped.x - d.orig.x)));
+      const moveY = Math.round(Math.max(-minY, snapped.y - d.orig.y));
+      const unclamped = moveX === snapped.x - d.orig.x && moveY === snapped.y - d.orig.y;
+      setGuides(unclamped && (snapped.guides.xs.length || snapped.guides.ys.length) ? snapped.guides : null);
+      const originals = new Map(d.group.map((item) => [item.id, item]));
+      change(updatePage(d.start, d.pageId, (p) => ({ ...p, objects: p.objects.map((item) => {
+        const initial = originals.get(item.id);
+        return initial ? { ...item, x: initial.x + moveX, y: initial.y + moveY } : item;
+      }) })));
+      return;
+    }
     let r: { x: number; y: number; w: number; h: number };
     if (d.kind === 'move') {
       // Alineación inteligente con los demás objetos (sin el fondo) y, si el imán está activo, cuadrícula.
@@ -403,6 +442,7 @@ export function EditorPage() {
   const onPageDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('cx-stage')) {
       select(null);
+      setMultiIds([]);
       setEditingId(null);
     }
   };
@@ -692,7 +732,7 @@ export function EditorPage() {
 
             {tab === 'layers' && (
               <div className="cxe-stack">
-                <p className="cxe-hint">Las capas de arriba se dibujan delante. Marca dos o más para alinear; tres para distribuir. El fondo y el carrito fijo no se mueven con estas acciones.</p>
+                <p className="cxe-hint">Las capas de arriba se dibujan delante. Marca dos o más o usa Mayús + clic; arrastra para moverlas juntas. Tres permiten distribuir. El fondo y el carrito fijo no se mueven con estas acciones.</p>
                 <div className="cxe-layer-actions" aria-label="Alinear y distribuir">
                   {([
                     ['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha'],
@@ -709,7 +749,7 @@ export function EditorPage() {
                     const selectable = !o.locked && !o.hidden && o.type !== 'fondo' && o.type !== 'carrito';
                     return <li key={o.id} className="cxe-layer-item">
                       <label><input type="checkbox" aria-label={`Seleccionar ${label}`} checked={multiIds.includes(o.id)} disabled={testing || !selectable}
-                        onChange={(e) => setMultiIds((ids) => e.target.checked ? [...ids, o.id] : ids.filter((id) => id !== o.id))} /> <strong>{label}</strong></label>
+                        onChange={(e) => { setSelId(null); setEditingId(null); setMultiIds((ids) => e.target.checked ? [...ids, o.id] : ids.filter((id) => id !== o.id)); }} /> <strong>{label}</strong></label>
                       <div className="cxe-row">
                         <button type="button" disabled={testing || !!o.hidden || !!o.locked} aria-label={`Editar ${label}`} onClick={() => select(o.id)}>Editar</button>
                         <button type="button" disabled={testing} aria-label={`${o.locked ? 'Desbloquear' : 'Bloquear'} ${label}`} onClick={() => {

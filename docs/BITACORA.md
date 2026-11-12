@@ -150,3 +150,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue de capas (2026-11-11)
 - Cloudflare Pages `studiolexair`, build de `9bd6c42`, despliegue `5d238d72`. Verificadas capas y diseño adaptable en el despliegue. Pendientes las demás mecánicas detalladas en `docs/CAMBIOS.md`.
+
+
+### Selección múltiple y arrastre conjunto (2026-11-11)
+- Mayús + clic selecciona objetos en el lienzo; se pueden desplazar juntos con una acción de deshacer/rehacer. En móvil se marcan desde Capas. No es agrupación permanente.
+- TypeScript, Vitest 341/341, build y pruebas de navegador OK; v5 tuvo un fallo intermitente de espera de ventana en paralelo y pasó al repetirse. Pendientes y detalle en `docs/CAMBIOS.md`.

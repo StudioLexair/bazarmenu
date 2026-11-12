@@ -92,3 +92,10 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build de `9bd6c42`, despliegue `5d238d72`.
 - Verificación tras despliegue con datos locales/simulados: `cx-capas.mjs` y `cx-responsive.mjs` OK. Sin modificaciones de backend o autenticación.
 - Pendientes: configuración responsive por dispositivo y contenedores inteligentes; selección múltiple directa y movimiento en grupo; revisión en teléfono real y diagnóstico de intermitencia. Ocultar es una opción visual, no una medida de privacidad: los datos del objeto siguen en el documento.
+
+
+## 2026-11-11 · Selección y movimiento conjunto en el lienzo · agente: Arena
+- **Cambios:** Mayús + clic añade o quita objetos a una selección múltiple; también pueden marcarse desde Capas. Arrastrar un seleccionado desplaza todos con la misma distancia, manteniendo sus posiciones relativas, imán y guías cuando corresponden. Se respeta el borde del lienzo; un solo deshacer/rehacer revierte o recupera el movimiento. Escape limpia la selección. En táctil se selecciona desde Capas y se arrastra tras cerrar el panel.
+- **Límites:** no es un grupo permanente ni permite redimensionar varios objetos como uno. Fondos, carritos, objetos ocultos y bloqueados no forman parte de la selección múltiple. Pendientes contenedores inteligentes, ajustes responsive independientes y prueba física.
+- **Archivos:** `src/components/EditorPage.tsx`, `tests/e2e/cx-grupo-mover.mjs`, registros de docs. No se cambió el modelo guardado.
+- **Verificación:** TypeScript OK; Vitest 341/341; build OK. Navegador: v3 17/17, v4 15/15, editor local 17/17, v5 10/10, contraste, responsive, vista/duplicación, capas y nueva prueba de movimiento (escritorio y eventos táctiles emulados) OK. La primera ejecución v5 en paralelo falló esperando una ventana del banner; pasó 10/10 al repetirse por separado: posible intermitencia, no se borró ni se cambió la prueba. Captura `/home/user/studiolexair-evidencias/seleccion-multiple.png`.
