@@ -155,3 +155,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Selección múltiple y arrastre conjunto (2026-11-11)
 - Mayús + clic selecciona objetos en el lienzo; se pueden desplazar juntos con una acción de deshacer/rehacer. En móvil se marcan desde Capas. No es agrupación permanente.
 - TypeScript, Vitest 341/341, build y pruebas de navegador OK; v5 tuvo un fallo intermitente de espera de ventana en paralelo y pasó al repetirse. Pendientes y detalle en `docs/CAMBIOS.md`.
+
+
+### Despliegue: arrastre conjunto (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `354cadd`, despliegue `2b7952bc`. Pruebas de selección, movimiento conjunto, capas y táctil emulado OK en el despliegue.

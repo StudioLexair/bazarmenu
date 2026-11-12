@@ -99,3 +99,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Límites:** no es un grupo permanente ni permite redimensionar varios objetos como uno. Fondos, carritos, objetos ocultos y bloqueados no forman parte de la selección múltiple. Pendientes contenedores inteligentes, ajustes responsive independientes y prueba física.
 - **Archivos:** `src/components/EditorPage.tsx`, `tests/e2e/cx-grupo-mover.mjs`, registros de docs. No se cambió el modelo guardado.
 - **Verificación:** TypeScript OK; Vitest 341/341; build OK. Navegador: v3 17/17, v4 15/15, editor local 17/17, v5 10/10, contraste, responsive, vista/duplicación, capas y nueva prueba de movimiento (escritorio y eventos táctiles emulados) OK. La primera ejecución v5 en paralelo falló esperando una ventana del banner; pasó 10/10 al repetirse por separado: posible intermitencia, no se borró ni se cambió la prueba. Captura `/home/user/studiolexair-evidencias/seleccion-multiple.png`.
+
+
+## 2026-11-11 · Despliegue de movimiento conjunto · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build de `354cadd`, despliegue `2b7952bc`.
+- Tras desplegar, `cx-grupo-mover.mjs` y `cx-capas.mjs` pasaron en la URL del despliegue con datos locales y eventos táctiles emulados. No se cambió backend ni autenticación.
+- Pendientes: grupos persistentes, contenedores inteligentes, ajustes responsive por dispositivo, teléfono físico, revisión cruzada y diagnóstico de intermitencias.
