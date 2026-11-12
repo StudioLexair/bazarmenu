@@ -27,7 +27,8 @@ export const FONTS: Record<FontKey, { label: string; css: string }> = {
 
 export type Link = { type: 'none' } | { type: 'page'; pageId: string } | { type: 'url'; url: string };
 
-export type ResponsiveSettings = { hidden?: boolean; order?: 'first' | 'last'; width?: 50 | 75 | 100 };
+export type DeviceRect = { x: number; y: number; w: number; h: number };
+export type ResponsiveSettings = { hidden?: boolean; order?: 'first' | 'last'; width?: 50 | 75 | 100; rect?: DeviceRect };
 export type ResponsiveDevice = 'mobile' | 'tablet';
 type Base = { id: string; x: number; y: number; w: number; h: number; hidden?: boolean; locked?: boolean; responsive?: Partial<Record<ResponsiveDevice, ResponsiveSettings>> };
 
@@ -163,7 +164,7 @@ export type ObjType = CatalogObj['type'];
 export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle', 'bloque'];
 
 export type FlowGroup = { id: string; name: string; objectIds: string[]; direction: 'row' | 'column'; gap: number };
-export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition; flowGroups?: FlowGroup[] };
+export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition; flowGroups?: FlowGroup[]; deviceLayout?: Partial<Record<ResponsiveDevice, 'free'>> };
 export type CatalogDoc = { v: typeof DOC_VERSION; name: string; whatsapp: string; homeId: string; pages: Page[]; estilos?: ButtonStyle[] };
 export const MAX_STYLES = 12;
 
@@ -326,6 +327,8 @@ export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: n
       if (value.hidden === true) settings.hidden = true;
       if (value.order === 'first' || value.order === 'last') settings.order = value.order;
       if (value.width === 50 || value.width === 75 || value.width === 100) settings.width = value.width;
+      const rect = normalizeDeviceRect(value.rect, device);
+      if (rect) settings.rect = rect;
       next[device] = settings;
     }
     out.responsive = next;
@@ -481,6 +484,25 @@ export function duplicatePage(doc: CatalogDoc, pageId: string): { doc: CatalogDo
   const pages = [...doc.pages];
   pages.splice(index + 1, 0, copy);
   return { doc: { ...doc, pages }, id: copy.id };
+}
+
+/** Dimensiones de referencia de los lienzos independientes. */
+export const DEVICE_CANVAS_WIDTH: Record<ResponsiveDevice, number> = { mobile: 390, tablet: 768 };
+/** Solo acepta rectángulos completos, finitos y acotados; evita desbordamiento lateral. */
+export function normalizeDeviceRect(raw: unknown, device: ResponsiveDevice): DeviceRect | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Partial<DeviceRect>;
+  if (![r.x, r.y, r.w, r.h].every((n) => typeof n === 'number' && Number.isFinite(n))) return undefined;
+  const limit = DEVICE_CANVAS_WIDTH[device];
+  const w = Math.max(12, Math.min(limit, Math.round(r.w!)));
+  const h = Math.max(12, Math.min(6000, Math.round(r.h!)));
+  return { x: Math.max(0, Math.min(limit - w, Math.round(r.x!))), y: Math.max(0, Math.min(6000, Math.round(r.y!))), w, h };
+}
+
+/** Valores iniciales deterministas a partir del diseño de escritorio; no modifica el original. */
+export function defaultDeviceRect(o: CatalogObj, device: ResponsiveDevice): DeviceRect {
+  const scale = DEVICE_CANVAS_WIDTH[device] / CANVAS_W;
+  return normalizeDeviceRect({ x: o.x * scale, y: o.y * scale, w: o.w * scale, h: o.h * scale }, device)!;
 }
 
 /** Limpia referencias inexistentes/duplicadas sin tocar objetos ni crear grupos anidados. */
@@ -666,7 +688,10 @@ export function parseDoc(raw: unknown): CatalogDoc | null {
         .slice(0, MAX_OBJECTS)
         .map((o) => normalizeObject(o as Partial<CatalogObj> & { type: ObjType; x: number; y: number })),
     }))
-    .map((p) => ({ ...p, flowGroups: normalizeFlowGroups(p.flowGroups, p.objects) }));
+    .map((p) => ({ ...p, flowGroups: normalizeFlowGroups(p.flowGroups, p.objects), deviceLayout: {
+      ...(p.deviceLayout?.mobile === 'free' ? { mobile: 'free' as const } : {}),
+      ...(p.deviceLayout?.tablet === 'free' ? { tablet: 'free' as const } : {}),
+    } }));
   if (!pages.length) return null;
   const homeId = pages.some((p) => p.id === d.homeId) ? (d.homeId as string) : pages[0].id;
   const estilos = Array.isArray(d.estilos)

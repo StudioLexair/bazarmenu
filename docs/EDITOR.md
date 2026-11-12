@@ -51,3 +51,8 @@
 - `Page.flowGroups` agrupa referencias a objetos existentes para la vista adaptable. Cada grupo tiene id, nombre, miembros, dirección (columna/fila adaptable) y separación en píxeles. Se crea desde Capas tras seleccionar al menos dos objetos; no admite fondos, carritos ni membresía doble.
 - En escritorio los objetos mantienen su posición original; en móvil/tableta el renderizador compartido los inserta en un contenedor CSS de cuadrícula. El orden interno sigue el orden responsive; los ajustes de ocultar y ancho individuales siguen aplicándose. Quitar un contenedor no borra sus objetos.
 - `normalizeFlowGroups` valida pertenencias, límites y referencias; `duplicatePage` remapea los ids, `removeObject` limpia grupos inválidos. Los documentos anteriores sin grupos siguen funcionando. No hay anidamiento, edición por arrastre dentro del contenedor ni agrupación permanente de edición.
+
+
+## Base para diseño libre por dispositivo (en construcción)
+- `deviceLayout` en página puede conservar `free` por móvil/tableta; su ausencia significa distribución automática. `responsive.<dispositivo>.rect` conserva `x`, `y`, `w`, `h` de forma independiente; referencia móvil 390 unidades y tableta 768. `normalizeDeviceRect` descarta valores incompletos o no finitos y limita tamaño y posición. `defaultDeviceRect` calcula una posición inicial a partir del escritorio sin modificarlo. Duplicar página conserva datos.
+- **Todavía no está conectado a controles ni renderizador**: almacenar estas propiedades no activa ninguna nueva vista. Falta implementar el modo libre y su interacción con contenedores y contenido, así como pruebas visibles antes de desplegarlo.

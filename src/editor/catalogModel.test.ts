@@ -14,6 +14,8 @@ import {
   createHistory,
   createFlowGroup,
   normalizeFlowGroups,
+  normalizeDeviceRect,
+  defaultDeviceRect,
   demoDoc,
   duplicateObject,
   duplicatePage,
@@ -491,5 +493,35 @@ describe('contenedores inteligentes', () => {
       {id:'g2',objectIds:['a','b'],direction:'row',gap:5},
     ],d.pages[0].objects);
     expect(groups).toEqual([{id:'g1',name:'Grupo',objectIds:['a','b'],direction:'column',gap:48}]);
+  });
+});
+
+
+describe('base de geometría independiente por dispositivo', () => {
+  it('rechaza valores incompletos o no finitos y limita el rectángulo al ancho del dispositivo', () => {
+    expect(normalizeDeviceRect({ x: 0, y: 0, w: NaN, h: 100 }, 'mobile')).toBeUndefined();
+    expect(normalizeDeviceRect({ x: 390, y: -8, w: 2000, h: 9999 }, 'mobile')).toEqual({ x: 0, y: 0, w: 390, h: 6000 });
+    expect(normalizeDeviceRect({ x: 740, y: 100, w: 100, h: 80 }, 'tablet')).toEqual({ x: 668, y: 100, w: 100, h: 80 });
+  });
+  it('mantiene coordenadas móviles y tabletas separadas del escritorio al guardar y duplicar', () => {
+    const d=blankDoc(); const o=makeObject('texto');
+    const mobile={x:12,y:30,w:160,h:60}; const tablet={x:40,y:90,w:400,h:100};
+    d.pages[0].objects=[{...o,responsive:{mobile:{rect:mobile},tablet:{rect:tablet}}}];
+    d.pages[0].deviceLayout={mobile:'free',tablet:'free'};
+    const loaded=parseDoc(JSON.parse(JSON.stringify(d)))!;
+    expect(loaded.pages[0].objects[0].responsive?.mobile?.rect).toEqual(mobile);
+    expect(loaded.pages[0].objects[0].responsive?.tablet?.rect).toEqual(tablet);
+    expect(loaded.pages[0].objects[0].x).toBe(o.x);
+    const cp=duplicatePage(loaded,d.homeId).doc.pages[1];
+    expect(cp.deviceLayout).toEqual({mobile:'free',tablet:'free'});
+    expect(cp.objects[0].responsive?.mobile?.rect).toEqual(mobile);
+    expect(defaultDeviceRect(o,'mobile').w).toBeLessThanOrEqual(390);
+  });
+  it('descarta modos y geometrías inválidos sin activar lienzo libre', () => {
+    const d=blankDoc();const raw=JSON.parse(JSON.stringify(d));
+    raw.pages[0].deviceLayout={mobile:'invalid',tablet:'free',desktop:'free'};
+    raw.pages[0].objects=[{...makeObject('texto'),responsive:{mobile:{rect:{x:0,y:0,w:'100',h:30}}}}];
+    const loaded=parseDoc(raw)!;expect(loaded.pages[0].deviceLayout).toEqual({tablet:'free'});
+    expect(loaded.pages[0].objects[0].responsive?.mobile?.rect).toBeUndefined();
   });
 });

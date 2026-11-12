@@ -133,3 +133,10 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build `41a9c36`, despliegue `5e9edadc`.
 - Prueba de contenedores y ajustes por dispositivo OK en la URL del despliegue; prueba de contenedores OK en dominio principal con catálogo simulado. Un primer intento en el dominio principal agotó el tiempo de espera del contenido; la repetición pasó, causa no determinada. No se tocaron autenticación, pagos, backend ni catálogos de clientes.
 - Paquete 1 parcialmente completado: faltan posiciones y dimensiones libres por dispositivo y capacidades avanzadas de contenedores/grupos, teléfono físico, revisión cruzada y diagnóstico de intermitencias. Paquetes 2 y 3 sin iniciar.
+
+
+## 2026-11-11 · Base de geometría independiente por dispositivo · agente: Arena
+- **Cambios:** se añade al modelo una estructura opcional para modo libre por página y rectángulos separados por dispositivo, con normalización y límites, y conversión inicial desde escritorio. Todavía no hay controles ni renderizado para estas propiedades; la distribución actual no cambia.
+- **Archivos:** `src/editor/catalogModel.ts`, `src/editor/catalogModel.test.ts`, documentación.
+- **Verificación:** TypeScript OK, Vitest 349/349, build OK; regresiones de contenedores, ajustes por dispositivo y responsive en navegador OK. Tres pruebas unitarias nuevas comprueban datos incompletos y malformados, límites, persistencia, separación del escritorio y duplicación. No hay cambio visual ni despliegue de esta fase.
+- **Pendiente:** conectar selector de modo por página, controles y vista libre al renderizador compartido, definir comportamiento de contenedores y altura, comprobar contenido, desplazamiento, historial, vista pública y teléfono físico antes de considerar terminado el modo libre.

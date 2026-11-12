@@ -177,3 +177,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: contenedores básicos (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `41a9c36`, despliegue `5e9edadc`; verificadas funciones de contenedor y ajustes por dispositivo con datos simulados. Un intento inicial en dominio principal agotó espera y la repetición pasó; investigar intermitencia.
+
+
+### Inicio de modo libre por dispositivo (2026-11-11)
+- Decisión: modo automático o libre por página y dispositivo, conservando escritorio. Primera fase: modelo y validaciones para geometría independiente; aún no visible ni utilizable, sin despliegue.
+- TypeScript OK, Vitest 349/349, build y regresiones responsive, contenedores y ajustes OK. Falta implementar interfaz y renderizado, con pruebas.
