@@ -219,3 +219,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: buscador y cuadrícula del paquete 2 (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `14308fe`, despliegue `a3632074`; pruebas de cuadrícula y filtros con datos simulados OK en dominio principal y despliegue; variantes OK en despliegue. Los cinco puntos del paquete 2 tienen versión básica, quedan las limitaciones indicadas en `docs/CAMBIOS.md`.
+
+
+### Paquete 3: preguntas desplegables (2026-11-11)
+- Nuevo objeto de hasta 10 preguntas con contenido editable y apertura nativa por clic o teclado; no cambia el FAQ estático existente.
+- TypeScript OK, Vitest 361/361, build y regresiones de navegador OK con catálogo simulado. Commit publicado en GitHub; sin desplegar. Pendientes horario, contacto, compartir y reserva por WhatsApp.

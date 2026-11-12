@@ -24,6 +24,7 @@ import {
   ICON_PATHS,
   MAX_NAV_LINKS,
   MAX_PAGES,
+  MAX_FAQ_ITEMS,
   MAX_PRODUCT_GALLERY_IMAGES,
   normalizeProductOptions,
   MENU_ANIM_LABELS,
@@ -112,7 +113,7 @@ type Drag = {
   moved: boolean;
 };
 
-const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'cuadricula', 'detalle', 'carrito', 'icono', 'emoji'];
+const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'cuadricula', 'faq_lista', 'detalle', 'carrito', 'icono', 'emoji'];
 const CORNERS: [Corner, string][] = [['tl', 'Arriba izquierda'], ['tr', 'Arriba derecha'], ['bl', 'Abajo izquierda'], ['br', 'Abajo derecha']];
 const EMOJIS = ['🛍️', '⭐', '🔥', '✅', '🎁', '🚚', '💬', '📍', '☕', '👗', '👟', '💎', '🌟', '🎉', '💸', '❤️', '🏷️', '📦', '🧴', '🍰'];
 // Iconos en SVG (no emoji: algunos sistemas no tienen esos glifos).
@@ -131,6 +132,7 @@ const ICON: Record<ObjType, ReactNode> = {
   forma: SVG('M12 3l9 9-9 9-9-9z'),
   producto: SVG('M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2'),
   cuadricula: SVG('M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z'),
+  faq_lista: SVG('M4 5h16v11H8l-4 4zM9 9a3 3 0 1 1 4 2.8V14M12 17h.01'),
   carrito: SVG('M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H7'),
   icono: SVG(ICON_PATHS.estrella),
   emoji: SVG('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 10h.01M15.5 10h.01M8.5 14.5a4 4 0 0 0 7 0'),
@@ -148,6 +150,7 @@ const HINT: Record<ObjType, string> = {
   forma: 'Cuadrado, círculo, estrella…',
   producto: 'Tarjeta; al tocarla abre la ficha',
   cuadricula: 'Organiza los productos de esta página',
+  faq_lista: 'Preguntas y respuestas que se abren al tocar',
   detalle: 'Ficha que muestra el producto tocado',
   carrito: 'Fijo en la pantalla',
   icono: 'Icono SVG de color',
@@ -1223,6 +1226,25 @@ function ObjectProps({
             </select>
           </Field>
           <Range label="Esquinas (solo rectángulo)" value={Math.round(o.radius)} min={0} max={300} onChange={(v) => patch({ radius: v })} onDone={settle} />
+        </>
+      );
+      break;
+    case 'faq_lista':
+      body = (
+        <>
+          <Field label="Título de preguntas"><input value={o.title} maxLength={100} onChange={(e) => patch({ title: e.target.value })} onBlur={settle} /></Field>
+          <p className="cxe-hint">Añade hasta {MAX_FAQ_ITEMS} preguntas. En «Probar» se abren al tocar o con teclado.</p>
+          {o.items.map((item, index) => <div className="cxe-flow-group" key={index}>
+            <strong>Pregunta {index + 1}</strong>
+            <Field label={`Pregunta ${index + 1}`}><input value={item.question} maxLength={160} onChange={(e) => patch({ items: o.items.map((v, i) => i === index ? { ...v, question: e.target.value } : v) })} onBlur={settle} /></Field>
+            <Field label={`Respuesta ${index + 1}`}><textarea aria-label={`Respuesta ${index + 1}`} rows={3} value={item.answer} maxLength={800} onChange={(e) => patch({ items: o.items.map((v, i) => i === index ? { ...v, answer: e.target.value } : v) })} onBlur={settle} /></Field>
+            <button type="button" onClick={() => patchNow({ items: o.items.filter((_, i) => i !== index) })}>Quitar pregunta {index + 1}</button>
+          </div>)}
+          <button type="button" disabled={o.items.length >= MAX_FAQ_ITEMS} onClick={() => patchNow({ items: [...o.items, { question: 'Nueva pregunta', answer: 'Escribe la respuesta.' }] })}>Añadir pregunta</button>
+          <Field label="Color de fondo"><ColorField value={o.bg} onChange={(v) => patch({ bg: v })} onDone={settle} /></Field>
+          <Field label="Color del texto"><ColorField value={o.color} onChange={(v) => patch({ color: v })} onDone={settle} /></Field>
+          <Field label="Color de acento"><ColorField value={o.accent} onChange={(v) => patch({ accent: v })} onDone={settle} /></Field>
+          <p className="cxe-hint">En escritorio y modo libre el contenido puede desplazarse dentro de su caja. En móvil automático crece con las respuestas.</p>
         </>
       );
       break;

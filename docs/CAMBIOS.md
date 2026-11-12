@@ -198,3 +198,11 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build `14308fe`, despliegue `a3632074`; incluye `e7335d4` para buscador y categorías.
 - Pruebas de cuadrícula y búsqueda OK en URL de despliegue y dominio principal; variantes OK en URL de despliegue. Catálogo público simulado, sin tocar datos de clientes. No se cambiaron backend, pagos ni autenticación.
 - Los cinco apartados del paquete 2 tienen versión básica. Persisten límites documentados: búsqueda y cuadrícula por página, sin stock/precio por variante, desplazamiento interno en escritorio/libre; faltan prueba física, catálogo real, almacenamiento de imágenes y diagnóstico del backend intermitente.
+
+
+## 2026-11-11 · Paquete 3: preguntas desplegables · agente: Arena
+- **Cambios:** nuevo objeto «Preguntas desplegables» editable, con título, colores y hasta 10 preguntas/respuestas. Controles nativos `details`/`summary` funcionan con clic, táctil y teclado; en flujo adaptable el objeto crece al desplegar respuestas y en escritorio/modo libre puede desplazarse dentro de su caja. Se conserva el bloque FAQ estático anterior.
+- **Datos:** tipo nuevo `faq_lista`; se acotan longitudes y se filtran registros inválidos al cargar; texto renderizado sin interpretar HTML. Un documento que use este objeto necesita una versión del sitio que lo reconozca. Sin cambios de backend, pagos ni autenticación.
+- **Archivos:** `src/editor/catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-preguntas-desplegables.mjs`, documentación.
+- **Verificación:** TypeScript, Vitest 361/361, build OK; nueva e2e de edición, añadir/quitar, deshacer/rehacer, recarga, teclado, respuesta larga sin solapar contenido, carrito y catálogo simulado en 320/390/768/1024. Regresiones de productos, búsqueda/cuadrícula, editor, v3/v4/v5, contraste, responsive, modo libre, capas y contenedores OK. Captura `/home/user/studiolexair-evidencias/preguntas-movil.png`.
+- **Pendientes:** horario, ficha de contacto, compartir producto y reserva por WhatsApp; prueba en teléfono físico y catálogo real, diagnóstico de intermitencia y almacenamiento de imágenes. Este cambio no se ha desplegado.

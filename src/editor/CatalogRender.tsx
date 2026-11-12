@@ -475,6 +475,17 @@ function ObjectView({
       );
       break;
     }
+    case 'faq_lista':
+      content = <section className="cx-faq-list" aria-label={o.title || 'Preguntas frecuentes'} tabIndex={edit ? -1 : 0}
+        style={{ background: o.bg, color: o.color, '--faq-accent': o.accent, pointerEvents: edit ? 'none' : undefined } as CSSProperties}>
+        {o.title && <h2>{o.title}</h2>}
+        {o.items.map((item, index) => <details key={index}>
+          <summary>{item.question || 'Pregunta sin título'}</summary>
+          <p>{item.answer}</p>
+        </details>)}
+        {!o.items.length && edit && <p>Añade preguntas desde el panel de propiedades.</p>}
+      </section>;
+      break;
     case 'cuadricula':
       content = edit ? <div className="cx-placeholder" style={{ pointerEvents: 'none' }}>Cuadrícula de productos de esta página. Configúrala y abre «Probar» para verla.</div> : (
         <section className="cx-product-grid" aria-label="Cuadrícula de productos" tabIndex={0} style={{ '--grid-columns': o.columns } as CSSProperties}>

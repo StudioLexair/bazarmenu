@@ -637,3 +637,23 @@ describe('cuadrícula automática de productos', () => {
     expect(grid.type==='cuadricula' && grid.columns).toBe(3);expect(parsed.objects[1].type).toBe('producto');
   });
 });
+
+
+describe('preguntas desplegables', () => {
+  it('crea preguntas editables y conserva los datos al guardar y duplicar', () => {
+    const d=blankDoc();const faq=makeObject('faq_lista');
+    if(faq.type!=='faq_lista')throw Error('tipo incorrecto');expect(faq.items).toHaveLength(2);
+    faq.items[0]={question:'¿Envían?',answer:'Sí, en 24 horas.'};
+    const doc=addObject(d,d.homeId,faq);const loaded=parseDoc(JSON.parse(JSON.stringify(doc)))!;
+    const parsed=loaded.pages[0].objects[0];if(parsed.type!=='faq_lista')throw Error('tipo incorrecto');
+    expect(parsed.items[0]).toEqual({question:'¿Envían?',answer:'Sí, en 24 horas.'});
+    const copy=duplicatePage(loaded,loaded.homeId).doc.pages[1].objects[0];
+    expect(copy.type==='faq_lista' && copy.items).toEqual(parsed.items);expect(copy.id).not.toBe(parsed.id);
+  });
+  it('limita cantidad y longitud y descarta elementos malformados', () => {
+    const d=blankDoc();const f=makeObject('faq_lista');const raw=JSON.parse(JSON.stringify(d));
+    raw.pages[0].objects=[{...f,title:'t'.repeat(120),items:[null,{question:7,answer:'no'},...Array.from({length:15},()=>({question:'q'.repeat(200),answer:'a'.repeat(900)}))]}];
+    const item=parseDoc(raw)!.pages[0].objects[0];if(item.type!=='faq_lista')throw Error('tipo incorrecto');
+    expect(item.title.length).toBe(100);expect(item.items).toHaveLength(10);expect(item.items[0].question.length).toBe(160);expect(item.items[0].answer.length).toBe(800);
+  });
+});

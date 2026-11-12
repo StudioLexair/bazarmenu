@@ -81,3 +81,8 @@
 - `cuadricula` es un objeto de página, movible y redimensionable en el editor; se admite una por página y `columns` configura 2/3/4 columnas para contenedores anchos. En vista adaptable se ajusta a 2 o 3 según el ancho del contenedor.
 - En «Probar» y catálogo, la cuadrícula visible reutiliza los objetos producto visibles de esa misma página y sustituye sus tarjetas individuales, sin copiar ni borrar datos. Sus tarjetas conservan tallas/colores, oferta, carrito y apertura de ficha. Búsqueda y categoría filtran sus contenidos. Si se oculta o quita la cuadrícula, se ven de nuevo las tarjetas individuales.
 - En escritorio y modo libre la cuadrícula tiene la altura de su caja y puede desplazarse internamente; en distribución automática crece con el contenido. Productos ocultos no se incluyen; la ocultación no garantiza privacidad. Compatibilidad: documentos sin cuadrícula mantienen comportamiento; si hay varias en datos externos solo se usa la primera visible. Un documento con el nuevo tipo requiere una versión del sitio que lo conozca.
+
+
+## Preguntas desplegables (paquete 3)
+- `faq_lista` es un objeto independiente del bloque `faq` estático existente. Admite título, colores y hasta diez pares pregunta/respuesta; se edita desde la pestaña Objeto y se puede duplicar. Se normalizan longitudes y entradas inválidas al cargar.
+- `CatalogRender` utiliza elementos HTML `details`/`summary`, cerrados por defecto, accesibles con teclado y tacto. En composición automática crece al abrir respuestas; en escritorio o modo libre se desplaza dentro de su caja. El bloque FAQ antiguo no cambia. Las preguntas se muestran como texto, sin interpretar HTML.
