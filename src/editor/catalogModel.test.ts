@@ -12,6 +12,8 @@ import {
   cleanSlug,
   commitHistory,
   createHistory,
+  createFlowGroup,
+  normalizeFlowGroups,
   demoDoc,
   duplicateObject,
   duplicatePage,
@@ -457,5 +459,37 @@ describe('ajustes de dispositivos', () => {
     raw.pages[0].objects[0].responsive={mobile:{hidden:'true',width:9999,order:'unknown'}};
     const parsed=parseDoc(raw)!;
     expect(parsed.pages[0].objects[0].responsive?.mobile).toEqual({});
+  });
+});
+
+
+describe('contenedores inteligentes', () => {
+  const fixture = () => {
+    const d=blankDoc();
+    d.pages[0].objects=[{...makeObject('texto'),id:'a'},{...makeObject('texto'),id:'b'},{...makeObject('fondo'),id:'f'}];
+    return d;
+  };
+  it('crea grupo válido sin cambiar geometría ni permitir pertenencia doble', () => {
+    const d=fixture();const r=createFlowGroup(d,d.homeId,['a','b']);
+    expect(r.id).not.toBeNull();expect(r.doc.pages[0].flowGroups?.[0].objectIds).toEqual(['a','b']);
+    expect(r.doc.pages[0].objects).toEqual(d.pages[0].objects);
+    expect(createFlowGroup(r.doc,d.homeId,['a','b']).id).toBeNull();
+    expect(createFlowGroup(d,d.homeId,['a','f']).id).toBeNull();
+  });
+  it('conserva grupos al guardar, remapea sus miembros al duplicar y los limpia al borrar', () => {
+    const d=fixture(); const r=createFlowGroup(d,d.homeId,['a','b']);
+    const loaded=parseDoc(JSON.parse(JSON.stringify(r.doc)))!;
+    expect(loaded.pages[0].flowGroups?.[0].objectIds).toEqual(['a','b']);
+    const cp=duplicatePage(loaded,d.homeId); const page=cp.doc.pages.find(p=>p.id===cp.id)!;
+    expect(page.flowGroups?.[0].objectIds).toEqual(page.objects.slice(0,2).map(o=>o.id));
+    expect(page.flowGroups?.[0].id).not.toBe(loaded.pages[0].flowGroups?.[0].id);
+    const after=removeObject(loaded,d.homeId,'a');expect(after.pages[0].flowGroups).toEqual([]);
+  });
+  it('descarta referencias desconocidas y normaliza configuraciones inseguras', () => {
+    const d=fixture(); const groups=normalizeFlowGroups([
+      {id:'g1',name:'Grupo',objectIds:['a','b','no-existe','f','a'],direction:'mal',gap:999},
+      {id:'g2',objectIds:['a','b'],direction:'row',gap:5},
+    ],d.pages[0].objects);
+    expect(groups).toEqual([{id:'g1',name:'Grupo',objectIds:['a','b'],direction:'column',gap:48}]);
   });
 });

@@ -45,3 +45,9 @@
 - `useCatalogDevice.ts` detecta ancho: móvil ≤599 px, tableta 600–899 px, escritorio ≥900 px y responde a cambios. La vista «Probar» permite elegir explícitamente el dispositivo.
 - `CatalogObj.responsive` es opcional y puede guardar `mobile` y `tablet`: `hidden`, `order` (`first`/`last`) y `width` (50/75/100). La normalización descarta valores no admitidos y los documentos antiguos mantienen el comportamiento automático. Los ajustes no cambian coordenadas de escritorio. El carrito sigue visible y fijo.
 - El orden afecta a la composición responsive, no cambia el orden de capas; el ancho se mide respecto a la columna asignada. Por ahora no hay coordenadas libres ni tamaño independiente por dispositivo.
+
+
+## Contenedores inteligentes básicos
+- `Page.flowGroups` agrupa referencias a objetos existentes para la vista adaptable. Cada grupo tiene id, nombre, miembros, dirección (columna/fila adaptable) y separación en píxeles. Se crea desde Capas tras seleccionar al menos dos objetos; no admite fondos, carritos ni membresía doble.
+- En escritorio los objetos mantienen su posición original; en móvil/tableta el renderizador compartido los inserta en un contenedor CSS de cuadrícula. El orden interno sigue el orden responsive; los ajustes de ocultar y ancho individuales siguen aplicándose. Quitar un contenedor no borra sus objetos.
+- `normalizeFlowGroups` valida pertenencias, límites y referencias; `duplicatePage` remapea los ids, `removeObject` limpia grupos inválidos. Los documentos anteriores sin grupos siguen funcionando. No hay anidamiento, edición por arrastre dentro del contenedor ni agrupación permanente de edición.

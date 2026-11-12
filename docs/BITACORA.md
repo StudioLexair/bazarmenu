@@ -168,3 +168,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: ajustes por dispositivo (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `99a4e77`, despliegue `aecd99ef`. Pruebas de ajustes independientes en el dominio principal y URL del despliegue, responsive y movimiento conjunto OK con datos simulados.
+
+
+### Contenedores inteligentes básicos (2026-11-11)
+- Capas permite crear grupos adaptables en fila o columna y ajustar su separación, sin alterar las posiciones de escritorio. Se conservan al guardar y duplicar páginas; quitarlos no borra los objetos.
+- TypeScript, Vitest 346/346, build y pruebas de navegador de editor, responsive, capas y contenedores OK. Se trata de una primera versión; límites y pendientes en `docs/CAMBIOS.md`.

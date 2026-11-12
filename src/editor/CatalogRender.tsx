@@ -8,6 +8,8 @@ import {
   FONTS,
   ICON_PATHS,
   formatMoney,
+  normalizeFlowGroups,
+  type FlowGroup,
   pageHeight,
   safeImage,
   safeUrl,
@@ -136,6 +138,23 @@ export function CatalogRender(p: RenderProps) {
   // En la vista pública el carrito es fijo en la ventana: se monta aparte, en <body>.
   const floating = ordered.filter((o): o is CarritoObj => o.type === 'carrito' && !edit);
   const inPage = ordered.filter((o) => !(o.type === 'carrito' && !edit));
+  type FlowEntry = { type: 'object'; object: CatalogObj } | { type: 'group'; group: FlowGroup; objects: CatalogObj[] };
+  const groups = flow ? normalizeFlowGroups(page.flowGroups, page.objects) : [];
+  const byObject = new Map(groups.flatMap((g) => g.objectIds.map((id) => [id, g] as const)));
+  const groupEntries = new Map<string, Extract<FlowEntry, { type: 'group' }>>();
+  const entries: FlowEntry[] = [];
+  for (const object of inPage) {
+    const group = byObject.get(object.id);
+    if (!group) { entries.push({ type: 'object', object }); continue; }
+    let entry = groupEntries.get(group.id);
+    if (!entry) { entry = { type: 'group', group, objects: [] }; groupEntries.set(group.id, entry); entries.push(entry); }
+    entry.objects.push(object);
+  }
+  const renderObject = (o: CatalogObj, grouped = false) => (
+    <ObjectView key={o.id} o={o} z={layerIndex.get(o.id) ?? 1} edit={edit} flow={flow} grouped={grouped}
+      selected={o.id === p.selectedId || !!p.selectedIds?.includes(o.id)} editing={o.id === p.editingId}
+      menuOpen={edit && p.menuOpenId === o.id} props={p} />
+  );
 
   return (
     <div className="cx-stage">
@@ -150,18 +169,11 @@ export function CatalogRender(p: RenderProps) {
         data-anim={mode === 'view' ? page.transition ?? 'fundido' : 'ninguna'}
       >
         {edit && p.grid && <div className="cx-grid" aria-hidden="true" />}
-        {inPage.map((o) => (
-          <ObjectView
-            key={o.id}
-            o={o}
-            z={layerIndex.get(o.id) ?? 1}
-            edit={edit}
-            flow={flow}
-            selected={o.id === p.selectedId || !!p.selectedIds?.includes(o.id)}
-            editing={o.id === p.editingId}
-            menuOpen={edit && p.menuOpenId === o.id}
-            props={p}
-          />
+        {entries.map((entry) => entry.type === 'object' ? renderObject(entry.object) : (
+          <div key={entry.group.id} className={`cx-flow-group cx-flow-group--${entry.group.direction}`}
+            role="group" aria-label={entry.group.name} style={{ gap: entry.group.gap }}>
+            {entry.objects.map((o) => renderObject(o, true))}
+          </div>
         ))}
         {edit &&
           p.menuOpenId &&
@@ -258,6 +270,7 @@ function ObjectView({
   z,
   edit,
   flow,
+  grouped,
   selected,
   editing,
   menuOpen,
@@ -267,6 +280,7 @@ function ObjectView({
   z: number;
   edit: boolean;
   flow: boolean;
+  grouped: boolean;
   selected: boolean;
   editing: boolean;
   menuOpen: boolean;
@@ -279,7 +293,7 @@ function ObjectView({
     height: U(o.h),
     zIndex: z,
   };
-  const flowBand = flow && o.type === 'forma' && o.x === 0 && o.y <= 100 && o.w >= 1000 && o.h >= 240;
+  const flowBand = flow && !grouped && o.type === 'forma' && o.x === 0 && o.y <= 100 && o.w >= 1000 && o.h >= 240;
   const canAdjustWidth = !['fondo', 'forma', 'icono', 'emoji', 'hamburguesa', 'carrito'].includes(o.type);
   const flowWidth = flow && canAdjustWidth ? o.responsive?.[props.flowDevice ?? 'mobile']?.width : undefined;
   const cls = `cx-o cx-o--${o.type}${flowWidth ? ' cx-o--custom-width' : ''}${selected ? ' is-sel' : ''}${o.locked ? ' is-locked' : ''}${flow ? ' cx-o--flow' : ''}${flowBand ? ' cx-o--flow-band' : ''}`;

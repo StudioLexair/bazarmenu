@@ -33,6 +33,8 @@ import {
   cleanSlug,
   commitHistory,
   createHistory,
+  createFlowGroup,
+  normalizeFlowGroups,
   defaultSpot,
   demoDoc,
   duplicateObject,
@@ -736,6 +738,32 @@ export function EditorPage() {
                   ] as [AlignAction, string][]).map(([action, label]) => (
                     <button key={action} type="button" disabled={testing || multiIds.length < (action.startsWith('distribute') ? 3 : 2)}
                       onClick={() => commit(alignObjects(doc, page.id, multiIds, action))}>{label}</button>
+                  ))}
+                </div>
+                <div className="cxe-flow-group">
+                  <strong>Contenedores inteligentes</strong>
+                  <p className="cxe-hint">Selecciona objetos y crea una fila adaptable o columna para móvil y tableta. El escritorio conserva sus posiciones. Cada objeto puede pertenecer a un solo contenedor.</p>
+                  <button type="button" disabled={testing || multiIds.length < 2} onClick={() => {
+                    const result = createFlowGroup(doc, page.id, multiIds);
+                    if (!result.id) return flash('Selecciona al menos dos objetos libres, visibles y desbloqueados.');
+                    commit(result.doc); setMultiIds([]); flash('Contenedor creado.');
+                  }}>Crear contenedor con selección</button>
+                  {normalizeFlowGroups(page.flowGroups, page.objects).map((group) => (
+                    <div className="cxe-flow-group" key={group.id}>
+                      <strong>{group.name}</strong>
+                      <small>{group.objectIds.length} objetos</small>
+                      <Field label={`Distribución de ${group.name}`}>
+                        <select disabled={testing} value={group.direction} onChange={(e) => commit(updatePage(doc, page.id, (p) => ({ ...p, flowGroups: (p.flowGroups ?? []).map((g) => g.id === group.id ? { ...g, direction: e.target.value as 'row' | 'column' } : g) })))}>
+                          <option value="column">Columna</option><option value="row">Fila adaptable</option>
+                        </select>
+                      </Field>
+                      <Field label={`Separación de ${group.name}`}>
+                        <select disabled={testing} value={group.gap} onChange={(e) => commit(updatePage(doc, page.id, (p) => ({ ...p, flowGroups: (p.flowGroups ?? []).map((g) => g.id === group.id ? { ...g, gap: Number(e.target.value) } : g) })))}>
+                          {[0, 8, 12, 16, 24, 32, 48].map((n) => <option key={n} value={n}>{n} px</option>)}
+                        </select>
+                      </Field>
+                      <button type="button" disabled={testing} onClick={() => commit(updatePage(doc, page.id, (p) => ({ ...p, flowGroups: (p.flowGroups ?? []).filter((g) => g.id !== group.id) })))}>Quitar {group.name}</button>
+                    </div>
                   ))}
                 </div>
                 <ul className="cxe-layer-list" aria-label="Lista de capas">

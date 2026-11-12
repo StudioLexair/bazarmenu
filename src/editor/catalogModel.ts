@@ -162,7 +162,8 @@ export type CatalogObj = FondoObj | TextoObj | ImagenObj | BotonObj | NavObj | F
 export type ObjType = CatalogObj['type'];
 export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle', 'bloque'];
 
-export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition };
+export type FlowGroup = { id: string; name: string; objectIds: string[]; direction: 'row' | 'column'; gap: number };
+export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition; flowGroups?: FlowGroup[] };
 export type CatalogDoc = { v: typeof DOC_VERSION; name: string; whatsapp: string; homeId: string; pages: Page[]; estilos?: ButtonStyle[] };
 export const MAX_STYLES = 12;
 
@@ -439,7 +440,10 @@ export function addObject(doc: CatalogDoc, pageId: string, obj: CatalogObj): Cat
 }
 
 export function removeObject(doc: CatalogDoc, pageId: string, objId: string): CatalogDoc {
-  return updatePage(doc, pageId, (p) => ({ ...p, objects: p.objects.filter((o) => o.id !== objId) }));
+  return updatePage(doc, pageId, (p) => {
+    const objects = p.objects.filter((o) => o.id !== objId);
+    return { ...p, objects, flowGroups: normalizeFlowGroups(p.flowGroups, objects) };
+  });
 }
 
 export function duplicateObject(doc: CatalogDoc, pageId: string, objId: string): { doc: CatalogDoc; id: string | null } {
@@ -461,18 +465,59 @@ export function duplicatePage(doc: CatalogDoc, pageId: string): { doc: CatalogDo
   copy.name = `${src.name.slice(0, 32)} copia`;
   copy.slug = pageSlugFor(copy.name, doc.pages.map((page) => page.slug));
   const remap = (link: Link): Link => link.type === 'page' && link.pageId === src.id ? { ...link, pageId: copy.id } : link;
+  const objectIds = new Map<string, string>();
   copy.objects = copy.objects.map((obj) => {
+    const oldId = obj.id;
     obj.id = newId('o');
+    objectIds.set(oldId, obj.id);
     if (obj.type === 'navbar' || obj.type === 'hamburguesa') {
       obj.links = obj.links.map((item) => ({ ...item, id: newId('l'), link: remap(item.link) }));
     }
     if (obj.type === 'boton' || obj.type === 'imagen' || obj.type === 'bloque') obj.link = remap(obj.link);
     return obj;
   });
+  copy.flowGroups = (copy.flowGroups ?? []).map((group) => ({ ...group, id: newId('g'), objectIds: group.objectIds.map((id) => objectIds.get(id)).filter((id): id is string => !!id) }));
   const index = doc.pages.findIndex((page) => page.id === src.id);
   const pages = [...doc.pages];
   pages.splice(index + 1, 0, copy);
   return { doc: { ...doc, pages }, id: copy.id };
+}
+
+/** Limpia referencias inexistentes/duplicadas sin tocar objetos ni crear grupos anidados. */
+export function normalizeFlowGroups(raw: unknown, objects: CatalogObj[]): FlowGroup[] {
+  if (!Array.isArray(raw)) return [];
+  const eligible = new Set(objects.filter((o) => o.type !== 'fondo' && o.type !== 'carrito').map((o) => o.id));
+  const used = new Set<string>();
+  const groupIds = new Set<string>();
+  const groups: FlowGroup[] = [];
+  for (const item of raw.slice(0, 20)) {
+    if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id || groupIds.has(item.id.slice(0, 100)) || !Array.isArray(item.objectIds)) continue;
+    const ids = [...new Set<string>(item.objectIds.filter((id: unknown): id is string => typeof id === 'string' && eligible.has(id) && !used.has(id)))];
+    if (ids.length < 2) continue;
+    const group: FlowGroup = {
+      id: item.id.slice(0, 100), name: typeof item.name === 'string' ? item.name.slice(0, 40) : 'Contenedor',
+      direction: item.direction === 'row' ? 'row' : 'column',
+      gap: typeof item.gap === 'number' && Number.isFinite(item.gap) ? Math.max(0, Math.min(48, Math.round(item.gap))) : 12,
+      objectIds: ids,
+    };
+    groups.push(group); groupIds.add(group.id); ids.forEach((id) => used.add(id));
+  }
+  return groups;
+}
+
+/** Crea una agrupación responsive sin alterar la geometría de escritorio. */
+export function createFlowGroup(doc: CatalogDoc, pageId: string, ids: readonly string[]): { doc: CatalogDoc; id: string | null } {
+  const page = findPage(doc, pageId);
+  if (!page) return { doc, id: null };
+  const groups = normalizeFlowGroups(page.flowGroups, page.objects);
+  const used = new Set(groups.flatMap((group) => group.objectIds));
+  const selected = page.objects.filter((o) => ids.includes(o.id) && !o.locked && !o.hidden && o.type !== 'fondo' && o.type !== 'carrito' && !used.has(o.id));
+  if (selected.length < 2 || selected.length !== new Set(ids).size || groups.length >= 20) return { doc, id: null };
+  const names = new Set(groups.map((g) => g.name));
+  let number = 1;
+  while (names.has(`Contenedor ${number}`)) number++;
+  const group: FlowGroup = { id: newId('g'), name: `Contenedor ${number}`, objectIds: selected.map((o) => o.id), direction: 'column', gap: 12 };
+  return { doc: updatePage(doc, pageId, (p) => ({ ...p, flowGroups: [...groups, group] })), id: group.id };
 }
 
 export type AlignAction = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom' | 'distribute-x' | 'distribute-y';
@@ -620,7 +665,8 @@ export function parseDoc(raw: unknown): CatalogDoc | null {
         .filter((o) => o && OBJ_TYPES.includes(o.type) && Number.isFinite(o.x) && Number.isFinite(o.y))
         .slice(0, MAX_OBJECTS)
         .map((o) => normalizeObject(o as Partial<CatalogObj> & { type: ObjType; x: number; y: number })),
-    }));
+    }))
+    .map((p) => ({ ...p, flowGroups: normalizeFlowGroups(p.flowGroups, p.objects) }));
   if (!pages.length) return null;
   const homeId = pages.some((p) => p.id === d.homeId) ? (d.homeId as string) : pages[0].id;
   const estilos = Array.isArray(d.estilos)

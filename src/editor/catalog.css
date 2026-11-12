@@ -379,3 +379,13 @@
 .cxe-responsive-settings legend { font-weight: 700; padding: 0 4px; }
 .cxe-responsive-device { border-top: 1px solid #e2e8f0; padding-top: 8px; display: grid; gap: 8px; }
 .cxe-responsive-device > label:not(.cxe-field) { display: flex; gap: 7px; align-items: center; }
+
+/* Contenedores inteligentes: solo reorganizan sus miembros en la composición adaptable. */
+.cx-page.cx-flow > .cx-flow-group { grid-column: 1 / -1; min-width: 0; display: grid; align-items: start; }
+.cx-flow-group--column { grid-template-columns: minmax(0, 1fr); }
+.cx-flow-group--row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+.cx-page.cx-flow .cx-flow-group > .cx-o { position: relative !important; left: auto !important; top: auto !important; width: 100% !important; height: auto !important; min-width: 0; margin: 0; }
+.cx-page.cx-flow .cx-flow-group > .cx-o.cx-o--custom-width { width: var(--cx-flow-width) !important; justify-self: center; }
+.cx-page.cx-flow .cx-flow-group > .cx-o--hamburguesa { width: 48px !important; }
+.cx-page.cx-flow .cx-flow-group > .cx-o--icono, .cx-page.cx-flow .cx-flow-group > .cx-o--emoji, .cx-page.cx-flow .cx-flow-group > .cx-o--forma { width: clamp(48px, 18vw, 96px) !important; }
+.cxe-flow-group { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; display: grid; gap: 8px; }

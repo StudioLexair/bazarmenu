@@ -119,3 +119,11 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build de `99a4e77`, despliegue `aecd99ef`.
 - `cx-ajustes-dispositivo.mjs` pasó en el dominio principal y en la URL del despliegue; allí también pasaron responsive y movimiento conjunto. Las pruebas usan documentos simulados y no modifican catálogos de clientes. No se desplegó backend ni se cambiaron pagos o autenticación.
 - Pendientes: coordenadas y dimensiones libres por dispositivo, contenedores inteligentes, grupos persistentes, teléfono físico y diagnóstico de intermitencias del backend.
+
+
+## 2026-11-11 · Contenedores inteligentes básicos · agente: Arena
+- **Cambios:** desde Capas se seleccionan dos o más objetos y se crea un contenedor responsive persistente; se configura columna o fila adaptable y separación, y se puede quitar sin borrar sus miembros. En escritorio se mantiene la geometría; en móvil/tableta los elementos se reorganizan juntos. Fondos y carrito quedan fuera; el carrito sigue fijo. Máximo 20 contenedores por página, sin anidamiento ni pertenencia múltiple.
+- **Modelo y compatibilidad:** `Page.flowGroups` opcional, validación de referencias y límites, limpieza al borrar objetos y remapeo al duplicar página. Los ajustes de visibilidad y ancho individual siguen aplicándose. No se cambiaron backend, pagos ni autenticación.
+- **Archivos:** `src/editor/catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-contenedores.mjs`, documentación.
+- **Verificación:** TypeScript OK; Vitest 346/346; build OK. Navegador v3 17/17, v4 15/15, v5 10/10, editor local 17/17, contraste, responsive, capas, arrastre conjunto, duplicación y ajustes por dispositivo OK. La prueba nueva cubre creación, fila móvil, escritorio intacto, persistencia, deshacer, duplicación y catálogo simulado en 320–1024 px. Captura `/home/user/studiolexair-evidencias/contenedor-movil.png`.
+- **Pendientes:** solo hay una versión básica: sin anidamiento, composición independiente por dispositivo ni control de posición libre dentro del contenedor; la agrupación no permite mover sus miembros como objeto único en escritorio. Continúan pendientes teléfono físico, diagnóstico del backend intermitente y revisión cruzada.
