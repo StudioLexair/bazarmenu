@@ -394,3 +394,17 @@
 .cx-page.cx-manual { --cu: min(calc(100cqw / 800), 0.55px); }
 .cx-page.cx-manual .cx-o--boton .cx-btn { font-size: max(14px, calc(28 * var(--cu))) !important; }
 .cx-page.cx-manual .cx-o--navbar .cx-nav button { font-size: max(12px, calc(26 * var(--cu))) !important; }
+
+/* Galería y presentación de oferta del producto; no modifica el precio del carrito. */
+.cx-product-badge { position: absolute; top: 8px; left: 8px; z-index: 1; border-radius: 999px; background: #9f1239; color: white; padding: 4px 9px; font: 700 12px/1.2 system-ui,sans-serif; }
+.cx-product-badge--detail { position: static; align-self: flex-start; }
+.cx-product-prices { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.cx-previous-price { font: 400 max(12px, calc(22 * var(--cu)))/1.2 system-ui,sans-serif; color: inherit; opacity: .78; }
+.cx-product-gallery { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 8px; }
+.cx-product-gallery-main { flex: 1 1 auto; min-height: 200px; border-radius: 12px; touch-action: pan-y; }
+.cx-product-gallery-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 3px; }
+.cx-product-gallery-thumbs button { flex: 0 0 52px; width: 52px; height: 52px; padding: 2px; border: 2px solid #64748b; border-radius: 6px; background: white; cursor: pointer; }
+.cx-product-gallery-thumbs button[aria-pressed=true] { border-color: #1d4ed8; outline: 2px solid #1d4ed8; }
+.cx-product-gallery-thumbs button:focus-visible { outline: 3px solid #f59e0b; }
+.cx-product-gallery-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+.cx-page.cx-flow .cx-product-gallery-main { aspect-ratio: 4 / 3; }

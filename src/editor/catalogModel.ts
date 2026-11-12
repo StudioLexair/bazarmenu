@@ -142,7 +142,8 @@ export const BLOQUE_INFO: Record<BloqueKind, BloqueInfo> = {
 export type NavItem = { id: string; label: string; link: Link };
 export type NavObj = Base & { type: 'navbar'; brand: string; bg: string; color: string; links: NavItem[] };
 export type FormaObj = Base & { type: 'forma'; fill: string; radius: number; shape: FormaShape };
-export type ProductoObj = Base & { type: 'producto'; name: string; price: number; currency: string; note: string; image: string; bg: string; color: string; accent: string };
+export type ProductoObj = Base & { type: 'producto'; name: string; price: number; currency: string; note: string; image: string; gallery?: string[]; previousPrice?: number; badge?: 'nuevo' | 'oferta'; bg: string; color: string; accent: string };
+export const MAX_PRODUCT_GALLERY_IMAGES = 4; // además de la imagen principal
 export type CarritoObj = Base & { type: 'carrito'; bg: string; color: string; pos: Corner };
 export type IconoObj = Base & { type: 'icono'; icon: IconKey; color: string };
 export type EmojiObj = Base & { type: 'emoji'; glyph: string };
@@ -340,6 +341,12 @@ export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: n
     if (!BTN_ANIM_VALUES.includes(out.anim)) out.anim = 'ninguna';
   }
   if (out.type === 'bloque' && !(BLOQUE_KINDS as readonly string[]).includes(out.kind)) out.kind = 'titulo';
+  if (out.type === 'producto') {
+    out.gallery = Array.isArray(out.gallery) ? out.gallery.filter((s): s is string => typeof s === 'string' && !!safeImage(s)).slice(0, MAX_PRODUCT_GALLERY_IMAGES) : [];
+    if (typeof out.previousPrice !== 'number' || !Number.isFinite(out.previousPrice) || out.previousPrice <= 0 || out.previousPrice > 99_999_999) delete out.previousPrice;
+    else out.previousPrice = Math.round(out.previousPrice);
+    if (out.badge !== 'nuevo' && out.badge !== 'oferta') delete out.badge;
+  }
   // Un producto con texto blanco sobre fondo blanco (ejemplos antiguos) pasa a texto oscuro.
   if (out.type === 'producto' && out.color.toLowerCase() === '#ffffff' && out.bg.toLowerCase() === '#ffffff') out.color = '#111827';
   return out;

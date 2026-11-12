@@ -2,7 +2,7 @@
 // Todo se dibuja en unidades de diseño (1200 de ancho) y se escala con el contenedor (cqw).
 // El carrito y el panel del menú hamburguesa se montan en <body> (portal) para quedar fijos en la ventana,
 // aunque la página tenga scroll. En móvil (vista pública) la página pasa a columna (clase cx-flow).
-import { useEffect, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FONTS,
@@ -937,14 +937,16 @@ function ProductCard({ o, edit, onAdd, onOpen }: { o: ProductoObj; edit: boolean
           minHeight: 0,
           background: img ? undefined : `linear-gradient(135deg, ${o.accent}33, ${o.accent}aa)`,
           ...bgImage(o.image),
+          position: 'relative',
         }}
-        aria-hidden="true"
-      />
+      >{o.badge && <span className="cx-product-badge">{o.badge === 'nuevo' ? 'Nuevo' : 'Oferta'}</span>}</div>
       <div style={{ padding: U(28), display: 'flex', flexDirection: 'column', gap: U(8), flex: '0 0 auto', fontFamily: FONTS.sans.css }}>
         <h3 style={{ margin: 0, fontSize: U(40), lineHeight: 1.1, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name || 'Producto'}</h3>
         {o.note && <p style={{ margin: 0, fontSize: U(26), opacity: 0.72, lineHeight: 1.25, overflow: 'hidden' }}>{o.note}</p>}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: U(12), marginTop: U(10) }}>
-          <strong style={{ fontSize: U(38), color: o.accent, whiteSpace: 'nowrap' }}>{formatMoney(o.price, o.currency)}</strong>
+          <span className="cx-product-prices"><strong style={{ fontSize: U(38), color: o.accent, whiteSpace: 'nowrap' }}>{formatMoney(o.price, o.currency)}</strong>
+            {typeof o.previousPrice === 'number' && o.previousPrice > o.price && <del className="cx-previous-price" aria-label={`Precio anterior: ${formatMoney(o.previousPrice, o.currency)}`}>{formatMoney(o.previousPrice, o.currency)}</del>}
+          </span>
           {!edit && onAdd && (
             <button
               type="button"
@@ -982,6 +984,26 @@ const SAMPLE_PRODUCT: ProductoObj = {
   color: '#111827',
   accent: '#2563eb',
 };
+
+/** Galería accesible; controles de teclado y deslizamiento táctil, sin carga externa de scripts. */
+function ProductGallery({ product, accent }: { product: ProductoObj; accent: string }) {
+  const images = [product.image, ...(product.gallery ?? [])].map(safeImage).filter(Boolean);
+  const [index, setIndex] = useState(0);
+  const touchStart = useRef<number | null>(null);
+  const active = Math.min(index, Math.max(0, images.length - 1));
+  const setRelative = (delta: number) => setIndex((current) => Math.max(0, Math.min(images.length - 1, current + delta)));
+  return <div className="cx-product-gallery" aria-label={`Galería de ${product.name}`}>
+    <div className="cx-product-gallery-main" role="img" aria-label={`${product.name}, foto ${active + 1} de ${images.length}`}
+      style={{ background: `linear-gradient(135deg, ${accent}33, ${accent}aa)`, ...bgImage(images[active]) }}
+      onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null; }}
+      onTouchEnd={(event) => { const x = event.changedTouches[0]?.clientX; if (touchStart.current !== null && x !== undefined && Math.abs(x - touchStart.current) > 40) setRelative(x < touchStart.current ? 1 : -1); touchStart.current = null; }} />
+    <div className="cx-product-gallery-thumbs" role="group" aria-label="Fotos del producto">
+      {images.map((src, i) => <button key={`${i}-${src.slice(-24)}`} type="button" aria-label={`Ver foto ${i + 1}`} aria-pressed={i === active} onClick={() => setIndex(i)}>
+        <img src={src} alt="" loading="lazy" />
+      </button>)}
+    </div>
+  </div>;
+}
 
 /** Ficha de producto: muestra el producto que tocó el cliente. En el editor enseña un ejemplo. */
 function DetailView({
@@ -1021,14 +1043,16 @@ function DetailView({
       </div>
       {p ? (
         <div className="cx-detalle" style={{ flex: '1 1 auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: U(40), padding: `0 ${U(40)} ${U(40)}`, minHeight: 0 }}>
-          <div
+          {p.gallery?.length ? <ProductGallery key={p.id} product={p} accent={o.accent} /> : <div
             role="img"
             aria-label={p.name}
             style={{ minHeight: 0, borderRadius: U(28), background: img ? undefined : `linear-gradient(135deg, ${o.accent}33, ${o.accent}aa)`, ...bgImage(p.image) }}
-          />
+          />}
           <div style={{ display: 'flex', flexDirection: 'column', gap: U(22), justifyContent: 'center', minWidth: 0 }}>
+            {p.badge && <span className="cx-product-badge cx-product-badge--detail">{p.badge === 'nuevo' ? 'Nuevo' : 'Oferta'}</span>}
             <h2 style={{ margin: 0, fontSize: U(72), lineHeight: 1.05, overflowWrap: 'anywhere' }}>{p.name || 'Producto'}</h2>
             <strong style={{ fontSize: U(60), color: o.accent }}>{formatMoney(p.price, p.currency)}</strong>
+            {typeof p.previousPrice === 'number' && p.previousPrice > p.price && <del className="cx-previous-price" aria-label={`Precio anterior: ${formatMoney(p.previousPrice, p.currency)}`}>{formatMoney(p.previousPrice, p.currency)}</del>}
             {p.note && <p style={{ margin: 0, fontSize: U(30), opacity: 0.78, lineHeight: 1.4 }}>{p.note}</p>}
             {!edit && cart ? (
               <button

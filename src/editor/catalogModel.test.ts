@@ -549,3 +549,24 @@ describe('activar y desactivar modo libre', () => {
     expect(copy.y).toBe(original.y+12);
   });
 });
+
+
+describe('galería y oferta de producto', () => {
+  it('mantiene los datos válidos y limita las fotos adicionales a cuatro', () => {
+    const doc=blankDoc();const o=makeObject('producto');if(o.type!=='producto') throw Error('producto esperado');
+    doc.pages[0].objects=[{...o,gallery:['https://example.com/a.png','javascript:alert(1)','https://example.com/b.png','https://example.com/c.png','https://example.com/d.png','https://example.com/e.png'],previousPrice:2000,badge:'oferta'}];
+    const parsed=parseDoc(JSON.parse(JSON.stringify(doc)))!.pages[0].objects[0];
+    expect(parsed.type).toBe('producto');if(parsed.type!=='producto') return;
+    expect(parsed.gallery).toEqual(['https://example.com/a.png','https://example.com/b.png','https://example.com/c.png','https://example.com/d.png']);
+    expect(parsed.previousPrice).toBe(2000);expect(parsed.badge).toBe('oferta');
+    const copy=duplicateObject(parseDoc(JSON.parse(JSON.stringify(doc)))!,doc.homeId,parsed.id).doc.pages[0].objects.at(-1)!;
+    expect(copy.type==='producto' && copy.gallery).toEqual(parsed.gallery);
+  });
+  it('descarta precio anterior y etiqueta inválidos y acepta productos antiguos', () => {
+    const doc=blankDoc();const old=makeObject('producto');
+    const raw=JSON.parse(JSON.stringify(doc));raw.pages[0].objects=[{...old,previousPrice:-5,badge:'inventado',gallery:['javascript:alert(1)']}];
+    const p=parseDoc(raw)!.pages[0].objects[0];if(p.type!=='producto') throw Error('producto esperado');
+    expect(p.previousPrice).toBeUndefined();expect(p.badge).toBeUndefined();expect(p.gallery).toEqual([]);
+    raw.pages[0].objects=[old];expect(parseDoc(raw)!.pages[0].objects[0].type).toBe('producto');
+  });
+});

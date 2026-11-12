@@ -191,3 +191,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: modo libre inicial (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `256c444`, despliegue `19343f0e`; pruebas de modo libre con datos simulados en dominio principal y despliegue, interacción y contenedores en despliegue OK.
+
+
+### Paquete 2: galería y oferta de producto (2026-11-11)
+- Primera fase: imagen principal + cuatro fotos en ficha con miniaturas y gesto táctil; precio anterior y etiquetas opcionales en producto. El carrito conserva el precio actual.
+- TypeScript OK, Vitest 352/352, build y regresiones de navegador OK; catálogo público y gesto ensayados con simulación. Commit en GitHub; sin desplegar. Faltan talla/color, buscador/categorías y cuadrícula, y revisar almacenamiento de imágenes.

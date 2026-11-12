@@ -24,6 +24,7 @@ import {
   ICON_PATHS,
   MAX_NAV_LINKS,
   MAX_PAGES,
+  MAX_PRODUCT_GALLERY_IMAGES,
   MENU_ANIM_LABELS,
   MENU_SIDE_LABELS,
   MENU_STYLE_LABELS,
@@ -1231,7 +1232,28 @@ function ObjectProps({
               <input value={o.currency} maxLength={8} onChange={(e) => patch({ currency: e.target.value })} onBlur={settle} />
             </Field>
           </div>
+          <Field label="Precio anterior (opcional)">
+            <input type="number" aria-label="Precio anterior (opcional)" min={0} max={99_999_999} value={o.previousPrice ?? ''} onChange={(e) => {
+              const value = e.target.value; const number = Number(value);
+              patch({ previousPrice: value && Number.isFinite(number) ? Math.min(99_999_999, Math.max(0, Math.round(number))) : undefined });
+            }} onBlur={settle} />
+          </Field>
+          <small className="cxe-hint">Solo se muestra tachado si es mayor que el precio actual. El carrito usa el precio actual.</small>
+          <Field label="Etiqueta del producto">
+            <select value={o.badge ?? 'ninguna'} onChange={(e) => patchNow({ badge: e.target.value === 'ninguna' ? undefined : e.target.value as 'nuevo' | 'oferta' })}>
+              <option value="ninguna">Ninguna</option><option value="nuevo">Nuevo</option><option value="oferta">Oferta</option>
+            </select>
+          </Field>
           <ImageField label="Foto del producto" value={o.image} onChange={(v) => patchNow({ image: v })} onError={flash} />
+          <div className="cxe-responsive-settings">
+            <strong>Galería de producto</strong>
+            <small className="cxe-hint">Hasta cuatro fotos adicionales; aparecen en la ficha de producto. Se guardan dentro del catálogo y cuentan para su límite de tamaño.</small>
+            {(o.gallery ?? []).map((image, index) => <div className="cxe-row" key={index}>
+              <img src={image} alt={`Foto adicional ${index + 1}`} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 6 }} />
+              <button type="button" onClick={() => patchNow({ gallery: (o.gallery ?? []).filter((_, i) => i !== index) })}>Quitar foto adicional {index + 1}</button>
+            </div>)}
+            {(o.gallery?.length ?? 0) < MAX_PRODUCT_GALLERY_IMAGES && <ImageField label="Añadir foto a la galería" value="" onChange={(v) => { if (v) patchNow({ gallery: [...(o.gallery ?? []), v] }); }} onError={flash} />}
+          </div>
           <Field label="Color de la tarjeta">
             <ColorField value={o.bg} onChange={(v) => patch({ bg: v })} onDone={settle} />
           </Field>
