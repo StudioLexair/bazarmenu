@@ -127,3 +127,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Móvil y tableta: contenido reorganizado, productos a dos o tres columnas, tamaños prácticos, menú compacto y carrito fijo. El lienzo del editor entra en la pantalla y el panel se abre a la izquierda; «Probar» usa la presentación adaptable. Sin cambios en documentos guardados.
 - TypeScript, 335 pruebas Vitest y build OK; pruebas e2e v3 17/17, v4 15/15, v5 10/10, editor 17/17 y contraste OK. Prueba nueva de 320 a 1440 px, navegación y carrito; capturas guardadas fuera del repositorio.
 - Queda pendiente revisión en teléfono real y controlar composiciones complejas; al consultar el catálogo real se observó un HTTP 500 intermitente, ajeno al cambio de diseño.
+
+
+### Despliegue responsive (2026-11-11)
+- Cloudflare Pages `studiolexair`, rama `main`, build de `46457b9`, despliegue `fe00c77a`. Prueba adaptable de 320 a 1440 px OK en el despliegue; catálogo de prueba y carrito verificados en el dominio público, con captura móvil posterior.
+- Persisten errores intermitentes al cargar el catálogo real (dos tiempos de espera y un HTTP 500 en otra consulta); requiere investigación. No se cambió autenticación ni backend.
