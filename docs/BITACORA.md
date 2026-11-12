@@ -146,3 +146,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 1: capas y alineación (2026-11-11)
 - Panel izquierdo «Capas»: orden, ocultar, bloquear y selección múltiple por casillas; alinear y distribuir con historial. Carrito siempre visible. Modelo compatible con documentos anteriores.
 - Verificados TypeScript, Vitest 341/341, build y pruebas de navegador v3/v4/v5, editor, responsive, vistas y capas; móvil emulado. Pendientes ajustes responsive independientes, contenedores y selección/arrastre conjunto en el lienzo.
+
+
+### Despliegue de capas (2026-11-11)
+- Cloudflare Pages `studiolexair`, build de `9bd6c42`, despliegue `5d238d72`. Verificadas capas y diseño adaptable en el despliegue. Pendientes las demás mecánicas detalladas en `docs/CAMBIOS.md`.

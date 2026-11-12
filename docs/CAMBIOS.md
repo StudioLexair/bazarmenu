@@ -86,3 +86,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/editor/catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-capas.mjs`, registros.
 - **Verificación:** TypeScript OK; Vitest 341/341; build OK. Navegador v3 17/17, v4 15/15, v5 10/10, editor local 17/17, contraste, responsive, vista/duplicación y nueva prueba de capas OK; prueba en escritorio y móvil emulado, sin errores de página. Captura `/home/user/studiolexair-evidencias/capas-editor.png`.
 - **Pendientes:** selección por Mayús/clic y mover o agrupar varios objetos a la vez no están implementados; tampoco ajustes independientes por dispositivo ni contenedores inteligentes. La selección múltiple actual se hace desde casillas de Capas y sirve para alinear/distribuir. Pendientes revisión cruzada, teléfono físico y diagnóstico backend intermitente.
+
+
+## 2026-11-11 · Despliegue de capas y alineación · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build de `9bd6c42`, despliegue `5d238d72`.
+- Verificación tras despliegue con datos locales/simulados: `cx-capas.mjs` y `cx-responsive.mjs` OK. Sin modificaciones de backend o autenticación.
+- Pendientes: configuración responsive por dispositivo y contenedores inteligentes; selección múltiple directa y movimiento en grupo; revisión en teléfono real y diagnóstico de intermitencia. Ocultar es una opción visual, no una medida de privacidad: los datos del objeto siguen en el documento.
