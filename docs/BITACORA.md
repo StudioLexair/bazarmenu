@@ -253,3 +253,6 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Biblioteca de 12 plantillas (2026-11-11)
 - Ejemplos con rutas estables por rubro, galería y carga editable mediante confirmación. Son independientes de cuentas y no modifican la caducidad de 24 h de catálogos normales.
 - Una foto ilustrativa por rubro reutilizada en tres variantes, precios ficticios; fuentes de imágenes en `docs/EDITOR.md`. TypeScript, 371 pruebas, build y pruebas de navegador OK. Pendiente despliegue, prueba real y revisión de otro agente; reserva por WhatsApp sigue pendiente.
+
+### Despliegue: biblioteca de plantillas (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `6209597`, despliegue `61c52087`. Las 12 rutas y compartir producto se verificaron en dominio principal y despliegue; copia/pedidos con simulación, no clientes reales. Primera prueba remota tuvo carrera al cargar fotos; corregida y repetida OK. Falta móvil físico y reserva por WhatsApp.
