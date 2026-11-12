@@ -433,11 +433,32 @@ export function updateObject(doc: CatalogDoc, pageId: string, objId: string, pat
   }));
 }
 
+/** Activa/desactiva el modo libre sin borrar geometrías anteriores. */
+export function setDeviceLayout(doc: CatalogDoc, pageId: string, device: ResponsiveDevice, free: boolean): CatalogDoc {
+  return updatePage(doc, pageId, (page) => {
+    const layout = { ...page.deviceLayout };
+    if (free) layout[device] = 'free'; else delete layout[device];
+    const objects = free ? page.objects.map((o) => {
+      if (o.type === 'fondo' || o.type === 'carrito' || o.responsive?.[device]?.rect) return o;
+      return { ...o, responsive: { ...o.responsive, [device]: { ...o.responsive?.[device], rect: defaultDeviceRect(o, device) } } } as CatalogObj;
+    }) : page.objects;
+    return { ...page, deviceLayout: layout, objects };
+  });
+}
+
 export function addObject(doc: CatalogDoc, pageId: string, obj: CatalogObj): CatalogDoc {
   return updatePage(doc, pageId, (p) => {
     if (p.objects.length >= MAX_OBJECTS) return p;
     // El fondo va al fondo (debajo de todo); el resto, encima.
-    const objects = obj.type === 'fondo' ? [obj, ...p.objects] : [...p.objects, obj];
+    let placed = obj;
+    if (obj.type !== 'fondo' && obj.type !== 'carrito') {
+      for (const device of ['mobile', 'tablet'] as const) {
+        if (p.deviceLayout?.[device] === 'free' && !placed.responsive?.[device]?.rect) {
+          placed = { ...placed, responsive: { ...placed.responsive, [device]: { ...placed.responsive?.[device], rect: defaultDeviceRect(placed, device) } } } as CatalogObj;
+        }
+      }
+    }
+    const objects = placed.type === 'fondo' ? [placed, ...p.objects] : [...p.objects, placed];
     return { ...p, objects };
   });
 }
@@ -454,6 +475,13 @@ export function duplicateObject(doc: CatalogDoc, pageId: string, objId: string):
   const src = page?.objects.find((o) => o.id === objId);
   if (!page || !src || page.objects.length >= MAX_OBJECTS) return { doc, id: null };
   const copy = { ...src, id: newId(), x: Math.min(CANVAS_W - src.w, src.x + 24), y: src.y + 24 } as CatalogObj;
+  if (copy.responsive) {
+    copy.responsive = { ...copy.responsive };
+    for (const device of ['mobile', 'tablet'] as const) {
+      const settings = copy.responsive[device];
+      if (settings?.rect) copy.responsive[device] = { ...settings, rect: normalizeDeviceRect({ ...settings.rect, x: settings.rect.x + 12, y: settings.rect.y + 12 }, device) };
+    }
+  }
   if (copy.type === 'navbar' || copy.type === 'hamburguesa') copy.links = copy.links.map((l) => ({ ...l, id: newId('l') }));
   if (copy.type === 'fondo') return { doc: updatePage(doc, pageId, (p) => ({ ...p, objects: [copy, ...p.objects] })), id: copy.id };
   return { doc: updatePage(doc, pageId, (p) => ({ ...p, objects: [...p.objects, copy] })), id: copy.id };
@@ -502,7 +530,8 @@ export function normalizeDeviceRect(raw: unknown, device: ResponsiveDevice): Dev
 /** Valores iniciales deterministas a partir del diseño de escritorio; no modifica el original. */
 export function defaultDeviceRect(o: CatalogObj, device: ResponsiveDevice): DeviceRect {
   const scale = DEVICE_CANVAS_WIDTH[device] / CANVAS_W;
-  return normalizeDeviceRect({ x: o.x * scale, y: o.y * scale, w: o.w * scale, h: o.h * scale }, device)!;
+  const safe = (n: unknown, fallback: number) => typeof n === 'number' && Number.isFinite(n) ? n : fallback;
+  return normalizeDeviceRect({ x: safe(o.x, 0) * scale, y: safe(o.y, 0) * scale, w: safe(o.w, 40) * scale, h: safe(o.h, 24) * scale }, device)!;
 }
 
 /** Limpia referencias inexistentes/duplicadas sin tocar objetos ni crear grupos anidados. */

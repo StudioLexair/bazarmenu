@@ -16,6 +16,7 @@ import {
   normalizeFlowGroups,
   normalizeDeviceRect,
   defaultDeviceRect,
+  setDeviceLayout,
   demoDoc,
   duplicateObject,
   duplicatePage,
@@ -523,5 +524,28 @@ describe('base de geometría independiente por dispositivo', () => {
     raw.pages[0].objects=[{...makeObject('texto'),responsive:{mobile:{rect:{x:0,y:0,w:'100',h:30}}}}];
     const loaded=parseDoc(raw)!;expect(loaded.pages[0].deviceLayout).toEqual({tablet:'free'});
     expect(loaded.pages[0].objects[0].responsive?.mobile?.rect).toBeUndefined();
+  });
+});
+
+
+describe('activar y desactivar modo libre', () => {
+  it('inicializa y conserva geometría independiente al volver a automático', () => {
+    const doc=blankDoc(); const text=makeObject('texto'); const cart=makeObject('carrito');
+    doc.pages[0].objects=[text,cart]; const page=doc.homeId;
+    const a=setDeviceLayout(doc,page,'mobile',true);
+    expect(a.pages[0].deviceLayout?.mobile).toBe('free');
+    expect(a.pages[0].objects[0].responsive?.mobile?.rect).toEqual(defaultDeviceRect(text,'mobile'));
+    expect(a.pages[0].objects[1].responsive).toBeUndefined();
+    expect(doc.pages[0].objects[0].responsive).toBeUndefined();
+    const b=setDeviceLayout(a,page,'mobile',false);
+    const c=setDeviceLayout(b,page,'mobile',true);
+    expect(b.pages[0].deviceLayout?.mobile).toBeUndefined();
+    expect(c.pages[0].objects[0].responsive?.mobile?.rect).toEqual(a.pages[0].objects[0].responsive?.mobile?.rect);
+    const added=addObject(c,page,makeObject('boton'));
+    expect(added.pages[0].objects.at(-1)?.responsive?.mobile?.rect).toBeDefined();
+    const dup=duplicateObject(added,page,added.pages[0].objects.at(-1)!.id);
+    const original=added.pages[0].objects.at(-1)!.responsive!.mobile!.rect!;
+    const copy=dup.doc.pages[0].objects.at(-1)!.responsive!.mobile!.rect!;
+    expect(copy.y).toBe(original.y+12);
   });
 });

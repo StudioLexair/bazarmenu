@@ -182,3 +182,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Inicio de modo libre por dispositivo (2026-11-11)
 - Decisión: modo automático o libre por página y dispositivo, conservando escritorio. Primera fase: modelo y validaciones para geometría independiente; aún no visible ni utilizable, sin despliegue.
 - TypeScript OK, Vitest 349/349, build y regresiones responsive, contenedores y ajustes OK. Falta implementar interfaz y renderizado, con pruebas.
+
+
+### Modo libre por dispositivo: primera versión (2026-11-11)
+- Selector libre/automático en propiedades de página y geometría numérica independiente por objeto y dispositivo. Vista previa y pública comparten renderizador; las geometrías y contenedores se conservan al alternar.
+- TypeScript OK, Vitest 350/350, build y e2e relevantes OK. Limitaciones y pendientes en `docs/CAMBIOS.md`; aún sin arrastre visual específico ni validación en teléfono físico.

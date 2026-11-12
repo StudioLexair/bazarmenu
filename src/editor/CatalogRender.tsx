@@ -8,6 +8,8 @@ import {
   FONTS,
   ICON_PATHS,
   formatMoney,
+  defaultDeviceRect,
+  DEVICE_CANVAS_WIDTH,
   normalizeFlowGroups,
   type FlowGroup,
   pageHeight,
@@ -129,17 +131,18 @@ export function CatalogRender(p: RenderProps) {
   const selected = p.selectedId ? page.objects.find((o) => o.id === p.selectedId) : undefined;
   // En móvil (vista pública) el fondo va primero y el resto sigue el orden de arriba abajo.
   const device = flow ? (p.flowDevice ?? 'mobile') : null;
+  const manual = !!device && page.deviceLayout?.[device] === 'free';
   const layerIndex = new Map(page.objects.map((o, index) => [o.id, index + 1]));
   const visibleObjects = page.objects.filter((o) => o.type === 'carrito' || (!o.hidden && !(device && o.responsive?.[device]?.hidden)));
   const rank = (o: CatalogObj) => o.type === 'fondo' ? -2 : o.responsive?.[device ?? 'mobile']?.order === 'first' ? -1 : o.responsive?.[device ?? 'mobile']?.order === 'last' ? 1 : 0;
-  const ordered = flow
+  const ordered = flow && !manual
     ? [...visibleObjects].sort((a, b) => rank(a) - rank(b) || a.y - b.y || a.x - b.x)
     : visibleObjects;
   // En la vista pública el carrito es fijo en la ventana: se monta aparte, en <body>.
   const floating = ordered.filter((o): o is CarritoObj => o.type === 'carrito' && !edit);
   const inPage = ordered.filter((o) => !(o.type === 'carrito' && !edit));
   type FlowEntry = { type: 'object'; object: CatalogObj } | { type: 'group'; group: FlowGroup; objects: CatalogObj[] };
-  const groups = flow ? normalizeFlowGroups(page.flowGroups, page.objects) : [];
+  const groups = flow && !manual ? normalizeFlowGroups(page.flowGroups, page.objects) : [];
   const byObject = new Map(groups.flatMap((g) => g.objectIds.map((id) => [id, g] as const)));
   const groupEntries = new Map<string, Extract<FlowEntry, { type: 'group' }>>();
   const entries: FlowEntry[] = [];
@@ -151,17 +154,22 @@ export function CatalogRender(p: RenderProps) {
     entry.objects.push(object);
   }
   const renderObject = (o: CatalogObj, grouped = false) => (
-    <ObjectView key={o.id} o={o} z={layerIndex.get(o.id) ?? 1} edit={edit} flow={flow} grouped={grouped}
+    <ObjectView key={o.id} o={o} z={layerIndex.get(o.id) ?? 1} edit={edit} flow={flow} manual={manual} grouped={grouped}
       selected={o.id === p.selectedId || !!p.selectedIds?.includes(o.id)} editing={o.id === p.editingId}
       menuOpen={edit && p.menuOpenId === o.id} props={p} />
   );
 
+  const referenceWidth = device ? DEVICE_CANVAS_WIDTH[device] : 1200;
+  const manualHeight = manual && device ? Math.max(400, ...inPage.filter((o) => o.type !== 'fondo').map((o) => {
+    const r = o.responsive?.[device]?.rect ?? defaultDeviceRect(o, device);
+    return r.y + r.h + 80;
+  })) : 0;
   return (
     <div className="cx-stage">
       <div
         ref={p.pageRef}
-        className={`cx-page${flow ? ' cx-flow' : ''}`}
-        style={{ background: page.bg, height: flow ? undefined : U(pageHeight(page)) }}
+        className={`cx-page${flow && !manual ? ' cx-flow' : ''}${manual ? ' cx-manual' : ''}`}
+        style={{ background: page.bg, height: manual ? `calc(${manualHeight} * 100cqw / ${referenceWidth})` : flow ? undefined : U(pageHeight(page)) }}
         onPointerDown={p.onPagePointerDown}
         onDragOver={p.onPageDragOver}
         onDrop={p.onPageDrop}
@@ -270,6 +278,7 @@ function ObjectView({
   z,
   edit,
   flow,
+  manual,
   grouped,
   selected,
   editing,
@@ -280,26 +289,30 @@ function ObjectView({
   z: number;
   edit: boolean;
   flow: boolean;
+  manual: boolean;
   grouped: boolean;
   selected: boolean;
   editing: boolean;
   menuOpen: boolean;
   props: RenderProps;
 }) {
-  const base: CSSProperties = {
-    left: U(o.x),
-    top: U(o.y),
-    width: U(o.w),
-    height: U(o.h),
+  const device = props.flowDevice ?? 'mobile';
+  const rect = manual ? (o.responsive?.[device]?.rect ?? defaultDeviceRect(o, device)) : null;
+  const du = (n: number) => `calc(${n} * 100cqw / ${DEVICE_CANVAS_WIDTH[device]})`;
+  const base: CSSProperties = manual && o.type === 'fondo' ? { left: 0, top: 0, width: '100%', height: '100%', zIndex: z } : {
+    left: rect ? du(rect.x) : U(o.x),
+    top: rect ? du(rect.y) : U(o.y),
+    width: rect ? du(rect.w) : U(o.w),
+    height: rect ? du(rect.h) : U(o.h),
     zIndex: z,
   };
-  const flowBand = flow && !grouped && o.type === 'forma' && o.x === 0 && o.y <= 100 && o.w >= 1000 && o.h >= 240;
+  const flowBand = flow && !manual && !grouped && o.type === 'forma' && o.x === 0 && o.y <= 100 && o.w >= 1000 && o.h >= 240;
   const canAdjustWidth = !['fondo', 'forma', 'icono', 'emoji', 'hamburguesa', 'carrito'].includes(o.type);
-  const flowWidth = flow && canAdjustWidth ? o.responsive?.[props.flowDevice ?? 'mobile']?.width : undefined;
+  const flowWidth = flow && !manual && canAdjustWidth ? o.responsive?.[props.flowDevice ?? 'mobile']?.width : undefined;
   const cls = `cx-o cx-o--${o.type}${flowWidth ? ' cx-o--custom-width' : ''}${selected ? ' is-sel' : ''}${o.locked ? ' is-locked' : ''}${flow ? ' cx-o--flow' : ''}${flowBand ? ' cx-o--flow-band' : ''}`;
   const pe: CSSProperties = edit ? { pointerEvents: 'none' } : {};
   // En móvil el tamaño sigue al contenido: se pasa el alto de referencia como proporción.
-  const ratio: CSSProperties = flow && ['imagen', 'forma', 'icono', 'emoji', 'hamburguesa'].includes(o.type) ? { aspectRatio: `${o.w} / ${o.h}` } : {};
+  const ratio: CSSProperties = flow && !manual && ['imagen', 'forma', 'icono', 'emoji', 'hamburguesa'].includes(o.type) ? { aspectRatio: `${o.w} / ${o.h}` } : {};
 
   const wrapProps = edit
     ? {

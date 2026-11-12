@@ -11,6 +11,10 @@ import {
   BTN_ACTION_LABELS,
   BTN_ANIM_LABELS,
   CANVAS_W,
+  DEVICE_CANVAS_WIDTH,
+  defaultDeviceRect,
+  normalizeDeviceRect,
+  setDeviceLayout,
   HOVER_LABELS,
   MAX_STYLES,
   SHADOW_LABELS,
@@ -723,8 +727,8 @@ export function EditorPage() {
 
             {tab === 'props' && (
               selected
-                ? <ObjectProps o={selected} doc={doc} patch={patch} patchNow={patchNow} settle={settle} onLayer={layer} onDuplicate={duplicateSel} onDelete={deleteSel} flash={flash} menuPreviewing={menuPreviewId === selected.id} onPreviewMenu={(on) => setMenuPreviewId(on ? selected.id : null)} onSaveStyle={saveStyle} onDeleteStyle={deleteStyle} onApplyStyle={applyStyle} />
-                : <PageProps page={page} doc={doc} change={change} settle={settle} grid={grid} setGrid={setGrid} snapOn={snapOn} setSnapOn={setSnapOn} />
+                ? <ObjectProps o={selected} page={page} doc={doc} patch={patch} patchNow={patchNow} settle={settle} onLayer={layer} onDuplicate={duplicateSel} onDelete={deleteSel} flash={flash} menuPreviewing={menuPreviewId === selected.id} onPreviewMenu={(on) => setMenuPreviewId(on ? selected.id : null)} onSaveStyle={saveStyle} onDeleteStyle={deleteStyle} onApplyStyle={applyStyle} />
+                : <PageProps page={page} doc={doc} commit={commit} change={change} settle={settle} grid={grid} setGrid={setGrid} snapOn={snapOn} setSnapOn={setSnapOn} />
             )}
 
             {tab === 'layers' && (
@@ -910,6 +914,7 @@ export function EditorPage() {
 function PageProps({
   page,
   doc,
+  commit,
   change,
   settle,
   grid,
@@ -919,6 +924,7 @@ function PageProps({
 }: {
   page: Page;
   doc: CatalogDoc;
+  commit: (d: CatalogDoc) => void;
   change: (d: CatalogDoc) => void;
   settle: () => void;
   grid: boolean;
@@ -948,6 +954,18 @@ function PageProps({
         onDone={settle}
       />
       <small className="cxe-hint">Altura usada: {Math.round(h)}. Crece sola si colocas objetos más abajo.</small>
+      <fieldset className="cxe-responsive-settings">
+        <legend>Diseño por dispositivo</legend>
+        <p className="cxe-hint">El modo libre usa posiciones y tamaños independientes, editables en las propiedades de cada objeto. Revisa el resultado en «Probar». En modo automático se aplican los contenedores; en modo libre quedan guardados pero no actúan. El escritorio no cambia.</p>
+        {(['mobile', 'tablet'] as ResponsiveDevice[]).map((device) => {
+          const label = device === 'mobile' ? 'móvil' : 'tableta';
+          return <Field key={device} label={`Diseño en ${label}`}>
+            <select value={page.deviceLayout?.[device] === 'free' ? 'free' : 'auto'} onChange={(e) => commit(setDeviceLayout(doc, page.id, device, e.target.value === 'free'))}>
+              <option value="auto">Automático</option><option value="free">Libre</option>
+            </select>
+          </Field>;
+        })}
+      </fieldset>
     </div>
   );
 }
@@ -956,6 +974,7 @@ function PageProps({
 
 function ObjectProps({
   o,
+  page,
   doc,
   patch,
   patchNow,
@@ -971,6 +990,7 @@ function ObjectProps({
   onApplyStyle,
 }: {
   o: CatalogObj;
+  page: Page;
   doc: CatalogDoc;
   patch: (p: Partial<CatalogObj>) => void;
   patchNow: (p: Partial<CatalogObj>) => void;
@@ -1425,6 +1445,21 @@ function ObjectProps({
                 <option value="auto">Automático</option><option value="first">Antes del contenido</option><option value="last">Después del contenido</option>
               </select>
             </Field>}
+            {page.deviceLayout?.[device] === 'free' && o.type !== 'fondo' && o.type !== 'carrito' && (() => {
+              const rect = settings.rect ?? defaultDeviceRect(o, device);
+              const setRect = (key: 'x' | 'y' | 'w' | 'h', value: number) => {
+                const next = normalizeDeviceRect({ ...rect, [key]: value }, device);
+                if (next) patch({ responsive: { ...o.responsive, [device]: { ...settings, rect: next } } });
+              };
+              const name = label.toLowerCase();
+              return <fieldset className="cxe-geo"><legend>Posición libre en {name}</legend>
+                <NumField label={`X en ${name}`} value={rect.x} min={0} max={DEVICE_CANVAS_WIDTH[device]} onChange={(v) => setRect('x', v)} onDone={settle} />
+                <NumField label={`Y en ${name}`} value={rect.y} min={0} max={6000} onChange={(v) => setRect('y', v)} onDone={settle} />
+                <NumField label={`Ancho libre en ${name}`} value={rect.w} min={12} max={DEVICE_CANVAS_WIDTH[device]} onChange={(v) => setRect('w', v)} onDone={settle} />
+                <NumField label={`Alto libre en ${name}`} value={rect.h} min={12} max={6000} onChange={(v) => setRect('h', v)} onDone={settle} />
+              </fieldset>;
+            })()}
+            {page.deviceLayout?.[device] === 'free' && <small className="cxe-hint">En modo libre no se aplica el orden ni el ancho automático. El tamaño del lienzo de referencia es {DEVICE_CANVAS_WIDTH[device]} unidades de ancho.</small>}
             {canResize && <Field label={`Ancho en ${label.toLowerCase()}`}>
               <select value={settings.width ?? 'auto'} onChange={(e) => apply({ width: e.target.value === 'auto' ? undefined : Number(e.target.value) as 50 | 75 | 100 })}>
                 <option value="auto">Automático</option><option value="50">50 % de su columna</option><option value="75">75 % de su columna</option><option value="100">100 % de su columna</option>

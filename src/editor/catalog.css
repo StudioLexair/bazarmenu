@@ -389,3 +389,8 @@
 .cx-page.cx-flow .cx-flow-group > .cx-o--hamburguesa { width: 48px !important; }
 .cx-page.cx-flow .cx-flow-group > .cx-o--icono, .cx-page.cx-flow .cx-flow-group > .cx-o--emoji, .cx-page.cx-flow .cx-flow-group > .cx-o--forma { width: clamp(48px, 18vw, 96px) !important; }
 .cxe-flow-group { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; display: grid; gap: 8px; }
+
+/* Modo libre por dispositivo: coordenadas independientes, contenido adaptado. */
+.cx-page.cx-manual { --cu: min(calc(100cqw / 800), 0.55px); }
+.cx-page.cx-manual .cx-o--boton .cx-btn { font-size: max(14px, calc(28 * var(--cu))) !important; }
+.cx-page.cx-manual .cx-o--navbar .cx-nav button { font-size: max(12px, calc(26 * var(--cu))) !important; }
