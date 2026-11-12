@@ -220,3 +220,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build independiente del commit `67a8a37`, despliegue `88d303b5`. Este despliegue no incluye el horario posterior `670194a`, que permanece sin desplegar.
 - Prueba de preguntas OK en URL de despliegue y dominio principal, y prueba de cuadrícula OK en despliegue; catálogo simulado. No se tocaron backend, pagos, autenticación ni catálogos de clientes.
 - Pendiente desplegar horario cuando se autorice y completar ficha de contacto, compartir y reserva por WhatsApp; prueba en teléfono físico y diagnóstico de intermitencia.
+
+
+## 2026-11-11 · Despliegue de horario de atención · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build `670194a`, despliegue `f7e023b8`.
+- Horario probado en dominio principal y URL del despliegue con reloj y catálogo simulados; preguntas desplegables también OK en la URL del despliegue. No se cambiaron backend, pagos, autenticación ni datos de clientes.
+- Pendientes: ficha de contacto, compartir producto, reserva por WhatsApp, revisión en teléfono físico y diagnóstico de intermitencia. El horario no contempla festivos ni varios turnos.

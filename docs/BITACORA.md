@@ -233,3 +233,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: preguntas desplegables (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `67a8a37`, despliegue `88d303b5`; pruebas de preguntas en dominio principal y despliegue, y de cuadrícula en despliegue, OK con datos simulados. El horario `670194a` permanece en GitHub sin desplegar.
+
+
+### Despliegue: horario de atención (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `670194a`, despliegue `f7e023b8`; horario OK en dominio principal y despliegue, preguntas OK en despliegue, con datos y reloj simulados.
