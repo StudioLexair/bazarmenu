@@ -205,3 +205,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue parcial del paquete 2 (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `60e76a9`, despliegue `119b3411`: galería, ofertas, tallas y colores. Pruebas de navegador con datos simulados pasaron en URL de despliegue y dominio principal. Falta buscador/categorías y cuadrícula.
+
+
+### Paquete 2: buscador y categorías por página (2026-11-11)
+- Búsqueda por nombre y filtro de categoría opcionales, disponibles en vista pública y prueba, solo para productos visibles de la página actual. Catálogos anteriores no cambian.
+- TypeScript, Vitest 357/357, build y pruebas de navegador OK con catálogo simulado. Código publicado en GitHub; pendiente desplegar, probar móvil físico y crear cuadrícula automática.

@@ -957,6 +957,11 @@ function PageProps({
       />
       <small className="cxe-hint">Altura usada: {Math.round(h)}. Crece sola si colocas objetos más abajo.</small>
       <fieldset className="cxe-responsive-settings">
+        <legend>Buscar productos</legend>
+        <label><input type="checkbox" checked={page.productFilters === true} onChange={(e) => commit(updatePage(doc, page.id, (p) => ({ ...p, productFilters: e.target.checked })))} /> Activar buscador y categorías en esta página</label>
+        <small className="cxe-hint">Se muestra encima de la página al probar o publicar. Busca por nombre entre productos visibles de esta página; asigna una categoría a cada producto. En escritorio o modo libre pueden quedar espacios al filtrar.</small>
+      </fieldset>
+      <fieldset className="cxe-responsive-settings">
         <legend>Diseño por dispositivo</legend>
         <p className="cxe-hint">El modo libre usa posiciones y tamaños independientes, editables en las propiedades de cada objeto. Revisa el resultado en «Probar». En modo automático se aplican los contenedores; en modo libre quedan guardados pero no actúan. El escritorio no cambia.</p>
         {(['mobile', 'tablet'] as ResponsiveDevice[]).map((device) => {
@@ -1226,6 +1231,9 @@ function ObjectProps({
           </Field>
           <Field label="Descripción corta">
             <input value={o.note} maxLength={80} onChange={(e) => patch({ note: e.target.value })} onBlur={settle} />
+          </Field>
+          <Field label="Categoría del producto">
+            <input value={o.category ?? ''} maxLength={40} placeholder="Por ejemplo: Ropa" onChange={(e) => patch({ category: e.target.value })} onBlur={settle} />
           </Field>
           <div className="cxe-row">
             <NumField label="Precio" value={o.price} min={0} max={99_999_999} onChange={(v) => patch({ price: v })} onDone={settle} />

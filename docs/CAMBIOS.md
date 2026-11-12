@@ -176,3 +176,11 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build `60e76a9`, despliegue `119b3411`, incluye `3acbf5d` (galería/oferta) y selección de talla/color.
 - Pruebas de variantes y galería/oferta OK en URL del despliegue; variantes OK en dominio principal. En ambos casos el catálogo fue simulado, sin alterar datos de clientes. No se cambiaron pagos, autenticación ni backend.
 - Paquete 2 sigue incompleto: buscador/categorías y cuadrícula automática pendientes. Sin inventario ni precios por variante; teléfono físico, almacenamiento de imágenes y diagnóstico de intermitencia también pendientes.
+
+
+## 2026-11-11 · Paquete 2: buscador y categorías por página · agente: Arena
+- **Cambios:** campo de categoría en propiedades de producto y activación opcional de buscador y filtro de categorías en propiedades de página. Busca por nombre sin distinguir tildes o mayúsculas, permite combinar consulta y categoría e informa resultados. Respeta visibilidad del dispositivo y mantiene el carrito; vista pública y prueba comparten `CatalogRender`.
+- **Alcance:** filtra solo productos visibles de la página actual, en memoria; no es un buscador global, ni protege datos ocultos. En escritorio/modo libre pueden quedar huecos y en automático el contenido se recompone. Los catálogos antiguos no activan controles automáticamente.
+- **Archivos:** `src/components/EditorPage.tsx`, `src/editor/catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `tests/e2e/cx-buscar-categorias.mjs`, documentación.
+- **Verificación:** TypeScript OK, Vitest 357/357 y build OK. La prueba e2e nueva cubre editor, categorías, tildes, filtros combinados, cero resultados, ocultación móvil, carrito, compatibilidad y catálogo simulado en 320/390/768/1024; regresiones de productos, responsive, v3/v4/v5, contraste, modo libre, capas y contenedores OK. Captura `/home/user/studiolexair-evidencias/buscador-categorias.png`.
+- **Pendientes:** cuadrícula automática de productos, buscador global si se desea, prueba en móvil físico, catálogo real y almacenamiento escalable de fotos. No se tocaron pagos, autenticación ni backend; sin despliegue de este cambio.

@@ -9,6 +9,8 @@ import {
   ICON_PATHS,
   formatMoney,
   productCartEntry,
+  productSearchKey,
+  normalizeProductCategory,
   defaultDeviceRect,
   DEVICE_CANVAS_WIDTH,
   normalizeFlowGroups,
@@ -128,13 +130,28 @@ const SHAPE_CLIP: Record<FormaShape, string | undefined> = {
 
 export function CatalogRender(p: RenderProps) {
   const { page, mode, flow = false } = p;
+  const [filterState, setFilterState] = useState({ pageId: page.id, query: '', category: '' });
+  const filter = filterState.pageId === page.id ? filterState : { pageId: page.id, query: '', category: '' };
   const edit = mode === 'edit';
   const selected = p.selectedId ? page.objects.find((o) => o.id === p.selectedId) : undefined;
   // En móvil (vista pública) el fondo va primero y el resto sigue el orden de arriba abajo.
   const device = flow ? (p.flowDevice ?? 'mobile') : null;
   const manual = !!device && page.deviceLayout?.[device] === 'free';
   const layerIndex = new Map(page.objects.map((o, index) => [o.id, index + 1]));
-  const visibleObjects = page.objects.filter((o) => o.type === 'carrito' || (!o.hidden && !(device && o.responsive?.[device]?.hidden)));
+  const baseVisibleObjects = page.objects.filter((o) => o.type === 'carrito' || (!o.hidden && !(device && o.responsive?.[device]?.hidden)));
+  const products = baseVisibleObjects.filter((o): o is ProductoObj => o.type === 'producto');
+  const categories = new Map<string, string>();
+  for (const product of products) {
+    const label = normalizeProductCategory(product.category);
+    const key = productSearchKey(label);
+    if (key && !categories.has(key)) categories.set(key, label);
+  }
+  const activeFilters = !edit && page.productFilters === true;
+  const category = categories.has(filter.category) ? filter.category : '';
+  const query = productSearchKey(filter.query);
+  const matches = (o: ProductoObj) => (!query || productSearchKey(o.name).includes(query)) && (!category || productSearchKey(o.category) === category);
+  const visibleObjects = activeFilters ? baseVisibleObjects.filter((o) => o.type !== 'producto' || matches(o)) : baseVisibleObjects;
+  const resultCount = activeFilters ? products.filter(matches).length : 0;
   const rank = (o: CatalogObj) => o.type === 'fondo' ? -2 : o.responsive?.[device ?? 'mobile']?.order === 'first' ? -1 : o.responsive?.[device ?? 'mobile']?.order === 'last' ? 1 : 0;
   const ordered = flow && !manual
     ? [...visibleObjects].sort((a, b) => rank(a) - rank(b) || a.y - b.y || a.x - b.x)
@@ -167,6 +184,14 @@ export function CatalogRender(p: RenderProps) {
   })) : 0;
   return (
     <div className="cx-stage">
+      {activeFilters && <section className="cx-product-filters" aria-label="Buscar y filtrar productos">
+        <label>Buscar productos<input type="search" maxLength={80} placeholder="Buscar por nombre" value={filter.query} onChange={(e) => setFilterState({ ...filter, pageId: page.id, query: e.target.value })} /></label>
+        <label>Categoría<select value={category} onChange={(e) => setFilterState({ ...filter, pageId: page.id, category: e.target.value })}>
+          <option value="">Todas las categorías</option>
+          {[...categories].sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>
+        <p aria-live="polite" role="status">{resultCount === 1 ? '1 producto encontrado' : `${resultCount} productos encontrados`}</p>
+      </section>}
       <div
         ref={p.pageRef}
         className={`cx-page${flow && !manual ? ' cx-flow' : ''}${manual ? ' cx-manual' : ''}`}

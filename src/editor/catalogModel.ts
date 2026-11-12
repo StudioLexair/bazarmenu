@@ -142,7 +142,7 @@ export const BLOQUE_INFO: Record<BloqueKind, BloqueInfo> = {
 export type NavItem = { id: string; label: string; link: Link };
 export type NavObj = Base & { type: 'navbar'; brand: string; bg: string; color: string; links: NavItem[] };
 export type FormaObj = Base & { type: 'forma'; fill: string; radius: number; shape: FormaShape };
-export type ProductoObj = Base & { type: 'producto'; name: string; price: number; currency: string; note: string; image: string; gallery?: string[]; previousPrice?: number; badge?: 'nuevo' | 'oferta'; sizes?: string[]; colors?: string[]; bg: string; color: string; accent: string };
+export type ProductoObj = Base & { type: 'producto'; name: string; category?: string; price: number; currency: string; note: string; image: string; gallery?: string[]; previousPrice?: number; badge?: 'nuevo' | 'oferta'; sizes?: string[]; colors?: string[]; bg: string; color: string; accent: string };
 export const MAX_PRODUCT_GALLERY_IMAGES = 4; // además de la imagen principal
 export const MAX_PRODUCT_OPTIONS = 12;
 export type CarritoObj = Base & { type: 'carrito'; bg: string; color: string; pos: Corner };
@@ -166,7 +166,7 @@ export type ObjType = CatalogObj['type'];
 export const OBJ_TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'forma', 'producto', 'carrito', 'icono', 'emoji', 'hamburguesa', 'detalle', 'bloque'];
 
 export type FlowGroup = { id: string; name: string; objectIds: string[]; direction: 'row' | 'column'; gap: number };
-export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition; flowGroups?: FlowGroup[]; deviceLayout?: Partial<Record<ResponsiveDevice, 'free'>> };
+export type Page = { id: string; name: string; slug: string; bg: string; height: number; objects: CatalogObj[]; transition: Transition; flowGroups?: FlowGroup[]; deviceLayout?: Partial<Record<ResponsiveDevice, 'free'>>; productFilters?: boolean };
 export type CatalogDoc = { v: typeof DOC_VERSION; name: string; whatsapp: string; homeId: string; pages: Page[]; estilos?: ButtonStyle[] };
 export const MAX_STYLES = 12;
 
@@ -316,6 +316,16 @@ export function makeObject(type: ObjType, opts: { x?: number; y?: number; bizNam
   }
 }
 
+/** Clave común para buscar sin diferenciar mayúsculas o tildes. */
+export function productSearchKey(value: unknown): string {
+  return typeof value === 'string' ? value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/\s+/g, ' ').trim() : '';
+}
+
+/** Categoría de texto, acotada y sin caracteres de control. */
+export function normalizeProductCategory(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+}
+
 /** Opciones legibles y acotadas, sin duplicados ni caracteres de control. */
 export function normalizeProductOptions(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -359,6 +369,7 @@ export function normalizeObject(raw: Partial<CatalogObj> & { type: ObjType; x: n
   }
   if (out.type === 'bloque' && !(BLOQUE_KINDS as readonly string[]).includes(out.kind)) out.kind = 'titulo';
   if (out.type === 'producto') {
+    out.category = normalizeProductCategory(out.category);
     out.sizes = normalizeProductOptions(out.sizes);
     out.colors = normalizeProductOptions(out.colors);
     out.gallery = Array.isArray(out.gallery) ? out.gallery.filter((s): s is string => typeof s === 'string' && !!safeImage(s)).slice(0, MAX_PRODUCT_GALLERY_IMAGES) : [];
@@ -735,6 +746,7 @@ export function parseDoc(raw: unknown): CatalogDoc | null {
       ...p,
       name: String(p.name ?? 'Página'),
       slug: String(p.slug ?? 'pagina'),
+      productFilters: p.productFilters === true,
       transition: (['ninguna', 'fundido', 'deslizar'] as Transition[]).includes(p.transition as Transition) ? (p.transition as Transition) : 'fundido',
       bg: typeof p.bg === 'string' ? p.bg : '#ffffff',
       height: Number.isFinite(p.height) ? p.height : 900,

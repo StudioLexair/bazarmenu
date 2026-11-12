@@ -69,3 +69,9 @@
 - `ProductoObj.sizes` y `.colors` son listas opcionales de hasta 12 nombres cada una, de hasta 30 caracteres. Se editan en propiedades, una opción por línea; se normalizan, eliminan duplicados y caracteres de control.
 - Cuando hay opciones, la tarjeta y la ficha exigen elegir talla/color antes de añadir. Cada combinación es una línea independiente en el carrito y el nombre de la línea incluye las selecciones, por lo que aparecen también en el texto de pedido. Los productos sin opciones siguen usando el id anterior y no exigen selección.
 - Esta versión no maneja inventario, disponibilidad por combinación, fotos por variante ni precios por variante. Todas las combinaciones usan el mismo precio del producto; no cambia pagos ni autenticación.
+
+
+## Buscador y categorías por página (paquete 2)
+- Cada producto tiene `category` opcional, texto normalizado de hasta 40 caracteres. En propiedades de página `productFilters` activa un buscador y un selector de categorías encima del lienzo de vista pública y «Probar». La búsqueda compara nombres sin distinguir tildes, espacios o mayúsculas.
+- Las categorías se generan a partir de los productos visibles de la página actual en el dispositivo; no busca en otras páginas ni convierte la ocultación en un mecanismo de privacidad. Filtra en memoria, sin backend. Oculta tarjetas que no coinciden pero no afecta al carrito ni al resto de objetos; en modo automático el flujo se recompone, en escritorio y modo libre pueden quedar espacios. Al cambiar de página el filtro se restablece.
+- Documentos anteriores sin `productFilters` no muestran controles. La cuadrícula automática aún no está implementada.

@@ -16,6 +16,8 @@ import {
   normalizeFlowGroups,
   normalizeDeviceRect,
   normalizeProductOptions,
+  normalizeProductCategory,
+  productSearchKey,
   productCartEntry,
   defaultDeviceRect,
   setDeviceLayout,
@@ -591,5 +593,29 @@ describe('tallas y colores del producto', () => {
     expect(cart).toHaveLength(2);expect(cart[0].qty).toBe(2);expect(cartTotal(cart)).toBe(1800);
     expect(orderText('Tienda',cart)).toContain('Talla: S, Color: Rojo');
     delete p.sizes;delete p.colors;expect(productCartEntry(p,'','')?.id).toBe(p.id);
+  });
+});
+
+
+describe('búsqueda y categorías de producto', () => {
+  it('ignora tildes, espacios y mayúsculas al comparar', () => {
+    expect(productSearchKey('  CAMISÉTA   Básica ')).toBe('camiseta basica');
+    expect(productSearchKey(undefined)).toBe('');
+  });
+  it('limita y limpia categorías, y las conserva al duplicar', () => {
+    expect(normalizeProductCategory('  Ropa\n infantil  ')).toBe('Ropa infantil');
+    expect(normalizeProductCategory('a'.repeat(80))).toHaveLength(40);
+    const d=blankDoc();const obj=makeObject('producto');if(obj.type!=='producto')throw Error('producto');
+    d.pages[0].objects=[{...obj,category:' Ropa  '}];d.pages[0].productFilters=true;
+    const loaded=parseDoc(JSON.parse(JSON.stringify(d)))!;
+    const parsed=loaded.pages[0].objects[0];if(parsed.type!=='producto')throw Error('producto');
+    expect(parsed.category).toBe('Ropa');expect(loaded.pages[0].productFilters).toBe(true);
+    const copied=duplicatePage(loaded,loaded.homeId).doc.pages[1];expect(copied.productFilters).toBe(true);
+    expect(copied.objects[0].type==='producto' && copied.objects[0].category).toBe('Ropa');
+  });
+  it('los documentos antiguos y opciones inválidas no activan filtros', () => {
+    const raw=JSON.parse(JSON.stringify(blankDoc()));raw.pages[0].productFilters='true';
+    expect(parseDoc(raw)!.pages[0].productFilters).toBe(false);
+    delete raw.pages[0].productFilters;expect(parseDoc(raw)!.pages[0].productFilters).toBe(false);
   });
 });
