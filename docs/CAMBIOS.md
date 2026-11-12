@@ -192,3 +192,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/editor/catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-cuadricula-productos.mjs`, documentación.
 - **Verificación:** TypeScript OK, Vitest 359/359, build OK. Prueba de navegador cubre objeto único, datos sin duplicar, columnas móviles, filtros, variantes/carrito, ficha, modo oculto y catálogo simulado en 320/390/768/1024. Regresiones de búsqueda, galería, oferta, variantes, v3/v4/v5, responsive, editor, contraste, libre, capas y contenedores OK. Captura `/home/user/studiolexair-evidencias/cuadricula-productos.png`.
 - **Pendientes:** prueba en teléfono físico y catálogo real; investigar intermitencia de carga y almacenamiento escalable de imágenes. No hay inventario o precio por variante, ni búsqueda global. El paquete 2 ya tiene versiones básicas de sus cinco puntos; sus limitaciones siguen documentadas.
+
+
+## 2026-11-11 · Despliegue de buscador y cuadrícula · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build `14308fe`, despliegue `a3632074`; incluye `e7335d4` para buscador y categorías.
+- Pruebas de cuadrícula y búsqueda OK en URL de despliegue y dominio principal; variantes OK en URL de despliegue. Catálogo público simulado, sin tocar datos de clientes. No se cambiaron backend, pagos ni autenticación.
+- Los cinco apartados del paquete 2 tienen versión básica. Persisten límites documentados: búsqueda y cuadrícula por página, sin stock/precio por variante, desplazamiento interno en escritorio/libre; faltan prueba física, catálogo real, almacenamiento de imágenes y diagnóstico del backend intermitente.

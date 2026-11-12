@@ -215,3 +215,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 2: cuadrícula automática de productos (2026-11-11)
 - Nuevo objeto de página organiza los productos visibles sin duplicarlos; funciona con filtro, variantes, carrito y ficha. Al quitarlo se recuperan las tarjetas individuales.
 - TypeScript, Vitest 359/359, build y regresiones de navegador OK. Los cinco apartados del paquete 2 cuentan con versiones básicas; faltan prueba física y diagnóstico de intermitencia.
+
+
+### Despliegue: buscador y cuadrícula del paquete 2 (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `14308fe`, despliegue `a3632074`; pruebas de cuadrícula y filtros con datos simulados OK en dominio principal y despliegue; variantes OK en despliegue. Los cinco puntos del paquete 2 tienen versión básica, quedan las limitaciones indicadas en `docs/CAMBIOS.md`.
