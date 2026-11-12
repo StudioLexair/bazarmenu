@@ -137,3 +137,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 1: vista por dispositivo y duplicación de página (2026-11-11)
 - En «Probar» se elige automático, móvil, tableta o escritorio. Desde «Páginas» se puede duplicar una escena con sus objetos; conserva enlaces externos y adapta sus enlaces internos. Deshacer y rehacer funcionan.
 - Verificado: TypeScript, Vitest 337/337, build, pruebas v3/v4/v5 y editor; pruebas responsive y duplicación/vistas. Pendientes las demás mecánicas del paquete 1; ver `docs/CAMBIOS.md`.
+
+
+### Despliegue: vista por dispositivo y duplicación de página (2026-11-11)
+- Cloudflare Pages `studiolexair`, build de `9011fc0`, despliegue `1db71893`; pruebas de duplicación, vistas y responsive OK en el despliegue. Resto del paquete pendiente.

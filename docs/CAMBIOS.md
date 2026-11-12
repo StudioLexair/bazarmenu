@@ -72,3 +72,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/components/EditorPage.tsx`, `src/editor/catalogModel.ts`, `src/editor/catalogModel.test.ts`, `src/editor/catalog.css`, `tests/e2e/cx-vista-duplicar.mjs`, `tests/e2e/cx-responsive.mjs`, registros en docs.
 - **Verificación:** TypeScript OK, Vitest 337/337, build OK; navegador: v3 17/17, v4 15/15, v5 10/10, editor 17/17; pruebas responsive y vista/duplicación OK. Una aserción responsive se corrigió para esperar el evento asíncrono `matchMedia` en lugar de comprobar inmediatamente; no se eliminó la verificación. Captura en `/home/user/studiolexair-evidencias/vista-previa-movil.png`.
 - **Límites y pendientes:** esta entrega no implementa capas, selección múltiple, alineación/distribución, ajustes por dispositivo ni contenedores inteligentes. La vista móvil/tableta se reduce si no hay espacio y el carrito sigue fijo a la ventana, no al marco simulado; no sustituye pruebas en un dispositivo real. Pendiente diagnóstico del backend intermitente y revisión cruzada.
+
+
+## 2026-11-11 · Despliegue de primera parte del paquete 1 · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build de `9011fc0`, despliegue `1db71893`.
+- Comprobación en URL del despliegue: `cx-vista-duplicar.mjs` y `cx-responsive.mjs` OK, con datos simulados. No se cambió el backend.
+- Pendientes: resto del paquete 1, teléfono real, carrito de vista previa dentro del marco simulado y diagnóstico de intermitencia del backend.
