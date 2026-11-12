@@ -173,3 +173,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Contenedores inteligentes básicos (2026-11-11)
 - Capas permite crear grupos adaptables en fila o columna y ajustar su separación, sin alterar las posiciones de escritorio. Se conservan al guardar y duplicar páginas; quitarlos no borra los objetos.
 - TypeScript, Vitest 346/346, build y pruebas de navegador de editor, responsive, capas y contenedores OK. Se trata de una primera versión; límites y pendientes en `docs/CAMBIOS.md`.
+
+
+### Despliegue: contenedores básicos (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `41a9c36`, despliegue `5e9edadc`; verificadas funciones de contenedor y ajustes por dispositivo con datos simulados. Un intento inicial en dominio principal agotó espera y la repetición pasó; investigar intermitencia.

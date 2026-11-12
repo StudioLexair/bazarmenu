@@ -127,3 +127,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/editor/catalogModel.ts`, `catalogModel.test.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-contenedores.mjs`, documentación.
 - **Verificación:** TypeScript OK; Vitest 346/346; build OK. Navegador v3 17/17, v4 15/15, v5 10/10, editor local 17/17, contraste, responsive, capas, arrastre conjunto, duplicación y ajustes por dispositivo OK. La prueba nueva cubre creación, fila móvil, escritorio intacto, persistencia, deshacer, duplicación y catálogo simulado en 320–1024 px. Captura `/home/user/studiolexair-evidencias/contenedor-movil.png`.
 - **Pendientes:** solo hay una versión básica: sin anidamiento, composición independiente por dispositivo ni control de posición libre dentro del contenedor; la agrupación no permite mover sus miembros como objeto único en escritorio. Continúan pendientes teléfono físico, diagnóstico del backend intermitente y revisión cruzada.
+
+
+## 2026-11-11 · Despliegue de contenedores inteligentes básicos · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build `41a9c36`, despliegue `5e9edadc`.
+- Prueba de contenedores y ajustes por dispositivo OK en la URL del despliegue; prueba de contenedores OK en dominio principal con catálogo simulado. Un primer intento en el dominio principal agotó el tiempo de espera del contenido; la repetición pasó, causa no determinada. No se tocaron autenticación, pagos, backend ni catálogos de clientes.
+- Paquete 1 parcialmente completado: faltan posiciones y dimensiones libres por dispositivo y capacidades avanzadas de contenedores/grupos, teléfono físico, revisión cruzada y diagnóstico de intermitencias. Paquetes 2 y 3 sin iniciar.
