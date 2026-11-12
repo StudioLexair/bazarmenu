@@ -242,3 +242,6 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 3: ficha de contacto (2026-11-11)
 - Objeto con dirección, teléfono y correo; enlaces de llamada/correo validados y mapa externo solo al pulsar. Sin formulario ni backend.
 - TypeScript, Vitest 369/369, build y pruebas de navegador con datos ficticios OK. Código en GitHub, sin desplegar; faltan compartir producto y reserva por WhatsApp.
+
+### Despliegue: ficha de contacto (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `593c6bb`, despliegue `602e76b0`; ficha verificada en dominio principal y despliegue con datos simulados. Faltan compartir producto y reserva por WhatsApp.

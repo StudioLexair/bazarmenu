@@ -234,3 +234,8 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/editor/contact.ts`, `contact.test.ts`, `catalogModel.ts`, `CatalogRender.tsx`, `catalog.css`, `src/components/EditorPage.tsx`, `tests/e2e/cx-ficha-contacto.mjs`, documentación.
 - **Verificación:** TypeScript OK, Vitest 369/369 y build OK. Nueva prueba de navegador: edición, validación, enlaces, foco de teclado, persistencia, ausencia de carga automática de mapa y catálogo simulado en 320/390/768/1024; tests unitarios de codificación, datos inválidos y duplicación. Regresiones de horario, preguntas, productos, responsive, v3/v4/v5, editor, contraste, capas y contenedores OK. Captura `/home/user/studiolexair-evidencias/ficha-contacto.png`.
 - **Pendientes:** compartir producto y reserva por WhatsApp; teléfono físico, prueba con catálogo real, intermitencia del backend y almacenamiento de imágenes. Esta ficha aún no se ha desplegado.
+
+## 2026-11-11 · Despliegue de ficha de contacto · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build `593c6bb`, despliegue `602e76b0`: https://602e76b0.studiolexair.pages.dev.
+- Build correcto; prueba `cx-ficha-contacto.mjs` OK tanto en la URL del despliegue como en `https://studiolexair.ddns.net`, con datos y respuesta del catálogo simulados, sin llamar a Google, teléfono ni correo.
+- Pendientes: prueba en teléfono físico y catálogo real, diagnóstico de intermitencia y las funciones de compartir producto y reserva por WhatsApp. El aviso de chunk mayor de 500 KB y las 3 vulnerabilidades moderadas reportadas por `npm ci` siguen pendientes de evaluación.
