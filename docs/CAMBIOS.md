@@ -266,3 +266,8 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Archivos:** `src/editor/templates.ts`, `src/editor/catalog.css`, `tests/e2e/cx-plantillas-editor-legible.mjs` y documentación.
 - **Verificación:** `npx tsc --noEmit`, 371/371 Vitest, `npx vite build` OK; nueva prueba e2e de las 12 copias en el editor mide solapamiento de título/subtítulo y carrito/marca, tamaño de imagen y texto multilínea, contraste de campo y botón deshabilitado; captura `/home/user/studiolexair-evidencias/plantilla-editor-corregida.png`. Regresiones de plantillas, compartir, cuadrícula, galería, variantes, responsive, modo libre, editor, capas, v3/v4/v5 y contraste OK. No se probaron móviles físicos ni copias editadas reales.
 - **Pendientes:** revisión de otro agente, pruebas con usuarios y móvil físico; reserva por WhatsApp e intermitencia backend. No se cambió autenticación ni pagos.
+
+## 2026-11-11 · Despliegue de corrección de plantillas en editor · agente: Arena
+- Cloudflare Pages `studiolexair`, rama `main`, build `c99302e`, despliegue `31d86461`: https://31d86461.studiolexair.pages.dev.
+- E2e `cx-plantillas-editor-legible.mjs` OK en despliegue y dominio principal para las 12 copias y controles; `cx-contraste-v5.mjs` OK en despliegue; `cx-plantillas.mjs` OK en dominio principal con datos de ejemplo. Las pruebas usan un navegador aislado y no alteran borradores de clientes.
+- Pendientes: móvil físico, revisión por otro agente y reserva por WhatsApp. Las copias anteriores no se migran automáticamente; recargar una plantilla sustituye el borrador solo con confirmación. Aviso de build por chunk mayor de 500 KB y 3 vulnerabilidades moderadas de npm siguen pendientes.

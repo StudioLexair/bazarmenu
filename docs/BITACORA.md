@@ -260,3 +260,6 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Corrección de plantillas en editor (2026-11-11)
 - A petición del usuario, corregidos título/subtítulo y carrito de las nuevas copias, apariencia de tarjetas con cuadrícula y contraste de controles. No se cambian borradores existentes automáticamente.
 - TypeScript, 371 pruebas, build, e2e de las 12 copias y regresiones OK. Pendiente verificación en móvil físico y revisión por otro agente.
+
+### Despliegue: legibilidad de plantillas en editor (2026-11-11)
+- Cloudflare Pages `studiolexair`, build `c99302e`, despliegue `31d86461`; pruebas de 12 copias en editor OK en dominio y despliegue, galería OK en dominio y contraste OK en despliegue. Datos de prueba aislados; no se cambió ningún borrador del usuario.
