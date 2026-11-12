@@ -224,3 +224,8 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Paquete 3: preguntas desplegables (2026-11-11)
 - Nuevo objeto de hasta 10 preguntas con contenido editable y apertura nativa por clic o teclado; no cambia el FAQ estático existente.
 - TypeScript OK, Vitest 361/361, build y regresiones de navegador OK con catálogo simulado. Commit publicado en GitHub; sin desplegar. Pendientes horario, contacto, compartir y reserva por WhatsApp.
+
+
+### Paquete 3: horario de atención (2026-11-11)
+- Objeto con siete días, franja nocturna, zona horaria del negocio e indicador abierto/cerrado por reloj del visitante. Sin días activos por defecto; no contempla festivos.
+- TypeScript, Vitest 365/365, build y regresiones de navegador OK con reloj/catálogo simulados. Commit en GitHub; horario aún sin desplegar.

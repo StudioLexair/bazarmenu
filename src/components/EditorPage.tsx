@@ -5,6 +5,7 @@ import { setRobots } from '../lib/pageMeta';
 import '../editor/catalog.css';
 import { CatalogRender } from '../editor/CatalogRender';
 import { useCatalogDevice } from '../editor/useCatalogDevice';
+import { WEEKDAYS, isValidZone } from '../editor/businessHours';
 import { CartDrawer, useCart } from '../editor/CatalogCart';
 import { FinishDialog } from '../editor/CatalogLinkPanel';
 import {
@@ -113,7 +114,7 @@ type Drag = {
   moved: boolean;
 };
 
-const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'cuadricula', 'faq_lista', 'detalle', 'carrito', 'icono', 'emoji'];
+const TYPES: ObjType[] = ['fondo', 'texto', 'imagen', 'boton', 'navbar', 'hamburguesa', 'forma', 'producto', 'cuadricula', 'faq_lista', 'horario', 'detalle', 'carrito', 'icono', 'emoji'];
 const CORNERS: [Corner, string][] = [['tl', 'Arriba izquierda'], ['tr', 'Arriba derecha'], ['bl', 'Abajo izquierda'], ['br', 'Abajo derecha']];
 const EMOJIS = ['🛍️', '⭐', '🔥', '✅', '🎁', '🚚', '💬', '📍', '☕', '👗', '👟', '💎', '🌟', '🎉', '💸', '❤️', '🏷️', '📦', '🧴', '🍰'];
 // Iconos en SVG (no emoji: algunos sistemas no tienen esos glifos).
@@ -133,6 +134,7 @@ const ICON: Record<ObjType, ReactNode> = {
   producto: SVG('M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2'),
   cuadricula: SVG('M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z'),
   faq_lista: SVG('M4 5h16v11H8l-4 4zM9 9a3 3 0 1 1 4 2.8V14M12 17h.01'),
+  horario: SVG(ICON_PATHS.reloj),
   carrito: SVG('M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H7'),
   icono: SVG(ICON_PATHS.estrella),
   emoji: SVG('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 10h.01M15.5 10h.01M8.5 14.5a4 4 0 0 0 7 0'),
@@ -151,6 +153,7 @@ const HINT: Record<ObjType, string> = {
   producto: 'Tarjeta; al tocarla abre la ficha',
   cuadricula: 'Organiza los productos de esta página',
   faq_lista: 'Preguntas y respuestas que se abren al tocar',
+  horario: 'Días y horas con estado abierto o cerrado',
   detalle: 'Ficha que muestra el producto tocado',
   carrito: 'Fijo en la pantalla',
   icono: 'Icono SVG de color',
@@ -310,6 +313,10 @@ export function EditorPage() {
     const spot = at ?? defaultSpot(page, type);
     const obj = makeObject(type, { x: spot.x, y: spot.y, bizName: doc.name, kind });
     if (type === 'bloque' && !at) obj.x = Math.max(0, Math.round((CANVAS_W - obj.w) / 2));
+    if (obj.type === 'horario') {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (isValidZone(zone)) obj.timeZone = zone;
+    }
     if (type === 'navbar') {
       const nav = obj as Extract<CatalogObj, { type: 'navbar' }>;
       nav.links = doc.pages.slice(0, MAX_NAV_LINKS).map((p) => ({ id: newId('l'), label: p.name, link: { type: 'page', pageId: p.id } }));
@@ -1229,6 +1236,26 @@ function ObjectProps({
         </>
       );
       break;
+    case 'horario':
+      body = (
+        <>
+          <Field label="Título del horario"><input value={o.title} maxLength={100} onChange={(e) => patch({ title: e.target.value })} onBlur={settle} /></Field>
+          <TimeZoneField key={o.id} value={o.timeZone} id={o.id} onCommit={(timeZone) => patchNow({ timeZone })} onError={flash} />
+          <p className="cxe-hint">Confirma la zona horaria del negocio. Una franja por día; si el cierre es anterior a la apertura, termina al día siguiente. Horas iguales no son válidas. No contempla festivos ni cierres especiales.</p>
+          {o.days.map((day, index) => <div className="cxe-flow-group" key={WEEKDAYS[index]}>
+            <label><input type="checkbox" aria-label={`Abrir ${WEEKDAYS[index]}`} checked={day.enabled} onChange={(e) => patchNow({ days: o.days.map((d, i) => i === index ? { ...d, enabled: e.target.checked } : d) })} /> {WEEKDAYS[index]}</label>
+            {day.enabled && <div className="cxe-row">
+              <Field label={`Apertura ${WEEKDAYS[index]}`}><input type="time" value={day.start} onChange={(e) => patch({ days: o.days.map((d, i) => i === index ? { ...d, start: e.target.value } : d) })} onBlur={settle} /></Field>
+              <Field label={`Cierre ${WEEKDAYS[index]}`}><input type="time" value={day.end} onChange={(e) => patch({ days: o.days.map((d, i) => i === index ? { ...d, end: e.target.value } : d) })} onBlur={settle} /></Field>
+            </div>}
+            {day.enabled && (!day.start || !day.end || day.start === day.end) && <small role="alert">Indica horas de apertura y cierre diferentes.</small>}
+          </div>)}
+          <Field label="Color de fondo"><ColorField value={o.bg} onChange={(v) => patch({ bg: v })} onDone={settle} /></Field>
+          <Field label="Color del texto"><ColorField value={o.color} onChange={(v) => patch({ color: v })} onDone={settle} /></Field>
+          <Field label="Color de acento"><ColorField value={o.accent} onChange={(v) => patch({ accent: v })} onDone={settle} /></Field>
+        </>
+      );
+      break;
     case 'faq_lista':
       body = (
         <>
@@ -1570,6 +1597,22 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       {children}
     </label>
   );
+}
+
+const TIME_ZONES = (() => {
+  try {
+    const i = Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] };
+    return ['UTC', ...(i.supportedValuesOf?.('timeZone') ?? ['America/Havana', 'America/New_York', 'Europe/Madrid'])];
+  } catch { return ['UTC', 'America/Havana', 'America/New_York', 'Europe/Madrid']; }
+})();
+function TimeZoneField({ value, id, onCommit, onError }: { value: string; id: string; onCommit: (value: string) => void; onError: (message: string) => void }) {
+  const [zone, setZone] = useState(value);
+  useEffect(() => setZone(value), [value]);
+  return <Field label="Zona horaria del negocio"><input list={`zone-${id}`} value={zone} maxLength={100} placeholder="Ejemplo: Europe/Madrid" onChange={(e) => setZone(e.target.value)} onBlur={() => {
+    const next = zone.trim();
+    if (!isValidZone(next)) { setZone(value); onError('Zona horaria no válida. Elige una zona de la lista.'); return; }
+    if (next !== value) onCommit(next);
+  }} /><datalist id={`zone-${id}`}>{TIME_ZONES.map((z) => <option key={z} value={z} />)}</datalist></Field>;
 }
 
 function OptionsField({ label, values, onCommit }: { label: string; values: string[]; onCommit: (values: string[]) => void }) {

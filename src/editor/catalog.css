@@ -449,3 +449,19 @@
 .cx-faq-list summary:focus-visible, .cx-faq-list:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 .cx-faq-list details p { margin: 0 4px 14px; font-size: max(14px, calc(26 * var(--cu))); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cx-page.cx-flow .cx-faq-list { height: auto; overflow: visible; }
+
+/* Horario de atención: se actualiza en la zona horaria explícita del negocio. */
+.cx-hours { box-sizing: border-box; width: 100%; height: 100%; overflow-y: auto; padding: 16px; border-radius: 12px; font: 14px/1.4 system-ui,sans-serif; }
+.cx-hours h2 { font-size: max(18px, calc(42 * var(--cu))); margin: 0 0 8px; line-height: 1.2; overflow-wrap: anywhere; }
+.cx-hours-status { display: inline-block; padding: 4px 10px; border-radius: 999px; margin: 0 0 6px; color: #1e293b; background: #e2e8f0; font-weight: 700; }
+.cx-hours-status--open { color: #14532d; background: #dcfce7; }
+.cx-hours-status--closed { color: #7f1d1d; background: #fee2e2; }
+.cx-hours-status--invalid { color: #78350f; background: #fef3c7; }
+.cx-hours-zone { margin: 0 0 10px; overflow-wrap: anywhere; }
+.cx-hours dl { margin: 0; }
+.cx-hours dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 6px 2px; border-top: 1px solid var(--hours-accent, #2563eb); }
+.cx-hours dt { font-weight: 700; }
+.cx-hours dd { margin: 0; }
+.cx-hours small { display: block; margin-top: 8px; }
+.cx-hours:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+.cx-page.cx-flow .cx-hours { height: auto; overflow: visible; }

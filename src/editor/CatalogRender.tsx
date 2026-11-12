@@ -4,6 +4,7 @@
 // aunque la página tenga scroll. En móvil (vista pública) la página pasa a columna (clase cx-flow).
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
+import { businessHoursStatus, validTime, WEEKDAYS } from './businessHours';
 import {
   FONTS,
   ICON_PATHS,
@@ -130,6 +131,13 @@ const SHAPE_CLIP: Record<FormaShape, string | undefined> = {
 
 export function CatalogRender(p: RenderProps) {
   const { page, mode, flow = false } = p;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (mode === 'edit' || !page.objects.some((o) => o.type === 'horario')) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [mode, page.id, page.objects]);
   const [filterState, setFilterState] = useState({ pageId: page.id, query: '', category: '' });
   const filter = filterState.pageId === page.id ? filterState : { pageId: page.id, query: '', category: '' };
   const edit = mode === 'edit';
@@ -179,7 +187,7 @@ export function CatalogRender(p: RenderProps) {
   const renderObject = (o: CatalogObj, grouped = false) => (
     <ObjectView key={o.id} o={o} z={layerIndex.get(o.id) ?? 1} edit={edit} flow={flow} manual={manual} grouped={grouped}
       selected={o.id === p.selectedId || !!p.selectedIds?.includes(o.id)} editing={o.id === p.editingId}
-      menuOpen={edit && p.menuOpenId === o.id} gridProducts={gridProducts} props={p} />
+      menuOpen={edit && p.menuOpenId === o.id} gridProducts={gridProducts} now={now} props={p} />
   );
 
   const referenceWidth = device ? DEVICE_CANVAS_WIDTH[device] : 1200;
@@ -315,6 +323,7 @@ function ObjectView({
   editing,
   menuOpen,
   gridProducts,
+  now,
   props,
 }: {
   o: CatalogObj;
@@ -327,6 +336,7 @@ function ObjectView({
   editing: boolean;
   menuOpen: boolean;
   gridProducts: ProductoObj[];
+  now: number;
   props: RenderProps;
 }) {
   const device = props.flowDevice ?? 'mobile';
@@ -473,6 +483,24 @@ function ObjectView({
           }}
         />
       );
+      break;
+    }
+    case 'horario': {
+      const status = businessHoursStatus(o.days, o.timeZone, new Date(now));
+      const statusText = { open: 'Abierto ahora', closed: 'Cerrado ahora', unconfigured: 'Horario sin configurar', invalid: 'Horario no válido' }[status];
+      content = <section className="cx-hours" aria-label={o.title || 'Horario de atención'} tabIndex={edit ? -1 : 0}
+        style={{ background: o.bg, color: o.color, '--hours-accent': o.accent, pointerEvents: edit ? 'none' : undefined } as CSSProperties}>
+        {o.title && <h2>{o.title}</h2>}
+        <p className={`cx-hours-status cx-hours-status--${status}`} role="status">{statusText}</p>
+        <p className="cx-hours-zone">Zona horaria: {o.timeZone || 'sin configurar'}</p>
+        <dl>{o.days.map((day, i) => {
+          const valid = validTime(day.start) && validTime(day.end) && day.start !== day.end;
+          const text = !day.enabled ? 'Cerrado' : !valid ? 'Horario incompleto' : `${day.start} – ${day.end}${day.start > day.end ? ' (día siguiente)' : ''}`;
+          return <div key={WEEKDAYS[i]}><dt>{WEEKDAYS[i]}</dt><dd>{text}</dd></div>;
+        })}</dl>
+        {o.days.some((day) => day.enabled && validTime(day.start) && validTime(day.end) && day.start > day.end) && <small>Los turnos nocturnos terminan al día siguiente.</small>}
+        <small>El estado usa el reloj de tu dispositivo y puede variar en festivos.</small>
+      </section>;
       break;
     }
     case 'faq_lista':

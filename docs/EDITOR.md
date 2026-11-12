@@ -86,3 +86,9 @@
 ## Preguntas desplegables (paquete 3)
 - `faq_lista` es un objeto independiente del bloque `faq` estático existente. Admite título, colores y hasta diez pares pregunta/respuesta; se edita desde la pestaña Objeto y se puede duplicar. Se normalizan longitudes y entradas inválidas al cargar.
 - `CatalogRender` utiliza elementos HTML `details`/`summary`, cerrados por defecto, accesibles con teclado y tacto. En composición automática crece al abrir respuestas; en escritorio o modo libre se desplaza dentro de su caja. El bloque FAQ antiguo no cambia. Las preguntas se muestran como texto, sin interpretar HTML.
+
+
+## Horario de atención (paquete 3)
+- `horario` es un objeto de página con título, colores, zona horaria y 7 días. Cada día tiene una sola franja; cierre anterior a apertura significa día siguiente y horas iguales no son válidas. Los días empiezan sin habilitar; al crear el objeto en el editor se propone la zona horaria del navegador y el negocio debe confirmarla.
+- `businessHoursStatus` calcula abierto/cerrado por zona IANA mediante `Intl`, incluidos cambios de horario de verano y turnos nocturnos. La vista compartida actualiza el estado cada 30 s usando el reloj del visitante. Si faltan horarios muestra «sin configurar»; si hay datos incompletos o zona inválida, «no válido». No soporta festivos, excepciones ni varios turnos por día.
+- El lienzo adaptable crece con el contenido; en escritorio y modo libre el objeto puede desplazarse internamente. Documentos anteriores no cambian; los que usen este nuevo tipo necesitan una versión que lo reconozca.
