@@ -52,6 +52,12 @@ Con autorización del titular se consultaron las APIs de gestión de Supabase y 
 - Se confirmó la presencia del secreto del agente en Vault, pero el rol disponible no tiene permiso para descifrarlo. La única credencial de Telegram aportada que se pudo usar corresponde al bot de pedidos. Por tanto **no se verificó `getMe` ni el webhook del bot agente con su propia credencial**. No se intentó elevar privilegios ni acceder a D1.
 - La función desplegada sigue siendo la anterior: las correcciones del repositorio no están desplegadas ni validadas en el sistema real. Para probarlas de extremo a extremo hacen falta un entorno/grupo de prueba, credenciales adecuadas y aprobación específica para cualquier escritura o despliegue.
 
+### Credenciales adicionales verificadas (11 de noviembre de 2026)
+
+El titular proporcionó otro archivo de credenciales. Mediante `getMe` y `getWebhookInfo`, sin enviar mensajes ni modificar configuración, Telegram confirmó **ambos bots**: `@StudioLexairAgent_Bot` y `@StudioLexair_Bot`. Los dos webhooks apuntan a la función correspondiente con el selector de bot correcto, sin actualizaciones pendientes ni error registrado. La credencial anterior del bot de pedidos sigue funcionando; de las dos cadenas reconocidas en el archivo nuevo, una fue rechazada por Telegram con HTTP 401 y no se identificó su bot. No se modificaron, rotaron ni revocaron credenciales.
+
+Esto supera la limitación anterior de verificación de identidad del agente, pero no prueba envío, recepción, acciones, base de datos, moderación ni las correcciones locales. Los cambios siguen sin desplegarse. Las pruebas con efectos necesitan entorno aislado y autorización específica.
+
 ## 3. Capacidades propuestas, sin implementar
 
 ### 1. Estado de pedido para el cliente

@@ -284,3 +284,6 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Bots: verificación real de solo lectura (2026-11-11)
 - Con autorización se consultaron Supabase y Telegram sin modificar datos: función y cron activos, bot de pedidos y webhook configurados, rutas sin secreto rechazadas. Token del agente no descifrable con el rol disponible; pruebas reales de escritura y despliegue aún sin autorizar.
+
+### Bots: verificación de ambas identidades (2026-11-11)
+- Consultas de solo lectura confirmaron ambos bots y sus webhooks. Una credencial adicional fue rechazada; no se modificaron claves ni datos. Faltan pruebas reales con efectos en entorno aislado.
