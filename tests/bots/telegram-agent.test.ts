@@ -1,0 +1,47 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Handler = (request: Request) => Promise<Response>;
+let handle: Handler; let calls: Array<{url:string;body:any}>; let failure: string;
+const env: Record<string,string> = {TELEGRAM_AGENT_TOKEN:'token-agente-ficticio',TELEGRAM_ORDER_TOKEN:'token-pedidos-ficticio',TELEGRAM_WEBHOOK_SECRET:'secreto-agente-ficticio',TELEGRAM_ORDER_WEBHOOK_SECRET:'secreto-pedidos-ficticio',TELEGRAM_INTERNAL_SECRET:'secreto-interno-ficticio',TELEGRAM_ADMIN_CHAT_ID:'123',TELEGRAM_ALERT_CHAT_IDS:'123',SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'clave-ficticia'};
+const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+async function webhook(bot:string,callback:unknown) {return handle(new Request(`https://example.invalid/?bot=${bot}`,{method:'POST',headers:{'x-telegram-bot-api-secret-token':bot==='pedidos'?env.TELEGRAM_ORDER_WEBHOOK_SECRET:env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({callback_query:callback})}));}
+beforeEach(async()=>{
+ vi.resetModules();calls=[];failure='';
+ vi.stubGlobal('Deno',{env:{get:(name:string)=>env[name]},serve:(fn:Handler)=>{handle=fn;}});
+ vi.stubGlobal('fetch',vi.fn(async (input:string|URL|Request,init?:RequestInit)=>{
+  const url=String(input),body=init?.body?JSON.parse(String(init.body)):null;calls.push({url,body});
+  if(url.startsWith('https://api.telegram.org/')){
+   if(failure==='answer-network'&&url.endsWith('/answerCallbackQuery')) throw new TypeError('fallo de red simulado');
+   if(failure==='edit-network'&&url.endsWith('/editMessageReplyMarkup')) throw new TypeError('fallo de red simulado');
+   return json({ok:true,result:{message_id:1}});
+  }
+  if(url.startsWith('https://db.invalid/')){
+   if(failure==='db'&&url.includes('web_orders')) return json({message:'error simulado'},500);
+   return json([]);
+  }
+  throw new Error('Red externa bloqueada en la prueba');
+ }));
+ await import('../../supabase/functions/telegram-agent/index.ts');
+});
+afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
+const id='11111111-1111-4111-8111-111111111111';
+describe('telegram-agent: transporte y botones',()=>{
+ it('contesta el callback de pedidos aunque falle la base de datos',async()=>{
+  failure='db';expect((await webhook('pedidos',{id:'c1',from:{id:123},message:{chat:{id:123},message_id:1},data:`o:c:${id}`})).status).toBe(200);
+  expect(calls.filter(c=>c.url.endsWith('/answerCallbackQuery'))).toHaveLength(1);
+  expect(calls.find(c=>c.url.endsWith('/answerCallbackQuery'))?.body.text).toMatch(/error|intenta|no se pudo/i);
+ });
+ it('continúa la acción pública aunque falle la respuesta al callback',async()=>{
+  failure='answer-network';await webhook('agente',{id:'c2',from:{id:456},message:{chat:{id:456},message_id:2},data:'pub:lex'});
+  expect(calls.some(c=>c.url.endsWith('/web_bot_state?on_conflict=chat_id'))).toBe(true);
+  expect(calls.some(c=>c.url.endsWith('/sendMessage'))).toBe(true);
+ });
+ it('contesta el callback aunque falle la edición de botones',async()=>{
+  failure='edit-network';await webhook('pedidos',{id:'c3',from:{id:123},message:{chat:{id:123},message_id:1},data:`o:c:${id}`});
+  expect(calls.filter(c=>c.url.endsWith('/answerCallbackQuery'))).toHaveLength(1);
+ });
+ it('rechaza operaciones internas sin secreto antes de contactar servicios',async()=>{
+  for(const op of ['tick','notify'])expect((await handle(new Request(`https://example.invalid/?op=${op}`,{method:'POST'}))).status).toBe(403);
+  expect(calls).toHaveLength(0);
+ });
+});

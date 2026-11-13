@@ -271,3 +271,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - Cloudflare Pages `studiolexair`, rama `main`, build `c99302e`, despliegue `31d86461`: https://31d86461.studiolexair.pages.dev.
 - E2e `cx-plantillas-editor-legible.mjs` OK en despliegue y dominio principal para las 12 copias y controles; `cx-contraste-v5.mjs` OK en despliegue; `cx-plantillas.mjs` OK en dominio principal con datos de ejemplo. Las pruebas usan un navegador aislado y no alteran borradores de clientes.
 - Pendientes: móvil físico, revisión por otro agente y reserva por WhatsApp. Las copias anteriores no se migran automáticamente; recargar una plantilla sustituye el borrador solo con confirmación. Aviso de build por chunk mayor de 500 KB y 3 vulnerabilidades moderadas de npm siguen pendientes.
+
+## 2026-11-12 · Bots: tolerancia a errores de Telegram y respuestas de botones · agente: Arena
+- **Antes:** con fallos simulados de red en `answerCallbackQuery`, el agente detenía la acción; en pedidos, una excepción al actualizar la base o editar la tarjeta dejaba el callback sin respuesta. Tres pruebas nuevas fallaban y una de autenticación interna pasaba.
+- **Cambio:** `tgWith` transforma fallos de red o respuesta HTTP/API inválida en resultado fallido sin registrar URL/token ni lanzar; el flujo de pedidos intenta responder una vez con error si una excepción sucede antes del acuse. No se altera el léxico generado. No se han desplegado cambios.
+- **Verificación:** `npx vitest run tests/bots/telegram-agent.test.ts`, 4/4 con `fetch` y Deno simulados, red externa bloqueada. No se encontraron `/home/user/e2e-tools/test_agent.py` ni scripts de despliegue; línea base general 371/371 antes del cambio. Prueba remota y segundo agente pendientes.
+- **Pendientes:** bloqueo distribuido del planificador, auditoría de acciones de pedidos, validación de códigos, revisión de moderación y envío de alertas; consultar `INFORME-BOTS.md` cuando esté completo.

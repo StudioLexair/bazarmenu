@@ -263,3 +263,6 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Despliegue: legibilidad de plantillas en editor (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `c99302e`, despliegue `31d86461`; pruebas de 12 copias en editor OK en dominio y despliegue, galería OK en dominio y contraste OK en despliegue. Datos de prueba aislados; no se cambió ningún borrador del usuario.
+
+### Bots: errores de red y botones (2026-11-12)
+- Pruebas aisladas reprodujeron callbacks de pedidos sin respuesta y acciones abortadas por fallo al contestar Telegram; se corrigieron sin despliegue. Quedan pendientes otras comprobaciones de seguridad, planificador y moderación.

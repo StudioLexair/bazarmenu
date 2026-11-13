@@ -374,12 +374,18 @@ type Kb = Btn[][];
 type TgResp = { ok: boolean; result?: any; description?: string };
 
 async function tgWith(token: string, method: string, body: Record<string, unknown>): Promise<TgResp> {
-  const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  return r.json().catch(() => ({ ok: false }));
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const result: TgResp = await r.json().catch(() => ({ ok: false }));
+    return r.ok && result.ok ? result : { ok: false, description: 'Telegram rechazó la solicitud' };
+  } catch {
+    // No registrar el error: fetch puede incluir la URL con el token del bot.
+    return { ok: false, description: 'No se pudo contactar con Telegram' };
+  }
 }
 
 /** Llamadas con @StudioLexairAgent_Bot (centro de mando y grupo). */
@@ -933,7 +939,12 @@ async function notifyCard(kind: string, id: string) {
 }
 
 async function handleOrderCallback(cb: any) {
-  const answerOrder = (text: string) => tgOrder('answerCallbackQuery', { callback_query_id: cb.id, text });
+  let answered = false;
+  const answerOrder = (text: string) => {
+    answered = true;
+    return tgOrder('answerCallbackQuery', { callback_query_id: cb.id, text });
+  };
+  try {
   if (!ALERT_CHATS.includes(Number(cb.from?.id))) return answerOrder('No autorizado.');
   const chatId: number = cb.message?.chat?.id;
   const msgId: number | undefined = cb.message?.message_id;
@@ -964,6 +975,10 @@ async function handleOrderCallback(cb: any) {
     return answerOrder('Descartado.');
   }
   return answerOrder('Acción no válida.');
+  } catch {
+    // Telegram necesita recibir una respuesta también cuando falla la operación.
+    if (!answered) await answerOrder('No se pudo completar. Inténtalo de nuevo.');
+  }
 }
 
 // ---------- planificador (pg_cron cada minuto) ----------
