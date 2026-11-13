@@ -275,3 +275,6 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Bots: bloqueo del planificador preparado (2026-11-12)
 - Se reprodujo doble envío por ticks concurrentes y se preparó exclusión persistente, migración sin aplicar y pruebas simuladas 10/10. Falta prueba con base real aislada, recuperación operativa y autorización para despliegue.
+
+### Bots: moderación y levantamiento de restricciones (2026-11-12)
+- Se preparó `/levantar ID` exclusivo del chat administrador, con auditoría de intento y permisos generales del grupo. Avisos ya no afirman borrado/restricción fallidos. Pruebas simuladas 14/14; falta prueba real y despliegue autorizado.

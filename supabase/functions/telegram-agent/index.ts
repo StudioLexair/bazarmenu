@@ -731,6 +731,7 @@ async function handleMessage(msg: any) {
     if (cmd === '/resumen') return summary(chatId);
     if (cmd === '/publicar_proyecto') return publishProject(chatId, args);
     if (cmd === '/programar') return scheduleAnnouncement(chatId, args.join(' '));
+    if (cmd === '/levantar') return liftRestriction(chatId, args);
     return adminHelp(chatId);
   }
 
@@ -757,9 +758,26 @@ function groupHelp(chatId: number) {
   return send(chatId,
     '<b>Gestor del grupo · @StudioLxair</b>\n' +
     '/publicar_proyecto slug: publica un proyecto del portafolio con imagen y botón «Probar en vivo».\n' +
-    '/programar minutos | texto | caducidad: anuncio programado. La caducidad (en minutos) es opcional y borra el mensaje después.\n\n' +
+    '/programar minutos | texto | caducidad: anuncio programado. La caducidad (en minutos) es opcional y borra el mensaje después.\n' +
+    '/levantar ID: restablece los permisos generales del grupo a ese usuario. Solo desde este chat privado.\n\n' +
     'Moderación automática: malas palabras, enlaces no autorizados y más de 3 mensajes en 5 segundos.',
     [[{ text: 'Volver al menú', callback_data: 'adm:help' }]]);
+}
+
+async function liftRestriction(chatId: number, args: string[]) {
+  if (!ADMIN_CHAT || chatId !== ADMIN_CHAT) return;
+  const raw = args[0] ?? '';
+  const uid = Number(raw);
+  if (args.length !== 1 || !/^[1-9]\d{0,15}$/.test(raw) || !Number.isSafeInteger(uid)) {
+    return send(chatId, 'Uso: <code>/levantar ID_NUMÉRICO_DEL_USUARIO</code>');
+  }
+  const group = await tg('getChat', { chat_id: GROUP_ID });
+  const permissions = group.result?.permissions;
+  if (!group.ok || !permissions || typeof permissions !== 'object') return send(chatId, 'No pude obtener los permisos generales del grupo. No se modificó al usuario.');
+  await audit(chatId, 'levantar_intento', `usuario=${uid}`);
+  const result = await tg('restrictChatMember', { chat_id: GROUP_ID, user_id: uid, permissions, use_independent_chat_permissions: true });
+  if (!result.ok) return send(chatId, 'No pude levantar la restricción. Comprueba los permisos del bot.');
+  return send(chatId, `Permisos generales del grupo restablecidos para ${uid}. Los avisos anteriores siguen contando durante 24 horas.`);
 }
 
 function safeUrl(u: unknown): string | null {
@@ -1243,25 +1261,30 @@ const REASON_TEXT: Record<string, string> = {
 
 async function punish(m: any, reason: string, learn?: { score: number; tokens: string[]; matched: string[] }) {
   const uid = Number(m.from.id);
-  await tg('deleteMessage', { chat_id: GROUP_ID, message_id: m.message_id });
+  const deleted = await tg('deleteMessage', { chat_id: GROUP_ID, message_id: m.message_id });
+  if (!deleted.ok) await send(ADMIN_CHAT, 'No pude eliminar un mensaje del grupo. Revisa los permisos del bot.');
   await db('web_bot_audit', { method: 'POST', prefer: 'return=minimal', body: { chat_id: uid, action: 'aviso_grupo', detail: reason } });
   const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
   const warns: any[] = await db(`web_bot_audit?chat_id=eq.${uid}&action=eq.aviso_grupo&created_at=gte.${since}&select=id`);
   const n = warns.length;
   const restrictSeconds = n >= LINK_WARN_LIMIT ? 86_400 : reason === 'flood' ? 600 : 0;
+  let restricted = false;
   if (restrictSeconds) {
-    await tg('restrictChatMember', {
+    await audit(uid, 'restriccion_intento', `${reason} segundos=${restrictSeconds}`);
+    const result = await tg('restrictChatMember', {
       chat_id: GROUP_ID,
       user_id: uid,
       permissions: { can_send_messages: false },
       until_date: Math.floor(Date.now() / 1000) + restrictSeconds,
     });
+    restricted = result.ok;
+    if (!restricted) await send(ADMIN_CHAT, 'No pude aplicar una restricción en el grupo. Revisa los permisos del bot.');
   }
   const name = esc(String(m.from.first_name ?? 'Miembro').slice(0, 40));
-  const extra = restrictSeconds === 86_400 ? ' Quedas restringido 24 horas.' : restrictSeconds ? ' Quedas en pausa 10 minutos.' : '';
+  const extra = !restricted ? '' : restrictSeconds === 86_400 ? ' Quedas restringido 24 horas.' : ' Quedas en pausa 10 minutos.';
   const warn = await tg('sendMessage', {
     chat_id: GROUP_ID,
-    text: `<a href="tg://user?id=${uid}">${name}</a>: se eliminó tu mensaje por ${REASON_TEXT[reason] ?? 'incumplir las reglas'}.${extra} Aviso ${n} de ${LINK_WARN_LIMIT}.`,
+    text: `<a href="tg://user?id=${uid}">${name}</a>: ${deleted.ok ? 'se eliminó tu mensaje' : 'se detectó un mensaje'} por ${REASON_TEXT[reason] ?? 'incumplir las reglas'}.${extra} Aviso ${n} de ${LINK_WARN_LIMIT}.`,
     parse_mode: 'HTML',
     disable_web_page_preview: true,
   });
@@ -1286,25 +1309,21 @@ async function punish(m: any, reason: string, learn?: { score: number; tokens: s
     if (stored) {
       const excerpt = esc(String(m.text ?? m.caption ?? '').slice(0, 200));
       await send(ADMIN_CHAT,
-        `<b>Moderación</b>: se eliminó un mensaje de ${name} (${REASON_TEXT[reason]}).\n` +
+        `<b>Moderación</b>: ${deleted.ok ? 'se eliminó' : 'se detectó'} un mensaje de ${name} (${REASON_TEXT[reason]}).\n` +
         `<i>${excerpt}</i>\n\n¿Era realmente ofensivo? Tu respuesta entrena el filtro.`,
         [[{ text: 'Sí, era ofensa', callback_data: `mod:y:${caseId}` }, { text: 'No, era válido', callback_data: `mod:n:${caseId}` }]]);
     }
   }
 }
 
-/** Comandos y mensajes del grupo: los comandos se borran; solo el propietario los ejecuta, con respuesta privada. */
+/** Los comandos del grupo se borran; las acciones administrativas solo se aceptan en privado. */
 async function handleGroupMessage(m: any) {
   const uid = Number(m.from?.id);
   if (!m.from || m.from.is_bot) return;
   const text = String(m.text ?? '').trim();
   if (text.startsWith('/')) {
     await tg('deleteMessage', { chat_id: GROUP_ID, message_id: m.message_id });
-    if (uid === ADMIN_CHAT) {
-      // Respuesta solo al chat privado del propietario.
-      return handleMessage({ chat: { id: ADMIN_CHAT, type: 'private' }, text, from: m.from, message_id: m.message_id });
-    }
-    return; // Otros usuarios: silencio.
+    return; // Los comandos administrativos solo se ejecutan desde el chat privado de administración.
   }
   return moderateGroupMessage(m);
 }

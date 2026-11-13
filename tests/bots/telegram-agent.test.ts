@@ -4,7 +4,7 @@ type Handler = (request: Request) => Promise<Response>;
 let isLexCode: (s:string)=>boolean; let isFolio: (s:string)=>boolean;
 let handle: Handler; let calls: Array<{url:string;body:any}>; let failure: string;
 let lockHeld=false; let entered:()=>void; let release:()=>void; let waiting:Promise<void>; let gate:Promise<void>;
-const env: Record<string,string> = {TELEGRAM_AGENT_TOKEN:'token-agente-ficticio',TELEGRAM_ORDER_TOKEN:'token-pedidos-ficticio',TELEGRAM_WEBHOOK_SECRET:'secreto-agente-ficticio',TELEGRAM_ORDER_WEBHOOK_SECRET:'secreto-pedidos-ficticio',TELEGRAM_INTERNAL_SECRET:'secreto-interno-ficticio',TELEGRAM_ADMIN_CHAT_ID:'123',TELEGRAM_ALERT_CHAT_IDS:'123',SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'clave-ficticia'};
+const env: Record<string,string> = {TELEGRAM_AGENT_TOKEN:'token-agente-ficticio',TELEGRAM_ORDER_TOKEN:'token-pedidos-ficticio',TELEGRAM_WEBHOOK_SECRET:'secreto-agente-ficticio',TELEGRAM_ORDER_WEBHOOK_SECRET:'secreto-pedidos-ficticio',TELEGRAM_INTERNAL_SECRET:'secreto-interno-ficticio',TELEGRAM_ADMIN_CHAT_ID:'123',TELEGRAM_GROUP_ID:'-777',TELEGRAM_ALERT_CHAT_IDS:'123',SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'clave-ficticia'};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
 async function webhook(bot:string,callback:unknown) {return handle(new Request(`https://example.invalid/?bot=${bot}`,{method:'POST',headers:{'x-telegram-bot-api-secret-token':bot==='pedidos'?env.TELEGRAM_ORDER_WEBHOOK_SECRET:env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({callback_query:callback})}));}
 beforeEach(async()=>{
@@ -15,9 +15,13 @@ beforeEach(async()=>{
   if(url.startsWith('https://api.telegram.org/')){
    if(failure==='answer-network'&&url.endsWith('/answerCallbackQuery')) throw new TypeError('fallo de red simulado');
    if(failure==='edit-network'&&url.endsWith('/editMessageReplyMarkup')) throw new TypeError('fallo de red simulado');
+   if(failure==='delete-rejected'&&url.endsWith('/deleteMessage'))return json({ok:false,description:'rechazado'});
+   if(failure==='restrict-rejected'&&url.endsWith('/restrictChatMember'))return json({ok:false,description:'rechazado'});
+   if(url.endsWith('/getChat'))return json({ok:true,result:{permissions:{can_send_messages:true,can_send_photos:true}}});
    return json({ok:true,result:{message_id:1}});
   }
   if(url.startsWith('https://db.invalid/')){
+   if(failure==='restrict-rejected'&&url.includes('web_bot_audit?chat_id='))return json([{id:1},{id:2},{id:3}]);
    if((failure==='tick-concurrent'||failure==='tick-db') && url.includes('/web_bot_tick_locks')) {
     if(init?.method==='POST') {if(lockHeld)return json([]);lockHeld=true;return json([{lock_key:'tick'}]);}
     if(init?.method==='DELETE') {lockHeld=false;return json([]);}
@@ -34,6 +38,7 @@ beforeEach(async()=>{
 });
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 const id='11111111-1111-4111-8111-111111111111';
+const assert24h=(now:number,since:number)=>expect(Math.abs((now-since)-86_400_000)).toBeLessThan(1000);
 describe('telegram-agent: transporte y botones',()=>{
  it('contesta el callback de pedidos aunque falle la base de datos',async()=>{
   failure='db';expect((await webhook('pedidos',{id:'c1',from:{id:123},message:{chat:{id:123},message_id:1},data:`o:c:${id}`})).status).toBe(200);
@@ -76,6 +81,23 @@ describe('telegram-agent: transporte y botones',()=>{
  it('libera el bloqueo e informa error si falla la base durante tick',async()=>{
   failure='tick-db';const response=await handle(new Request('https://example.invalid/?op=tick',{method:'POST',headers:{'x-internal-secret':env.TELEGRAM_INTERNAL_SECRET}}));
   expect(response.status).toBe(500);expect(lockHeld).toBe(false);expect(calls.some(c=>c.url.includes('/web_bot_tick_locks?lock_key=eq.tick&owner=eq.'))).toBe(true);
+ });
+ it('permite levantar restricción solo desde chat admin y registra intento',async()=>{
+  const request=(chat:number,from:number)=>new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:chat,type:chat===123?'private':'group'},from:{id:from,first_name:'Prueba'},message_id:99,text:'/levantar 555'}})});
+  await handle(request(-777,123));expect(calls.some(c=>c.url.endsWith('/restrictChatMember'))).toBe(false);
+  calls=[];await handle(request(123,123));const audit=calls.findIndex(c=>c.url.endsWith('/web_bot_audit'));const change=calls.findIndex(c=>c.url.endsWith('/restrictChatMember'));expect(audit).toBeGreaterThanOrEqual(0);expect(change).toBeGreaterThan(audit);expect(calls[change].body.user_id).toBe(555);expect(calls[change].body.permissions.can_send_messages).toBe(true);
+ });
+ it('no afirma que haya aplicado restricción si Telegram la rechaza',async()=>{
+  failure='restrict-rejected';const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:-777,type:'group'},from:{id:555,first_name:'Prueba'},message_id:99,photo:[{}]}})});
+  await handle(req);const warning=calls.find(c=>c.url.endsWith('/sendMessage')&&c.body.chat_id===-777);expect(warning?.body.text).not.toMatch(/Quedas restringido|Quedas en pausa/);
+ });
+ it('no afirma que borró un mensaje si Telegram lo rechazó',async()=>{
+  failure='delete-rejected';const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:-777,type:'group'},from:{id:555,first_name:'Prueba'},message_id:99,photo:[{}]}})});
+  await handle(req);const warning=calls.find(c=>c.url.endsWith('/sendMessage')&&c.body.chat_id===-777);expect(warning?.body.text).not.toMatch(/se eliminó tu mensaje/i);
+ });
+ it('consulta avisos en una ventana móvil de 24 horas',async()=>{
+  failure='restrict-rejected';const before=Date.now();const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:-777,type:'group'},from:{id:555,first_name:'Prueba'},message_id:99,photo:[{}]}})});
+  await handle(req);const query=calls.find(c=>c.url.includes('web_bot_audit?chat_id='))!.url;const since=new URL(query).searchParams.get('created_at')!.slice(4);assert24h(before,new Date(since).getTime());
  });
  it('rechaza operaciones internas sin secreto antes de contactar servicios',async()=>{
   for(const op of ['tick','notify'])expect((await handle(new Request(`https://example.invalid/?op=${op}`,{method:'POST'}))).status).toBe(403);
