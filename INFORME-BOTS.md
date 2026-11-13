@@ -1,6 +1,6 @@
 # Informe de revisión de los bots de Telegram
 
-Fecha: 11 de noviembre de 2026. Alcance: `telegram-agent`, migración preparada y pruebas aisladas. **Sin despliegue, sin aplicar migraciones y sin contactar Telegram, D1 ni la base de producción.** No se modificó el editor. El léxico generado no se editó.
+Fecha: 11 de noviembre de 2026. Alcance: `telegram-agent`, migración preparada y pruebas aisladas. **Sin despliegue ni migraciones aplicadas. Se hicieron consultas reales de solo lectura tras la autorización; no se probaron acciones de escritura.** No se modificó el editor. El léxico generado no se editó.
 
 ## 1. Errores encontrados: reproducción y estado
 
@@ -39,6 +39,18 @@ Las cabeceras de webhook y de llamadas internas rechazaron secretos ausentes o i
 - Verificación general final: **387/387 Vitest** (la anterior, antes de añadir dos casos, fue 385/385), `npx tsc --noEmit` y `npx vite build` correctos. `npx --yes deno check supabase/functions/telegram-agent/index.ts` correcto. Build mantiene el aviso previo de chunk grande y `npm ci` informó 3 vulnerabilidades moderadas, sin aplicar correcciones automáticas.
 - `/home/user/e2e-tools/test_agent.py` y `deploy_agent*.py` **no existen en esta copia**; el directorio solo contiene carpetas de capturas. No fue posible ejecutar o comparar esa suite ni preparar sus scripts. Tampoco hay prueba de integración con PostgreSQL/PostgREST o Telegram reales. Los casos simulados no sustituyen esas pruebas.
 - La migración es un archivo versionado, **no aplicada**. El orden propuesto para una eventual prueba aislada es: revisar respaldo y permisos; aplicar migración en proyecto aislado; desplegar función allí con secretos de prueba; ejecutar pruebas de concurrencia, fallo, bloqueo retenido y recuperación. No aplicar la migración ni desplegar en producción sin aprobación expresa.
+
+### Comprobaciones reales de solo lectura (11 de noviembre de 2026)
+
+Con autorización del titular se consultaron las APIs de gestión de Supabase y Telegram, sin mostrar credenciales ni datos personales y sin modificar la base, el grupo o los webhooks:
+
+- Supabase informó proyecto activo y saludable, función `telegram-agent` activa, versión 9. En la base existen las cuatro tablas de estado, auditoría, trabajos y eventos; tienen RLS activado. La tabla nueva de bloqueo **no existe en producción**, como se esperaba: la migración preparada no se aplicó.
+- El cron del bot aparece activo una vez; hay 10 trabajos en estado enviado y ningún otro estado en la consulta agregada. Hay 3 disparadores de alerta habilitados. Estas consultas no demuestran que se hayan entregado mensajes ni validan toda la lógica.
+- Verificación agregada de formatos: 0 proyectos LEX registrados y 1 folio COT, sin formatos fuera de las restricciones comprobadas. No hay muestra real LEX con la que verificar una consulta. Avisos de grupo en las últimas 24 horas: 0; no fue posible validar el reinicio con eventos reales.
+- Telegram confirmó `@StudioLexair_Bot` y webhook configurado en el dominio Supabase del proyecto, sin actualizaciones pendientes ni error reciente registrado. Sin enviar mensajes, no se ha probado la entrega ni las tarjetas.
+- Los webhooks `agente` y `pedidos`, y las operaciones `tick` y `notify`, devolvieron **403** ante solicitudes sin secreto. Solo se probaron rechazos: no se invocaron operaciones autorizadas que pudieran modificar datos.
+- Se confirmó la presencia del secreto del agente en Vault, pero el rol disponible no tiene permiso para descifrarlo. La única credencial de Telegram aportada que se pudo usar corresponde al bot de pedidos. Por tanto **no se verificó `getMe` ni el webhook del bot agente con su propia credencial**. No se intentó elevar privilegios ni acceder a D1.
+- La función desplegada sigue siendo la anterior: las correcciones del repositorio no están desplegadas ni validadas en el sistema real. Para probarlas de extremo a extremo hacen falta un entorno/grupo de prueba, credenciales adecuadas y aprobación específica para cualquier escritura o despliegue.
 
 ## 3. Capacidades propuestas, sin implementar
 
