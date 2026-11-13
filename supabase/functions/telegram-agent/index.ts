@@ -997,7 +997,22 @@ async function markJob(id: number, status: 'enviado' | 'error', messageId: numbe
   await db(`web_bot_jobs?id=eq.${id}`, { method: 'PATCH', prefer: 'return=minimal', body });
 }
 
+// Bloqueo persistente: una instancia caída requiere liberación manual tras verificar que terminó.
 async function tick() {
+  const owner = crypto.randomUUID();
+  const acquired: any[] = await db('web_bot_tick_locks?on_conflict=lock_key', {
+    method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation',
+    body: { lock_key: 'tick', owner },
+  });
+  if (!acquired?.length) return;
+  try {
+    await tickUnlocked();
+  } finally {
+    await db(`web_bot_tick_locks?lock_key=eq.tick&owner=eq.${owner}`, { method: 'DELETE', prefer: 'return=minimal' });
+  }
+}
+
+async function tickUnlocked() {
   const now = new Date().toISOString();
   const due: any[] = await db(`web_bot_jobs?status=eq.pendiente&send_at=lte.${now}&select=id,kind,body,payload,message_id&order=send_at.asc&limit=20`);
   for (const job of due) {
@@ -1356,7 +1371,8 @@ Deno.serve(async (req) => {
         await notifyCard(String(b.kind ?? ''), String(b.id ?? ''));
       } else return new Response('unknown op', { status: 400 });
     } catch (e) {
-      console.error('telegram-agent op', op, (e as Error).message);
+      console.error('telegram-agent: operación interna fallida', op);
+      return new Response('internal error', { status: 500 });
     }
     return new Response('ok', { status: 200 });
   }

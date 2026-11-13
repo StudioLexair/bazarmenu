@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Handler = (request: Request) => Promise<Response>;
 let isLexCode: (s:string)=>boolean; let isFolio: (s:string)=>boolean;
 let handle: Handler; let calls: Array<{url:string;body:any}>; let failure: string;
+let lockHeld=false; let entered:()=>void; let release:()=>void; let waiting:Promise<void>; let gate:Promise<void>;
 const env: Record<string,string> = {TELEGRAM_AGENT_TOKEN:'token-agente-ficticio',TELEGRAM_ORDER_TOKEN:'token-pedidos-ficticio',TELEGRAM_WEBHOOK_SECRET:'secreto-agente-ficticio',TELEGRAM_ORDER_WEBHOOK_SECRET:'secreto-pedidos-ficticio',TELEGRAM_INTERNAL_SECRET:'secreto-interno-ficticio',TELEGRAM_ADMIN_CHAT_ID:'123',TELEGRAM_ALERT_CHAT_IDS:'123',SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'clave-ficticia'};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
 async function webhook(bot:string,callback:unknown) {return handle(new Request(`https://example.invalid/?bot=${bot}`,{method:'POST',headers:{'x-telegram-bot-api-secret-token':bot==='pedidos'?env.TELEGRAM_ORDER_WEBHOOK_SECRET:env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({callback_query:callback})}));}
 beforeEach(async()=>{
- vi.resetModules();calls=[];failure='';
+ vi.resetModules();calls=[];failure='';lockHeld=false;waiting=new Promise(r=>{entered=r});gate=new Promise(r=>{release=r});
  vi.stubGlobal('Deno',{env:{get:(name:string)=>env[name]},serve:(fn:Handler)=>{handle=fn;}});
  vi.stubGlobal('fetch',vi.fn(async (input:string|URL|Request,init?:RequestInit)=>{
   const url=String(input),body=init?.body?JSON.parse(String(init.body)):null;calls.push({url,body});
@@ -17,6 +18,12 @@ beforeEach(async()=>{
    return json({ok:true,result:{message_id:1}});
   }
   if(url.startsWith('https://db.invalid/')){
+   if((failure==='tick-concurrent'||failure==='tick-db') && url.includes('/web_bot_tick_locks')) {
+    if(init?.method==='POST') {if(lockHeld)return json([]);lockHeld=true;return json([{lock_key:'tick'}]);}
+    if(init?.method==='DELETE') {lockHeld=false;return json([]);}
+   }
+   if(failure==='tick-db' && url.includes('web_bot_jobs?status=eq.pendiente')) return json({message:'error simulado'},500);
+   if(failure==='tick-concurrent' && url.includes('web_bot_jobs?status=eq.pendiente')) {entered();await gate;return json([{id:7,kind:'anuncio',body:'Anuncio simulado'}]);}
    if(failure==='db'&&url.includes('web_orders')) return json({message:'error simulado'},500);
    if(failure==='edit-network'&&url.includes('web_orders')) return json([{id:'pedido-simulado'}]);
    return json([]);
@@ -60,6 +67,15 @@ describe('telegram-agent: transporte y botones',()=>{
  it('valida el código LEX de acuerdo con el formato hexadecimal de la base',()=>{
   expect(isLexCode('LEX-AB12-CD34')).toBe(true);expect(isLexCode('LEX-ZZ12-CD34')).toBe(false);expect(isLexCode('LEX-AB12-CD3')).toBe(false);
   expect(isFolio('COT-2026-ABC234')).toBe(true);expect(isFolio('COT-2026-OLI001')).toBe(false);
+ });
+ it('un segundo tick simultáneo no procesa el mismo trabajo',async()=>{
+  failure='tick-concurrent';const request=()=>new Request('https://example.invalid/?op=tick',{method:'POST',headers:{'x-internal-secret':env.TELEGRAM_INTERNAL_SECRET}});
+  const first=handle(request());await waiting;const second=handle(request());await new Promise(r=>setTimeout(r,20));release();await Promise.all([first,second]);
+  expect(calls.filter(c=>c.url.endsWith('/sendMessage'))).toHaveLength(1);
+ });
+ it('libera el bloqueo e informa error si falla la base durante tick',async()=>{
+  failure='tick-db';const response=await handle(new Request('https://example.invalid/?op=tick',{method:'POST',headers:{'x-internal-secret':env.TELEGRAM_INTERNAL_SECRET}}));
+  expect(response.status).toBe(500);expect(lockHeld).toBe(false);expect(calls.some(c=>c.url.includes('/web_bot_tick_locks?lock_key=eq.tick&owner=eq.'))).toBe(true);
  });
  it('rechaza operaciones internas sin secreto antes de contactar servicios',async()=>{
   for(const op of ['tick','notify'])expect((await handle(new Request(`https://example.invalid/?op=${op}`,{method:'POST'}))).status).toBe(403);

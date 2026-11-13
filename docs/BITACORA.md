@@ -272,3 +272,6 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Bots: formato LEX (2026-11-12)
 - Validación de código ajustada al formato hexadecimal de la base; prueba regresiva y pruebas de bot 8/8 con servicios simulados. No desplegado; queda revisar la privacidad de consulta COT.
+
+### Bots: bloqueo del planificador preparado (2026-11-12)
+- Se reprodujo doble envío por ticks concurrentes y se preparó exclusión persistente, migración sin aplicar y pruebas simuladas 10/10. Falta prueba con base real aislada, recuperación operativa y autorización para despliegue.
