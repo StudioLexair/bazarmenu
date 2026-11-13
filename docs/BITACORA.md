@@ -295,3 +295,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Bots: privacidad COT preparada y probada (2026-11-11)
 - La consulta pide folio y cuatro últimos dígitos y utiliza la RPC existente; no registra los valores en auditoría. Pruebas locales con base real y datos sintéticos limpiados, más 393 pruebas, TypeScript, build y Deno check correctos.
 - Sin desplegar: la versión completa requiere migración y evaluación del lock de tick; producción aún permite consulta solo con folio. Ver detalles y pendientes en `INFORME-BOTS.md`.
+
+### Bots: despliegue y migración (2026-11-11)
+- Por instrucción del titular, migración de lock aplicada tras ensayo revertido y función `telegram-agent` publicada como versión 10. RLS y permisos verificados; endpoints sin secreto 403, cron activo, sin lock ni trabajos vencidos al comprobar. Build remota y pruebas locales previas correctas; ambos webhooks sin pendientes ni errores.
+- Pendiente confirmar flujo COT en Telegram real ; siguen vigentes el riesgo de lock persistente tras caída y la ausencia de garantía de entrega exactamente una vez. Ver `INFORME-BOTS.md`.
