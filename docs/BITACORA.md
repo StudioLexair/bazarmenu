@@ -266,3 +266,6 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 ### Bots: errores de red y botones (2026-11-12)
 - Pruebas aisladas reprodujeron callbacks de pedidos sin respuesta y acciones abortadas por fallo al contestar Telegram; se corrigieron sin despliegue. Quedan pendientes otras comprobaciones de seguridad, planificador y moderación.
+
+### Bots: permisos de tarjetas y registro de intentos (2026-11-12)
+- Las acciones de pedidos exigen chat y emisor administrador, registran el intento antes del cambio y no afirman éxito si no se modificó una fila. Se limita la tasa recibida por botón. Pruebas aisladas 7/7; sin despliegue.

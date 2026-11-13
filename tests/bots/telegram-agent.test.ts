@@ -17,6 +17,7 @@ beforeEach(async()=>{
   }
   if(url.startsWith('https://db.invalid/')){
    if(failure==='db'&&url.includes('web_orders')) return json({message:'error simulado'},500);
+   if(failure==='edit-network'&&url.includes('web_orders')) return json([{id:'pedido-simulado'}]);
    return json([]);
   }
   throw new Error('Red externa bloqueada en la prueba');
@@ -39,6 +40,21 @@ describe('telegram-agent: transporte y botones',()=>{
  it('contesta el callback aunque falle la edición de botones',async()=>{
   failure='edit-network';await webhook('pedidos',{id:'c3',from:{id:123},message:{chat:{id:123},message_id:1},data:`o:c:${id}`});
   expect(calls.filter(c=>c.url.endsWith('/answerCallbackQuery'))).toHaveLength(1);
+ });
+ it('solo permite modificar pedidos desde el chat privado de administración',async()=>{
+  await webhook('pedidos',{id:'c4',from:{id:123},message:{chat:{id:-456},message_id:1},data:`o:c:${id}`});
+  expect(calls.some(c=>c.url.includes('/web_orders?'))).toBe(false);
+  expect(calls.find(c=>c.url.endsWith('/answerCallbackQuery'))?.body.text).toMatch(/no autorizado/i);
+ });
+ it('audita el intento antes de cambiar un pedido y no confirma cambios inexistentes',async()=>{
+  await webhook('pedidos',{id:'c5',from:{id:123},message:{chat:{id:123},message_id:1},data:`o:c:${id}`});
+  const audit=calls.findIndex(c=>c.url.endsWith('/web_bot_audit')); const update=calls.findIndex(c=>c.url.includes('/web_orders?'));
+  expect(audit).toBeGreaterThanOrEqual(0);expect(audit).toBeLessThan(update);
+  expect(calls.find(c=>c.url.endsWith('/answerCallbackQuery'))?.body.text).toMatch(/no se pudo|ya|no existe/i);
+ });
+ it('no acepta una tasa de botón fuera de los límites',async()=>{
+  await webhook('agente',{id:'c6',from:{id:123},message:{chat:{id:123},message_id:1},data:'tasa:set:999999'});
+  expect(calls.some(c=>c.url.includes('web_site_settings?on_conflict'))).toBe(false);
  });
  it('rechaza operaciones internas sin secreto antes de contactar servicios',async()=>{
   for(const op of ['tick','notify'])expect((await handle(new Request(`https://example.invalid/?op=${op}`,{method:'POST'}))).status).toBe(403);

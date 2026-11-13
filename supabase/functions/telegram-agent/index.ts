@@ -689,7 +689,10 @@ async function handleCallback(cb: any) {
     if (action === 'canal') return groupHelp(chatId);
   }
   if (scope === 'tasa') {
-    if (action === 'set') return setRate(chatId, Number(arg));
+    if (action === 'set') {
+      const n = parseIntIn(arg ?? '', RATE_MIN, RATE_MAX);
+      return n === null ? send(chatId, `Usa un valor entre ${RATE_MIN} y ${RATE_MAX}.`) : setRate(chatId, n);
+    }
     if (action === 'custom') { await setState(chatId, 'tasa_custom'); return send(chatId, `Escribe el valor en CUP (entre ${RATE_MIN} y ${RATE_MAX}).`); }
   }
   if (scope === 'precio' && action === 'pick') return pickPlanPrice(chatId, arg);
@@ -945,8 +948,8 @@ async function handleOrderCallback(cb: any) {
     return tgOrder('answerCallbackQuery', { callback_query_id: cb.id, text });
   };
   try {
-  if (!ALERT_CHATS.includes(Number(cb.from?.id))) return answerOrder('No autorizado.');
   const chatId: number = cb.message?.chat?.id;
+  if (!ADMIN_CHAT || chatId !== ADMIN_CHAT || Number(cb.from?.id) !== ADMIN_CHAT) return answerOrder('No autorizado.');
   const msgId: number | undefined = cb.message?.message_id;
   const m = String(cb.data ?? '').match(/^([olq]):([cxv]):([0-9a-f-]{36})$/i);
   if (!m) return answerOrder('Acción no válida.');
@@ -955,12 +958,16 @@ async function handleOrderCallback(cb: any) {
     ? tgOrder('editMessageReplyMarkup', { chat_id: chatId, message_id: msgId, reply_markup: { inline_keyboard: [] } })
     : null);
   if (kind === 'o' && act === 'c') {
-    await db(`web_orders?id=eq.${id}&status=eq.nuevo`, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'confirmado' } });
+    await audit(chatId, 'pedido_intento', `confirmar ${id}`);
+    const changed: any[] = await db(`web_orders?id=eq.${id}&status=eq.nuevo`, { method: 'PATCH', prefer: 'return=representation', body: { status: 'confirmado' } });
+    if (!changed?.length) return answerOrder('No se pudo confirmar: ya cambió o no existe.');
     await removeButtons();
     return answerOrder('Pedido confirmado.');
   }
   if (kind === 'o' && act === 'x') {
-    await db(`web_orders?id=eq.${id}&status=in.(nuevo,confirmado)`, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'cancelado' } });
+    await audit(chatId, 'pedido_intento', `descartar ${id}`);
+    const changed: any[] = await db(`web_orders?id=eq.${id}&status=in.(nuevo,confirmado)`, { method: 'PATCH', prefer: 'return=representation', body: { status: 'cancelado' } });
+    if (!changed?.length) return answerOrder('No se pudo descartar: ya cambió o no existe.');
     await removeButtons();
     return answerOrder('Pedido descartado.');
   }
