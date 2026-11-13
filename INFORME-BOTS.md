@@ -1,6 +1,6 @@
 # Informe de revisión de los bots de Telegram
 
-Fecha: 11 de noviembre de 2026. Alcance: `telegram-agent`, migración preparada y pruebas aisladas. **Sin despliegue ni migraciones aplicadas. Se hicieron consultas reales de solo lectura tras la autorización; no se probaron acciones de escritura.** No se modificó el editor. El léxico generado no se editó.
+Fecha: 11 de noviembre de 2026. Alcance: `telegram-agent`, migración preparada y pruebas aisladas. **Sin despliegue ni migraciones aplicadas. Tras la autorización se hicieron pruebas reales de lectura y escritura con registros sintéticos y mensajes al chat administrativo.** No se modificó el editor. El léxico generado no se editó.
 
 ## 1. Errores encontrados: reproducción y estado
 
@@ -42,7 +42,7 @@ Las cabeceras de webhook y de llamadas internas rechazaron secretos ausentes o i
 
 ### Comprobaciones reales de solo lectura (11 de noviembre de 2026)
 
-Con autorización del titular se consultaron las APIs de gestión de Supabase y Telegram, sin mostrar credenciales ni datos personales y sin modificar la base, el grupo o los webhooks:
+En la primera fase, con autorización de solo lectura, se consultaron las APIs de gestión de Supabase y Telegram sin modificar la base, el grupo o los webhooks:
 
 - Supabase informó proyecto activo y saludable, función `telegram-agent` activa, versión 9. En la base existen las cuatro tablas de estado, auditoría, trabajos y eventos; tienen RLS activado. La tabla nueva de bloqueo **no existe en producción**, como se esperaba: la migración preparada no se aplicó.
 - El cron del bot aparece activo una vez; hay 10 trabajos en estado enviado y ningún otro estado en la consulta agregada. Hay 3 disparadores de alerta habilitados. Estas consultas no demuestran que se hayan entregado mensajes ni validan toda la lógica.
@@ -57,6 +57,15 @@ Con autorización del titular se consultaron las APIs de gestión de Supabase y 
 El titular proporcionó otro archivo de credenciales. Mediante `getMe` y `getWebhookInfo`, sin enviar mensajes ni modificar configuración, Telegram confirmó **ambos bots**: `@StudioLexairAgent_Bot` y `@StudioLexair_Bot`. Los dos webhooks apuntan a la función correspondiente con el selector de bot correcto, sin actualizaciones pendientes ni error registrado. La credencial anterior del bot de pedidos sigue funcionando; de las dos cadenas reconocidas en el archivo nuevo, una fue rechazada por Telegram con HTTP 401 y no se identificó su bot. No se modificaron, rotaron ni revocaron credenciales.
 
 Esto supera la limitación anterior de verificación de identidad del agente, pero no prueba envío, recepción, acciones, base de datos, moderación ni las correcciones locales. Los cambios siguen sin desplegarse. Las pruebas con efectos necesitan entorno aislado y autorización específica.
+
+### Pruebas reales autorizadas de escritura (11 de noviembre de 2026)
+
+- **Supabase y función local:** se ejecutó una copia local del código actual con conexión a Supabase real y al bot agente real. Una identidad numérica sintética, previamente comprobada inexistente, creó el estado `pub_lex`; después se consultó un LEX sintético confirmado inexistente y la función retiró ese estado. La limpieza se verificó en la base. La función local rechazó un secreto incorrecto. Telegram no entregó mensajes a la identidad sintética; esto **no verifica** la conversación real con un cliente.
+- **Concurrencia real:** dos escrituras simultáneas de prueba sobre un identificador sintético en `web_bot_state`, con `on_conflict` y `ignore-duplicates`, obtuvieron una sola inserción. Se verificó la eliminación del registro propio. Esto prueba el comportamiento de clave única de PostgREST/Supabase, **no** la migración ni la concurrencia completa del `tick`.
+- **D1:** se verificó el esquema de `moderation_cases` en las 10 bases. En una base seleccionada se insertó, leyó y etiquetó un caso sintético; se eliminó únicamente dicho caso y se verificó su limpieza. No se ejecutó aprendizaje ni se modificaron casos de clientes.
+- **Telegram real:** cada bot envió y editó un mensaje de prueba en el único chat privado identificado por acciones administrativas previas. La segunda edición idéntica fue rechazada por Telegram como «mensaje no modificado», resultado esperado. Se enviaron además dos tarjetas con botones de prueba: el del agente abre el menú y el de pedidos responde con acción no válida; **pendiente que el titular los pulse y confirme el resultado**. No se contactó a clientes ni se modificó el webhook.
+- **Auditoría y limpieza:** quedaron registros de auditoría que describen los intentos de prueba y mensajes de prueba en el chat administrativo. Los registros de estado y el caso D1 sintéticos se limpiaron y verificaron; no se eliminaron datos de clientes. El primer intento de la prueba local falló porque el comprobador esperaba JSON de una respuesta de texto; se verificó la limpieza, se corrigió el comprobador y la repetición pasó. La primera verificación de auditoría de envío no reconoció una respuesta HTTP vacía; no envió mensaje en ese intento y la repetición pasó.
+- **Verificación final:** 387/387 Vitest, TypeScript, build y Deno check correctos. No se desplegaron las correcciones ni aplicó la migración. Quedan sin probar la migración y el `tick` completos en base aislada, pulsaciones de botones reales y moderación con un grupo de prueba. Las pruebas no establecen que todas las acciones estén libres de riesgo.
 
 ## 3. Capacidades propuestas, sin implementar
 
