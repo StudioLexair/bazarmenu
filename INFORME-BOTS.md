@@ -1,0 +1,81 @@
+# Informe de revisión de los bots de Telegram
+
+Fecha: 11 de noviembre de 2026. Alcance: `telegram-agent`, migración preparada y pruebas aisladas. **Sin despliegue, sin aplicar migraciones y sin contactar Telegram, D1 ni la base de producción.** No se modificó el editor. El léxico generado no se editó.
+
+## 1. Errores encontrados: reproducción y estado
+
+| Hallazgo y reproducción | Estado |
+|---|---|
+| Un fallo de red al responder un botón del agente detenía la acción. Simular `fetch` rechazado en `answerCallbackQuery` y pulsar `pub:lex`: no se creaba estado. | Corregido localmente; la acción continúa aunque el acuse falle. No se puede garantizar la entrega del acuse si Telegram no está disponible. |
+| En pedidos, una excepción de base o de edición de botones dejaba el botón cargando. Simular error 500 al confirmar o fallo de red al editar. | Corregido localmente: se intenta responder una vez y se informa si el fallo ocurre antes del acuse. Un error después de un acuse temprano puede requerir consultar el resultado por separado. |
+| Las tarjetas aceptaban un usuario de alertas desde otro chat; pedidos sin filas actualizadas se informaban como confirmados y faltaba registro. Simular un botón desde un grupo o una actualización vacía. | Corregido localmente: exige emisor y chat `ADMIN_CHAT`, registra intento antes de modificar y verifica filas. La auditoría no es transaccional: registra el intento, no demuestra éxito. Las tarjetas enviadas a otros chats dejarán de poder accionarse allí. |
+| Un botón de tasa manipulado podía enviar valores fuera del intervalo permitido. Simular `tasa:set:999999`. | Corregido localmente con la validación del comando. |
+| El validador LEX aceptaba letras G–Z, aunque la restricción SQL solo acepta hexadecimal. Probar `LEX-ZZ12-CD34`. | Corregido localmente. Un código válido inexistente produce mensaje de no encontrado; probado con respuesta de base simulada. |
+| La documentación del código COT dice que excluye L, pero la expresión regular de la base y el generador la permiten. La web y la base usan la misma expresión que el bot. | Comentario inexacto, no se estrechó el formato para no rechazar folios existentes. COT inválido y código inexistente comprobados con simulación. |
+| **Privacidad COT:** `publicCot` consulta la tabla con clave de servicio solo por folio y devuelve plan e importe, mientras la web exige folio más últimos cuatro dígitos del teléfono y limita intentos. Reproducción conceptual: introducir un folio válido en el flujo público del bot. | **Pendiente, prioridad alta.** No se ha probado contra datos reales ni modificado el mecanismo de autenticación sin autorización. Se recomienda acordar y aplicar la misma verificación y protección contra intentos de la web. |
+| Dos llamadas internas `tick` podían leer el mismo trabajo pendiente y enviar dos veces. Una prueba con dos llamadas simultáneas y la base simulada produjo dos envíos. | Corrección y migración preparadas localmente: bloqueo persistente atómico con propietario; segunda llamada se omite. Aún sin probar con PostgreSQL/PostgREST real ni desplegar. **No garantiza entrega exactamente una vez** si el proceso muere tras enviar y antes de marcar el trabajo. |
+| Si el proceso del tick queda interrumpido, el nuevo bloqueo persistente no se libera automáticamente. | Limitación deliberada de seguridad: requiere verificar que no quede una ejecución activa antes de una liberación manual. Una recuperación automática necesitaría diseño adicional para no introducir solapamientos. |
+| Los errores internos de `tick`/`notify` se registraban y devolvían HTTP 200. | Corregido localmente para excepciones: HTTP 500. **Pendiente:** `notifyCard` no comprueba si Telegram respondió `ok:false`, por lo que puede seguir reportando 200 sin entregar la alerta; no se implementaron reintentos/idempotencia. |
+| Tareas `borrar` y avisos temporales se marcan como borrados aunque Telegram rechace `deleteMessage`. | Pendiente: simular rechazo de Telegram durante el procesamiento del trabajo; revisar reintento seguro y mensaje ya inexistente antes de cambiar su estado. |
+| Moderación decía «se eliminó» o «quedas restringido» aunque Telegram rechazara la acción; no había comando para levantar la restricción. | Corregido localmente: mensajes condicionales, aviso al admin y `/levantar ID` en el chat de administración. Restablece permisos generales del grupo, no permisos particulares previos; conserva avisos de las últimas 24 h. |
+| Avisos: se consulta `web_bot_audit` desde `ahora − 24 h`; los anteriores quedan fuera sin necesidad de reiniciar un contador. | Ventana comprobada con reloj/DB simulados. Pendiente una prueba con tiempos de frontera y concurrencia real: inserción y conteo no son atómicos, por lo que ráfagas simultáneas pueden producir recuentos inesperados. |
+| Comandos administrativos enviados en el grupo se reenrutaban al privado y se ejecutaban, pese a la regla de operar solo en el chat de administración. | Corregido localmente: ya no se ejecutan desde el grupo. Se siguen eliminando los comandos del grupo. |
+| Auditoría incompleta: varias acciones administrativas modifican datos y solo después escriben auditoría; `moderationFeedback` modifica aprendizaje/D1 sin auditoría explícita. | **Pendiente, prioridad alta.** Si falla la escritura de auditoría tras el cambio, no queda registro fiable. Se requiere solución transaccional por almacén y decisión sobre los casos D1; no afirmar que la regla de auditoría completa está satisfecha. |
+| La descripción detallada de errores en algunos bloques aún puede incluir datos proporcionados por servicios externos. | Pendiente auditar/sanear todos los logs y revisar retención de datos, sin imprimir secretos en pruebas ni informes. |
+
+Las cabeceras de webhook y de llamadas internas rechazaron secretos ausentes o incorrectos en pruebas aisladas. No se auditó ni validó en producción la configuración actual de secretos o los derechos del bot en el grupo.
+
+## 2. Cambios hechos y verificación
+
+| Commit | Tema |
+|---|---|
+| `8e8b78b` | Errores de Telegram y acuse de botones. |
+| `881fcab` | Autorización y registro previo de intentos para pedidos; límites de tasa. |
+| `d41c6b4` | Validación hexadecimal de códigos LEX. |
+| `97d4a4b` | Bloqueo del planificador y migración preparada `supabase/migration_agent_tick_lock.sql`. |
+| `0c3f192` | Levantamiento de restricciones, avisos veraces y comandos solo en chat privado de administración. |
+
+- La línea base previa fue **371/371 Vitest**. `tests/bots/telegram-agent.test.ts` usa Deno y `fetch` simulados, bloquea la red externa y reproduce fallos antes de las correcciones. Después de cada tema pasó la prueba aislada: 4, 7, 8, 10 y 14 casos; tras ampliar las comprobaciones, **16/16**.
+- Verificación general final: **387/387 Vitest** (la anterior, antes de añadir dos casos, fue 385/385), `npx tsc --noEmit` y `npx vite build` correctos. `npx --yes deno check supabase/functions/telegram-agent/index.ts` correcto. Build mantiene el aviso previo de chunk grande y `npm ci` informó 3 vulnerabilidades moderadas, sin aplicar correcciones automáticas.
+- `/home/user/e2e-tools/test_agent.py` y `deploy_agent*.py` **no existen en esta copia**; el directorio solo contiene carpetas de capturas. No fue posible ejecutar o comparar esa suite ni preparar sus scripts. Tampoco hay prueba de integración con PostgreSQL/PostgREST o Telegram reales. Los casos simulados no sustituyen esas pruebas.
+- La migración es un archivo versionado, **no aplicada**. El orden propuesto para una eventual prueba aislada es: revisar respaldo y permisos; aplicar migración en proyecto aislado; desplegar función allí con secretos de prueba; ejecutar pruebas de concurrencia, fallo, bloqueo retenido y recuperación. No aplicar la migración ni desplegar en producción sin aprobación expresa.
+
+## 3. Capacidades propuestas, sin implementar
+
+### 1. Estado de pedido para el cliente
+1. El cliente solicita el estado e introduce su código de pedido.
+2. El bot verifica identidad con el mecanismo acordado y consulta únicamente la información autorizada.
+3. Muestra estado y, cuando exista una relación verificada con el proyecto, su fase; evita revelar pedidos ajenos.
+**Confirmación necesaria:** qué código identifica el pedido, qué verificación usar y cómo relacionarlo con proyectos. Puede requerir cambios de base y de autenticación.
+
+### 2. Recordatorios de cotización
+1. Una tarea identifica cotizaciones sin respuesta durante el número de días configurado.
+2. Envía al chat administrador una tarjeta con acciones de seguimiento.
+3. Registra la acción y evita recordatorios duplicados.
+**Confirmación necesaria:** plazo X, definición de «sin respuesta» y política de seguimiento; probablemente requiere datos y migración.
+
+### 3. Resumen diario
+1. A una hora y zona acordadas, el bot calcula los totales del día.
+2. Envía al chat administrador pedidos nuevos, cotizaciones abiertas y mensajes pendientes.
+3. Registra el envío y evita resúmenes duplicados.
+**Confirmación necesaria:** hora, zona y definición/fuente de «mensajes sin responder»; puede requerir persistencia y migración.
+
+### 4. Respuesta rápida desde la tarjeta
+1. El administrador pulsa Responder en una tarjeta autorizada.
+2. El bot solicita el texto y muestra destinatario y canal antes de confirmar.
+3. Tras confirmación explícita envía, registra el resultado y comunica errores.
+**Confirmación necesaria:** canal y consentimiento del cliente, identidad y almacenamiento de mensajes; probablemente requiere base de datos y política de privacidad. Un número de WhatsApp no permite enviar automáticamente por Telegram.
+
+### 5. Ayuda por rol
+1. Una persona escribe `/ayuda` en privado o grupo.
+2. El bot determina el contexto y muestra solo acciones apropiadas para ese rol.
+3. Las acciones administrativas siguen limitadas a `ADMIN_CHAT` y no se ejecutan desde el grupo.
+**Confirmación:** acordar si se permiten respuestas en el grupo, porque actualmente sus comandos se eliminan. No se prevé cambio de base para una ayuda estática.
+
+## 4. Confirmaciones y decisiones necesarias
+
+1. **Antes de producción:** autorización explícita para migración y despliegue; revisar la función, hacer pruebas en un proyecto y grupo aislados, validar permisos y acordar operación del bloqueo persistente. Desplegar solo la función sin su migración hará que `tick` falle cerrado.
+2. **Privacidad y autenticación:** decidir si la consulta COT del bot debe utilizar la misma comprobación de teléfono y bloqueo de intentos que la web; revisar también el acceso por código LEX. No se han modificado pagos ni autenticación.
+3. **Auditoría:** definir cómo garantizar registro transaccional de cambios en Supabase y en D1, incluidos resultados, y la política de retención. Los registros actuales de pedidos y restricción son intentos, no transacciones de resultado.
+4. **Notificaciones y scheduler:** aprobar la estrategia de reintentos/idempotencia, manejo de borrados fallidos y recuperación manual de bloqueo. No hay garantía de exactamente una entrega.
+5. **Ampliaciones:** confirmar por separado los flujos anteriores, sobre todo los que requieran cambiar datos o autenticación. Pedir o restaurar los scripts de prueba ausentes y la revisión por otro agente antes de liberar.

@@ -272,28 +272,33 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - E2e `cx-plantillas-editor-legible.mjs` OK en despliegue y dominio principal para las 12 copias y controles; `cx-contraste-v5.mjs` OK en despliegue; `cx-plantillas.mjs` OK en dominio principal con datos de ejemplo. Las pruebas usan un navegador aislado y no alteran borradores de clientes.
 - Pendientes: móvil físico, revisión por otro agente y reserva por WhatsApp. Las copias anteriores no se migran automáticamente; recargar una plantilla sustituye el borrador solo con confirmación. Aviso de build por chunk mayor de 500 KB y 3 vulnerabilidades moderadas de npm siguen pendientes.
 
-## 2026-11-12 · Bots: tolerancia a errores de Telegram y respuestas de botones · agente: Arena
+## 2026-11-11 · Bots: tolerancia a errores de Telegram y respuestas de botones · agente: Arena
 - **Antes:** con fallos simulados de red en `answerCallbackQuery`, el agente detenía la acción; en pedidos, una excepción al actualizar la base o editar la tarjeta dejaba el callback sin respuesta. Tres pruebas nuevas fallaban y una de autenticación interna pasaba.
 - **Cambio:** `tgWith` transforma fallos de red o respuesta HTTP/API inválida en resultado fallido sin registrar URL/token ni lanzar; el flujo de pedidos intenta responder una vez con error si una excepción sucede antes del acuse. No se altera el léxico generado. No se han desplegado cambios.
 - **Verificación:** `npx vitest run tests/bots/telegram-agent.test.ts`, 4/4 con `fetch` y Deno simulados, red externa bloqueada. No se encontraron `/home/user/e2e-tools/test_agent.py` ni scripts de despliegue; línea base general 371/371 antes del cambio. Prueba remota y segundo agente pendientes.
 - **Pendientes:** bloqueo distribuido del planificador, auditoría de acciones de pedidos, validación de códigos, revisión de moderación y envío de alertas; consultar `INFORME-BOTS.md` cuando esté completo.
 
-## 2026-11-12 · Bots: autorización y auditoría de pedidos · agente: Arena
+## 2026-11-11 · Bots: autorización y auditoría de pedidos · agente: Arena
 - **Antes:** un usuario autorizado podía accionar tarjetas en otro chat; pedidos se cambiaban sin auditoría y se confirmaba éxito incluso si no se actualizaba ninguna fila; un `callback_data` fabricado podía saltar límites de tasa. Tres pruebas nuevas reproducen estos errores.
 - **Cambio:** acciones de tarjetas requieren emisor y chat de administración; se registra intento antes de actualizar y se comprueba la fila modificada; los botones de tasa respetan los mismos límites que el comando. El registro previo deja constancia del intento, no prueba su éxito; para auditoría transaccional de resultado se necesita trabajo adicional en base de datos. Alertas enviadas a otros chats dejan de ser accionables allí, por la regla de administración del titular.
 - **Verificación:** prueba aislada `tests/bots/telegram-agent.test.ts` 7/7; red y datos simulados. Antes de esta corrección 4/4, luego tres casos nuevos fallaron. Sin despliegue; falta e2e real y revisión por otro agente.
 
-## 2026-11-12 · Bots: validar código LEX como en la base · agente: Arena
+## 2026-11-11 · Bots: validar código LEX como en la base · agente: Arena
 - La validación anterior aceptaba letras G–Z aunque la restricción de `web_collaborator_links` solo admite A–F y dígitos; prueba nueva falló con `LEX-ZZ12-CD34` antes y pasa después de alinear la expresión regular. Folio COT y formatos inválidos comprobados; mensajes de código inexistente revisados en código.
 - Verificación: Vitest aislado de bots 8/8 con servicios simulados; línea base anterior 7/7. No se modifican autenticación ni datos; no desplegado. Pendientes: consulta COT exige revisar privacidad (la web solicita últimos cuatro dígitos del teléfono y el bot no), pruebas reales y revisión por otro agente.
 
-## 2026-11-12 · Bots: exclusión del planificador · agente: Arena
+## 2026-11-11 · Bots: exclusión del planificador · agente: Arena
 - **Antes:** dos `tick` simultáneos leían los mismos trabajos pendientes y enviaban dos veces; reproducido con dos peticiones concurrentes y base/Telegram simulados (2 envíos). Las operaciones internas respondían 200 aun ante excepción.
 - **Cambio preparado:** lock persistente de una fila con inserción atómica y dueño UUID; otro tick se omite, y el dueño libera en `finally`. Fallos internos devuelven 500, sin registrar mensajes de excepción que pudieran contener datos sensibles. `supabase/migration_agent_tick_lock.sql` crea la tabla y restringe permisos; no se ha aplicado ni desplegado. La migración debe estar instalada antes de la función o tick fallará cerrado.
 - **Límites:** si se interrumpe una instancia, el lock queda persistente; un operador debe confirmar que ya no hay ninguna ejecución antes de liberarlo manualmente. No garantiza exactamente una entrega: una caída tras enviar y antes de marcar puede provocar duplicados al reanudar. Requiere revisión de operaciones, prueba con Postgres/PostgREST real y autorización expresa antes de producción.
 - **Verificación:** Vitest aislado 10/10 con red simulada: antes concurrencia falló, después un único envío; error de base libera el lock y responde 500. Línea base previa 8/8; sin despliegue ni alteración de datos reales.
 
-## 2026-11-12 · Bots: levantar restricciones y avisos veraces · agente: Arena
+## 2026-11-11 · Bots: levantar restricciones y avisos veraces · agente: Arena
 - **Cambio:** `/levantar ID_NUMÉRICO` solo desde `ADMIN_CHAT` consulta permisos generales del grupo y registra el intento antes de aplicarlos; no borra avisos. Para respetar la regla del titular, los comandos enviados en el grupo ya no se ejecutan reenrutados al privado. Fallos de Telegram al restringir o borrar ya no se presentan como acciones exitosas y se notifica al administrador. El intento de restricción queda registrado.
 - **Verificación:** pruebas aisladas de bot 14/14; antes fallaban los casos de falta de comando, restricción rechazada y borrado rechazado. Se comprobó que la consulta usa una ventana móvil de 24 h, no un contador permanente. No se probaron permisos reales en Telegram, concurrencia de avisos ni valores reales de grupo; el comando restablece permisos generales, no permisos individuales anteriores.
 - **Pendientes:** pruebas reales en grupo aislado con autorización, límites de concurrencia y auditoría transaccional completa. No desplegado.
+
+## 2026-11-11 · Bots: informe y pruebas adicionales · agente: Arena
+- Añadido `INFORME-BOTS.md` con reproducción y estado de hallazgos, commits, cinco propuestas con flujos y confirmaciones necesarias. Dos pruebas adicionales comprueban rechazo de webhook sin secreto y mensajes para LEX/COT válidos inexistentes con base simulada.
+- Verificación final: 16/16 pruebas aisladas de bots, 387/387 Vitest total, `npx tsc --noEmit`, `npx vite build` y `npx --yes deno check supabase/functions/telegram-agent/index.ts` OK. Script `e2e-tools/test_agent.py` ausente. No hubo acceso a producción ni despliegue.
+- Pendientes críticos detallados en informe: privacidad COT, auditoría transaccional, alertas y borrados fallidos, concurrencia real y evaluación operativa de migración; revisión de otro agente.

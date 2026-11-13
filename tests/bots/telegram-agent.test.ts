@@ -21,6 +21,7 @@ beforeEach(async()=>{
    return json({ok:true,result:{message_id:1}});
   }
   if(url.startsWith('https://db.invalid/')){
+   if(url.includes('/web_bot_state?chat_id=') && failure.startsWith('lookup-missing-')) return json([{action:failure.endsWith('lex')?'pub_lex':'pub_cot',payload:{}}]);
    if(failure==='restrict-rejected'&&url.includes('web_bot_audit?chat_id='))return json([{id:1},{id:2},{id:3}]);
    if((failure==='tick-concurrent'||failure==='tick-db') && url.includes('/web_bot_tick_locks')) {
     if(init?.method==='POST') {if(lockHeld)return json([]);lockHeld=true;return json([{lock_key:'tick'}]);}
@@ -98,6 +99,15 @@ describe('telegram-agent: transporte y botones',()=>{
  it('consulta avisos en una ventana móvil de 24 horas',async()=>{
   failure='restrict-rejected';const before=Date.now();const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:-777,type:'group'},from:{id:555,first_name:'Prueba'},message_id:99,photo:[{}]}})});
   await handle(req);const query=calls.find(c=>c.url.includes('web_bot_audit?chat_id='))!.url;const since=new URL(query).searchParams.get('created_at')!.slice(4);assert24h(before,new Date(since).getTime());
+ });
+ it('informa cuando el código válido no existe sin consultar datos externos reales',async()=>{
+  for(const [kind,code,expected] of [['lex','LEX-AB12-CD34',/No encontré ese proyecto/],['cot','COT-2026-ABC234',/No encontré esa cotización/]] as const){
+   calls=[];failure=`lookup-missing-${kind}`;const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:456,type:'private'},from:{id:456},text:code}})});
+   await handle(req);expect(calls.find(c=>c.url.endsWith('/sendMessage'))?.body.text).toMatch(expected);
+  }
+ });
+ it('rechaza webhooks sin secreto válido y no realiza llamadas',async()=>{
+  const req=new Request('https://example.invalid/?bot=pedidos',{method:'POST',headers:{'x-telegram-bot-api-secret-token':'incorrecto'},body:'{}'});expect((await handle(req)).status).toBe(403);expect(calls).toHaveLength(0);
  });
  it('rechaza operaciones internas sin secreto antes de contactar servicios',async()=>{
   for(const op of ['tick','notify'])expect((await handle(new Request(`https://example.invalid/?op=${op}`,{method:'POST'}))).status).toBe(403);

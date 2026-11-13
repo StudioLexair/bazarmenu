@@ -264,17 +264,20 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Despliegue: legibilidad de plantillas en editor (2026-11-11)
 - Cloudflare Pages `studiolexair`, build `c99302e`, despliegue `31d86461`; pruebas de 12 copias en editor OK en dominio y despliegue, galería OK en dominio y contraste OK en despliegue. Datos de prueba aislados; no se cambió ningún borrador del usuario.
 
-### Bots: errores de red y botones (2026-11-12)
+### Bots: errores de red y botones (2026-11-11)
 - Pruebas aisladas reprodujeron callbacks de pedidos sin respuesta y acciones abortadas por fallo al contestar Telegram; se corrigieron sin despliegue. Quedan pendientes otras comprobaciones de seguridad, planificador y moderación.
 
-### Bots: permisos de tarjetas y registro de intentos (2026-11-12)
+### Bots: permisos de tarjetas y registro de intentos (2026-11-11)
 - Las acciones de pedidos exigen chat y emisor administrador, registran el intento antes del cambio y no afirman éxito si no se modificó una fila. Se limita la tasa recibida por botón. Pruebas aisladas 7/7; sin despliegue.
 
-### Bots: formato LEX (2026-11-12)
+### Bots: formato LEX (2026-11-11)
 - Validación de código ajustada al formato hexadecimal de la base; prueba regresiva y pruebas de bot 8/8 con servicios simulados. No desplegado; queda revisar la privacidad de consulta COT.
 
-### Bots: bloqueo del planificador preparado (2026-11-12)
+### Bots: bloqueo del planificador preparado (2026-11-11)
 - Se reprodujo doble envío por ticks concurrentes y se preparó exclusión persistente, migración sin aplicar y pruebas simuladas 10/10. Falta prueba con base real aislada, recuperación operativa y autorización para despliegue.
 
-### Bots: moderación y levantamiento de restricciones (2026-11-12)
+### Bots: moderación y levantamiento de restricciones (2026-11-11)
 - Se preparó `/levantar ID` exclusivo del chat administrador, con auditoría de intento y permisos generales del grupo. Avisos ya no afirman borrado/restricción fallidos. Pruebas simuladas 14/14; falta prueba real y despliegue autorizado.
+
+### Bots: informe de revisión (2026-11-11)
+- `INFORME-BOTS.md` recoge errores, correcciones, pruebas, propuestas y decisiones. Total 387 pruebas y comprobación Deno OK con servicios simulados; migración no aplicada y bots no desplegados.
