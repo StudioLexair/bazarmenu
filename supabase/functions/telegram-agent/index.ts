@@ -642,14 +642,27 @@ function countdown(expires: string): string {
 async function publicCot(chatId: number, folio: string) {
   const f = folio.toUpperCase();
   if (!isFolio(f)) return send(chatId, 'El folio tiene el formato COT-AAAA-XXXXXX. Revísalo e inténtalo de nuevo.');
-  const rows: Array<{ plan_name: string; total_cup: number; expires_at: string }> =
-    await db(`web_quotes?folio=eq.${f}&select=plan_name,total_cup,expires_at`);
-  await clearState(chatId);
-  if (!rows.length) return send(chatId, 'No encontré esa cotización.', PUBLIC_MENU);
-  const q = rows[0];
-  return send(chatId, `<b>Cotización ${f}</b>\n${esc(q.plan_name)} · ${fmtCup(q.total_cup)}\n${countdown(q.expires_at)}`, PUBLIC_MENU);
+  await setState(chatId, 'pub_cot_last4', { folio: f });
+  return send(chatId, 'Escribe los últimos cuatro dígitos del teléfono usado en la cotización. No envíes el número completo.');
 }
 
+async function publicCotVerified(chatId: number, folio: string, last4: string) {
+  if (!isFolio(folio)) { await clearState(chatId); return send(chatId, 'La consulta ha caducado. Vuelve a introducir el folio.', PUBLIC_MENU); }
+  if (!/^[0-9]{4}$/.test(last4)) return send(chatId, 'Escribe exactamente los últimos cuatro dígitos del teléfono.');
+  try {
+    // La RPC puede modificar el contador de intentos. Se registra el intento sin el folio ni el teléfono.
+    await audit(chatId, 'cot_consulta_intento', 'Verificación de cotización solicitada');
+    const rows: Array<{ plan_name: string; total_cup: number; expires_at: string }> =
+      await db('rpc/get_quote', { method: 'POST', body: { p_folio: folio, p_last4: last4 } });
+    if (!rows?.length) return send(chatId, 'No se pudo verificar la cotización con esos datos. Revísalos o contacta con nosotros.');
+    await clearState(chatId);
+    const q = rows[0];
+    return send(chatId, `<b>Cotización ${esc(folio)}</b>\n${esc(q.plan_name)} · ${fmtCup(q.total_cup)}\n${countdown(q.expires_at)}`, PUBLIC_MENU);
+  } catch {
+    // Incluye bloqueo o caída de la base; no se revela si el folio existe.
+    return send(chatId, 'No se pudo verificar la cotización. Inténtalo más tarde o contacta con nosotros.');
+  }
+}
 
 /** El propietario marca un caso borrado: «y» = era ofensa, «n» = era válido. Alimenta el aprendizaje. */
 async function moderationFeedback(chatId: number, action: string, caseId: string) {
@@ -749,6 +762,7 @@ async function handleMessage(msg: any) {
   }
   if (state?.action === 'pub_lex') return publicLex(chatId, text.toUpperCase());
   if (state?.action === 'pub_cot') return publicCot(chatId, text);
+  if (state?.action === 'pub_cot_last4') return publicCotVerified(chatId, String(state.payload?.folio ?? ''), text);
   return isAdmin ? adminHelp(chatId) : publicHelp(chatId);
 }
 

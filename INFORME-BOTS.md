@@ -106,3 +106,13 @@ Esto supera la limitación anterior de verificación de identidad del agente, pe
 3. **Auditoría:** definir cómo garantizar registro transaccional de cambios en Supabase y en D1, incluidos resultados, y la política de retención. Los registros actuales de pedidos y restricción son intentos, no transacciones de resultado.
 4. **Notificaciones y scheduler:** aprobar la estrategia de reintentos/idempotencia, manejo de borrados fallidos y recuperación manual de bloqueo. No hay garantía de exactamente una entrega.
 5. **Ampliaciones:** confirmar por separado los flujos anteriores, sobre todo los que requieran cambiar datos o autenticación. Pedir o restaurar los scripts de prueba ausentes y la revisión por otro agente antes de liberar.
+
+## 5. Actualización: protección de cotizaciones preparada (2026-11-11)
+
+El titular autorizó la comprobación de los últimos cuatro dígitos. El flujo preparado solicita primero el folio y luego esos dígitos y consulta `get_quote`, como la web. Un error o una combinación incorrecta no identifica si el folio existe. La auditoría registra el intento sin esos valores; el estado temporal contiene el folio durante hasta diez minutos. Los cuatro dígitos son una barrera limitada, no autenticación fuerte; el bloqueo existente puede afectar a la consulta web de la misma cotización.
+
+**Pruebas:** 22 pruebas del bot y 393 del proyecto; TypeScript, Vite y Deno check correctos. Pruebas reales con cotización ficticia y función ejecutada localmente comprobaron formato inválido, número incorrecto e incremento del contador, número correcto y reinicio del contador. Se verificó la eliminación de cotización y estado sintéticos; se conservó la auditoría de prueba. La RPC también se comprobó dentro de una transacción revertida. No se probaron clientes reales ni se cambió el webhook.
+
+**Estado de producción:** no desplegado. El bot activo todavía acepta COT solo por folio. No desplegar el archivo completo mientras incluya el nuevo tick dependiente de migración sin aplicar y con riesgo de bloqueo persistente tras una caída. Evaluar un parche aislado partiendo del código exacto activo, o resolver y validar antes el planificador. Pendientes adicionales: cancelación, bloqueo y fallo de auditoría en pruebas específicas, revisión independiente y control de acceso/retención del estado.
+
+Las decisiones anteriores de este informe sobre necesitar autorización para pruebas reales y despliegue quedan actualizadas: el titular autorizó ambas cuando sean seguras; las propuestas de capacidades con cambios de base siguen requiriendo confirmación individual.

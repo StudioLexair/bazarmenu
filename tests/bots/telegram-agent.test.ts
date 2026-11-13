@@ -21,6 +21,9 @@ beforeEach(async()=>{
    return json({ok:true,result:{message_id:1}});
   }
   if(url.startsWith('https://db.invalid/')){
+   if(url.includes('/web_bot_state?chat_id=') && failure.startsWith('cot-')) return json([{action:failure==='cot-folio'?'pub_cot':'pub_cot_last4',payload:failure==='cot-null'?null:{folio:'COT-2026-ABC234'}}]);
+   if(url.endsWith('/rpc/get_quote') && failure==='cot-db') return json({message:'error simulado'},500);
+   if(url.endsWith('/rpc/get_quote') && failure==='cot-correct') return json([{folio:'COT-2026-ABC234',plan_name:'Plan de prueba',total_cup:1000,expires_at:'2099-01-01T00:00:00Z'}]);
    if(url.includes('/web_bot_state?chat_id=') && failure.startsWith('lookup-missing-')) return json([{action:failure.endsWith('lex')?'pub_lex':'pub_cot',payload:{}}]);
    if(failure==='restrict-rejected'&&url.includes('web_bot_audit?chat_id='))return json([{id:1},{id:2},{id:3}]);
    if((failure==='tick-concurrent'||failure==='tick-db') && url.includes('/web_bot_tick_locks')) {
@@ -100,11 +103,38 @@ describe('telegram-agent: transporte y botones',()=>{
   failure='restrict-rejected';const before=Date.now();const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:-777,type:'group'},from:{id:555,first_name:'Prueba'},message_id:99,photo:[{}]}})});
   await handle(req);const query=calls.find(c=>c.url.includes('web_bot_audit?chat_id='))!.url;const since=new URL(query).searchParams.get('created_at')!.slice(4);assert24h(before,new Date(since).getTime());
  });
- it('informa cuando el código válido no existe sin consultar datos externos reales',async()=>{
-  for(const [kind,code,expected] of [['lex','LEX-AB12-CD34',/No encontré ese proyecto/],['cot','COT-2026-ABC234',/No encontré esa cotización/]] as const){
+ it('informa cuando el código LEX válido no existe sin consultar datos externos reales',async()=>{
+  for(const [kind,code,expected] of [['lex','LEX-AB12-CD34',/No encontré ese proyecto/]] as const){
    calls=[];failure=`lookup-missing-${kind}`;const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:456,type:'private'},from:{id:456},text:code}})});
    await handle(req);expect(calls.find(c=>c.url.endsWith('/sendMessage'))?.body.text).toMatch(expected);
   }
+ });
+ it('pide cuatro dígitos antes de consultar una cotización',async()=>{
+  failure='cot-folio';const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:456,type:'private'},from:{id:456},text:'cot-2026-abc234'}})});await handle(req);
+  expect(calls.some(c=>c.url.includes('/web_quotes?'))).toBe(false);
+  expect(calls.find(c=>c.url.endsWith('/web_bot_state?on_conflict=chat_id'))?.body).toMatchObject({action:'pub_cot_last4',payload:{folio:'COT-2026-ABC234'}});
+  expect(calls.find(c=>c.url.endsWith('/sendMessage'))?.body.text).toMatch(/últimos cuatro dígitos/i);
+ });
+ it('usa RPC de la web y audita antes de verificar, sin guardar el teléfono',async()=>{
+  failure='cot-correct';const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:456,type:'private'},from:{id:456},text:'1234'}})});await handle(req);
+  const a=calls.findIndex(c=>c.url.endsWith('/web_bot_audit')),i=calls.findIndex(c=>c.url.endsWith('/rpc/get_quote'));expect(a).toBeGreaterThanOrEqual(0);expect(i).toBeGreaterThan(a);expect(calls[i].body).toEqual({p_folio:'COT-2026-ABC234',p_last4:'1234'});
+  expect(JSON.stringify(calls[a].body)).not.toContain('1234');expect(calls.find(c=>c.url.endsWith('/sendMessage'))?.body.text).toMatch(/Plan de prueba/);
+ });
+ it('no revela si existe un folio cuando la verificación falla',async()=>{
+  failure='cot-wrong';const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:456,type:'private'},from:{id:456},text:'1234'}})});await handle(req);
+  expect(calls.find(c=>c.url.endsWith('/sendMessage'))?.body.text).toMatch(/no se pudo verificar/i);expect(calls.some(c=>c.url.includes('/web_quotes?'))).toBe(false);
+ });
+ it('descarta un estado COT corrupto sin consultar cotizaciones',async()=>{
+  failure='cot-null';const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:456,type:'private'},from:{id:456},text:'1234'}})});await handle(req);
+  expect(calls.find(c=>c.url.endsWith('/sendMessage'))?.body.text).toMatch(/caducado/i);expect(calls.some(c=>c.url.endsWith('/rpc/get_quote'))).toBe(false);
+ });
+ it('rechaza números con formato inválido sin llamar a la base de cotizaciones',async()=>{
+  failure='cot-wrong';const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:456,type:'private'},from:{id:456},text:'12a4'}})});await handle(req);
+  expect(calls.some(c=>c.url.endsWith('/rpc/get_quote'))).toBe(false);expect(calls.find(c=>c.url.endsWith('/sendMessage'))?.body.text).toMatch(/exactamente/i);
+ });
+ it('no revela si existe un folio cuando la RPC falla y conserva el estado',async()=>{
+  failure='cot-db';const req=new Request('https://example.invalid/?bot=agente',{method:'POST',headers:{'x-telegram-bot-api-secret-token':env.TELEGRAM_WEBHOOK_SECRET},body:JSON.stringify({message:{chat:{id:456,type:'private'},from:{id:456},text:'1234'}})});await handle(req);
+  expect(calls.find(c=>c.url.endsWith('/sendMessage'))?.body.text).toMatch(/no se pudo verificar/i);expect(calls.some(c=>c.url.includes('/web_bot_state?chat_id=eq.') && c.url.includes('expires_at')===false)).toBe(false);
  });
  it('rechaza webhooks sin secreto válido y no realiza llamadas',async()=>{
   const req=new Request('https://example.invalid/?bot=pedidos',{method:'POST',headers:{'x-telegram-bot-api-secret-token':'incorrecto'},body:'{}'});expect((await handle(req)).status).toBe(403);expect(calls).toHaveLength(0);

@@ -291,3 +291,7 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Bots: pruebas reales controladas (2026-11-11)
 - Con autorización se realizaron escrituras sintéticas y limpieza verificada en Supabase y D1, concurrencia real con clave única, y mensajes/editados de prueba al chat administrativo desde ambos bots. Dos botones sin cambios esperan confirmación del titular. Auditoría de pruebas conservada; no se alteraron datos de clientes ni webhooks.
 - 387 pruebas, TypeScript, build y Deno check OK. No se desplegó: falta validar migración/tick completos en aislamiento y pruebas de grupo.
+
+### Bots: privacidad COT preparada y probada (2026-11-11)
+- La consulta pide folio y cuatro últimos dígitos y utiliza la RPC existente; no registra los valores en auditoría. Pruebas locales con base real y datos sintéticos limpiados, más 393 pruebas, TypeScript, build y Deno check correctos.
+- Sin desplegar: la versión completa requiere migración y evaluación del lock de tick; producción aún permite consulta solo con folio. Ver detalles y pendientes en `INFORME-BOTS.md`.
