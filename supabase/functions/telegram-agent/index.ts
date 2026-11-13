@@ -352,7 +352,7 @@ export function isFolio(s: string): boolean {
 }
 
 export function isLexCode(s: string): boolean {
-  return /^LEX-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(s);
+  return /^LEX-[A-F0-9]{4}-[A-F0-9]{4}$/.test(s);
 }
 
 export function slugify(name: string): string {

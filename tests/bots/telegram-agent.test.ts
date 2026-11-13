@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Handler = (request: Request) => Promise<Response>;
+let isLexCode: (s:string)=>boolean; let isFolio: (s:string)=>boolean;
 let handle: Handler; let calls: Array<{url:string;body:any}>; let failure: string;
 const env: Record<string,string> = {TELEGRAM_AGENT_TOKEN:'token-agente-ficticio',TELEGRAM_ORDER_TOKEN:'token-pedidos-ficticio',TELEGRAM_WEBHOOK_SECRET:'secreto-agente-ficticio',TELEGRAM_ORDER_WEBHOOK_SECRET:'secreto-pedidos-ficticio',TELEGRAM_INTERNAL_SECRET:'secreto-interno-ficticio',TELEGRAM_ADMIN_CHAT_ID:'123',TELEGRAM_ALERT_CHAT_IDS:'123',SUPABASE_URL:'https://db.invalid',SUPABASE_SERVICE_ROLE_KEY:'clave-ficticia'};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
@@ -22,7 +23,7 @@ beforeEach(async()=>{
   }
   throw new Error('Red externa bloqueada en la prueba');
  }));
- await import('../../supabase/functions/telegram-agent/index.ts');
+ const module = await import('../../supabase/functions/telegram-agent/index.ts');isLexCode=module.isLexCode;isFolio=module.isFolio;
 });
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 const id='11111111-1111-4111-8111-111111111111';
@@ -55,6 +56,10 @@ describe('telegram-agent: transporte y botones',()=>{
  it('no acepta una tasa de botón fuera de los límites',async()=>{
   await webhook('agente',{id:'c6',from:{id:123},message:{chat:{id:123},message_id:1},data:'tasa:set:999999'});
   expect(calls.some(c=>c.url.includes('web_site_settings?on_conflict'))).toBe(false);
+ });
+ it('valida el código LEX de acuerdo con el formato hexadecimal de la base',()=>{
+  expect(isLexCode('LEX-AB12-CD34')).toBe(true);expect(isLexCode('LEX-ZZ12-CD34')).toBe(false);expect(isLexCode('LEX-AB12-CD3')).toBe(false);
+  expect(isFolio('COT-2026-ABC234')).toBe(true);expect(isFolio('COT-2026-OLI001')).toBe(false);
  });
  it('rechaza operaciones internas sin secreto antes de contactar servicios',async()=>{
   for(const op of ['tick','notify'])expect((await handle(new Request(`https://example.invalid/?op=${op}`,{method:'POST'}))).status).toBe(403);
