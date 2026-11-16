@@ -1,7 +1,9 @@
-// Resumen del programa de embajadores en la portada.
+// Resumen interactivo del programa de embajadores en la portada.
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AMBASSADOR_TIERS } from '../lib/ambassadors';
+import { AMBASSADOR_TIERS, tierFor } from '../lib/ambassadors';
 import { formatCup } from '../data/repo';
+import { CupMoneyIcon, RankEmblem, cumulativeCommissionCup } from './RankBadge';
 import { Reveal } from './Reveal';
 
 const STEPS = [
@@ -11,6 +13,10 @@ const STEPS = [
 ];
 
 export function EmbajadoresTeaser() {
+  const [simClients, setSimClients] = useState(3);
+  const current = tierFor(simClients);
+  const totalCup = cumulativeCommissionCup(simClients);
+
   return (
     <section className="section section--tight" aria-labelledby="amb-teaser-title">
       <div className="container">
@@ -33,27 +39,106 @@ export function EmbajadoresTeaser() {
               </li>
             ))}
           </ol>
+
           <div className="card amb-teaser__tiers">
-            <h3>Escala de rangos</h3>
-            <table className="amb-table">
-              <thead>
-                <tr><th scope="col">Rango</th><th scope="col">Clientes</th><th scope="col">Por cliente</th></tr>
-              </thead>
-              <tbody>
-                {AMBASSADOR_TIERS.map((t, i) => {
-                  const next = AMBASSADOR_TIERS[i + 1];
-                  const range = next ? `${t.minPaid}–${next.minPaid - 1}` : `${t.minPaid}+`;
-                  return (
-                    <tr key={t.rank}>
-                      <td><strong>{t.name}</strong></td>
-                      <td>{range}</td>
-                      <td>{formatCup(t.cup)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <Link className="btn btn--primary" to="/embajadores">Ir al programa</Link>
+            <div className="amb-teaser__head">
+              <h3>Escala de rangos</h3>
+              <span className="amb-teaser__pill">Toca un rango o ajusta clientes</span>
+            </div>
+
+            <div className="amb-table-wrap">
+              <table className="amb-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Rango</th>
+                    <th scope="col" className="amb-col-center">Clientes</th>
+                    <th scope="col" className="amb-col-right">Por cliente</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {AMBASSADOR_TIERS.map((t, i) => {
+                    const next = AMBASSADOR_TIERS[i + 1];
+                    const range = next ? `${t.minPaid}–${next.minPaid - 1}` : `${t.minPaid}+`;
+                    const isCurrent = current.rank === t.rank;
+                    const isUnlocked = simClients >= t.minPaid;
+                    return (
+                      <tr
+                        key={t.rank}
+                        className={`amb-table__row${isCurrent ? ' is-current' : ''}`}
+                        onClick={() => setSimClients(t.minPaid)}
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            className="amb-table__btn"
+                            aria-pressed={isCurrent}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSimClients(t.minPaid);
+                            }}
+                          >
+                            <RankEmblem rank={t.rank} size={28} locked={!isUnlocked} />
+                            <strong>{t.name}</strong>
+                          </button>
+                        </td>
+                        <td className="amb-col-center">{range}</td>
+                        <td className="amb-col-right">
+                          <span className="amb-cup-inline">
+                            <CupMoneyIcon size={17} />
+                            <span>{formatCup(t.cup)}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="amb-mini-game" aria-live="polite">
+              <div className="amb-mini-game__top">
+                <div className="amb-mini-game__rank">
+                  <RankEmblem rank={current.rank} size={36} />
+                  <div>
+                    <strong>Nivel {current.rank} · {current.name}</strong>
+                    <span className="small muted">
+                      {simClients} {simClients === 1 ? 'cliente pagado' : 'clientes pagados'}
+                      {current.next ? ` · faltan ${current.remaining} para ${current.next.name}` : ' · nivel máximo'}
+                    </span>
+                  </div>
+                </div>
+                <div className="amb-mini-game__controls">
+                  <button
+                    type="button"
+                    className="amb-step-btn"
+                    aria-label="Restar un cliente"
+                    disabled={simClients <= 0}
+                    onClick={() => setSimClients((n) => Math.max(0, n - 1))}
+                  >
+                    -
+                  </button>
+                  <button
+                    type="button"
+                    className="amb-step-btn"
+                    aria-label="Sumar un cliente"
+                    disabled={simClients >= 20}
+                    onClick={() => setSimClients((n) => Math.min(20, n + 1))}
+                  >
+                    +1
+                  </button>
+                </div>
+              </div>
+              <div className="amb-xp-bar" aria-hidden="true">
+                <span className="amb-xp-bar__fill" style={{ width: `${current.percent}%` }} />
+              </div>
+              <div className="amb-mini-game__earn">
+                <span className="amb-cup-inline">
+                  <CupMoneyIcon size={18} />
+                  <span>Total acumulado: <strong>{formatCup(totalCup)}</strong></span>
+                </span>
+                <Link className="btn btn--primary btn--small" to="/embajadores">Ir al programa</Link>
+              </div>
+            </div>
           </div>
         </div>
       </div>

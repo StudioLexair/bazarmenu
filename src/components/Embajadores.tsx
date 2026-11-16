@@ -26,6 +26,7 @@ import {
 import { formatCup } from '../data/repo';
 import { RegisterFields } from './RegisterFields';
 import { PortalVisual } from './PortalVisual';
+import { CupMoneyIcon, RankEmblem, cumulativeCommissionCup } from './RankBadge';
 import '../portal-visual.css';
 import { CUBA_PREFIX, canSubmitSignup, validateSignup, type SignupErrors, type SignupInput } from '../lib/registration';
 import { shortDate } from './portal/format';
@@ -65,6 +66,10 @@ export function EmbajadoresPage() {
 // ---------- Documentación compacta ----------
 
 function ProgramDocs() {
+  const [simClients, setSimClients] = useState(3);
+  const currentTier = tierFor(simClients);
+  const totalCup = cumulativeCommissionCup(simClients);
+
   return (
     <div className="amb-docs" aria-label="Documentación del programa">
       <section className="card amb-card amb-card--wide" aria-labelledby="amb-como-titulo">
@@ -98,33 +103,117 @@ function ProgramDocs() {
       </section>
 
       <section className="card amb-card amb-card--wide" aria-labelledby="amb-rangos-titulo">
-        <h2 id="amb-rangos-titulo" className="amb-card__title">Escala de rangos</h2>
-        <div className="amb-ranks-split">
-          <figure className="amb-figure amb-figure--inline amb-figure--compact">
-            <img
-              src="/brand/embajadores/ascenso.webp"
-              width={1200}
-              height={670}
-              decoding="async"
-              alt="Escalera de cinco niveles: cada rango supera al anterior con más clientes que ya pagaron"
-            />
-          </figure>
-          <div className="amb-ranks-body">
-            <p className="portal-muted">Subes según clientes que ya pagaron.</p>
-            <ol className="amb-ladder" aria-label="Rangos, clientes con pago real y comisión por cliente">
-              {AMBASSADOR_TIERS.map((t, i) => {
-                const next = AMBASSADOR_TIERS[i + 1];
-                const range = next ? `${t.minPaid}–${next.minPaid - 1}` : `${t.minPaid}+`;
-                return (
-                  <li key={t.rank}>
-                    <span className="amb-ladder__bar" style={{ height: `${54 + i * 24}px` }} aria-hidden="true" />
-                    <strong className="amb-ladder__name">{t.rank}. {t.name}</strong>
-                    <span className="amb-ladder__range">{range} clientes</span>
-                    <span className="amb-ladder__cup">{formatCup(t.cup)}</span>
-                  </li>
-                );
-              })}
-            </ol>
+        <div className="amb-card__head-row">
+          <h2 id="amb-rangos-titulo" className="amb-card__title">Escala de rangos</h2>
+          <span className="amb-teaser__pill">Toca un rango o simula tu ascenso</span>
+        </div>
+
+        <figure className="amb-figure amb-figure--transparent">
+          <img
+            src="/brand/embajadores/ascenso.webp"
+            width={1200}
+            height={640}
+            decoding="async"
+            alt="Cinco rangos ascendentes con insignias de nivel inicial, bronce, plata, oro y máximo élite junto a billetes y monedas"
+          />
+        </figure>
+
+        <ol className="amb-ladder" aria-label="Rangos, clientes con pago real y comisión por cliente">
+          {AMBASSADOR_TIERS.map((t, i) => {
+            const next = AMBASSADOR_TIERS[i + 1];
+            const range = next ? `${t.minPaid}–${next.minPaid - 1}` : `${t.minPaid}+`;
+            const isCurrent = currentTier.rank === t.rank;
+            const isUnlocked = simClients >= t.minPaid;
+            return (
+              <li key={t.rank} className={isCurrent ? 'is-active' : isUnlocked ? 'is-unlocked' : ''}>
+                <button
+                  type="button"
+                  className="amb-ladder__card"
+                  aria-pressed={isCurrent}
+                  onClick={() => setSimClients(t.minPaid)}
+                >
+                  <span className="amb-ladder__lv">Nv. {t.rank}</span>
+                  <RankEmblem rank={t.rank} size={46} locked={!isUnlocked} />
+                  <strong className="amb-ladder__name">{t.rank}. {t.name}</strong>
+                  <span className="amb-ladder__range">{range} clientes</span>
+                  <span className="amb-ladder__cup">
+                    <CupMoneyIcon size={16} />
+                    <span>{formatCup(t.cup)}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="amb-sim" aria-live="polite">
+          <div className="amb-sim__head">
+            <div className="amb-sim__badge">
+              <RankEmblem rank={currentTier.rank} size={44} />
+              <div>
+                <strong>Nivel {currentTier.rank} · {currentTier.name}</strong>
+                <p className="portal-muted small">
+                  {currentTier.next
+                    ? `Te faltan ${currentTier.remaining} clientes para desbloquear ${currentTier.next.name}`
+                    : '¡Nivel máximo desbloqueado!'}
+                </p>
+              </div>
+            </div>
+            <div className="amb-sim__controls">
+              <button
+                type="button"
+                className="amb-step-btn"
+                aria-label="Restar cliente simulado"
+                disabled={simClients <= 0}
+                onClick={() => setSimClients((n) => Math.max(0, n - 1))}
+              >
+                -
+              </button>
+              <label className="amb-sim__slider">
+                <span className="sr-only">Clientes pagados simulados</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={20}
+                  value={simClients}
+                  onChange={(e) => setSimClients(Number(e.target.value))}
+                />
+              </label>
+              <button
+                type="button"
+                className="amb-step-btn"
+                aria-label="Sumar cliente simulado"
+                disabled={simClients >= 20}
+                onClick={() => setSimClients((n) => Math.min(20, n + 1))}
+              >
+                +1
+              </button>
+            </div>
+          </div>
+
+          <div className="amb-xp-bar" aria-hidden="true">
+            <span className="amb-xp-bar__fill" style={{ width: `${currentTier.percent}%` }} />
+          </div>
+
+          <div className="amb-sim__stats">
+            <div className="amb-sim__stat">
+              <span className="small portal-muted">Clientes pagados</span>
+              <strong>{simClients}</strong>
+            </div>
+            <div className="amb-sim__stat">
+              <span className="small portal-muted">Por cada cliente</span>
+              <strong className="amb-cup-inline">
+                <CupMoneyIcon size={18} />
+                <span>{formatCup(currentTier.cup)}</span>
+              </strong>
+            </div>
+            <div className="amb-sim__stat">
+              <span className="small portal-muted">Ganancia acumulada</span>
+              <strong className="amb-cup-inline">
+                <CupMoneyIcon size={18} />
+                <span>{formatCup(totalCup)}</span>
+              </strong>
+            </div>
           </div>
         </div>
       </section>
@@ -138,7 +227,7 @@ function ProgramDocs() {
             <b>Sin comisión</b>
           </div>
           <div className="amb-rule__yes">
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <CupMoneyIcon size={18} />
             <span>Pago confirmado</span>
             <b>Genera comisión</b>
           </div>
@@ -454,8 +543,16 @@ function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; on
       <div className="amb-grid">
         <section className="card amb-card amb-rank" aria-labelledby="amb-rango-titulo">
           <h3 id="amb-rango-titulo" className="amb-card__title">Tu rango</h3>
-          <p className="amb-rank__name">Rango {tier.rank} · {tier.name}</p>
-          <p className="amb-rank__cup">{formatCup(tier.cup)} por cliente con pago real</p>
+          <div className="amb-rank__hero">
+            <RankEmblem rank={tier.rank} size={52} />
+            <div>
+              <p className="amb-rank__name">Rango {tier.rank} · {tier.name}</p>
+              <p className="amb-rank__cup amb-cup-inline">
+                <CupMoneyIcon size={17} />
+                <span>{formatCup(tier.cup)} por cliente con pago real</span>
+              </p>
+            </div>
+          </div>
           <ProgressBar percent={tier.percent} label={tier.next ? `Progreso hacia ${tier.next.name}` : 'Rango máximo alcanzado'} />
           <p className="portal-muted">
             {tier.next
@@ -483,9 +580,9 @@ function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; on
             <div><dt>Visitas al enlace</dt><dd>{profile.visits}</dd></div>
             <div><dt>Personas distintas</dt><dd>{profile.visitors}</dd></div>
             <div><dt>Prospectos con tu enlace</dt><dd>{profile.leads}</dd></div>
-            <div><dt>Comisión aprobada</dt><dd>{formatCup(summary.approvedCup)}</dd></div>
-            <div><dt>Transferido</dt><dd>{formatCup(summary.transferredCup)}</dd></div>
-            <div><dt>Pendiente de transferir</dt><dd>{formatCup(summary.pendingCup)}</dd></div>
+            <div><dt>Comisión aprobada</dt><dd className="amb-cup-inline"><CupMoneyIcon size={16} />{formatCup(summary.approvedCup)}</dd></div>
+            <div><dt>Transferido</dt><dd className="amb-cup-inline"><CupMoneyIcon size={16} />{formatCup(summary.transferredCup)}</dd></div>
+            <div><dt>Pendiente de transferir</dt><dd className="amb-cup-inline"><CupMoneyIcon size={16} />{formatCup(summary.pendingCup)}</dd></div>
           </dl>
         </section>
 

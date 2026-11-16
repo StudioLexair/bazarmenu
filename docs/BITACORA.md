@@ -313,4 +313,5 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Copy recortado en portada, servicios, proceso (sin referencia al antiguo formulario inicial), condiciones, FAQ, planes y resumen; herramientas de `/planes` agrupadas en pestañas y acceso/panel en cabeza en `/colaboradores` y `/embajadores`.
 - Regenerados los 6 PDF en `public/docs/*.pdf` y validado con `tsc`, `vitest` (366/366) y `vite build` antes del despliegue en `main` y `studiolexair.ddns.net`.
 - Corregido desajuste visual en `ComparisonVisual` (`.cmp__row`, `.cmp__phone`, `.cmp__item`, `.cmp__tag`) junto a `.cta-banner`, `.portal-head__actions` y `.biz-preview__mark`, y redesplegado en `main` y `studiolexair.ddns.net`.
+- Gamificación de Embajadores: emblemas vectoriales de los 5 rangos (`RankEmblem`), icono de dinero CUP (`CupMoneyIcon`), nueva ilustración `ascenso.webp` transparente con podios e insignias, tabla de rangos alineada en portada y simulador interactivo de ascenso con barra XP y cálculo acumulado en portada y `/embajadores`. Validado con `tsc`, `vitest` (368/368), `vite build` y redespliegue live.
 

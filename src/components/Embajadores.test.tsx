@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const sim = vi.hoisted(() => ({
@@ -21,6 +22,8 @@ vi.mock('../lib/ambassadors', async (orig) => ({
 }));
 
 import { EmbajadoresPage } from './Embajadores';
+import { EmbajadoresTeaser } from './EmbajadoresTeaser';
+import { cumulativeCommissionCup } from './RankBadge';
 
 afterEach(() => {
   sim.user = null;
@@ -90,5 +93,29 @@ describe('página de embajadores', () => {
     expect(card).toBeTruthy();
     expect(card.getAttribute('autocomplete')).toBe('off');
     expect(screen.getByLabelText(/Teléfono/)).toBeTruthy();
+  });
+
+  it('el simulador interactivo calcula comisiones acumuladas y sube de rango', async () => {
+    expect(cumulativeCommissionCup(0)).toBe(0);
+    expect(cumulativeCommissionCup(3)).toBe(9500);
+    expect(cumulativeCommissionCup(15)).toBe(60000);
+
+    render(<EmbajadoresPage />);
+    expect(await screen.findByText('Nivel 2 · Bronce')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Máximo Élite/i }));
+    expect(screen.getByText('Nivel 5 · Máximo Élite')).toBeTruthy();
+    expect(screen.getByText('60.000 CUP')).toBeTruthy();
+  });
+
+  it('el bloque resumen de portada permite simular rangos sin emojis', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <EmbajadoresTeaser />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Nivel 2 · Bronce')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Sumar un cliente/i }));
+    expect(screen.getByText(/4 clientes pagados/)).toBeTruthy();
+    expect(EMOJI.test(container.textContent ?? '')).toBe(false);
   });
 });
