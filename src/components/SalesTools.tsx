@@ -276,8 +276,8 @@ export function PersonalizadorNegocio() {
       </label>
       <div className="biz-preview" aria-live="polite">
         <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" className="biz-preview__mark">
-          <rect width="64" height="64" rx="16" fill="var(--cyan, #12bdf4)" opacity="0.9" />
-          <text x="32" y="42" textAnchor="middle" fontSize="28" fontWeight="800" fill="#06121f">{mostrado.charAt(0).toUpperCase()}</text>
+          <rect width="64" height="64" rx="16" fill="var(--blue, #0b5ed7)" />
+          <text x="32" y="42" textAnchor="middle" fontSize="28" fontWeight="800" fill="#ffffff">{mostrado.charAt(0).toUpperCase()}</text>
         </svg>
         <p className="biz-preview__name">{mostrado}</p>
         <p className="muted small">Página de presentación con tu catálogo, fotos y botón de WhatsApp.</p>
