@@ -1,80 +1,82 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const pwa = vi.hoisted(() => ({
-  listener: null as null | (() => void),
-  applyUpdate: vi.fn(),
-}));
+const pwaMocks = vi.hoisted(() => {
+  let updateListener: (() => void) | undefined;
+  return {
+    registerServiceWorker: vi.fn(),
+    applyUpdate: vi.fn(),
+    subscribeUpdate: vi.fn((listener: () => void) => {
+      updateListener = listener;
+      return () => {
+        if (updateListener === listener) updateListener = undefined;
+      };
+    }),
+    notifyUpdate: () => updateListener?.(),
+    clearUpdate: () => { updateListener = undefined; },
+  };
+});
 
 vi.mock('../pwa', () => ({
-  registerServiceWorker: vi.fn(),
-  subscribeUpdate: (fn: () => void) => {
-    pwa.listener = fn;
-    return () => {
-      pwa.listener = null;
-    };
-  },
-  applyUpdate: (...args: unknown[]) => (pwa.applyUpdate as (...a: unknown[]) => void)(...args),
+  registerServiceWorker: pwaMocks.registerServiceWorker,
+  subscribeUpdate: pwaMocks.subscribeUpdate,
+  applyUpdate: pwaMocks.applyUpdate,
 }));
 
 import { PwaStatus } from './PwaStatus';
 
-const EMOJI = /\p{Emoji_Presentation}|\u200d|\ufe0f/u;
-
-function announceUpdate() {
-  act(() => {
-    pwa.listener?.();
-  });
-}
-
-describe('modal de nueva versión', () => {
-  it('no muestra nada hasta que el service worker anuncia la actualización', () => {
-    const { container } = render(<PwaStatus />);
-    expect(container.querySelector('[data-testid="update-modal"]')).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
+describe('PwaStatus', () => {
+  beforeEach(() => {
+    pwaMocks.registerServiceWorker.mockClear();
+    pwaMocks.subscribeUpdate.mockClear();
+    pwaMocks.applyUpdate.mockClear();
+    pwaMocks.clearUpdate();
   });
 
-  it('muestra un modal centrado con ilustración, descripción y acciones, sin emojis', () => {
-    const { container } = render(<PwaStatus />);
-    announceUpdate();
-    const modal = container.querySelector('[data-testid="update-modal"]');
-    expect(modal).toBeTruthy();
-    const dialog = screen.getByRole('dialog');
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(screen.getByRole('heading', { name: 'Hay una versión nueva y más rápida' })).toBeTruthy();
-    expect(screen.getByText(/Tarda unos segundos y no pierdes nada/)).toBeTruthy();
-    expect(container.querySelector('.update-modal__art svg')).toBeTruthy();
-    const items = container.querySelectorAll('.update-modal__list li');
-    expect(items.length).toBe(3);
-    expect(screen.getByRole('button', { name: /Actualizar ahora/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Más tarde' })).toBeTruthy();
-    expect(EMOJI.test(container.textContent ?? '')).toBe(false);
-  });
-
-  it('aplica la actualización al pulsar «Actualizar ahora»', () => {
+  it('muestra un modal centrado con imagen y novedades cuando hay una versión lista', () => {
     render(<PwaStatus />);
-    announceUpdate();
-    fireEvent.click(screen.getByRole('button', { name: /Actualizar ahora/ }));
-    expect(pwa.applyUpdate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    act(() => pwaMocks.notifyUpdate());
+
+    const dialog = screen.getByRole('dialog', { name: 'Studio Lexair tiene novedades' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog.querySelector('img')).toHaveAttribute('src', '/brand/hero-editorial.webp');
+    expect(screen.getByText('Embajadores interactivos')).toBeInTheDocument();
+    expect(screen.getByText('Proceso más claro')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Actualizar ahora/i })).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cerrar aviso de actualización' }));
   });
 
-  it('«Más tarde» cierra el modal y la pastilla flotante lo reabre', () => {
-    const { container } = render(<PwaStatus />);
-    announceUpdate();
-    fireEvent.click(screen.getByRole('button', { name: 'Más tarde' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    const fab = screen.getByRole('button', { name: 'Ver la nueva versión disponible' });
-    expect(fab.textContent).toMatch(/Nueva versión/);
-    fireEvent.click(fab);
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(container.querySelector('.update-fab')).toBeNull();
-  });
-
-  it('la tecla Escape cierra el modal', () => {
+  it('permite posponer el aviso sin iniciar la actualización', async () => {
+    const user = userEvent.setup();
     render(<PwaStatus />);
-    announceUpdate();
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => pwaMocks.notifyUpdate());
+
+    await user.click(screen.getByRole('button', { name: 'Ahora no' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(pwaMocks.applyUpdate).not.toHaveBeenCalled();
+  });
+
+  it('solicita al service worker aplicar la versión nueva', async () => {
+    const user = userEvent.setup();
+    render(<PwaStatus />);
+    act(() => pwaMocks.notifyUpdate());
+
+    await user.click(screen.getByRole('button', { name: /Actualizar ahora/i }));
+
+    expect(pwaMocks.applyUpdate).toHaveBeenCalledOnce();
+  });
+
+  it('cierra el modal con Escape', async () => {
+    const user = userEvent.setup();
+    render(<PwaStatus />);
+    act(() => pwaMocks.notifyUpdate());
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
