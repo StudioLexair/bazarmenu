@@ -19,6 +19,7 @@ import {
 } from './content';
 import { formatCup, type RepoPlan } from './data/repo';
 import { usePlans } from './data/useRepoData';
+import { liveInstallmentsFor } from './lib/livePdf';
 import { LandingPage } from './LandingPage';
 
 export function Hero({ eyebrow, title, highlight, children }: { eyebrow?: string; title: string; highlight?: string; children?: ReactNode }) {
@@ -90,7 +91,54 @@ const SERVICE_PROMISES: { title: string; text: string; icon: string; tone: Glyph
   { title: 'Control total', text: 'Tu propia base de datos y panel privado.', icon: 'shield', tone: 'mint' },
 ];
 
+const SERVICE_META: Record<string, { img: string; alt: string; planCode?: RepoPlan['code']; tag: string; flow: [string, string, string] }> = {
+  catalogos: {
+    img: '/brand/servicios/catalogos.webp',
+    alt: 'Catálogo web y móvil conectado con pedidos por WhatsApp',
+    planCode: 'avanzada',
+    tag: 'Ideal para vender más',
+    flow: ['Cliente explora catálogo', 'Elige variantes y cantidad', 'Pedido llega a WhatsApp'],
+  },
+  bots: {
+    img: '/brand/servicios/bots.webp',
+    alt: 'Asistente automatizado con chat inteligente activo 24/7',
+    planCode: 'bots',
+    tag: 'Atención automática',
+    flow: ['Pregunta a cualquier hora', 'Bot responde con tus precios', 'Guarda datos del interesado'],
+  },
+  sistemas: {
+    img: '/brand/servicios/sistemas.webp',
+    alt: 'Panel administrativo con base de datos, inventario y estadísticas',
+    planCode: 'sistema',
+    tag: 'Control total',
+    flow: ['Registras venta o entrada', 'Stock y caja se actualizan', 'Consultas reportes al día'],
+  },
+  apps: {
+    img: '/brand/servicios/apps.webp',
+    alt: 'Aplicación adaptable e instalable en PC, tableta y móvil',
+    tag: 'Sin tiendas externas',
+    flow: ['Abres la web una vez', 'Instalas directo al inicio', 'Funciona rápida sin conexión'],
+  },
+};
+
+const SERVICE_EXTRAS: Record<string, { badge: string; benefit: string }> = {
+  android: { badge: 'APK / App directa', benefit: 'Instalación directa en teléfonos Android sin comisiones de tienda y con datos sincronizados.' },
+  windows: { badge: 'Escritorio offline', benefit: 'Instalador para PC en recepción o almacén, rápido incluso sin conexión permanente.' },
+  web: { badge: 'Carga ultraligera', benefit: 'Optimizada para redes móviles lentas, con botones claros y contacto en un toque.' },
+  systems: { badge: 'Arquitectura propia', benefit: 'Frontend, servidor y base de datos diseñados juntos para tu flujo exacto.' },
+  data: { badge: 'Tiempo real', benefit: 'Tablas seguras, copias ordenadas e integraciones con notificaciones automáticas.' },
+  users: { badge: 'Roles y permisos', benefit: 'Cada vendedor o encargado ve únicamente lo que corresponde a su función.' },
+  admin: { badge: 'Panel privado', benefit: 'Actualiza precios, catálogo, pedidos y mensajes sin depender de terceros.' },
+  publish: { badge: 'Llave en mano', benefit: 'Dejamos tu dominio, certificado SSL y soporte inicial listos para operar.' },
+};
+
 export function ServicesPage() {
+  const plans = usePlans();
+  const [openFlow, setOpenFlow] = useState<string>('catalogos');
+  const [selectedExtra, setSelectedExtra] = useState<string>(SERVICES[0].id);
+  const activeService = SERVICES.find((s) => s.id === selectedExtra) ?? SERVICES[0];
+  const extraDetail = SERVICE_EXTRAS[activeService.id];
+
   return (
     <>
       <Hero eyebrow="Servicios" title="Lo que tu negocio" highlight="gana con nosotros">
@@ -100,23 +148,69 @@ export function ServicesPage() {
       <section className="section">
         <div className="container">
           <ul className="svc-grid">
-            {STAR_SERVICES.map((s) => (
-              <li key={s.id} className={`svc-card svc-card--${s.tone}`}>
-                <GlyphTile name={s.glyph} tone={s.tone} size={26} />
-                <h2 className="h3">{s.title}</h2>
-                <p className="svc-card__pitch">{s.pitch}</p>
-                <ul className="svc-card__list">
-                  {s.bullets.map((b) => (
-                    <li key={b}>
-                      <Icon name="check" size={16} /> {b}
-                    </li>
-                  ))}
-                </ul>
-                <Link className="text-link" to="/contacto">
-                  Quiero algo así <Icon name="arrow" size={14} />
-                </Link>
-              </li>
-            ))}
+            {STAR_SERVICES.map((s) => {
+              const meta = SERVICE_META[s.id];
+              const matchedPlan = meta?.planCode ? plans.find((p) => p.code === meta.planCode) : undefined;
+              const isOpen = openFlow === s.id;
+              return (
+                <li key={s.id} className={`svc-card svc-card--${s.tone}${isOpen ? ' is-focused' : ''}`}>
+                  {meta && (
+                    <div className="svc-card__art">
+                      <img src={meta.img} alt={meta.alt} width={360} height={220} loading="lazy" decoding="async" />
+                      <span className="svc-card__pill">
+                        {matchedPlan ? `Desde ${formatCup(matchedPlan.price_cup)}` : meta.tag}
+                      </span>
+                    </div>
+                  )}
+                  <div className="svc-card__head">
+                    <GlyphTile name={s.glyph} tone={s.tone} size={24} />
+                    <h2 className="h3">{s.title}</h2>
+                  </div>
+                  <p className="svc-card__pitch">{s.pitch}</p>
+                  <ul className="svc-card__list">
+                    {s.bullets.map((b) => (
+                      <li key={b}>
+                        <Icon name="check" size={16} /> {b}
+                      </li>
+                    ))}
+                  </ul>
+                  {meta && (
+                    <div className="svc-card__flow-wrap">
+                      <button
+                        type="button"
+                        className="svc-flow-btn"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenFlow(isOpen ? '' : s.id)}
+                      >
+                        <Icon name="bolt" size={15} />
+                        <span>{isOpen ? 'Ocultar recorrido' : 'Ver cómo funciona en vivo'}</span>
+                        <Icon name="chevron" size={15} />
+                      </button>
+                      {isOpen && (
+                        <ol className="svc-flow-steps" aria-label={`Flujo de ${s.title}`}>
+                          {meta.flow.map((stepText, idx) => (
+                            <li key={stepText}>
+                              <span className="svc-flow-num">{idx + 1}</span>
+                              <span>{stepText}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </div>
+                  )}
+                  <div className="svc-card__foot">
+                    <Link className="text-link" to="/contacto">
+                      Quiero algo así <Icon name="arrow" size={14} />
+                    </Link>
+                    {matchedPlan && (
+                      <Link className="svc-card__plan-link" to="/planes">
+                        Ver {matchedPlan.name}
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>
@@ -139,15 +233,49 @@ export function ServicesPage() {
               </li>
             ))}
           </ul>
-          <div className="more-services">
-            <p className="eyebrow-pill">También desarrollamos</p>
-            <ul className="chips-list">
-              {SERVICES.map((s) => (
-                <li key={s.id} className="chip">
-                  <Icon name={s.icon} size={14} /> {s.title}
-                </li>
-              ))}
-            </ul>
+          <div className="more-services card">
+            <div className="more-services__head">
+              <div>
+                <p className="eyebrow-pill">También desarrollamos</p>
+                <h3 className="h3">Explora otras soluciones a medida</h3>
+              </div>
+              <span className="muted small">Selecciona una capacidad para ver detalles</span>
+            </div>
+            <div className="chips-list" role="tablist" aria-label="Otras capacidades técnicas">
+              {SERVICES.map((s) => {
+                const active = s.id === activeService.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`chip chip--btn${active ? ' is-active' : ''}`}
+                    onClick={() => setSelectedExtra(s.id)}
+                  >
+                    <Icon name={s.icon} size={14} /> {s.title}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="svc-explorer__panel" role="tabpanel" key={activeService.id}>
+              <GlyphTile name={activeService.icon} tone="blue" size={24} />
+              <div className="svc-explorer__body">
+                <div className="svc-explorer__title-row">
+                  <strong>{activeService.title}</strong>
+                  {extraDetail && <span className="pill">{extraDetail.badge}</span>}
+                </div>
+                <p>{activeService.description} {extraDetail?.benefit ?? ''}</p>
+              </div>
+              <a
+                className="btn btn--primary btn--small"
+                href={whatsappLink(`Hola Yolexis, me interesa desarrollar: ${activeService.title}.`)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Cotizar por WhatsApp
+              </a>
+            </div>
           </div>
         </div>
       </section>
@@ -292,7 +420,57 @@ export function ProcessPage() {
 }
 
 // ---------- Condiciones ----------
+const CONDITION_SCENARIOS = [
+  {
+    id: 'ajuste',
+    label: 'Cambiar foto o precio',
+    badge: 'Incluido',
+    tone: 'ok' as const,
+    icon: 'refresh',
+    title: 'Ajustes dentro de tus rondas de revisión',
+    text: 'Textos, precios, colores o fotografías nuevas se aplican sin cargo adicional durante las rondas incluidas.',
+  },
+  {
+    id: 'fallo',
+    label: 'Error o botón sin respuesta',
+    badge: 'Sin costo',
+    tone: 'ok' as const,
+    icon: 'shield_check',
+    title: 'Garantía técnica activa',
+    text: 'Cualquier fallo de programación o visual del sistema entregado se corrige sin costo durante el soporte acordado.',
+  },
+  {
+    id: 'extra',
+    label: 'Sumar módulo nuevo',
+    badge: 'Cotización aparte',
+    tone: 'blue' as const,
+    icon: 'sparkle',
+    title: 'Ampliación fuera del acuerdo inicial',
+    text: 'Si decides agregar nuevas pantallas o módulos después de confirmar, te enviamos el presupuesto antes de construirlo.',
+  },
+  {
+    id: 'cancel',
+    label: 'Cancelación en desarrollo',
+    badge: 'Entrega de avance',
+    tone: 'blue' as const,
+    icon: 'doc',
+    title: 'Respaldo transparente ante cancelación',
+    text: 'Si cancelas tú, entregamos todo lo desarrollado hasta esa fase con sus claves (sin devolución). Si cancela Studio Lexair, devolvemos el 100 %.',
+  },
+] as const;
+
 export function ConditionsPage() {
+  const plans = usePlans();
+  const [simPlanCode, setSimPlanCode] = useState<RepoPlan['code']>('avanzada');
+  const [simMode, setSimMode] = useState<'unico' | 'cuotas'>('unico');
+  const [scenarioId, setScenarioId] = useState<string>(CONDITION_SCENARIOS[0].id);
+
+  const selectedPlan = plans.find((p) => p.code === simPlanCode) ?? plans[1] ?? plans[0];
+  const halfCup = Math.round(selectedPlan.price_cup / 2);
+  const restCup = selectedPlan.price_cup - halfCup;
+  const installments = liveInstallmentsFor(selectedPlan);
+  const scenario = CONDITION_SCENARIOS.find((s) => s.id === scenarioId) ?? CONDITION_SCENARIOS[0];
+
   return (
     <>
       <Hero eyebrow="Condiciones" title="Reglas claras" highlight="antes de empezar">
@@ -301,75 +479,183 @@ export function ConditionsPage() {
 
       <section className="section">
         <div className="container">
-          <div className="cond-note card">
-            <GlyphTile name="doc" tone="blue" size={24} />
-            <p>{SCOPE_NOTE}</p>
+          <div className="cond-hero-strip card">
+            <div className="cond-hero-strip__body">
+              <div className="cond-hero-strip__head">
+                <GlyphTile name="doc" tone="blue" size={24} />
+                <div>
+                  <span className="eyebrow-pill">Acuerdo transparente</span>
+                  <h2 className="h3">Todo por escrito antes de programar</h2>
+                </div>
+              </div>
+              <p>{SCOPE_NOTE}</p>
+              <ul className="cond-hero-badges">
+                <li><Icon name="check" size={15} /> Recibo en cada pago</li>
+                <li><Icon name="check" size={15} /> Aprobación por fase</li>
+                <li><Icon name="check" size={15} /> Código a tu nombre</li>
+              </ul>
+            </div>
+            <div className="cond-hero-strip__art">
+              <img src="/brand/condiciones/acuerdo.webp" alt="Acuerdo verificado con división 50 y 50 y garantía técnica" width={360} height={285} decoding="async" />
+            </div>
           </div>
 
           <div className="cond-grid">
             <article className="card cond-card">
-              <GlyphTile name="check" tone="mint" size={22} />
-              <h2 className="h3">Siempre incluido</h2>
+              <div className="cond-card__head">
+                <GlyphTile name="check" tone="mint" size={22} />
+                <h2 className="h3">Siempre incluido</h2>
+              </div>
               <CheckList items={INCLUDED_ALWAYS} />
             </article>
 
-            <article className="card cond-card">
-              <GlyphTile name="pin" tone="blue" size={22} />
-              <h2 className="h3">Pagos por fases</h2>
-              <p className="muted small">Con recibo en cada pago.</p>
-              <div className="pay-bar" role="img" aria-label="Pagos: 50 por ciento al confirmar y 50 por ciento en la entrega">
-                {PAYMENT_SPLIT.map((p) => (
-                  <span key={p.moment} className="pay-bar__seg" style={{ flexGrow: p.share }}>
-                    <strong>{p.share} %</strong>
-                    <small>{p.moment}</small>
+            <article className="card cond-card cond-card--pay">
+              <div className="cond-card__head">
+                <GlyphTile name="pin" tone="blue" size={22} />
+                <div>
+                  <h2 className="h3">Pagos por fases</h2>
+                  <p className="muted small">Con recibo en cada pago. Simula tu plan:</p>
+                </div>
+              </div>
+              <div className="cond-pay-controls">
+                <div className="seg seg--wrap" role="group" aria-label="Elegir plan para simular pagos">
+                  {plans.map((pl) => (
+                    <button
+                      key={pl.code}
+                      type="button"
+                      className={`seg__btn${pl.code === selectedPlan.code ? ' is-on' : ''}`}
+                      aria-pressed={pl.code === selectedPlan.code}
+                      onClick={() => setSimPlanCode(pl.code)}
+                    >
+                      {pl.name.replace('Web + Sistema de Gestión y Base de Datos', 'Sistema')}
+                    </button>
+                  ))}
+                </div>
+                <div className="seg" role="group" aria-label="Modalidad en condiciones">
+                  <button type="button" className={`seg__btn${simMode === 'unico' ? ' is-on' : ''}`} aria-pressed={simMode === 'unico'} onClick={() => setSimMode('unico')}>
+                    Pago único (50 / 50)
+                  </button>
+                  <button type="button" className={`seg__btn${simMode === 'cuotas' ? ' is-on' : ''}`} aria-pressed={simMode === 'cuotas'} onClick={() => setSimMode('cuotas')}>
+                    Inicial + cuotas
+                  </button>
+                </div>
+              </div>
+              {simMode === 'unico' ? (
+                <div className="pay-bar" role="img" aria-label="Pagos: 50 por ciento al confirmar y 50 por ciento en la entrega">
+                  {PAYMENT_SPLIT.map((p, idx) => (
+                    <span key={p.moment} className="pay-bar__seg" style={{ flexGrow: p.share }}>
+                      <strong>{p.share} %</strong>
+                      <small>{p.moment}</small>
+                      <em className="pay-bar__cup">{formatCup(idx === 0 ? halfCup : restCup)}</em>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="pay-bar pay-bar--cuotas">
+                  <span className="pay-bar__seg" style={{ flexGrow: 60 }}>
+                    <strong>Inicial</strong>
+                    <small>Al confirmar el proyecto</small>
+                    <em className="pay-bar__cup">{installments ? formatCup(installments.inicial) : formatCup(halfCup)}</em>
                   </span>
-                ))}
+                  <span className="pay-bar__seg" style={{ flexGrow: 40 }}>
+                    <strong>Mensual</strong>
+                    <small>Renueva hosting y dominio</small>
+                    <em className="pay-bar__cup">{installments ? formatCup(installments.cuota.mensual) : 'Según acuerdo'}</em>
+                  </span>
+                </div>
+              )}
+            </article>
+
+            <article className="card cond-card cond-card--prop">
+              <div className="cond-card__head">
+                <GlyphTile name="lock" tone="blue" size={22} />
+                <h2 className="h3">Propiedad</h2>
+              </div>
+              <div className="cond-prop-split">
+                <ul className="own-list">
+                  {OWNERSHIP.map((o) => (
+                    <li key={o.title}>
+                      <strong>{o.title}</strong>
+                      <span className="muted small">{o.text}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="cond-prop-art">
+                  <img src="/brand/condiciones/propiedad.webp" alt="Llave de propiedad, carpeta de código fuente y servidor seguro" width={220} height={146} loading="lazy" decoding="async" />
+                </div>
               </div>
             </article>
 
             <article className="card cond-card">
-              <GlyphTile name="lock" tone="blue" size={22} />
-              <h2 className="h3">Propiedad</h2>
-              <ul className="own-list">
-                {OWNERSHIP.map((o) => (
-                  <li key={o.title}>
-                    <strong>{o.title}</strong>
-                    <span className="muted small">{o.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-
-            <article className="card cond-card">
-              <GlyphTile name="shield" tone="blue" size={22} />
-              <h2 className="h3">Garantía</h2>
+              <div className="cond-card__head">
+                <GlyphTile name="shield" tone="blue" size={22} />
+                <h2 className="h3">Garantía</h2>
+              </div>
               <div className="split-note">
-                <div>
-                  <strong className="ok-text">Cubre</strong>
+                <div className="warranty-box warranty-box--ok">
+                  <strong className="ok-text"><Icon name="check" size={15} /> Cubre</strong>
                   <p className="muted small">{WARRANTY.covers}</p>
                 </div>
-                <div>
-                  <strong className="no-text">No cubre</strong>
+                <div className="warranty-box warranty-box--no">
+                  <strong className="no-text"><Icon name="cross" size={15} /> No cubre</strong>
                   <p className="muted small">{WARRANTY.excludes}</p>
                 </div>
               </div>
             </article>
           </div>
 
+          <section className="card cond-sim" aria-labelledby="cond-sim-title">
+            <div className="cond-sim__head">
+              <div>
+                <span className="eyebrow-pill">Simulador de reglas</span>
+                <h2 id="cond-sim-title" className="h3">Prueba qué aplica en cada caso</h2>
+              </div>
+            </div>
+            <div className="cond-sim__tabs" role="tablist" aria-label="Escenarios frecuentes">
+              {CONDITION_SCENARIOS.map((sc) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={sc.id === scenario.id}
+                  className={`chip chip--btn${sc.id === scenario.id ? ' is-active' : ''}`}
+                  onClick={() => setScenarioId(sc.id)}
+                >
+                  <Icon name={sc.icon} size={14} /> {sc.label}
+                </button>
+              ))}
+            </div>
+            <div className="cond-sim__result" role="tabpanel" key={scenario.id}>
+              <GlyphTile name={scenario.icon} tone={scenario.tone === 'ok' ? 'mint' : 'blue'} size={24} />
+              <div>
+                <div className="cond-sim__title-row">
+                  <strong>{scenario.title}</strong>
+                  <span className={`pill${scenario.tone === 'ok' ? ' pill--ok' : ''}`}>{scenario.badge}</span>
+                </div>
+                <p className="muted small">{scenario.text}</p>
+              </div>
+            </div>
+          </section>
+
           <div className="cond-grid cond-grid--3">
-            {CHANGE_TYPES.map((c) => (
+            {CHANGE_TYPES.map((c, idx) => (
               <article key={c.type} className="card cond-card">
-                <span className="pill">{c.cost}</span>
+                <div className="cond-card__head">
+                  <GlyphTile name={idx === 0 ? 'refresh' : idx === 1 ? 'wrench' : 'sparkle'} tone={idx === 2 ? 'blue' : 'mint'} size={20} />
+                  <span className="pill">{c.cost}</span>
+                </div>
                 <h3 className="h3">{c.type}</h3>
                 <p className="muted small">{c.examples}</p>
               </article>
             ))}
           </div>
           <div className="cond-grid">
-            {CANCELLATION.map((c) => (
+            {CANCELLATION.map((c, idx) => (
               <article key={c.who} className="card cond-card">
-                <GlyphTile name="cross" tone="blue" size={20} />
-                <h3 className="h3">Cancelación · {c.who}</h3>
+                <div className="cond-card__head">
+                  <GlyphTile name={idx === 0 ? 'user' : 'shield'} tone="blue" size={20} />
+                  <h3 className="h3">Cancelación · {c.who}</h3>
+                </div>
                 <p className="muted small">{c.result}</p>
               </article>
             ))}

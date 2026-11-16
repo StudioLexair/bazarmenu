@@ -73,12 +73,34 @@ describe('navegación y páginas', () => {
     expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
   });
 
-  it('los servicios estrella aparecen con su arte', () => {
-    renderAt('/servicios');
+  it('los servicios estrella aparecen con su arte y controles interactivos sin emojis', () => {
+    const { container } = renderAt('/servicios');
     expect(screen.getByRole('heading', { name: 'Catálogos y tiendas interactivas únicas' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Webs con bots e IA 24/7' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Sistemas de gestión y base de datos/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Aplicaciones web instalables/ })).toBeInTheDocument();
+    expect(container.querySelector('img[src="/brand/servicios/catalogos.webp"]')).toBeInTheDocument();
+    expect(container.querySelector('img[src="/brand/servicios/bots.webp"]')).toBeInTheDocument();
+    expect(container.querySelector('img[src="/brand/servicios/sistemas.webp"]')).toBeInTheDocument();
+    expect(container.querySelector('img[src="/brand/servicios/apps.webp"]')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Aplicaciones Windows/i }));
+    expect(screen.getByText(/Instalador para PC en recepción/)).toBeInTheDocument();
+    expect(/\p{Emoji_Presentation}|\u200d|\ufe0f/u.test(container.textContent ?? '')).toBe(false);
+  });
+
+  it('condiciones incluye ilustraciones, simulador de pagos por fases y simulador de reglas sin emojis', () => {
+    const { container } = renderAt('/condiciones');
+    expect(container.querySelector('img[src="/brand/condiciones/acuerdo.webp"]')).toBeInTheDocument();
+    expect(container.querySelector('img[src="/brand/condiciones/propiedad.webp"]')).toBeInTheDocument();
+    expect(screen.getAllByText('22.500 CUP').length).toBe(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Web Básica' }));
+    expect(screen.getAllByText('18.000 CUP').length).toBe(2);
+
+    fireEvent.click(screen.getByRole('tab', { name: /Sumar módulo nuevo/i }));
+    expect(screen.getByText(/Ampliación fuera del acuerdo inicial/)).toBeInTheDocument();
+    expect(/\p{Emoji_Presentation}|\u200d|\ufe0f/u.test(container.textContent ?? '')).toBe(false);
   });
 
   it('el proceso tiene cuatro fases en línea de tiempo', () => {
@@ -86,10 +108,23 @@ describe('navegación y páginas', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).filter((h) => /Análisis|Desarrollo|Revisión|Entrega/.test(h.textContent ?? '')).length).toBe(4);
   });
 
-  it('el resumen comercial muestra el configurador y el portafolio en vivo', () => {
-    renderAt('/resumen');
+  it('el resumen comercial muestra vista previa viva de documentos PDF, precios y portafolio sin <object>', () => {
+    const { container } = renderAt('/resumen');
     expect(screen.getByRole('heading', { name: /Una aplicación grande/ })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBeGreaterThan(0);
+    expect(container.querySelector('object[type="application/pdf"]')).toBeNull();
+
+    const sheet = container.querySelector('.doc-sheet');
+    expect(sheet).toBeInTheDocument();
+    expect(sheet?.className).toContain('doc-sheet--claro');
+    expect(within(sheet as HTMLElement).getByText('36.000 CUP')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Oscura' }));
+    expect(container.querySelector('.doc-sheet--oscuro')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Fases del proyecto' }));
+    expect(within(container.querySelector('.doc-sheet') as HTMLElement).getByText(/Fase 1 · Análisis/)).toBeInTheDocument();
+    expect(/\p{Emoji_Presentation}|\u200d|\ufe0f/u.test(container.textContent ?? '')).toBe(false);
   });
 });
 

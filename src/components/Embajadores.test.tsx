@@ -39,7 +39,7 @@ describe('página de embajadores', () => {
     expect(await screen.findByRole('heading', { name: 'Escala de rangos' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Regla de cobro' })).toBeTruthy();
     expect(screen.getByText(/únicamente cuando el cliente referido contrata y realiza el pago real/)).toBeTruthy();
-    expect(screen.getByText(/Tarjeta CUP, Transfermóvil o EnZona/)).toBeTruthy();
+    expect(screen.getByText(/Tarjeta CUP o Transfermóvil/)).toBeTruthy();
     expect(screen.getByText('Cliente pagó (comisión aprobada)')).toBeTruthy();
     const ladder = screen.getByRole('list', { name: /Rangos/ });
     expect(within(ladder).getByText('3.000 CUP')).toBeTruthy();
@@ -83,7 +83,7 @@ describe('página de embajadores', () => {
     expect(imgDespues.getAttribute('src')).toBe('/brand/embajadores/paso-2.webp');
 
     const pagoList = screen.getByRole('list', { name: 'Formas de cobro' });
-    expect(pagoList.querySelectorAll('svg.amb-pay-icon').length).toBe(3);
+    expect(pagoList.querySelectorAll('svg.amb-pay-icon').length).toBe(2);
 
     const pipe = screen.getByRole('list', { name: /Etapas del seguimiento/i });
     fireEvent.click(within(pipe).getByRole('button', { name: /Cliente pagó/i }));

@@ -64,7 +64,7 @@ const STAGE_DETAILS: Record<number, string> = {
   2: 'Nuestro equipo ya conversa con el cliente sobre las necesidades de su negocio.',
   3: 'El cliente revisa la propuesta o estamos construyendo su sitio web y herramientas.',
   4: 'Pago confirmado: tu comisión se desbloquea automáticamente según tu rango.',
-  5: 'Transferencia enviada a tu tarjeta CUP vía Transfermóvil o EnZona.',
+  5: 'Transferencia enviada a tu tarjeta CUP vía Transfermóvil.',
 };
 
 function PayoutMethodIcon({ method }: { method: string }) {
@@ -85,15 +85,6 @@ function PayoutMethodIcon({ method }: { method: string }) {
         {/* Círculo azul ETECSA con franjas diagonales blancas */}
         <circle cx="16" cy="16" r="6.4" fill="#1d4ed8" />
         <path d="M11.6 15.2l7-4M12.2 18.2l7.4-4.2M14.2 20.6l5.6-3.2" stroke="#ffffff" strokeWidth="1.45" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (method === 'EnZona') {
-    return (
-      <svg className="amb-pay-icon" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-        <circle cx="16" cy="16" r="13" fill="#0066cc" />
-        <path d="M8.5 11.5h6.5v2h-4.3v1.6h3.8v1.9h-3.8v1.8h4.5v2H8.5Z" fill="#ffffff" />
-        <path d="M16.5 11.5h7v1.9l-4.2 5.4h4.4v2h-7.4v-1.9l4.2-5.4h-4Z" fill="#ffffff" />
       </svg>
     );
   }
@@ -404,7 +395,7 @@ function ProgramDocs() {
             </li>
           ))}
         </ul>
-        <p>Pagamos vía <strong>Tarjeta CUP, Transfermóvil o EnZona</strong>. Tu número completo va cifrado y solo ves los últimos 4 dígitos.</p>
+        <p>Pagamos vía <strong>Tarjeta CUP o Transfermóvil</strong>. Tu número completo va cifrado y solo ves los últimos 4 dígitos.</p>
         <details className="amb-details">
           <summary>Privacidad de tu tarjeta</summary>
           <p>El administrador solo accede al número completo cuando existe una comisión aprobada pendiente de transferencia.</p>
@@ -663,7 +654,7 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
           <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} required />
         </label>
         <label>
-          Teléfono (Transfermóvil o EnZona)
+          Teléfono (Transfermóvil)
           <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" placeholder="+53 5 000 0000" maxLength={25} required />
         </label>
         <label>
@@ -941,7 +932,7 @@ function PayoutCard({ profile, onSaved }: { profile: MyAmbassador; onSaved: () =
       {editing && (
         <form className="portal-form" onSubmit={onSubmit} noValidate>
           <label>
-            Teléfono (Transfermóvil o EnZona)
+            Teléfono (Transfermóvil)
             <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={25} required />
           </label>
           <label>

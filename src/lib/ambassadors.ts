@@ -75,7 +75,7 @@ export const AMBASSADOR_STAGES = [
   { stage: 5, label: 'Comisión enviada por transferencia' },
 ] as const;
 
-export const PAYOUT_METHODS = ['Tarjeta CUP', 'Transfermóvil', 'EnZona'] as const;
+export const PAYOUT_METHODS = ['Tarjeta CUP', 'Transfermóvil'] as const;
 
 export function stageLabel(stage: number): string {
   return AMBASSADOR_STAGES.find((s) => s.stage === stage)?.label ?? 'Sin estado';
@@ -262,7 +262,7 @@ export interface PayoutInput {
 
 /** Mensaje para el primer error de los datos de cobro, o null si todo está bien. */
 export function validatePayout(input: PayoutInput): string | null {
-  if (!isValidPhone(input.phone)) return 'Revisa el número de teléfono (el que usas para Transfermóvil o EnZona).';
+  if (!isValidPhone(input.phone)) return 'Revisa el número de teléfono (el que usas para Transfermóvil).';
   if (!isValidHolder(input.holder)) return 'El titular solo puede tener letras, espacios, puntos, guiones y apóstrofes.';
   if (!isValidCard(input.card)) return 'La tarjeta CUP tiene 16 dígitos. Revísala e inténtalo de nuevo.';
   return null;
