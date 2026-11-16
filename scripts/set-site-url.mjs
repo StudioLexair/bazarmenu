@@ -1,10 +1,10 @@
 // Cambia el dominio oficial en los archivos que lo contienen (canónicos, Open Graph, sitemap, robots, security.txt, constante BRAND.siteUrl).
-// Uso (cuando el dominio ya apunte a Vercel):
-//   SITE_URL=https://studiolexair.ddns.net node scripts/set-site-url.mjs && npm run build
-// Sin SITE_URL no cambia nada. El dominio actual es https://studiolexair-web.vercel.app
+// Uso:
+//   SITE_URL=https://nuevo-dominio.example node scripts/set-site-url.mjs && npm run build
+// Sin SITE_URL no cambia nada. El dominio actual es https://studiolexair.ddns.net
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const CURRENT = 'https://studiolexair-web.vercel.app';
+const CURRENT = (process.env.FROM_URL || 'https://studiolexair.ddns.net').replace(/\/$/, '');
 const next = (process.env.SITE_URL || '').replace(/\/$/, '');
 
 if (!next) {

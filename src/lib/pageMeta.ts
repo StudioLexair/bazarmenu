@@ -10,5 +10,11 @@ export function setRobots(content: 'index, follow' | 'noindex, nofollow'): void 
 }
 
 export function isPrivatePath(pathname: string): boolean {
-  return pathname === '/colaboradores' || pathname.startsWith('/para/');
+  return (
+    pathname === '/colaboradores' ||
+    pathname === '/admin' ||
+    pathname === '/editor' ||
+    pathname.startsWith('/para/') ||
+    pathname.startsWith('/contrato/')
+  );
 }

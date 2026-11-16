@@ -45,7 +45,7 @@ describe('QuoteMaker', () => {
   it('crea la cotización, muestra el folio y envía el origen guardado', async () => {
     localStorage.setItem('lx_ref', JSON.stringify({ slug: 'cafeteria-ana', at: Date.now() }));
     sim.next = {
-      data: [{ folio: 'COT-2026-ABCDEF', plan_name: 'Web con Bots', payment_mode: 'unico', cycle: null, total_cup: 56000, first_payment_cup: null, periodic_cup: null, expires_at: future }],
+      data: [{ folio: 'COT-2026-ABCDEF', plan_name: 'Web con Bots', payment_mode: 'unico', cycle: null, total_cup: 54000, first_payment_cup: null, periodic_cup: null, expires_at: future }],
       error: null,
     };
     render(<QuoteMaker plans={FALLBACK_PLANS} />);

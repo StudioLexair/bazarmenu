@@ -4,8 +4,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { setRobots } from '../lib/pageMeta';
 import { groupThousands } from '../lib/currency';
-import { canvasBlob, saveBlob } from '../lib/canvasCards';
-import { drawComprobante } from '../lib/contractCanvas';
 import { CONTRACT_ERRORS, contractError, fetchContract, isContractId, isValidSignature, signContract, type ContractView } from '../lib/contracts';
 import '../contracts.css';
 import { SignaturePad } from './SignaturePad';
@@ -201,6 +199,10 @@ export function ComprobanteButton({ view, signature }: { view: ContractView; sig
         image.src = signature;
         await image.decode();
       }
+      const [{ drawComprobante }, { canvasBlob, saveBlob }] = await Promise.all([
+        import('../lib/contractCanvas'),
+        import('../lib/canvasCards'),
+      ]);
       drawComprobante(canvas, view, {
         signatureImage: image,
         signedAtLabel: dateLabel(view.signedAt),

@@ -4,7 +4,7 @@ import { FALLBACK_PLANS, planLink, planMessage } from './repo';
 
 describe('precios aprobados', () => {
   it('pago único de los cuatro planes', () => {
-    expect(FALLBACK_PLANS.map((p) => p.price_cup)).toEqual([36000, 44000, 56000, 68000]);
+    expect(FALLBACK_PLANS.map((p) => p.price_cup)).toEqual([36000, 45000, 54000, 68500]);
   });
 
   it('pago inicial y cuotas por ciclo', () => {

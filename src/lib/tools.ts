@@ -24,7 +24,7 @@ export const DOLOR_OPCIONES: ReadonlyArray<{ id: Dolor; label: string; plan: Pla
 ];
 
 export const INVERSION_OPCIONES: ReadonlyArray<{ id: Inversion; label: string; mode: PayMode }> = [
-  { id: 'unico', label: 'Pago único total (36.000 a 68.000 CUP)', mode: 'unico' },
+  { id: 'unico', label: 'Pago único total (36.000 a 68.500 CUP)', mode: 'unico' },
   { id: 'cuotas', label: 'Pago inicial accesible (12.000 a 32.000 CUP) más cuotas', mode: 'cuotas' },
 ];
 

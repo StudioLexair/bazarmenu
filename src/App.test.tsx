@@ -43,7 +43,7 @@ describe('navegación y páginas', () => {
   it('la página de planes muestra los cuatro planes con precio en CUP', () => {
     renderAt('/planes');
     expect(screen.getByRole('heading', { level: 1, name: /Elige tu plan/ })).toBeInTheDocument();
-    for (const price of ['36.000 CUP', '44.000 CUP', '56.000 CUP', '68.000 CUP']) {
+    for (const price of ['36.000 CUP', '45.000 CUP', '54.000 CUP', '68.500 CUP']) {
       expect(screen.getAllByText(price).length).toBeGreaterThan(0);
     }
     expect(screen.queryByText(/Precio según alcance|Básico|Premium/)).not.toBeInTheDocument();

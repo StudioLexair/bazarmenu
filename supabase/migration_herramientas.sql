@@ -127,7 +127,7 @@ declare
   tries integer := 0;
 begin
   loop
-    f := 'COT-' || to_char(now() at time zone 'Europe/Madrid', 'YYYY') || '-';
+    f := 'COT-' || to_char(now() at time zone 'America/Havana', 'YYYY') || '-';
     for i in 1..6 loop
       f := f || substr(alphabet, 1 + (get_byte(uuid_send(gen_random_uuid()), 0) % 32), 1);
     end loop;

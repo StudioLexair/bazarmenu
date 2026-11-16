@@ -18,7 +18,8 @@ const TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_BODY = 1_000_000; // caracteres (incluye imágenes en base64)
 const MAX_PAGES = 12;
 const MAX_OBJECTS = 150;
-const ALLOWED_ORIGINS = ['https://studiolexair.ddns.net', 'https://studiolexair.pages.dev'];
+const ALLOWED_ORIGINS = new Set(['https://studiolexair.ddns.net', 'https://studiolexair.pages.dev']);
+const PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.studiolexair\.pages\.dev$/;
 const TOKEN_RE = /^s(\d{2})-[A-Za-z0-9_-]{20,40}$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]{2,39}$/;
 const RESERVED = new Set([
@@ -33,14 +34,26 @@ function slugOk(s: string): boolean {
   return SLUG_RE.test(s) && !s.endsWith('-') && !RESERVED.has(s) && !/^s\d{2}-/.test(s);
 }
 
+function isAllowedOrigin(origin: string | null): origin is string {
+  return Boolean(origin && (ALLOWED_ORIGINS.has(origin) || PREVIEW_ORIGIN_RE.test(origin)));
+}
+
 function corsHeaders(origin: string | null): Record<string, string> {
-  const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  const allow = isAllowedOrigin(origin) ? origin : 'https://studiolexair.ddns.net';
   return {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info, x-purge-key',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     Vary: 'Origin',
   };
+}
+
+function safeEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const max = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < max; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
 }
 
 function json(body: unknown, status: number, origin: string | null): Response {
@@ -57,6 +70,7 @@ async function d1(shard: number, sql: string, params: unknown[] = []): Promise<R
     method: 'POST',
     headers: { Authorization: `Bearer ${CF_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ sql, params }),
+    signal: AbortSignal.timeout(12_000),
   });
   const j = await r.json();
   if (!j.success) throw new Error(`d1 ${r.status} ${j.errors?.[0]?.message ?? ''}`.trim());
@@ -124,22 +138,24 @@ async function handlePost(req: Request, origin: string | null): Promise<Response
   return json({ url: `/catalogo/${slug}`, slug, expires_at: new Date(expires).toISOString(), reused: !claim.created }, claim.created ? 201 : 200, origin);
 }
 
-// Purga de catálogos vencidos en las 10 bases D1.
+// Purga de catálogos vencidos en las 10 bases D1 en paralelo.
 async function handlePurge(req: Request, origin: string | null): Promise<Response> {
   const key = req.headers.get('x-purge-key') ?? '';
-  if (!PURGE_KEY || key.length !== PURGE_KEY.length || key !== PURGE_KEY) return json({ error: 'No autorizado.' }, 401, origin);
+  if (!safeEqual(key, PURGE_KEY)) return json({ error: 'No autorizado.' }, 401, origin);
   const now = Date.now();
-  const results: Record<string, string> = {};
-  for (let i = 1; i <= SHARDS.length; i++) {
-    const name = `shard-${String(i).padStart(2, '0')}`;
-    try {
-      await d1(i, 'DELETE FROM catalogs WHERE expires_at < ?', [now]);
-      results[name] = 'ok';
-    } catch (e) {
-      results[name] = (e as Error).message.slice(0, 120);
-    }
-  }
-  return json({ purged: results }, 200, origin);
+  const entries = await Promise.all(
+    SHARDS.map(async (_id, idx): Promise<[string, string]> => {
+      const i = idx + 1;
+      const name = `shard-${String(i).padStart(2, '0')}`;
+      try {
+        await d1(i, 'DELETE FROM catalogs WHERE expires_at < ?', [now]);
+        return [name, 'ok'];
+      } catch (e) {
+        return [name, (e as Error).message.slice(0, 120)];
+      }
+    }),
+  );
+  return json({ purged: Object.fromEntries(entries) }, 200, origin);
 }
 
 async function readToken(token: string, shard: number, origin: string | null, expiresAt?: string | null): Promise<Response> {

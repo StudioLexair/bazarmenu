@@ -104,11 +104,11 @@ const PRICE = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.
 export const FALLBACK_PLANS: RepoPlan[] = [
   { code: 'basica', position: 1, name: 'Web Básica', subtitle: 'Presencia profesional en Internet.', price_cup: 36000, badge: null,
     points: ['Diseño único personalizado', 'Presentación visual', 'Contacto directo'], active: true },
-  { code: 'avanzada', position: 2, name: 'Web Avanzada', subtitle: 'Catálogo dinámico e interactivo.', price_cup: 44000, badge: 'Más popular',
+  { code: 'avanzada', position: 2, name: 'Web Avanzada', subtitle: 'Catálogo dinámico e interactivo.', price_cup: 45000, badge: 'Más popular',
     points: ['Catálogo con identidad propia', 'Animaciones y pedidos directos', 'Pensada para vender'], active: true },
-  { code: 'bots', position: 3, name: 'Web con Bots', subtitle: 'Atención al cliente automatizada 24/7.', price_cup: 56000, badge: null,
+  { code: 'bots', position: 3, name: 'Web con Bots', subtitle: 'Atención al cliente automatizada 24/7.', price_cup: 54000, badge: null,
     points: ['Diseño exclusivo', 'Asistente inteligente 24/7', 'Atención y ventas automatizadas'], active: true },
-  { code: 'sistema', position: 4, name: 'Web + Sistema de Gestión y Base de Datos', subtitle: 'Control y administración total de tu negocio.', price_cup: 68000, badge: null,
+  { code: 'sistema', position: 4, name: 'Web + Sistema de Gestión y Base de Datos', subtitle: 'Control y administración total de tu negocio.', price_cup: 68500, badge: null,
     points: ['Web o PWA completa', 'Panel de administración privado', 'Base de datos propia en vivo'], active: true },
 ];
 

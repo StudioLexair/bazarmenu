@@ -1,4 +1,4 @@
-// Precios oficiales en CUP (aprobados el 2026-10-13).
+// Precios oficiales en CUP (unificados con web_plans en vivo: 36.000 / 45.000 / 54.000 / 68.500 CUP).
 // - Pago único: precio total de la web (campo price_cup de web_plans).
 // - Pago inicial + cuotas: pago inicial para empezar y cuota periódica para renovar hosting y dominio.
 // Fuente única para la interfaz. Si cambian las cifras, cambia aquí y en supabase/migration_precios.sql.
@@ -31,9 +31,9 @@ export interface PlanPricing {
 
 export const PLAN_PRICING: Record<string, PlanPricing> = {
   basica: { unico: 36000, inicial: 12000, cuota: { mensual: 1250, trimestral: 3500, semestral: 6750, anual: 13000 } },
-  avanzada: { unico: 44000, inicial: 16000, cuota: { mensual: 1500, trimestral: 4250, semestral: 8250, anual: 16000 } },
-  bots: { unico: 56000, inicial: 24000, cuota: { mensual: 1900, trimestral: 5500, semestral: 10500, anual: 20000 } },
-  sistema: { unico: 68000, inicial: 32000, cuota: { mensual: 2500, trimestral: 7250, semestral: 14000, anual: 27000 } },
+  avanzada: { unico: 45000, inicial: 16000, cuota: { mensual: 1500, trimestral: 4250, semestral: 8250, anual: 16000 } },
+  bots: { unico: 54000, inicial: 24000, cuota: { mensual: 1900, trimestral: 5500, semestral: 10500, anual: 20000 } },
+  sistema: { unico: 68500, inicial: 32000, cuota: { mensual: 2500, trimestral: 7250, semestral: 14000, anual: 27000 } },
 };
 
 export const DEFAULT_OPTION: PaymentOption = { mode: 'unico', cycle: 'mensual' };

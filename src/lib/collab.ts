@@ -116,6 +116,7 @@ export function currentDevice(): Device {
 /** Traduce los mensajes de Auth a un texto claro en español. */
 export function authMessage(message: string): string {
   if (/Invalid login credentials/i.test(message)) return 'Correo o contraseña incorrectos.';
+  if (/Email not confirmed/i.test(message)) return 'Confirma tu correo electrónico antes de iniciar sesión. Revisa tu bandeja o spam.';
   if (/already registered|User already registered/i.test(message)) return 'Ya existe una cuenta con ese correo. Inicia sesión.';
   if (/Password should be at least/i.test(message)) return 'La contraseña debe tener al menos 8 caracteres.';
   if (/rate limit|too many/i.test(message)) return 'Demasiados intentos. Espera unos minutos.';
@@ -160,7 +161,11 @@ export async function signIn(email: string, password: string): Promise<void> {
 
 /** Crea la cuenta. Devuelve true si ya hay sesión (confirmación automática). */
 export async function signUp(email: string, password: string, profile?: { fullName: string; phone: string }): Promise<boolean> {
-  const options = profile ? { data: { full_name: profile.fullName.trim(), phone: profile.phone } } : undefined;
+  const emailRedirectTo = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : undefined;
+  const options = {
+    ...(profile ? { data: { full_name: profile.fullName.trim(), phone: profile.phone } } : {}),
+    ...(emailRedirectTo ? { emailRedirectTo } : {}),
+  };
   const { data, error } = await client().auth.signUp({ email: email.trim(), password, options });
   if (error) throw new Error(authMessage(error.message));
   return Boolean(data.session);

@@ -9,7 +9,7 @@ import { looksAutomated, sanitizeText } from './guard';
 import { readReferral, SLUG_RE } from './referral';
 import { AMBASSADOR_CODE_RE, readAmbassadorRef, readVisitorId } from './ambassadors';
 
-export type LeadSource = 'plan' | 'configurador' | 'repositorio' | 'contacto' | 'formulario';
+export type LeadSource = 'plan' | 'configurador' | 'repositorio' | 'contacto';
 
 export interface LeadInput {
   source: LeadSource;

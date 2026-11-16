@@ -1,4 +1,4 @@
-# Cabeceras de seguridad y caché (portadas desde vercel.json para Cloudflare Pages).
+# Cabeceras de seguridad y caché (Cloudflare Pages).
 
 /*
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
@@ -21,4 +21,13 @@
   X-Robots-Tag: noindex, nofollow
 
 /para/*
+  X-Robots-Tag: noindex, nofollow
+
+/admin
+  X-Robots-Tag: noindex, nofollow
+
+/editor
+  X-Robots-Tag: noindex, nofollow
+
+/contrato/*
   X-Robots-Tag: noindex, nofollow

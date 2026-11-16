@@ -9,7 +9,7 @@ import { quoteCardRows } from './quoteCard';
 
 const base: QuoteRecord = {
   folio: 'COT-2026-ABCDEF', plan_name: 'Web con Bots', payment_mode: 'unico', cycle: null,
-  total_cup: 56000, first_payment_cup: null, periodic_cup: null, expires_at: '2026-10-20T12:00:00Z',
+  total_cup: 54000, first_payment_cup: null, periodic_cup: null, expires_at: '2026-10-20T12:00:00Z',
 };
 
 describe('folio', () => {
@@ -58,7 +58,7 @@ describe('vigencia', () => {
 
 describe('montos', () => {
   it('pago único muestra un solo total', () => {
-    expect(quoteAmountLines(base)).toEqual([{ label: 'Pago único', value: '56.000 CUP' }]);
+    expect(quoteAmountLines(base)).toEqual([{ label: 'Pago único', value: '54.000 CUP' }]);
   });
 
   it('pago inicial + cuota muestra inicial y cuota del ciclo', () => {

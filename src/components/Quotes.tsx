@@ -12,8 +12,6 @@ import {
   createQuote, lookupQuote, normalizeFolio, quoteAmountLines, quoteTimeLeft, quoteWhatsappLink,
   formatQuoteDate, validateQuoteForm, type QuoteFormErrors, type QuoteRecord,
 } from '../lib/quotes';
-import { drawQuoteCard } from '../lib/quoteCard';
-import { canvasBlob, saveBlob } from '../lib/canvasCards';
 
 const QUOTE_RATE_KEY = 'cotizacion';
 
@@ -39,6 +37,10 @@ export function QuoteResult({ quote, onReset }: { quote: QuoteRecord; onReset?: 
     setBusy(true);
     setMsg(null);
     try {
+      const [{ drawQuoteCard }, { canvasBlob, saveBlob }] = await Promise.all([
+        import('../lib/quoteCard'),
+        import('../lib/canvasCards'),
+      ]);
       const canvas = document.createElement('canvas');
       drawQuoteCard(canvas, quote);
       const blob = await canvasBlob(canvas, 'image/png');

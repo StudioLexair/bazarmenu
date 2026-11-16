@@ -299,3 +299,10 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Bots: despliegue y migración (2026-11-11)
 - Por instrucción del titular, migración de lock aplicada tras ensayo revertido y función `telegram-agent` publicada como versión 10. RLS y permisos verificados; endpoints sin secreto 403, cron activo, sin lock ni trabajos vencidos al comprobar. Build remota y pruebas locales previas correctas; ambos webhooks sin pendientes ni errores.
 - Pendiente confirmar flujo COT en Telegram real ; siguen vigentes el riesgo de lock persistente tras caída y la ausencia de garantía de entrega exactamente una vez. Ver `INFORME-BOTS.md`.
+
+### Remediación integral de auditoría y despliegue completo (2026-11-16)
+- Precios unificados en código, SQL y los 6 PDF (`36.000 / 45.000 / 54.000 / 68.500 CUP`) con distintivo «Más popular» únicamente en `Web Avanzada`.
+- Limpieza de módulos huérfanos en frontend (`FormPage`, `DeliveryPicker`, `botScenarios`, `vercel.json`) y ruta `/formulario` en `sitemap.xml`, manteniendo `web_orders` y `web_delivery_zones` en la base de datos.
+- Configuración de Supabase Auth en `studiolexair.ddns.net` con confirmación de correo (`mailer_autoconfirm = false`, `detectSessionInUrl: true`, `emailRedirectTo`).
+- Endurecimiento SQL (`migration_audit_fixes.sql`), lock con TTL de 120 s (`acquire_bot_tick_lock`) en `telegram-agent`, purga D1 paralela + timeout 20 s en `catalog-links`/`catalog-purge`, y optimización del bundle (`manualChunks`, imports dinámicos de `canvasCards`, SW sin `AdminPage`, `vitest@4.1.12` sin vulnerabilidades).
+- Despliegue ejecutado en GitHub (`main`, protección y Dependabot), Supabase (SQL, Auth y Edge Functions) y Cloudflare Pages (`studiolexair.ddns.net`).

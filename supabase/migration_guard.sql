@@ -1,6 +1,6 @@
 -- =============================================================================
 -- StudioLexair · Blindaje de datos (fase 1 de promts.txt)
--- ESTADO: escrito, NO aplicado. Aplicar solo con autorización explícita.
+-- ESTADO: aplicado en producción.
 -- Idempotente. Ejecutar en el SQL Editor de Supabase.
 --
 -- Qué hace:

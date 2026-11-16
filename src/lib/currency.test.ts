@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { USD_REFERENCE_CUP, availableCurrencies, formatReference, rateFor, toUsdReference } from './currency';
 import { qrMatrix, qrPath } from './qr';
-import { deviceFor, isInviteCode, normalizeInviteCode, pixelSnippet, isCollabList, PENDING_EVENTS_KEY } from './collab';
+import { deviceFor, isInviteCode, normalizeInviteCode, pixelSnippet, isCollabList, PENDING_EVENTS_KEY, authMessage } from './collab';
 
 describe('conversión referencial a USD', () => {
   it('convierte con la tasa de referencia y redondea a dólares enteros', () => {
@@ -80,6 +80,11 @@ describe('monedas CUP, USD y MLC', () => {
     expect(availableCurrencies({ usd: 781, mlc: null })).toEqual(['CUP', 'USD']);
     expect(availableCurrencies({ usd: 781, mlc: 850 })).toEqual(['CUP', 'USD', 'MLC']);
   });
+  it('traduce mensajes de Auth incluyendo Email not confirmed', () => {
+    expect(authMessage('Email not confirmed')).toMatch(/Confirma tu correo/i);
+    expect(authMessage('Invalid login credentials')).toMatch(/incorrectos/i);
+  });
+
   it('devuelve la tasa de la moneda elegida', () => {
     const rates = { usd: 781, mlc: 850 };
     expect(rateFor('CUP', rates)).toBeUndefined();

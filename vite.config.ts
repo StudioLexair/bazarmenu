@@ -27,6 +27,7 @@ function serviceWorkerPrecache(): Plugin {
       const files = walk(dir).map((f) => '/' + relative(dir, f).split(sep).join('/'));
       const precache = files
         .filter((f) => f !== '/sw.js')
+        .filter((f) => !/^\/assets\/AdminPage-/.test(f))
         .filter(
           (f) =>
             f === '/index.html' ||
@@ -62,6 +63,14 @@ export default defineConfig({
     target: 'es2020',
     sourcemap: false,
     cssCodeSplit: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          supabase: ['@supabase/supabase-js'],
+        },
+      },
+    },
   },
   test: {
     environment: 'jsdom',

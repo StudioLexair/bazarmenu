@@ -62,10 +62,10 @@ describe('formato y enlaces', () => {
   });
 
   it('el mensaje de plan usa número, nombre y precio', () => {
-    const basica = FALLBACK_PLANS.find((p) => p.code === 'avanzada')!;
-    expect(planMessage(basica)).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 44.000 CUP (pago único) para mi negocio');
-    const url = new URL(planLink(basica));
-    expect(url.searchParams.get('text')).toBe(planMessage(basica));
+    const avanzada = FALLBACK_PLANS.find((p) => p.code === 'avanzada')!;
+    expect(planMessage(avanzada)).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 45.000 CUP (pago único) para mi negocio');
+    const url = new URL(planLink(avanzada));
+    expect(url.searchParams.get('text')).toBe(planMessage(avanzada));
   });
 
   it('el enlace de proyecto abre WhatsApp con el nombre del proyecto', () => {

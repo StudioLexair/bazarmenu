@@ -59,7 +59,7 @@ begin
   -- Consulta: folio + últimos 4 dígitos. No devuelve nombre ni teléfono.
   select * into r from public.create_quote('Consulta Prueba', '+53 5777 1234', 'avanzada', 'unico', null, null);
   select * into q from public.get_quote(lower(r.folio), '1234');
-  if q.folio is null or q.total_cup <> 44000 or q.expired then raise exception 'consulta correcta no devuelve la cotización'; end if;
+  if q.folio is null or q.total_cup <> 45000 or q.expired then raise exception 'consulta correcta no devuelve la cotización'; end if;
 
   -- Últimos 4 dígitos incorrectos: sin resultado.
   n := (select count(*) from public.get_quote(r.folio, '0000'));

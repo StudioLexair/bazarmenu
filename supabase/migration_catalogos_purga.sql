@@ -5,6 +5,7 @@ select cron.schedule('catalog-purge', '5 * * * *', $$
   select net.http_post(
     url := 'https://ywrspyrplgwxkwdboaiz.supabase.co/functions/v1/catalog-links?action=purge',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-purge-key', (select decrypted_secret from vault.decrypted_secrets where name = 'catalog_purge_key')),
-    body := '{}'::jsonb
+    body := '{}'::jsonb,
+    timeout_milliseconds := 20000
   );
 $$);

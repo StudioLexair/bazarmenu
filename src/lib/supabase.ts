@@ -14,7 +14,7 @@ export function getSupabase(): SupabaseClient | null {
   if (!SUPABASE_PUBLISHABLE_KEY) return null;
   if (!client) {
     client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });
   }
   return client;

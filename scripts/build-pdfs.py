@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Genera los PDF de Studio Lexair en dos versiones: oscura y clara.
 
-Fuente de textos: src/content.ts (exportado a JSON con esbuild), para que el PDF y la
-web digan exactamente lo mismo. Salida: public/docs/<doc>-<tema>.pdf
+Fuente de textos y precios: src/content.ts, src/data/repo.ts y src/data/pricing.ts
+(exportados a JSON con esbuild), para que el PDF y la web digan exactamente lo mismo.
+Salida: public/docs/<doc>-<tema>.pdf
 
 Uso:
-  npx esbuild src/content.ts --format=esm --outfile=/tmp/content.mjs
+  node -e "require('fs').writeFileSync('/tmp/pdf-src.ts','export * from \"'+process.cwd()+'/src/content\"; export { FALLBACK_PLANS as PLANS, PLAN_FEATURES } from \"'+process.cwd()+'/src/data/repo\"; export { PLAN_PRICING, CYCLES } from \"'+process.cwd()+'/src/data/pricing\";')"
+  npx esbuild /tmp/pdf-src.ts --bundle --format=esm --platform=node --define:import.meta.env='{}' --outfile=/tmp/content.mjs
   node -e "import('/tmp/content.mjs').then(m=>require('fs').writeFileSync('/tmp/content.json',JSON.stringify(m)))"
   python3 scripts/build-pdfs.py /tmp/content.json public/docs
 """
@@ -89,7 +91,7 @@ STATE_LABEL = {"si": "Incluido", "extra": "Se puede sumar", "no": "No incluido"}
 
 
 def build_comparacion(c, st, t, W):
-    plans = c["PLANS"]
+    plans = c.get("PLANS") or c["FALLBACK_PLANS"]
     story = cover("Comparación de planes", "Cuatro planes con precio fijo en CUP y un desarrollo a medida para proyectos especiales. Lo que incluye cada uno, línea por línea.", "DOCUMENTO 03", st)
     story.append(Paragraph("Los cuatro planes", st["h2"]))
     rows = [["Plan", "Precio", "Para qué sirve"]]

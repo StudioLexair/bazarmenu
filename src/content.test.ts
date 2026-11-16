@@ -3,7 +3,6 @@ import {
   CANCELLATION, FAQ_ITEMS, OWNERSHIP, PAYMENT_SPLIT, PROCESS_STEPS, STAR_SERVICES, WARRANTY, BRAND, whatsappLink,
 } from './content';
 import { FALLBACK_PLANS, FALLBACK_PROJECTS, PLAN_FEATURES, formatCup } from './data/repo';
-import { FORM_STEPS } from './formText';
 import { LANDING_RECURRING } from './landing';
 
 const ALL_COPY = JSON.stringify({
@@ -11,18 +10,17 @@ const ALL_COPY = JSON.stringify({
   plans: FALLBACK_PLANS,
   features: PLAN_FEATURES,
   projects: FALLBACK_PROJECTS,
-  form: FORM_STEPS,
   recurring: LANDING_RECURRING,
 });
 
 describe('planes oficiales', () => {
-  it('hay cuatro planes con los precios del brief en CUP', () => {
-    expect(FALLBACK_PLANS.map((p) => p.price_cup)).toEqual([36000, 44000, 56000, 68000]);
-    expect(FALLBACK_PLANS.map((p) => formatCup(p.price_cup))).toEqual(['36.000 CUP', '44.000 CUP', '56.000 CUP', '68.000 CUP']);
+  it('hay cuatro planes con los precios oficiales en CUP', () => {
+    expect(FALLBACK_PLANS.map((p) => p.price_cup)).toEqual([36000, 45000, 54000, 68500]);
+    expect(FALLBACK_PLANS.map((p) => formatCup(p.price_cup))).toEqual(['36.000 CUP', '45.000 CUP', '54.000 CUP', '68.500 CUP']);
   });
 
-  it('el plan Web Avanzada es el más popular', () => {
-    expect(FALLBACK_PLANS.find((p) => p.badge)?.code).toBe('avanzada');
+  it('el plan Web Avanzada es el único más popular', () => {
+    expect(FALLBACK_PLANS.filter((p) => p.badge === 'Más popular').map((p) => p.code)).toEqual(['avanzada']);
   });
 
   it('cada plan tiene como máximo tres puntos cortos', () => {
@@ -80,10 +78,6 @@ describe('textos de la web', () => {
 
   it('no hay emojis ni símbolos pictográficos en el contenido', () => {
     expect(ALL_COPY).not.toMatch(/\p{Extended_Pictographic}/u);
-  });
-
-  it('el formulario no muestra cifras de precio', () => {
-    expect(JSON.stringify(FORM_STEPS)).not.toMatch(/\d\.\d{3} CUP|\d{4,} CUP/);
   });
 
   it('el mantenimiento se describe como opcional', () => {

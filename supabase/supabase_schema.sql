@@ -107,13 +107,13 @@ create policy "web_leads: admin borra" on public.web_leads
 -- 5) DATOS INICIALES (proyectos actuales del sitio y planes del brief) --------
 -- on conflict do nothing: no sobrescribe cambios hechos desde /admin.
 insert into public.web_plans (code, position, name, subtitle, price_cup, badge, points) values
-  ('basica',   1, 'Web Básica',                              'Presencia profesional en Internet.',              26000, null,
+  ('basica',   1, 'Web Básica',                              'Presencia profesional en Internet.',              36000, null,
      array['Diseño único personalizado', 'Presentación visual', 'Contacto directo']),
-  ('avanzada', 2, 'Web Avanzada',                            'Catálogo dinámico e interactivo.',                34000, 'Más popular',
+  ('avanzada', 2, 'Web Avanzada',                            'Catálogo dinámico e interactivo.',                45000, 'Más popular',
      array['Catálogo con identidad propia', 'Animaciones y pedidos directos', 'Pensada para vender']),
-  ('bots',     3, 'Web con Bots',                            'Atención al cliente automatizada 24/7.',          46000, null,
+  ('bots',     3, 'Web con Bots',                            'Atención al cliente automatizada 24/7.',          54000, null,
      array['Diseño exclusivo', 'Asistente inteligente 24/7', 'Atención y ventas automatizadas']),
-  ('sistema',  4, 'Web + Sistema de Gestión y Base de Datos','Control y administración total de tu negocio.',   56000, null,
+  ('sistema',  4, 'Web + Sistema de Gestión y Base de Datos','Control y administración total de tu negocio.',   68500, null,
      array['Web o PWA completa', 'Panel de administración privado', 'Base de datos propia en vivo'])
 on conflict (code) do nothing;
 

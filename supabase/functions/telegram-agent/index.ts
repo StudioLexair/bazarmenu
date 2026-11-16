@@ -1029,14 +1029,14 @@ async function markJob(id: number, status: 'enviado' | 'error', messageId: numbe
   await db(`web_bot_jobs?id=eq.${id}`, { method: 'PATCH', prefer: 'return=minimal', body });
 }
 
-// Bloqueo persistente: una instancia caída requiere liberación manual tras verificar que terminó.
+// Bloqueo atómico con caducidad (TTL 120 s): si una instancia cae, la siguiente recupera el turno automáticamente.
 async function tick() {
   const owner = crypto.randomUUID();
-  const acquired: any[] = await db('web_bot_tick_locks?on_conflict=lock_key', {
-    method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation',
-    body: { lock_key: 'tick', owner },
+  const acquired = await db('rpc/acquire_bot_tick_lock', {
+    method: 'POST',
+    body: { p_owner: owner, p_ttl_seconds: 120 },
   });
-  if (!acquired?.length) return;
+  if (!acquired) return;
   try {
     await tickUnlocked();
   } finally {
