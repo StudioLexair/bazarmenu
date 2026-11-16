@@ -51,7 +51,7 @@ export function Repository({ compact = false, showHeader = true }: { compact?: b
           <h2 id="repo-title" className="section-title">
             Pruébalo antes de elegir.
           </h2>
-          <p className="lead">Abre cualquier proyecto aquí mismo y cambia entre celular, tableta y PC.</p>
+          <p className="lead">Abre cada proyecto aquí y míralo en móvil, tablet o PC.</p>
         </header>
         )}
 
@@ -71,12 +71,6 @@ export function Repository({ compact = false, showHeader = true }: { compact?: b
             Solo verificados
           </button>
         </div>
-        )}
-
-        {!compact && (
-        <p className="repo-banner">
-          Al crear tu web con nosotros, tu negocio queda publicado y verificado gratis en el Directorio Oficial de StudioLexair.
-        </p>
         )}
 
         {!compact && (

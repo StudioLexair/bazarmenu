@@ -48,13 +48,11 @@ export function Configurator() {
     <section id="configurador" className="section section--config" aria-labelledby="config-title">
       <div className="container config">
         <header className="section-head">
-          <span className="eyebrow-pill">
-            <Icon name="wrench" size={14} /> Contratos directos
-          </span>
+          <span className="eyebrow-pill">A medida</span>
           <h2 id="config-title" className="section-title">
             Una aplicación grande, hecha a tu medida.
           </h2>
-          <p className="lead">Elige los módulos que necesitas y envíanos la solicitud por WhatsApp.</p>
+          <p className="lead">Elige módulos y envíanos tu idea por WhatsApp.</p>
         </header>
 
         <form className="config__form" onSubmit={submit} noValidate>

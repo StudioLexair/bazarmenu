@@ -1,28 +1,24 @@
-/* Cabecera de los portales con imagen, y sección informativa de colaboradores. Mobile-first. */
+/* Cabecera de los portales con ilustración plana transparente y guía compacta de colaboradores. */
 .portal-hero__grid { display: grid; gap: var(--space-8); align-items: center; min-width: 0; }
 .portal-hero__text { min-width: 0; }
-.portal-visual { margin: 0; min-width: 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--navy-2); }
-.portal-visual__img { display: block; width: 100%; height: auto; }
-.portal-visual__img--dark { display: none; }
-[data-theme="dark"] .portal-visual__img--light { display: none; }
-[data-theme="dark"] .portal-visual__img--dark { display: block; }
+.portal-visual { margin: 0; min-width: 0; display: flex; justify-content: center; }
+.portal-visual__img { display: block; width: min(100%, 440px); height: auto; }
 
 .colab-info { display: grid; gap: var(--space-6); min-width: 0; }
-.colab-info__title { margin: 0 0 var(--space-2); font-size: clamp(1.4rem, 4.5vw, 1.9rem); }
-.colab-info__lead { margin: 0; color: var(--muted); max-width: 62ch; line-height: 1.7; }
-.colab-info__cards { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); list-style: none; padding: 0; margin: 0; }
-.colab-info__card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: var(--space-6); min-width: 0; }
-.colab-info__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--sky); color: var(--cyan); margin-bottom: var(--space-3); }
-.colab-info__card h3 { margin: 0 0 var(--space-2); font-size: 1.05rem; }
-.colab-info__card p { margin: 0; color: var(--muted); line-height: 1.6; font-size: 0.95rem; }
-.colab-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); counter-reset: step; }
-.colab-steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--space-3); align-items: start; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-4); background: var(--card); }
-.colab-steps__n { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--cyan); color: var(--navy); font-weight: 800; }
-.colab-steps p { margin: 0; line-height: 1.6; color: var(--muted); }
+.colab-info__title { margin: 0 0 var(--space-3); font-size: clamp(1.25rem, 3.5vw, 1.5rem); }
+.colab-info__cards { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); list-style: none; padding: 0; margin: 0; }
+.colab-info__card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: var(--space-4); min-width: 0; }
+.colab-info__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--sky); color: var(--blue); margin-bottom: var(--space-2); }
+.colab-info__card h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.colab-info__card p { margin: 0; color: var(--muted); line-height: 1.5; font-size: 0.92rem; }
+.colab-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); }
+.colab-steps li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--space-3); align-items: start; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3) var(--space-4); background: var(--card); }
+.colab-steps__n { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--blue); color: #ffffff; font-weight: 700; font-size: 0.92rem; }
+.colab-steps p { margin: 0; line-height: 1.5; color: var(--muted); font-size: 0.94rem; }
 .colab-steps strong { color: var(--text); display: block; margin-bottom: 2px; }
 
 @media (min-width: 880px) {
-  .portal-hero__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .colab-info { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .portal-hero__grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); }
+  .colab-info { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); align-items: start; }
   .colab-info__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

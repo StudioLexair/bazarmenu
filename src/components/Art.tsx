@@ -1,8 +1,6 @@
-// Ilustraciones SVG propias (sin imágenes externas ni emojis).
-// Cada SVG usa gradientes y brillo (glow) con ids únicos por instancia.
-import { useId } from 'react';
+// Ilustraciones planas limpias (sin neón ni filtros de brillo) y capturas de planes.
 import type { FeatureState, PlanCode, ProjectCategory } from '../data/repo';
-import { Icon, iconPath } from './Icon';
+import { Icon } from './Icon';
 
 const CATEGORY_ICON: Record<ProjectCategory, string> = {
   'Web Básica': 'globe',
@@ -12,54 +10,15 @@ const CATEGORY_ICON: Record<ProjectCategory, string> = {
   'Herramienta Digital': 'bolt',
 };
 
-// Fondo degradado con icono, para proyectos sin captura.
+// Tarjeta de respaldo para proyectos sin captura: fondo neutro y trazo limpio.
 export function CategoryArt({ category }: { category: ProjectCategory }) {
-  const id = useId().replace(/:/g, '');
   return (
-    <div className="repo-art" aria-hidden="true">
-      <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
-        <defs>
-          <linearGradient id={`g-${id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#0b2a5b" />
-            <stop offset="0.55" stopColor="#3b1f7a" />
-            <stop offset="1" stopColor="#0a1a33" />
-          </linearGradient>
-          <linearGradient id={`s-${id}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#38bdf8" />
-            <stop offset="1" stopColor="#a78bfa" />
-          </linearGradient>
-          <filter id={`f-${id}`} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="6" result="b" />
-            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-        </defs>
-        <rect width="320" height="200" fill={`url(#g-${id})`} />
-        <circle cx="260" cy="30" r="70" fill="#38bdf8" opacity="0.18" />
-        <circle cx="50" cy="190" r="80" fill="#a78bfa" opacity="0.2" />
-        <g filter={`url(#f-${id})`} stroke={`url(#s-${id})`} strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" transform="translate(120 50) scale(3.2)">
-          <CategoryPath name={CATEGORY_ICON[category]} />
-        </g>
-      </svg>
+    <div className="repo-art repo-art--flat" aria-hidden="true">
+      <Icon name={CATEGORY_ICON[category]} size={44} />
     </div>
   );
 }
 
-function CategoryPath({ name }: { name: string }) {
-  switch (name) {
-    case 'globe':
-      return <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 0c3 3 3 17 0 20m0-20c-3 3-3 17 0 20M2 12h20" />;
-    case 'grid2':
-      return <path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z" />;
-    case 'chat':
-      return <path d="M4 5h16v11H9l-5 4V5Z" />;
-    case 'database':
-      return <path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />;
-    default:
-      return <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />;
-  }
-}
-
-// Imagen de cada plan (WebP ligero en /brand/plans). Sustituye a los dibujos SVG.
 const PLAN_ART: Record<PlanCode, string> = {
   basica: '/brand/plans/plan-1.webp',
   avanzada: '/brand/plans/plan-2.webp',
@@ -71,104 +30,69 @@ export function PlanArt({ code }: { code: PlanCode }) {
   return <img className="plan-art" src={PLAN_ART[code]} width={640} height={400} alt="" loading="lazy" decoding="async" />;
 }
 
-// Comparación visual: a la izquierda, plantillas iguales en gris; a la derecha, tres diseños distintos y animados.
+// Comparación limpia sin neón: izquierda gris idéntica, derecha 3 propuestas con identidad real.
 export function ComparisonVisual() {
-  const id = useId().replace(/:/g, '');
   return (
-    <div className="cmp" role="img" aria-label="Izquierda: tres teléfonos grises idénticos. Derecha: tres diseños distintos y animados para cada marca.">
+    <div className="cmp" role="img" aria-label="Izquierda: tres diseños idénticos en gris. Derecha: tres estilos distintos pensados para cada negocio.">
       <div className="cmp__side cmp__side--generic">
-        <p className="cmp__badge cmp__badge--muted">Donde todos los negocios son una copia igual al otro</p>
+        <p className="cmp__badge cmp__badge--muted">Plantillas repetidas</p>
         <div className="cmp__row">
           {[0, 1, 2].map((i) => (
-            <svg key={i} className="cmp__phone cmp__phone--gray" viewBox="0 0 120 220" aria-hidden="true" focusable="false">
-              <rect x="6" y="6" width="108" height="208" rx="18" fill="#4b5058" />
-              <rect x="14" y="20" width="92" height="180" rx="8" fill="#8a9099" />
-              <rect x="22" y="30" width="76" height="14" rx="4" fill="#a4aab2" />
-              <rect x="22" y="54" width="76" height="46" rx="6" fill="#9aa0a8" />
-              <rect x="22" y="110" width="36" height="30" rx="5" fill="#a4aab2" />
-              <rect x="62" y="110" width="36" height="30" rx="5" fill="#a4aab2" />
-              <rect x="22" y="150" width="76" height="16" rx="8" fill="#6f757e" />
+            <svg key={i} className="cmp__phone" viewBox="0 0 120 200" aria-hidden="true" focusable="false">
+              <rect x="6" y="6" width="108" height="188" rx="14" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1.5" />
+              <rect x="18" y="22" width="84" height="12" rx="4" fill="#cbd5e1" />
+              <rect x="18" y="44" width="84" height="44" rx="6" fill="#e2e8f0" />
+              <rect x="18" y="98" width="38" height="30" rx="5" fill="#cbd5e1" />
+              <rect x="64" y="98" width="38" height="30" rx="5" fill="#cbd5e1" />
+              <rect x="18" y="140" width="84" height="16" rx="8" fill="#94a3b8" />
             </svg>
           ))}
         </div>
       </div>
 
       <div className="cmp__side cmp__side--brand">
-        <p className="cmp__badge">Ecosistema StudioLexair</p>
+        <p className="cmp__badge">Diseño propio StudioLexair</p>
         <div className="cmp__row cmp__row--brand">
           <figure className="cmp__item">
-            <svg className="cmp__phone" viewBox="0 0 120 220" aria-hidden="true" focusable="false">
-              <defs>
-                <linearGradient id={`st-${id}`} x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#1b1040" /><stop offset="1" stopColor="#3b1f7a" />
-                </linearGradient>
-                <linearGradient id={`sc-${id}`} x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#38bdf8" /><stop offset="1" stopColor="#a78bfa" />
-                </linearGradient>
-              </defs>
-              <rect x="6" y="6" width="108" height="208" rx="18" fill="#0f0a24" stroke={`url(#sc-${id})`} strokeOpacity="0.9" />
-              <rect x="14" y="20" width="92" height="180" rx="8" fill={`url(#st-${id})`} />
-              <rect className="cmp-shine" x="14" y="20" width="92" height="180" rx="8" fill="#fff" opacity="0.05" />
-              <rect x="22" y="30" width="48" height="8" rx="4" fill="#38bdf8" />
-              <rect x="22" y="48" width="36" height="36" rx="8" fill={`url(#sc-${id})`} className="cmp-glow" />
-              <rect x="62" y="48" width="36" height="36" rx="8" fill={`url(#sc-${id})`} opacity="0.7" className="cmp-glow" />
-              <rect x="22" y="92" width="36" height="36" rx="8" fill="#a78bfa" opacity="0.6" />
-              <rect x="62" y="92" width="36" height="36" rx="8" fill="#38bdf8" opacity="0.6" />
-              <rect x="22" y="142" width="76" height="20" rx="10" fill={`url(#sc-${id})`} />
+            <svg className="cmp__phone" viewBox="0 0 120 200" aria-hidden="true" focusable="false">
+              <rect x="6" y="6" width="108" height="188" rx="14" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
+              <rect x="14" y="16" width="92" height="28" rx="6" fill="#fef3c7" />
+              <rect x="20" y="25" width="46" height="8" rx="4" fill="#b45309" />
+              <rect x="14" y="52" width="43" height="44" rx="8" fill="#fffbeb" stroke="#fde68a" />
+              <rect x="63" y="52" width="43" height="44" rx="8" fill="#fffbeb" stroke="#fde68a" />
+              <rect x="14" y="104" width="43" height="44" rx="8" fill="#fffbeb" stroke="#fde68a" />
+              <rect x="63" y="104" width="43" height="44" rx="8" fill="#fffbeb" stroke="#fde68a" />
+              <rect x="14" y="158" width="92" height="20" rx="10" fill="#d97706" />
             </svg>
-            <figcaption className="cmp__tag">Diseño 100% Único para tu Marca</figcaption>
+            <figcaption className="cmp__tag">Tu estilo de marca</figcaption>
           </figure>
 
           <figure className="cmp__item">
-            <svg className="cmp__phone" viewBox="0 0 120 220" aria-hidden="true" focusable="false">
-              <defs>
-                <linearGradient id={`rg-${id}`} x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#0d0b08" /><stop offset="1" stopColor="#2a1d08" />
-                </linearGradient>
-                <linearGradient id={`gd-${id}`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0" stopColor="#fde68a" /><stop offset="1" stopColor="#b7791f" />
-                </linearGradient>
-              </defs>
-              <rect x="6" y="6" width="108" height="208" rx="18" fill="#17120a" stroke="#d6a84a" strokeOpacity="0.5" />
-              <rect x="14" y="20" width="92" height="180" rx="8" fill={`url(#rg-${id})`} />
-              <rect x="24" y="32" width="72" height="8" rx="4" fill={`url(#gd-${id})`} />
-              <rect x="24" y="48" width="72" height="54" rx="8" fill="#2a1d08" stroke="#d6a84a" strokeOpacity="0.6" />
-              <circle cx="60" cy="75" r="16" fill={`url(#gd-${id})`} opacity="0.85" />
-              <rect x="24" y="110" width="72" height="8" rx="4" fill="#d6a84a" opacity="0.7" />
-              <rect x="24" y="124" width="48" height="6" rx="3" fill="#d6a84a" opacity="0.4" />
-              <rect x="24" y="152" width="72" height="20" rx="10" fill={`url(#gd-${id})`} className="cmp-pulse" />
+            <svg className="cmp__phone" viewBox="0 0 120 200" aria-hidden="true" focusable="false">
+              <rect x="6" y="6" width="108" height="188" rx="14" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
+              <rect x="16" y="18" width="60" height="8" rx="4" fill="#0f766e" />
+              <rect x="16" y="36" width="88" height="60" rx="8" fill="#ecfdf5" stroke="#a7f3d0" />
+              <circle cx="60" cy="66" r="16" fill="#6ee7b7" />
+              <rect x="16" y="106" width="88" height="10" rx="5" fill="#cbd5e1" />
+              <rect x="16" y="122" width="56" height="8" rx="4" fill="#e2e8f0" />
+              <rect x="16" y="156" width="88" height="20" rx="10" fill="#0f766e" />
             </svg>
-            <figcaption className="cmp__tag">Tu Propia PWA Instalable</figcaption>
+            <figcaption className="cmp__tag">App instalable (PWA)</figcaption>
           </figure>
 
           <figure className="cmp__item">
-            <svg className="cmp__phone" viewBox="0 0 120 220" aria-hidden="true" focusable="false">
-              <defs>
-                <linearGradient id={`ab-${id}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#0b2a5b" /><stop offset="1" stopColor="#06142b" />
-                </linearGradient>
-                <linearGradient id={`bar-${id}`} x1="0" y1="1" x2="0" y2="0">
-                  <stop offset="0" stopColor="#38bdf8" /><stop offset="1" stopColor="#a78bfa" />
-                </linearGradient>
-              </defs>
-              <rect x="6" y="6" width="108" height="208" rx="18" fill="#06142b" stroke="#38bdf8" strokeOpacity="0.5" />
-              <rect x="14" y="20" width="92" height="180" rx="8" fill={`url(#ab-${id})`} />
-              <rect x="22" y="30" width="60" height="7" rx="3.5" fill="#38bdf8" />
-              <g>
-                <rect className="cmp-bar" x="24" y="110" width="8" height="40" rx="2" fill={`url(#bar-${id})`} style={{ animationDelay: '0s' }} />
-                <rect className="cmp-bar" x="36" y="96" width="8" height="54" rx="2" fill={`url(#bar-${id})`} style={{ animationDelay: '0.3s' }} />
-                <rect className="cmp-bar" x="48" y="80" width="8" height="70" rx="2" fill={`url(#bar-${id})`} style={{ animationDelay: '0.6s' }} />
-                <rect className="cmp-bar" x="60" y="88" width="8" height="62" rx="2" fill={`url(#bar-${id})`} style={{ animationDelay: '0.9s' }} />
-                <rect className="cmp-bar" x="72" y="70" width="8" height="80" rx="2" fill={`url(#bar-${id})`} style={{ animationDelay: '1.2s' }} />
-                <rect className="cmp-bar" x="84" y="60" width="8" height="90" rx="2" fill={`url(#bar-${id})`} style={{ animationDelay: '1.5s' }} />
-              </g>
-              <polyline className="cmp-line" points="24,100 40,88 56,94 72,70 88,58" fill="none" stroke="#a78bfa" strokeWidth="2" strokeLinecap="round" />
-              <rect x="22" y="136" width="62" height="18" rx="9" fill="#38bdf8" opacity="0.2" />
-              <rect x="26" y="142" width="40" height="6" rx="3" fill="#38bdf8" />
-              <rect x="40" y="162" width="56" height="18" rx="9" fill="#a78bfa" opacity="0.35" />
-              <rect x="44" y="168" width="36" height="6" rx="3" fill="#a78bfa" />
+            <svg className="cmp__phone" viewBox="0 0 120 200" aria-hidden="true" focusable="false">
+              <rect x="6" y="6" width="108" height="188" rx="14" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
+              <rect x="16" y="18" width="54" height="8" rx="4" fill="#0b5ed7" />
+              <rect x="20" y="90" width="10" height="36" rx="2" fill="#93c5fd" />
+              <rect x="36" y="76" width="10" height="50" rx="2" fill="#60a5fa" />
+              <rect x="52" y="62" width="10" height="64" rx="2" fill="#3b82f6" />
+              <rect x="68" y="70" width="10" height="56" rx="2" fill="#60a5fa" />
+              <rect x="84" y="48" width="10" height="78" rx="2" fill="#0b5ed7" />
+              <rect x="16" y="138" width="68" height="16" rx="8" fill="#eff6ff" stroke="#bfdbfe" />
+              <rect x="36" y="162" width="68" height="18" rx="9" fill="#0b5ed7" />
             </svg>
-            <figcaption className="cmp__tag">Tu Propia IA y Base de Datos</figcaption>
+            <figcaption className="cmp__tag">Panel y atención 24/7</figcaption>
           </figure>
         </div>
       </div>
@@ -181,80 +105,49 @@ export function DeviceGlyph({ mode }: { mode: 'movil' | 'tablet' | 'pc' }) {
   return <Icon name={name} size={18} />;
 }
 
-// ---------- Iconos con degradado (servicios y tarjetas) ----------
-const TONES = {
-  cyan: ['#38bdf8', '#0868d7'],
-  violet: ['#c4b5fd', '#7c3aed'],
-  blue: ['#7dd3fc', '#2563eb'],
-  mint: ['#6ee7b7', '#12bdf4'],
-} as const;
+export type GlyphTone = 'cyan' | 'violet' | 'blue' | 'mint';
 
-export type GlyphTone = keyof typeof TONES;
-
-export function GlyphTile({ name, tone = 'cyan', size = 26 }: { name: string; tone?: GlyphTone; size?: number }) {
-  const id = useId().replace(/:/g, '');
-  const [from, to] = TONES[tone];
+export function GlyphTile({ name, tone = 'blue', size = 24 }: { name: string; tone?: GlyphTone; size?: number }) {
   return (
     <span className={`glyph glyph--${tone}`} aria-hidden="true">
-      <svg viewBox="0 0 24 24" width={size} height={size} fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-        <defs>
-          <linearGradient id={`gl-${id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={from} />
-            <stop offset="1" stopColor={to} />
-          </linearGradient>
-        </defs>
-        <path d={iconPath(name)} stroke={`url(#gl-${id})`} />
-      </svg>
+      <Icon name={name} size={size} />
     </span>
   );
 }
 
-// ---------- Ilustraciones de las 4 fases del proceso ----------
+// Ilustraciones planas de las 4 fases del proceso (sin filtros ni brillos).
 export function PhaseArt({ index }: { index: number }) {
-  const id = useId().replace(/:/g, '');
-  const stroke = `url(#ph-${id})`;
   return (
-    <svg className="phase-art" viewBox="0 0 240 140" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={`ph-${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#38bdf8" />
-          <stop offset="1" stopColor="#a78bfa" />
-        </linearGradient>
-        <filter id={`phf-${id}`} x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="3" result="b" />
-          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
-      </defs>
-      <g filter={`url(#phf-${id})`} fill="none" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <svg className="phase-art" viewBox="0 0 240 120" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         {index === 0 && (
           <>
-            <rect x="40" y="26" width="98" height="88" rx="10" />
-            <path d="M56 50h66M56 68h66M56 86h40" />
-            <circle cx="168" cy="82" r="22" />
-            <path d="m184 98 14 14" />
+            <rect x="44" y="20" width="94" height="80" rx="10" fill="#ffffff" />
+            <path d="M60 44h62M60 62h62M60 80h36" />
+            <circle cx="168" cy="70" r="20" fill="#eff6ff" />
+            <path d="m182 84 14 14" />
           </>
         )}
         {index === 1 && (
           <>
-            <rect x="34" y="20" width="62" height="100" rx="11" />
-            <rect x="144" y="42" width="62" height="78" rx="11" />
-            <path d="M118 62l-10 10 10 10M122 84l10-10-10-10" />
-            <path d="M46 40h38M46 104h38" opacity="0.6" />
+            <rect x="40" y="18" width="60" height="84" rx="10" fill="#ffffff" />
+            <rect x="140" y="34" width="60" height="68" rx="10" fill="#eff6ff" />
+            <path d="M116 54l-8 8 8 8M124 72l8-8-8-8" />
           </>
         )}
         {index === 2 && (
           <>
-            <rect x="60" y="22" width="120" height="96" rx="12" />
-            <path d="M80 50l6 6 12-12M80 80l6 6 12-12M108 50h40M108 80h40" />
-            <circle cx="180" cy="36" r="16" />
-            <path d="m173 36 5 5 9-10" />
+            <rect x="60" y="18" width="120" height="84" rx="10" fill="#ffffff" />
+            <path d="M80 46l6 6 12-12M80 74l6 6 12-12M108 46h48M108 74h48" />
+            <circle cx="178" cy="30" r="14" fill="#ecfdf5" />
+            <path d="m172 30 4 4 8-8" />
           </>
         )}
         {index === 3 && (
           <>
-            <path d="M120 16c26 16 34 44 30 74l-30 20-30-20c-4-30 4-58 30-74Z" />
-            <circle cx="120" cy="60" r="11" />
-            <path d="M104 110l-12 14M136 110l12 14M120 112v16" />
+            <path d="M120 14c22 14 28 38 25 64l-25 16-25-16c-3-26 3-50 25-64Z" fill="#eff6ff" />
+            <circle cx="120" cy="52" r="9" fill="#ffffff" />
+            <path d="M106 94l-10 12M134 94l10 12M120 96v14" />
           </>
         )}
       </g>
@@ -262,7 +155,6 @@ export function PhaseArt({ index }: { index: number }) {
   );
 }
 
-// ---------- Estado en la comparativa: incluido, se puede sumar o no incluido ----------
 export function StateIcon({ state }: { state: FeatureState }) {
   if (state === 'si') {
     return (

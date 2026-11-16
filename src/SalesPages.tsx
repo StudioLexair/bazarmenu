@@ -6,49 +6,49 @@ import { Repository } from './components/Repository';
 import { STAR_SERVICES } from './content';
 import { Hero } from './Pages';
 
-// ---------- Resumen comercial (una sola página, con datos en vivo) ----------
+// ---------- Resumen comercial (una sola página, directo al grano) ----------
 
 const DOWNLOADS = [
-  { id: 'comparacion', title: 'Comparación de planes', desc: 'Los cuatro planes y los contratos a medida, línea por línea.' },
-  { id: 'fases', title: 'Fases del proyecto', desc: 'Qué recibes en cada fase y cuándo apruebas.' },
-  { id: 'alcance-condiciones', title: 'Alcance y condiciones', desc: 'Qué incluye, qué no, pagos, garantía, cancelación y propiedad.' },
+  { id: 'comparacion', title: 'Comparación de planes', desc: 'Planes y módulos a medida.' },
+  { id: 'fases', title: 'Fases del proyecto', desc: 'Entregas y aprobaciones.' },
+  { id: 'alcance-condiciones', title: 'Alcance y condiciones', desc: 'Pagos, garantía y propiedad.' },
 ] as const;
 
 const HOW_WE_START = [
-  { title: 'Me escribes por WhatsApp', text: 'Cuéntame qué hace tu negocio y qué quieres resolver. Sin tecnicismos y sin compromiso.' },
-  { title: 'Definimos tu negocio juntos', text: 'Revisamos los detalles por WhatsApp o desde el configurador para proponerte algo real, no genérico.' },
-  { title: 'Te propongo un alcance', text: 'Con el mapa de pantallas y el precio confirmado por escrito. Si te conviene algo más sencillo, te lo digo.' },
-  { title: 'Firmamos y desarrollo por fases', text: 'Con avances que puedes abrir y probar. Ninguna fase avanza sin tu aprobación.' },
-  { title: 'Revisas, ajustamos y entrego', text: 'Pruebas, capacitación, publicación y traspaso de todas las claves a tu nombre.' },
+  { title: 'Escribes por WhatsApp', text: 'Cuentas qué vende tu negocio y qué quieres automatizar.' },
+  { title: 'Definimos tu sistema', text: 'Acordamos pantallas y solución adaptada a tu negocio.' },
+  { title: 'Propuesta cerrada', text: 'Alcance claro y precio confirmado por escrito.' },
+  { title: 'Desarrollo por fases', text: 'Pruebas avances reales antes de pasar de fase.' },
+  { title: 'Entrega llave en mano', text: 'Publicación, capacitación y todas las claves a tu nombre.' },
 ];
 
 const STATS = [
-  { value: '6', label: 'Proyectos publicados' },
-  { value: '4', label: 'Planes claros' },
-  { value: '4', label: 'Fases con tu visto bueno' },
+  { value: '6', label: 'Proyectos en línea' },
+  { value: '4', label: 'Planes en CUP' },
+  { value: '4', label: 'Fases aprobadas' },
   { value: '100 %', label: 'Diseño propio' },
 ];
 
 const TIES: { title: string; text: string; icon: string; tone: GlyphTone; to: string }[] = [
-  { title: 'Pagos por fases', text: '50 % al confirmar y 50 % en la entrega. Con pago inicial + cuotas, el inicial se paga al confirmar y cada cuota se paga completa en su periodo.', icon: 'pin', tone: 'violet', to: '/condiciones' },
-  { title: 'Propiedad al pago final', text: 'El sistema, el código y las claves pasan a tu nombre.', icon: 'lock', tone: 'cyan', to: '/condiciones' },
-  { title: 'Cancelación clara', text: 'Lo que pasa en cada fase, por escrito y sin letra pequeña.', icon: 'cross', tone: 'blue', to: '/condiciones' },
+  { title: 'Pagos por fases', text: '50 % al confirmar y 50 % en la entrega (o inicial + cuotas de renovación).', icon: 'pin', tone: 'blue', to: '/condiciones' },
+  { title: 'Propiedad al pago final', text: 'Código, base de datos y claves a tu nombre.', icon: 'lock', tone: 'blue', to: '/condiciones' },
+  { title: 'Cancelación clara', text: 'Sin letra pequeña en ninguna fase.', icon: 'cross', tone: 'blue', to: '/condiciones' },
 ];
 
 export function ResumenPage() {
   const [howStep, setHowStep] = useState(0);
   const [doc, setDoc] = useState<(typeof DOWNLOADS)[number]['id']>('comparacion');
-  const [theme, setTheme] = useState<'oscuro' | 'claro'>('oscuro');
+  const [theme, setTheme] = useState<'claro' | 'oscuro'>('claro');
   const docInfo = DOWNLOADS.find((d) => d.id === doc) ?? DOWNLOADS[0];
   const pdfPath = `/docs/${doc}-${theme}.pdf`;
 
   return (
     <>
       <Hero eyebrow="Resumen comercial" title="Tu proyecto," highlight="en una sola página">
-        <p className="lead">Qué construimos, cómo trabajamos y cuánto cuesta empezar. Todo lo importante, sin vueltas.</p>
+        <p className="lead">Servicios, precios, proceso y documentos descargables.</p>
       </Hero>
 
-      <section className="section">
+      <section className="section section--tight">
         <div className="container">
           <ul className="grid grid-4 stat-row" aria-label="Cifras de Studio Lexair">
             {STATS.map((s) => (
@@ -58,19 +58,18 @@ export function ResumenPage() {
               </li>
             ))}
           </ul>
-          <p className="muted center narrow-center mt">Yolexis, desarrollador Full Stack. Creo páginas, aplicaciones y sistemas completos: lo que ve tu cliente, el servidor y la base de datos.</p>
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section section--alt section--tight">
         <div className="container">
           <header className="section-head section-head--center">
-            <h2 className="section-title section-title--sm">Qué desarrollo</h2>
+            <h2 className="section-title section-title--sm">Qué desarrollamos</h2>
           </header>
           <ul className="resumen-services">
             {STAR_SERVICES.map((s) => (
               <li key={s.id} className="resumen-service">
-                <GlyphTile name={s.glyph} tone={s.tone} size={24} />
+                <GlyphTile name={s.glyph} tone={s.tone} size={22} />
                 <span>{s.title}</span>
               </li>
             ))}
@@ -80,14 +79,13 @@ export function ResumenPage() {
 
       <Repository compact />
       <div className="center mt-s">
-        <Link className="btn btn--ghost" to="/portafolio">Ver todo el portafolio</Link>
+        <Link className="btn btn--ghost" to="/portafolio">Ver portafolio completo</Link>
       </div>
 
-      <section className="section">
+      <section className="section section--tight">
         <div className="container narrow-center">
           <header className="section-head section-head--center">
             <h2 className="section-title section-title--sm">Cómo empezamos</h2>
-            <p className="muted">Toca cada paso para ver qué pasa.</p>
           </header>
           <div className="how-tabs" role="tablist" aria-label="Pasos para empezar">
             {HOW_WE_START.map((s, i) => (
@@ -110,16 +108,13 @@ export function ResumenPage() {
         </div>
       </section>
 
-      <section className="section section--alt">
+      <section className="section section--alt section--tight">
         <div className="container">
-          <header className="section-head section-head--center">
-            <h2 className="section-title section-title--sm">Condiciones en claro</h2>
-          </header>
           <ul className="ties-grid">
             {TIES.map((t) => (
               <li key={t.title}>
                 <Link to={t.to} className="card tie-card">
-                  <GlyphTile name={t.icon} tone={t.tone} size={24} />
+                  <GlyphTile name={t.icon} tone={t.tone} size={22} />
                   <h3 className="h3">{t.title}</h3>
                   <p className="muted small">{t.text}</p>
                 </Link>
@@ -129,11 +124,10 @@ export function ResumenPage() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section section--tight">
         <div className="container">
           <header className="section-head section-head--center">
-            <h2 className="section-title section-title--sm">Documentos para descargar</h2>
-            <p className="muted">Cada documento sale en versión oscura y clara.</p>
+            <h2 className="section-title section-title--sm">Documentos PDF</h2>
           </header>
           <div className="doc-tabs" role="tablist" aria-label="Documentos">
             {DOWNLOADS.map((d) => (
@@ -157,8 +151,8 @@ export function ResumenPage() {
               </div>
               <div className="btn-row doc-actions">
                 <div className="theme-switch" role="group" aria-label="Versión del documento">
-                  <button type="button" className={theme === 'oscuro' ? 'is-active' : ''} aria-pressed={theme === 'oscuro'} onClick={() => setTheme('oscuro')}>Oscura</button>
                   <button type="button" className={theme === 'claro' ? 'is-active' : ''} aria-pressed={theme === 'claro'} onClick={() => setTheme('claro')}>Clara</button>
+                  <button type="button" className={theme === 'oscuro' ? 'is-active' : ''} aria-pressed={theme === 'oscuro'} onClick={() => setTheme('oscuro')}>Oscura</button>
                 </div>
                 <a className="btn btn--primary btn--small" href={pdfPath} download>Descargar PDF</a>
               </div>

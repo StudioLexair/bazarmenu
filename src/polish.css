@@ -1,42 +1,36 @@
-/* Bloque 4 (respiración y espaciado) y bloque 6 (simulador del bot en modal).
-   Se carga después de styles.css y portal.css; a igual especificidad, gana este archivo. */
+/* Espaciado limpio, modal del simulador, indicador de sincronización, botón volver y pestañas de herramientas. */
 
-/* Padding universal de tarjetas: 18 px en móvil, 28 px en tablet y 32 px en escritorio.
-   Las tarjetas de imagen (card--project) mantienen padding 0 a propósito. */
 .card:not(.card--project), .plan, .glow-card, .contact-form {
   padding: 18px;
 }
 @media (min-width: 720px) {
-  .card:not(.card--project), .plan, .glow-card, .contact-form { padding: 28px; }
+  .card:not(.card--project), .plan, .glow-card, .contact-form { padding: 24px; }
 }
 @media (min-width: 1100px) {
-  .card:not(.card--project), .plan, .glow-card, .contact-form { padding: 32px; }
+  .card:not(.card--project), .plan, .glow-card, .contact-form { padding: 28px; }
 }
 
-/* Separación entre el selector de modalidad y las tarjetas de planes. */
-.plan-tools { margin-bottom: 2.5rem; gap: 16px; }
+.plan-tools { margin-bottom: 2rem; gap: 14px; }
+.btn:not(.btn--small) { padding: 11px 22px; }
+.bot__actions, .plan-tools, .bot__chips { gap: 12px; }
 
-/* Botones: estructura 12 px 24 px, separación de 14 a 16 px. */
-.btn:not(.btn--small) { padding: 12px 24px; }
-.bot__actions, .plan-tools, .bot__chips { gap: 14px; }
+.tool-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 1.25rem; }
+.tool-tabs .seg__btn { border: 1px solid var(--border); background: var(--card); }
 
-/* Bloque 6: tarjeta de presentación del simulador. */
+/* Bloque del simulador sin neón morado */
 .bot-showcase {
   position: relative;
   display: grid;
-  gap: 16px;
+  gap: 14px;
   justify-items: start;
   padding: 18px;
-  border-radius: 20px;
-  border: 1px solid rgba(167, 139, 250, 0.7);
-  background: linear-gradient(160deg, rgba(167, 139, 250, 0.12), rgba(18, 189, 244, 0.06));
-  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.15), 0 0 32px rgba(167, 139, 250, 0.25);
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
 }
-@media (min-width: 720px) { .bot-showcase { padding: 28px; } }
-@media (min-width: 1100px) { .bot-showcase { padding: 32px; } }
-.bot-showcase p { margin: 0; color: var(--muted); line-height: 1.7; }
+@media (min-width: 720px) { .bot-showcase { padding: 24px; } }
+.bot-showcase p { margin: 0; color: var(--muted); line-height: 1.6; }
 
-/* Modal a pantalla completa con marco de dispositivo centrado. */
 .bot-modal {
   position: fixed;
   inset: 0;
@@ -44,8 +38,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(3, 7, 18, 0.82);
-  backdrop-filter: blur(6px);
+  background: rgba(15, 23, 42, 0.72);
   overflow-y: auto;
 }
 .bot-modal__panel {
@@ -56,85 +49,69 @@
   display: grid;
   gap: 16px;
   padding: 18px;
-  border-radius: 24px;
-  background: var(--surface, #0f172a);
-  border: 1px solid rgba(167, 139, 250, 0.6);
-  box-shadow: 0 0 40px rgba(167, 139, 250, 0.3);
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
-@media (min-width: 720px) { .bot-modal__panel { padding: 28px; } }
-.bot-modal__head { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: #e2e8f0; }
-.bot-modal__head h2 { margin: 0; font-size: 1.25rem; color: #e2e8f0; }
+@media (min-width: 720px) { .bot-modal__panel { padding: 26px; } }
+.bot-modal__head { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: var(--text); }
+.bot-modal__head h2 { margin: 0; font-size: 1.25rem; color: var(--text); }
 .bot-modal__close {
   min-height: 44px; min-width: 44px; border-radius: 12px; border: 1px solid var(--border);
-  background: transparent; color: #e2e8f0; cursor: pointer; font: inherit; border-color: rgba(226, 232, 240, 0.35);
+  background: transparent; color: var(--text); cursor: pointer; font: inherit;
 }
-.bot-modal__close:focus-visible { outline: 2px solid var(--cyan, #12bdf4); outline-offset: 2px; }
+.bot-modal__close:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .bot-modal .bot__grid { grid-template-columns: 1fr; }
 .bot-modal .bot__log { min-height: 300px; max-height: 52vh; }
-.bot-modal__quick { display: flex; flex-wrap: wrap; gap: 14px; }
-@media (prefers-reduced-motion: reduce) { .bot-modal { backdrop-filter: none; } }
+.bot-modal__quick { display: flex; flex-wrap: wrap; gap: 12px; }
 
-/* ---------- Bloque 3: indicador de conexión y cola (SVG propio, sin emojis) ---------- */
+/* Indicador de conexión y cola */
 .sync-pill {
   position: fixed; left: 4.25rem; bottom: 1.1rem; z-index: 54;
   display: inline-flex; align-items: center; gap: 0.45rem;
   max-width: calc(100vw - 2rem); min-height: 32px; padding: 0.35rem 0.7rem;
   border: 1px solid var(--border); border-radius: 999px;
-  background: var(--navy-2); color: var(--text);
-  font-size: 0.78rem; line-height: 1.3; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  background: var(--card); color: var(--text);
+  font-size: 0.78rem; line-height: 1.3; box-shadow: var(--shadow);
   pointer-events: none;
 }
 .sync-pill__icon { flex: 0 0 auto; }
 .sync-pill__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sync-pill--online, .sync-pill--synced { color: var(--text); }
-.sync-pill--synced .sync-pill__icon { color: #3ddc97; }
-.sync-pill--online .sync-pill__icon { color: #3ddc97; }
-.sync-pill--pending .sync-pill__icon { color: var(--warn); }
-.sync-pill--offline .sync-pill__icon { color: var(--warn); }
-.sync-pill--offline { border-color: rgba(245, 196, 81, 0.6); }
-.sync-pill--syncing .sync-pill__icon { color: var(--cyan, #12bdf4); }
+.sync-pill--online .sync-pill__icon, .sync-pill--synced .sync-pill__icon { color: var(--ok); }
+.sync-pill--pending .sync-pill__icon, .sync-pill--offline .sync-pill__icon { color: var(--warn); }
+.sync-pill--offline { border-color: var(--warn); }
+.sync-pill--syncing .sync-pill__icon { color: var(--blue); }
 .sync-pill__spin { transform-origin: 8px 8px; animation: sync-pill-spin 1.1s linear infinite; }
 @keyframes sync-pill-spin { to { transform: rotate(360deg); } }
-@media (max-width: 720px) {
-  /* En móvil el botón de WhatsApp ocupa la esquina inferior izquierda: el indicador va justo encima. */
-  .sync-pill { bottom: 5.75rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sync-pill__spin { animation: none; }
-}
+@media (max-width: 720px) { .sync-pill { bottom: 5.75rem; } }
+@media (prefers-reduced-motion: reduce) { .sync-pill__spin { animation: none; } }
 
-/* Botón «Volver» de cada sección (Layout). */
+/* Botón Volver */
 .back-bar { max-width: var(--max, 1160px); margin: 0 auto; padding: 14px 16px 0; }
-.back-bar__btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
-.back-bar__btn:hover { border-color: var(--cyan); }
+.back-bar__btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.back-bar__btn:hover { border-color: var(--blue); }
 .back-bar__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* Precargador: línea de presentación que entra después del nombre. */
-.preloader__tag { margin: 0; color: var(--muted); font-size: 0.9rem; letter-spacing: 0.02em; opacity: 0; transform: translateY(6px); animation: preloader-tag 0.8s var(--ease-out) 1.1s forwards; }
-@keyframes preloader-tag { to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .preloader__tag { animation: none; opacity: 1; transform: none; } }
-
-/* WhatsApp flotante: tras unos segundos se queda solo con el icono (se vuelve a abrir al pasar el ratón). */
-.wa-float.wa-float--compact { width: 56px; min-width: 56px; padding: 0; gap: 0; }
+/* WhatsApp flotante compacto tras unos segundos */
+.wa-float.wa-float--compact { width: 52px; min-width: 52px; padding: 0; gap: 0; }
 .wa-float .wa-float__label { transition: opacity 0.25s ease, max-width 0.3s ease; overflow: hidden; white-space: nowrap; max-width: 260px; }
 .wa-float.wa-float--compact .wa-float__label { opacity: 0; max-width: 0; }
 
-/* Planes: aire entre los selectores (pago único / cuotas / ciclo) y las tarjetas. */
-.plans { margin-top: 2.5rem; }
+.plans { margin-top: 2rem; }
 
-/* Resumen de embajadores en la portada. */
+/* Resumen de embajadores en portada */
 .amb-teaser { display: grid; gap: 1.25rem; grid-template-columns: 1fr; align-items: start; }
 @media (min-width: 900px) { .amb-teaser { grid-template-columns: 1fr 1.1fr; } }
 .amb-teaser__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; }
 .amb-teaser__step { display: flex; gap: 0.9rem; align-items: flex-start; }
 .amb-teaser__step h3 { margin: 0 0 0.2rem; font-size: 1.05rem; }
-.amb-teaser__step p { margin: 0; color: var(--muted); }
-.amb-teaser__num { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: var(--cyan, #12bdf4); color: #04111f; }
+.amb-teaser__step p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+.amb-teaser__num { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: var(--blue); color: #ffffff; font-size: 0.9rem; }
 .amb-teaser__tiers { display: grid; gap: 0.9rem; }
 .amb-teaser__tiers h3 { margin: 0; }
 .amb-teaser__tiers .btn { justify-self: start; }
 
-/* Barra de escritorio en una sola fila: con ocho enlaces, se compactan en pantallas medias. */
 @media (min-width: 861px) {
   .site-nav ul { flex-wrap: nowrap; }
   .site-nav ul a { white-space: nowrap; }

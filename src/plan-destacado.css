@@ -1,13 +1,12 @@
-/* Plan 4 (Web + Sistema): tarjeta destacada y lista completa con 12 px entre ítems. */
+/* Plan 4 (Web + Sistema): tarjeta destacada limpia sin brillos neón. */
 .plan--sistema {
-  border-color: var(--cyan);
-  box-shadow: var(--shadow), var(--glow);
+  border-color: var(--blue);
   position: relative;
 }
 .plan ul.plan__list.plan__list--full {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -15,26 +14,26 @@
 .plan__list--full li {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 .plan__list--full li svg {
   flex: 0 0 auto;
   margin-top: 3px;
 }
 .plan--sistema .plan__price {
-  font-size: clamp(1.9rem, 4.5vw, 2.4rem);
+  font-size: clamp(1.85rem, 4vw, 2.25rem);
   font-weight: 800;
   margin: 0.2rem 0 0;
 }
 .plan--sistema .plan__mode {
-  margin: 0.4rem 0 0;
+  margin: 0.35rem 0 0;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 @media (max-width: 380px) {
-  .plan--sistema .plan__price { font-size: 1.75rem; }
+  .plan--sistema .plan__price { font-size: 1.7rem; }
 }

@@ -19,15 +19,11 @@ import {
 } from './landing';
 import { usePlans } from './data/useRepoData';
 
-// Hero: impacto inmediato, sin muros de texto.
 function Hero() {
   return (
     <section className="hero" aria-labelledby="landing-title">
-      <div className="hero__glow" aria-hidden="true" />
       <div className="container hero__inner">
-        <span className="eyebrow-pill">
-          <Icon name="sparkle" size={14} /> {LANDING_BADGE}
-        </span>
+        <span className="eyebrow-pill">{LANDING_BADGE}</span>
         <h1 id="landing-title" className="hero__title">
           {LANDING_TITLE}
         </h1>
@@ -44,7 +40,7 @@ function Hero() {
           {LANDING_BENEFITS.map((b) => (
             <li key={b.title}>
               <span className="hero__benefit-icon">
-                <Icon name={b.icon} size={18} />
+                <Icon name={b.icon} size={16} />
               </span>
               {b.title}
             </li>
@@ -57,14 +53,12 @@ function Hero() {
 
 function Comparison() {
   return (
-    <section className="section" aria-labelledby="cmp-title">
+    <section className="section section--tight" aria-labelledby="cmp-title">
       <div className="container">
         <header className="section-head section-head--center">
-          <span className="eyebrow-pill">
-            <Icon name="layers" size={14} /> Diferencia
-          </span>
+          <span className="eyebrow-pill">Diferencia</span>
           <h2 id="cmp-title" className="section-title">
-            Nada se parece a tu negocio, y eso se nota.
+            Tu marca no es una plantilla repetida.
           </h2>
         </header>
         <Reveal>
@@ -88,7 +82,7 @@ function Rubros() {
           {LANDING_RUBROS.map((r) => (
             <li key={r.title} className="rubro">
               <span className="rubro__icon">
-                <Icon name={r.icon} size={24} />
+                <Icon name={r.icon} size={22} />
               </span>
               <span>{r.title}</span>
             </li>
@@ -106,11 +100,9 @@ function Plans() {
     <section id="precios" className="section" aria-labelledby="precios-title">
       <div className="container">
         <header className="section-head section-head--center">
-          <span className="eyebrow-pill">
-            <Icon name="cart" size={14} /> Planes
-          </span>
+          <span className="eyebrow-pill">Planes</span>
           <h2 id="precios-title" className="section-title">
-            Elige el plan que se ajusta a tu negocio
+            Planes claros en CUP
           </h2>
         </header>
         <PayModeSwitch option={option} onOptionChange={setOption} />
@@ -125,20 +117,14 @@ function Plans() {
 
 function FinalCta() {
   return (
-    <section className="section" aria-labelledby="cierre-title">
+    <section className="section section--tight" aria-labelledby="cierre-title">
       <div className="container">
         <Reveal>
           <div className="final">
-            <span className="final__icon">
-              <Icon name="heart" size={28} />
-            </span>
-            <h2 id="cierre-title">¿No sabes cuál elegir? No te preocupes.</h2>
-            <p>
-              En StudioLexair te orientamos gratis para encontrar la opción que mejor se adapte a tu negocio, tus
-              necesidades y tu presupuesto.
-            </p>
+            <h2 id="cierre-title">¿No sabes qué plan elegir?</h2>
+            <p>Escríbenos y te orientamos gratis según tu negocio y tu presupuesto.</p>
             <a className="btn btn--primary btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
-              <Icon name="whatsapp" size={18} /> Contáctanos y conversemos sobre tu proyecto
+              <Icon name="whatsapp" size={18} /> Escribir por WhatsApp
             </a>
             <p className="final__contact">
               <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>

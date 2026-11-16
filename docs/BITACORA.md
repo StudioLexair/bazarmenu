@@ -306,3 +306,10 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Configuración de Supabase Auth en `studiolexair.ddns.net` con confirmación de correo (`mailer_autoconfirm = false`, `detectSessionInUrl: true`, `emailRedirectTo`).
 - Endurecimiento SQL (`migration_audit_fixes.sql`), lock con TTL de 120 s (`acquire_bot_tick_lock`) en `telegram-agent`, purga D1 paralela + timeout 20 s en `catalog-links`/`catalog-purge`, y optimización del bundle (`manualChunks`, imports dinámicos de `canvasCards`, SW sin `AdminPage`, `vitest@4.1.12` sin vulnerabilidades).
 - Despliegue ejecutado en GitHub (`main`, protección y Dependabot), Supabase (SQL, Auth y Edge Functions) y Cloudflare Pages (`studiolexair.ddns.net`).
+
+### Rediseño editorial limpio, sin preloader y jerarquía directa (2026-11-16)
+- Diseño editorial claro (`#ffffff` / `#f8fafc`, texto `#0f172a`, acento azul `#0b5ed7`, modo oscuro sobrio sin brillos) en las 8 hojas CSS.
+- Eliminado `Preloader`, `imagePreload` y activos oscuros `hero-devices-*`; nuevas ilustraciones planas transparentes (`portal-colab.webp`, `portal-embajadores.webp`, `panel-central.webp`) y `og-image.jpg` claro.
+- Copy recortado en portada, servicios, proceso (sin referencia al antiguo formulario inicial), condiciones, FAQ, planes y resumen; herramientas de `/planes` agrupadas en pestañas y acceso/panel en cabeza en `/colaboradores` y `/embajadores`.
+- Regenerados los 6 PDF en `public/docs/*.pdf` y validado con `tsc`, `vitest` (366/366) y `vite build` antes del despliegue en `main` y `studiolexair.ddns.net`.
+

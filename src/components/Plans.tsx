@@ -204,18 +204,18 @@ export function PlanCompare({ plans, option = DEFAULT_OPTION }: { plans: RepoPla
 export function CarePlan() {
   return (
     <aside className="care" aria-label="Mantenimiento mensual opcional">
-      <GlyphTile name="refresh" tone="mint" size={30} />
+      <GlyphTile name="refresh" tone="blue" size={24} />
       <div>
         <p className="eyebrow-pill">Opcional</p>
-        <h2>¿No tienes tiempo para administrar tu web?</h2>
+        <h2>¿Prefieres que lo administremos nosotros?</h2>
         <p>{LANDING_RECURRING}</p>
         <ul className="care__chips">
-          <li>Actualizamos precios</li>
-          <li>Subimos tus fotos nuevas</li>
-          <li>Mantenemos el sistema al día</li>
+          <li>Actualización de precios</li>
+          <li>Fotos y catálogo</li>
+          <li>Soporte continuo</li>
         </ul>
-        <a className="btn btn--ghost" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer" onClick={() => void submitLead({ source: 'contacto', message: 'Interés en el mantenimiento mensual opcional' })}>
-          Preguntar por el mantenimiento
+        <a className="btn btn--ghost btn--small" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer" onClick={() => void submitLead({ source: 'contacto', message: 'Interés en el mantenimiento mensual opcional' })}>
+          Consultar mantenimiento
         </a>
       </div>
     </aside>
