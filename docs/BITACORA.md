@@ -319,4 +319,5 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ### Modal editorial de actualización PWA (2026-11-17)
 - El aviso de nueva versión pasa a ser un modal centrado con ilustración, resumen de tres mejoras y controles «Actualizar ahora» / «Ahora no». Incluye cierre con Escape y fondo, gestión de foco y diseño adaptado a móviles y tema oscuro; los avisos de instalación y conexión siguen aparte.
 - Verificación local: TypeScript, build y 374/374 pruebas Vitest; prueba E2E en Chromium headless para escritorio y anchos de 320–1280 px, cierre del modal y envío de `SKIP_WAITING` aprobada.
+- Desplegado en Cloudflare Pages desde `main` (commit `4432711`); respuestas `HTTP 200` verificadas en portada, `/faq`, imagen y service worker. El CSS servido incluye los estilos del modal.
 
