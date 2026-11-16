@@ -28,7 +28,7 @@ try {
   const dialog = page.getByRole('dialog', { name: 'Studio Lexair tiene novedades' });
   await dialog.waitFor();
   assert.equal(await dialog.getAttribute('aria-modal'), 'true');
-  assert.equal(await dialog.locator('img').getAttribute('src'), '/brand/hero-editorial.webp');
+  assert.equal(await dialog.locator('img').getAttribute('src'), '/brand/update-modal.webp');
   assert.equal(await page.getByText('Embajadores interactivos').count(), 1);
   assert.equal(await page.getByText('Proceso más claro').count(), 1);
   assert.equal(await page.locator('.pwa-update').evaluate((el) => getComputedStyle(el).position), 'fixed');

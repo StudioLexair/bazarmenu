@@ -802,7 +802,7 @@ p { margin: 0 0 var(--space-3); max-width: 68ch; }
   animation: pwa-update-fade 0.18s ease-out both;
 }
 .pwa-update__dialog {
-  position: relative; width: min(100%, 570px); max-height: min(90vh, 740px); max-height: min(90dvh, 740px);
+  position: relative; width: min(100%, 490px); max-height: min(90vh, 740px); max-height: min(90dvh, 740px);
   overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border);
   border-radius: 24px; background: var(--card); color: var(--text);
   box-shadow: 0 28px 90px rgba(15, 23, 42, 0.28); animation: pwa-update-rise 0.28s var(--ease-out) both;
@@ -813,7 +813,7 @@ p { margin: 0 0 var(--space-3); max-width: 68ch; }
   background-image: radial-gradient(color-mix(in srgb, var(--blue) 16%, transparent) 1px, transparent 1px);
   background-size: 18px 18px;
 }
-.pwa-update__art img { position: relative; z-index: 1; width: min(82%, 420px); height: 198px; object-fit: contain; object-position: center; }
+.pwa-update__art img { position: relative; z-index: 1; width: min(74%, 280px); height: 186px; object-fit: contain; object-position: center; }
 .pwa-update__art-badge {
   position: absolute; z-index: 2; top: 16px; left: 18px; display: inline-flex; align-items: center; gap: 0.4rem;
   padding: 0.4rem 0.7rem; border: 1px solid var(--border); border-radius: 999px;
@@ -845,6 +845,7 @@ p { margin: 0 0 var(--space-3); max-width: 68ch; }
 .pwa-update__features li > span { display: grid; place-items: center; width: 19px; height: 19px; flex: none; border-radius: 50%; background: var(--sky); color: var(--blue); }
 .pwa-update__actions { display: grid; gap: 0.15rem; margin-top: 0.12rem; }
 .pwa-update__apply { width: 100%; min-height: 50px; justify-content: center; gap: 0.6rem; border-radius: 13px; font-weight: 750; }
+.pwa-update__apply.is-updating .icon:first-child { animation: spin 0.9s linear infinite; }
 .pwa-update__apply .icon:last-child { margin-left: auto; }
 .pwa-update__apply .icon:first-child { margin-left: auto; }
 .pwa-update__later { min-height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 0.88rem; font-weight: 650; cursor: pointer; }

@@ -8,6 +8,7 @@ export function PwaStatus() {
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const dialogRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -51,7 +52,7 @@ export function PwaStatus() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setUpdateReady(false);
+        if (!updating) setUpdateReady(false);
         return;
       }
       if (event.key !== 'Tab') return;
@@ -115,7 +116,7 @@ export function PwaStatus() {
         <div
           className="pwa-update"
           onClick={(event) => {
-            if (event.target === event.currentTarget) setUpdateReady(false);
+            if (event.target === event.currentTarget && !updating) setUpdateReady(false);
           }}
         >
           <section
@@ -129,7 +130,7 @@ export function PwaStatus() {
           >
             <div className="pwa-update__art" aria-hidden="true">
               <span className="pwa-update__art-badge"><Icon name="sparkle" size={15} /> Novedades</span>
-              <img src="/brand/hero-editorial.webp" alt="" width="1200" height="778" />
+              <img src="/brand/update-modal.webp" alt="" width="720" height="683" />
               <span className="pwa-update__art-note">
                 <span className="pwa-update__art-check"><Icon name="check" size={14} /></span>
                 <span><strong>Todo listo</strong><small>Una mejor experiencia</small></span>
@@ -141,6 +142,7 @@ export function PwaStatus() {
               type="button"
               className="pwa-update__close"
               aria-label="Cerrar aviso de actualización"
+              disabled={updating}
               onClick={() => setUpdateReady(false)}
             >
               <Icon name="close" size={19} />
@@ -160,12 +162,20 @@ export function PwaStatus() {
               </ul>
 
               <div className="pwa-update__actions">
-                <button type="button" className="btn btn--primary pwa-update__apply" onClick={applyUpdate}>
+                <button
+                  type="button"
+                  className={`btn btn--primary pwa-update__apply${updating ? ' is-updating' : ''}`}
+                  disabled={updating}
+                  onClick={() => {
+                    setUpdating(true);
+                    applyUpdate();
+                  }}
+                >
                   <Icon name="refresh" size={18} />
-                  <span>Actualizar ahora</span>
+                  <span>{updating ? 'Actualizando…' : 'Actualizar ahora'}</span>
                   <Icon name="arrow" size={18} />
                 </button>
-                <button type="button" className="pwa-update__later" onClick={() => setUpdateReady(false)}>
+                <button type="button" className="pwa-update__later" disabled={updating} onClick={() => setUpdateReady(false)}>
                   Ahora no
                 </button>
               </div>

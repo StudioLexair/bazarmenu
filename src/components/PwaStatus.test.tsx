@@ -42,7 +42,7 @@ describe('PwaStatus', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Studio Lexair tiene novedades' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(dialog.querySelector('img')).toHaveAttribute('src', '/brand/hero-editorial.webp');
+    expect(dialog.querySelector('img')).toHaveAttribute('src', '/brand/update-modal.webp');
     expect(screen.getByText('Embajadores interactivos')).toBeInTheDocument();
     expect(screen.getByText('Proceso más claro')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Actualizar ahora/i })).toBeInTheDocument();
@@ -68,6 +68,7 @@ describe('PwaStatus', () => {
     await user.click(screen.getByRole('button', { name: /Actualizar ahora/i }));
 
     expect(pwaMocks.applyUpdate).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: /Actualizando/i })).toBeDisabled();
   });
 
   it('cierra el modal con Escape', async () => {
