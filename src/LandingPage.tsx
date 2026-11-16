@@ -22,30 +22,44 @@ import { usePlans } from './data/useRepoData';
 function Hero() {
   return (
     <section className="hero" aria-labelledby="landing-title">
-      <div className="container hero__inner">
-        <span className="eyebrow-pill">{LANDING_BADGE}</span>
-        <h1 id="landing-title" className="hero__title">
-          {LANDING_TITLE}
-        </h1>
-        <p className="hero__lead">{LANDING_SUBTITLE}</p>
-        <div className="hero__ctas">
-          <a className="btn btn--primary btn--lg" href="#precios">
-            Ver Planes y Precios
-          </a>
-          <a className="btn btn--ghost btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
-            Hablar con Yolexis por WhatsApp
-          </a>
+      <div className="container hero__grid">
+        <div className="hero__inner">
+          <span className="eyebrow-pill">{LANDING_BADGE}</span>
+          <h1 id="landing-title" className="hero__title">
+            {LANDING_TITLE}
+          </h1>
+          <p className="hero__lead">{LANDING_SUBTITLE}</p>
+          <div className="hero__ctas">
+            <a className="btn btn--primary btn--lg" href="#precios">
+              Ver Planes y Precios
+            </a>
+            <a className="btn btn--ghost btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
+              Hablar con Yolexis por WhatsApp
+            </a>
+          </div>
+          <ul className="hero__benefits" aria-label="Beneficios">
+            {LANDING_BENEFITS.map((b) => (
+              <li key={b.title}>
+                <span className="hero__benefit-icon">
+                  <Icon name={b.icon} size={16} />
+                </span>
+                {b.title}
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="hero__benefits" aria-label="Beneficios">
-          {LANDING_BENEFITS.map((b) => (
-            <li key={b.title}>
-              <span className="hero__benefit-icon">
-                <Icon name={b.icon} size={16} />
-              </span>
-              {b.title}
-            </li>
-          ))}
-        </ul>
+        <figure className="hero__visual">
+          <div className="hero__frame">
+            <img
+              src="/brand/hero-editorial.webp"
+              width={1200}
+              height={778}
+              alt="Panel de métricas, catálogo interactivo y asistente digital en navegador y teléfono móvil"
+              loading="eager"
+              decoding="async"
+            />
+          </div>
+        </figure>
       </div>
     </section>
   );
@@ -140,12 +154,12 @@ export function LandingPage() {
   return (
     <>
       <Hero />
-      <Repository />
       <BentoOneplace />
-      <EmbajadoresTeaser />
       <Comparison />
-      <Rubros />
       <Plans />
+      <Repository />
+      <EmbajadoresTeaser />
+      <Rubros />
       <Configurator />
       <FinalCta />
     </>

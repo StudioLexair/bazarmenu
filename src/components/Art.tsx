@@ -1,4 +1,4 @@
-// Ilustraciones planas limpias (sin neón ni filtros de brillo) y capturas de planes.
+// Ilustraciones planas limpias (sin neón ni filtros de brillo), mini vistas animadas y capturas de planes.
 import type { FeatureState, PlanCode, ProjectCategory } from '../data/repo';
 import { Icon } from './Icon';
 
@@ -30,21 +30,23 @@ export function PlanArt({ code }: { code: PlanCode }) {
   return <img className="plan-art" src={PLAN_ART[code]} width={640} height={400} alt="" loading="lazy" decoding="async" />;
 }
 
-// Comparación limpia sin neón: izquierda gris idéntica, derecha 3 propuestas con identidad real.
+// Comparación limpia: izquierda 3 pantallas grises iguales; derecha 3 apps en movimiento con identidad propia.
 export function ComparisonVisual() {
   return (
-    <div className="cmp" role="img" aria-label="Izquierda: tres diseños idénticos en gris. Derecha: tres estilos distintos pensados para cada negocio.">
+    <div className="cmp" role="img" aria-label="Izquierda: tres diseños idénticos en gris. Derecha: tres aplicaciones en movimiento pensadas para cada negocio.">
       <div className="cmp__side cmp__side--generic">
         <p className="cmp__badge cmp__badge--muted">Plantillas repetidas</p>
         <div className="cmp__row">
           {[0, 1, 2].map((i) => (
-            <svg key={i} className="cmp__phone" viewBox="0 0 120 200" aria-hidden="true" focusable="false">
-              <rect x="6" y="6" width="108" height="188" rx="14" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1.5" />
-              <rect x="18" y="22" width="84" height="12" rx="4" fill="#cbd5e1" />
-              <rect x="18" y="44" width="84" height="44" rx="6" fill="#e2e8f0" />
-              <rect x="18" y="98" width="38" height="30" rx="5" fill="#cbd5e1" />
-              <rect x="64" y="98" width="38" height="30" rx="5" fill="#cbd5e1" />
-              <rect x="18" y="140" width="84" height="16" rx="8" fill="#94a3b8" />
+            <svg key={i} className="cmp__phone cmp__phone--static" viewBox="0 0 120 216" aria-hidden="true" focusable="false">
+              <rect x="6" y="6" width="108" height="204" rx="16" fill="#f1f5f9" stroke="#cbd5e1" strokeWidth="1.6" />
+              <rect x="44" y="12" width="32" height="4" rx="2" fill="#cbd5e1" />
+              <rect x="16" y="26" width="88" height="12" rx="4" fill="#cbd5e1" />
+              <rect x="16" y="46" width="88" height="48" rx="6" fill="#e2e8f0" />
+              <rect x="16" y="102" width="40" height="34" rx="5" fill="#cbd5e1" />
+              <rect x="64" y="102" width="40" height="34" rx="5" fill="#cbd5e1" />
+              <rect x="16" y="144" width="88" height="12" rx="4" fill="#e2e8f0" />
+              <rect x="16" y="172" width="88" height="20" rx="10" fill="#94a3b8" />
             </svg>
           ))}
         </div>
@@ -54,44 +56,117 @@ export function ComparisonVisual() {
         <p className="cmp__badge">Diseño propio StudioLexair</p>
         <div className="cmp__row cmp__row--brand">
           <figure className="cmp__item">
-            <svg className="cmp__phone" viewBox="0 0 120 200" aria-hidden="true" focusable="false">
-              <rect x="6" y="6" width="108" height="188" rx="14" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
-              <rect x="14" y="16" width="92" height="28" rx="6" fill="#fef3c7" />
-              <rect x="20" y="25" width="46" height="8" rx="4" fill="#b45309" />
-              <rect x="14" y="52" width="43" height="44" rx="8" fill="#fffbeb" stroke="#fde68a" />
-              <rect x="63" y="52" width="43" height="44" rx="8" fill="#fffbeb" stroke="#fde68a" />
-              <rect x="14" y="104" width="43" height="44" rx="8" fill="#fffbeb" stroke="#fde68a" />
-              <rect x="63" y="104" width="43" height="44" rx="8" fill="#fffbeb" stroke="#fde68a" />
-              <rect x="14" y="158" width="92" height="20" rx="10" fill="#d97706" />
-            </svg>
+            <div className="cmp-screen cmp-screen--amber" aria-hidden="true">
+              <div className="cmp-screen__notch" />
+              <div className="cmp-screen__bar">
+                <span className="cmp-dot" />
+                <span className="cmp-line cmp-line--w50" />
+                <span className="cmp-pill-badge">2</span>
+              </div>
+              <div className="cmp-screen__viewport">
+                <div className="cmp-stream">
+                  {[0, 1].map((dup) => (
+                    <div key={dup} className="cmp-stream__group">
+                      <div className="cmp-mini-hero cmp-mini-hero--amber">
+                        <span className="cmp-thumb cmp-thumb--warm" />
+                        <div>
+                          <span className="cmp-line cmp-line--dark" />
+                          <span className="cmp-line cmp-line--sub" />
+                        </div>
+                      </div>
+                      <div className="cmp-mini-grid">
+                        <div className="cmp-mini-card">
+                          <span className="cmp-mini-card__img cmp-swatch--1" />
+                          <span className="cmp-line cmp-line--dark" />
+                          <span className="cmp-price-pill" />
+                        </div>
+                        <div className="cmp-mini-card">
+                          <span className="cmp-mini-card__img cmp-swatch--2" />
+                          <span className="cmp-line cmp-line--dark" />
+                          <span className="cmp-price-pill" />
+                        </div>
+                        <div className="cmp-mini-card">
+                          <span className="cmp-mini-card__img cmp-swatch--3" />
+                          <span className="cmp-line cmp-line--dark" />
+                          <span className="cmp-price-pill" />
+                        </div>
+                        <div className="cmp-mini-card">
+                          <span className="cmp-mini-card__img cmp-swatch--4" />
+                          <span className="cmp-line cmp-line--dark" />
+                          <span className="cmp-price-pill" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="cmp-screen__cta cmp-btn-pulse" />
+            </div>
             <figcaption className="cmp__tag">Tu estilo de marca</figcaption>
           </figure>
 
           <figure className="cmp__item">
-            <svg className="cmp__phone" viewBox="0 0 120 200" aria-hidden="true" focusable="false">
-              <rect x="6" y="6" width="108" height="188" rx="14" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
-              <rect x="16" y="18" width="60" height="8" rx="4" fill="#0f766e" />
-              <rect x="16" y="36" width="88" height="60" rx="8" fill="#ecfdf5" stroke="#a7f3d0" />
-              <circle cx="60" cy="66" r="16" fill="#6ee7b7" />
-              <rect x="16" y="106" width="88" height="10" rx="5" fill="#cbd5e1" />
-              <rect x="16" y="122" width="56" height="8" rx="4" fill="#e2e8f0" />
-              <rect x="16" y="156" width="88" height="20" rx="10" fill="#0f766e" />
-            </svg>
+            <div className="cmp-screen cmp-screen--teal" aria-hidden="true">
+              <div className="cmp-screen__notch" />
+              <div className="cmp-screen__bar cmp-screen__bar--teal">
+                <span className="cmp-dot cmp-dot--live" />
+                <span className="cmp-line cmp-line--light" />
+                <span className="cmp-dot cmp-dot--soft" />
+              </div>
+              <div className="cmp-chips-row">
+                <span className="cmp-chip-pill is-active" />
+                <span className="cmp-chip-pill" />
+                <span className="cmp-chip-pill" />
+              </div>
+              <div className="cmp-pwa-banner">
+                <span className="cmp-thumb cmp-thumb--mint" />
+                <div className="cmp-pwa-banner__lines">
+                  <span className="cmp-line cmp-line--dark" />
+                  <span className="cmp-line cmp-line--sub" />
+                </div>
+              </div>
+              <div className="cmp-pwa-list">
+                <div className="cmp-pwa-row cmp-pwa-row--1">
+                  <span className="cmp-square" />
+                  <span className="cmp-line cmp-line--dark" />
+                  <span className="cmp-plus">+</span>
+                </div>
+                <div className="cmp-pwa-row cmp-pwa-row--2">
+                  <span className="cmp-square cmp-square--alt" />
+                  <span className="cmp-line cmp-line--dark" />
+                  <span className="cmp-plus">+</span>
+                </div>
+              </div>
+              <div className="cmp-screen__cta cmp-screen__cta--teal" />
+            </div>
             <figcaption className="cmp__tag">App instalable (PWA)</figcaption>
           </figure>
 
           <figure className="cmp__item">
-            <svg className="cmp__phone" viewBox="0 0 120 200" aria-hidden="true" focusable="false">
-              <rect x="6" y="6" width="108" height="188" rx="14" fill="#ffffff" stroke="#e2e8f0" strokeWidth="1.5" />
-              <rect x="16" y="18" width="54" height="8" rx="4" fill="#0b5ed7" />
-              <rect x="20" y="90" width="10" height="36" rx="2" fill="#93c5fd" />
-              <rect x="36" y="76" width="10" height="50" rx="2" fill="#60a5fa" />
-              <rect x="52" y="62" width="10" height="64" rx="2" fill="#3b82f6" />
-              <rect x="68" y="70" width="10" height="56" rx="2" fill="#60a5fa" />
-              <rect x="84" y="48" width="10" height="78" rx="2" fill="#0b5ed7" />
-              <rect x="16" y="138" width="68" height="16" rx="8" fill="#eff6ff" stroke="#bfdbfe" />
-              <rect x="36" y="162" width="68" height="18" rx="9" fill="#0b5ed7" />
-            </svg>
+            <div className="cmp-screen cmp-screen--blue" aria-hidden="true">
+              <div className="cmp-screen__notch" />
+              <div className="cmp-screen__bar cmp-screen__bar--blue">
+                <span className="cmp-dot cmp-dot--live" />
+                <span className="cmp-line cmp-line--light" />
+              </div>
+              <div className="cmp-chart-box">
+                <span className="cmp-bar cmp-bar--1" />
+                <span className="cmp-bar cmp-bar--2" />
+                <span className="cmp-bar cmp-bar--3" />
+                <span className="cmp-bar cmp-bar--4" />
+                <span className="cmp-bar cmp-bar--5" />
+              </div>
+              <div className="cmp-chat-stack">
+                <span className="cmp-bubble cmp-bubble--user" />
+                <span className="cmp-bubble cmp-bubble--bot">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="cmp-bubble cmp-bubble--reply" />
+              </div>
+              <div className="cmp-screen__cta cmp-screen__cta--blue" />
+            </div>
             <figcaption className="cmp__tag">Panel y atención 24/7</figcaption>
           </figure>
         </div>
@@ -115,43 +190,26 @@ export function GlyphTile({ name, tone = 'blue', size = 24 }: { name: string; to
   );
 }
 
-// Ilustraciones planas de las 4 fases del proceso (sin filtros ni brillos).
+const PHASE_IMAGES = [
+  '/brand/proceso/fase-1.webp',
+  '/brand/proceso/fase-2.webp',
+  '/brand/proceso/fase-3.webp',
+  '/brand/proceso/fase-4.webp',
+] as const;
+
+// Ilustraciones editoriales planas de las 4 fases del proceso.
 export function PhaseArt({ index }: { index: number }) {
+  const src = PHASE_IMAGES[index] ?? PHASE_IMAGES[0];
   return (
-    <svg className="phase-art" viewBox="0 0 240 120" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        {index === 0 && (
-          <>
-            <rect x="44" y="20" width="94" height="80" rx="10" fill="#ffffff" />
-            <path d="M60 44h62M60 62h62M60 80h36" />
-            <circle cx="168" cy="70" r="20" fill="#eff6ff" />
-            <path d="m182 84 14 14" />
-          </>
-        )}
-        {index === 1 && (
-          <>
-            <rect x="40" y="18" width="60" height="84" rx="10" fill="#ffffff" />
-            <rect x="140" y="34" width="60" height="68" rx="10" fill="#eff6ff" />
-            <path d="M116 54l-8 8 8 8M124 72l8-8-8-8" />
-          </>
-        )}
-        {index === 2 && (
-          <>
-            <rect x="60" y="18" width="120" height="84" rx="10" fill="#ffffff" />
-            <path d="M80 46l6 6 12-12M80 74l6 6 12-12M108 46h48M108 74h48" />
-            <circle cx="178" cy="30" r="14" fill="#ecfdf5" />
-            <path d="m172 30 4 4 8-8" />
-          </>
-        )}
-        {index === 3 && (
-          <>
-            <path d="M120 14c22 14 28 38 25 64l-25 16-25-16c-3-26 3-50 25-64Z" fill="#eff6ff" />
-            <circle cx="120" cy="52" r="9" fill="#ffffff" />
-            <path d="M106 94l-10 12M134 94l10 12M120 96v14" />
-          </>
-        )}
-      </g>
-    </svg>
+    <img
+      className="phase-art"
+      src={src}
+      width={360}
+      height={260}
+      alt=""
+      loading="lazy"
+      decoding="async"
+    />
   );
 }
 

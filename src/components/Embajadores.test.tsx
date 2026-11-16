@@ -47,10 +47,48 @@ describe('página de embajadores', () => {
     expect(EMOJI.test(container.textContent ?? '')).toBe(false);
   });
 
-  it('sin sesión muestra el acceso y no pide la tarjeta completa', async () => {
-    render(<EmbajadoresPage />);
-    expect(await screen.findByRole('heading', { name: 'Entra o regístrate como embajador' })).toBeTruthy();
+  it('sin sesión muestra el acceso al final por debajo de la guía y no pide la tarjeta completa', async () => {
+    const { container } = render(<EmbajadoresPage />);
+    const access = await screen.findByRole('heading', { name: 'Entra o regístrate como embajador' });
+    const guide = container.querySelector('#guia-programa');
+    const accessSection = container.querySelector('#acceso');
+    expect(guide && accessSection).toBeTruthy();
+    expect(Boolean(guide!.compareDocumentPosition(accessSection!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(access).toBeTruthy();
     expect(screen.queryByLabelText(/número de tarjeta/i)).toBeNull();
+  });
+
+  it('con sesión muestra el panel por encima de la guía', async () => {
+    sim.user = { id: 'u1', email: 'ana@example.com' };
+    sim.profile = {
+      code: 'EMB-ABC234', full_name: 'Ana Embajadora', status: 'activo', phone: '+53 5267 8747',
+      holder: 'Ana Pérez', last4: '9012', referrals: 0, leads: 0, visits: 0, visitors: 0,
+    };
+    const { container } = render(<EmbajadoresPage />);
+    await screen.findByText('Rango 1 · Inicial');
+    const guide = container.querySelector('#guia-programa');
+    const accessSection = container.querySelector('#acceso');
+    expect(guide && accessSection).toBeTruthy();
+    expect(Boolean(accessSection!.compareDocumentPosition(guide!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
+  it('Cómo funciona, Método de pago y Seguimiento de cliente son interactivos y sin emojis', async () => {
+    const { container } = render(<EmbajadoresPage />);
+    await screen.findByRole('heading', { name: 'Cómo funciona' });
+
+    const imgAntes = container.querySelector('.amb-how-stage__img') as HTMLImageElement;
+    expect(imgAntes.getAttribute('src')).toBe('/brand/embajadores/paso-1.webp');
+    fireEvent.click(screen.getByRole('button', { name: /Comparte/i }));
+    const imgDespues = container.querySelector('.amb-how-stage__img') as HTMLImageElement;
+    expect(imgDespues.getAttribute('src')).toBe('/brand/embajadores/paso-2.webp');
+
+    const pagoList = screen.getByRole('list', { name: 'Formas de cobro' });
+    expect(pagoList.querySelectorAll('svg.amb-pay-icon').length).toBe(3);
+
+    const pipe = screen.getByRole('list', { name: /Etapas del seguimiento/i });
+    fireEvent.click(within(pipe).getByRole('button', { name: /Cliente pagó/i }));
+    expect(screen.getByText('Comisión desbloqueada')).toBeTruthy();
+    expect(EMOJI.test(container.textContent ?? '')).toBe(false);
   });
 
   it('con sesión y perfil muestra rango, progreso, enlace y clientes', async () => {

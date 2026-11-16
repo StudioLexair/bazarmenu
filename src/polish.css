@@ -84,7 +84,14 @@
 .sync-pill--syncing .sync-pill__icon { color: var(--blue); }
 .sync-pill__spin { transform-origin: 8px 8px; animation: sync-pill-spin 1.1s linear infinite; }
 @keyframes sync-pill-spin { to { transform: rotate(360deg); } }
-@media (max-width: 720px) { .sync-pill { bottom: 5.75rem; } }
+@media (max-width: 760px) {
+  .sync-pill {
+    left: 50%;
+    bottom: 1.25rem;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 9.4rem);
+  }
+}
 @media (prefers-reduced-motion: reduce) { .sync-pill__spin { animation: none; } }
 
 /* Botón Volver */

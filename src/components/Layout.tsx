@@ -235,36 +235,62 @@ export function Layout() {
 
       <footer className="site-footer">
         <div className="container footer-grid">
-          <div>
+          <div className="footer-brand">
             <Logo />
-            <p className="muted">Yolexis | StudioLexair · Desarrollo Web y Aplicaciones</p>
-            <Link className="btn btn--whatsapp btn--small footer-cta" to="/contacto">Hablemos de tu proyecto</Link>
+            <p className="footer-brand__desc">
+              Yolexis | StudioLexair · Páginas web, catálogos, bots e IA y sistemas hechos a la medida de tu negocio.
+            </p>
+            <div className="footer-actions">
+              <Link className="btn btn--whatsapp btn--small" to="/contacto">
+                Hablemos de tu proyecto
+              </Link>
+            </div>
+            <div className="footer-community" aria-label="Comunidad en WhatsApp">
+              <a className="footer-pill" href={COMMUNITY_LINKS.channel} target="_blank" rel="noopener noreferrer">
+                <Icon name="whatsapp" size={14} /> Canal oficial
+              </a>
+              <a className="footer-pill" href={COMMUNITY_LINKS.community} target="_blank" rel="noopener noreferrer">
+                <Icon name="users" size={14} /> Comunidad
+              </a>
+            </div>
           </div>
-          <div>
+
+          <div className="footer-col">
             <h2 className="footer-title">Contacto</h2>
-            <p>
-              WhatsApp: <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">{BRAND.whatsappDisplay}</a>
-            </p>
-            <p className="muted">Respuesta el mismo día o al siguiente.</p>
-            <p>
-              Correo: <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
-            </p>
-            <p>
-              Web: <a href={BRAND.siteUrl}>{BRAND.siteUrl.replace('https://', '')}</a>
-            </p>
-            <p>
-              <a href={COMMUNITY_LINKS.channel} target="_blank" rel="noopener noreferrer">Canal de WhatsApp</a>
-            </p>
-            <p>
-              <a href={COMMUNITY_LINKS.community} target="_blank" rel="noopener noreferrer">Comunidad de WhatsApp</a>
-            </p>
+            <ul className="footer-contact">
+              <li>
+                <span className="footer-contact__icon" aria-hidden="true"><Icon name="whatsapp" size={16} /></span>
+                <div>
+                  <a href={whatsappLink()} target="_blank" rel="noopener noreferrer">{BRAND.whatsappDisplay}</a>
+                  <span className="footer-contact__meta">Respuesta en el día</span>
+                </div>
+              </li>
+              <li>
+                <span className="footer-contact__icon" aria-hidden="true"><Icon name="mail" size={16} /></span>
+                <div>
+                  <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
+                  <span className="footer-contact__meta">Consultas y soporte</span>
+                </div>
+              </li>
+              <li>
+                <span className="footer-contact__icon" aria-hidden="true"><Icon name="globe" size={16} /></span>
+                <div>
+                  <a href={BRAND.siteUrl}>{BRAND.siteUrl.replace('https://', '')}</a>
+                  <span className="footer-contact__meta">Portafolio y portal</span>
+                </div>
+              </li>
+            </ul>
           </div>
-          <div>
+
+          <div className="footer-col">
             <h2 className="footer-title">Explorar</h2>
             <ul className="footer-links">
               <li><Link to="/servicios">Servicios</Link></li>
               <li><Link to="/portafolio">Portafolio</Link></li>
               <li><Link to="/planes">Planes y precios</Link></li>
+              <li><Link to="/proceso">Proceso</Link></li>
+              <li><Link to="/embajadores">Embajadores</Link></li>
+              <li><Link to="/colaboradores">Colaboradores</Link></li>
               <li><Link to="/resumen">Resumen comercial</Link></li>
               <li><Link to="/faq">Preguntas frecuentes</Link></li>
               <li><Link to="/condiciones">Condiciones</Link></li>
@@ -274,6 +300,7 @@ export function Layout() {
         </div>
         <div className="container footer-bottom">
           <small>© {new Date().getFullYear()} Yolexis | StudioLexair. Todos los derechos reservados.</small>
+          <small className="footer-bottom__note">Desarrollo digital a tu medida · Cuba</small>
         </div>
       </footer>
     </div>

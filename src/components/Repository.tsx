@@ -44,46 +44,55 @@ export function Repository({ compact = false, showHeader = true }: { compact?: b
     <section id="repositorio" className={`section section--repo${compact ? ' section--compact' : ''}`} aria-labelledby="repo-title">
       <div className="container">
         {showHeader && (
-        <header className="section-head section-head--center">
-          <span className="eyebrow-pill">
-            <Icon name="grid" size={14} /> Repositorio en vivo
-          </span>
-          <h2 id="repo-title" className="section-title">
-            Pruébalo antes de elegir.
-          </h2>
-          <p className="lead">Abre cada proyecto aquí y míralo en móvil, tablet o PC.</p>
-        </header>
+          <header className="section-head section-head--center">
+            <span className="eyebrow-pill">
+              <Icon name="grid" size={14} /> Repositorio en vivo
+            </span>
+            <h2 id="repo-title" className="section-title">
+              Pruébalo antes de elegir.
+            </h2>
+            <p className="lead">Abre cada proyecto aquí y míralo en móvil, tablet o PC.</p>
+          </header>
         )}
 
         {!compact && (
-        <div className="repo-search">
-          <label htmlFor="repo-search-input" className="repo-search__label">Buscar por nombre o tipo de negocio</label>
-          <input
-            id="repo-search-input"
-            type="search"
-            className="repo-search__input"
-            placeholder="Ej.: cafetería, tienda, reservas"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            autoComplete="off"
-          />
-          <button type="button" className="repo-filter" aria-pressed={onlyVerified} onClick={() => setOnlyVerified((v) => !v)}>
-            Solo verificados
-          </button>
-        </div>
-        )}
+          <div className="repo-toolbar">
+            <div className="repo-search">
+              <label htmlFor="repo-search-input" className="repo-search__label">Buscar por nombre o tipo de negocio</label>
+              <div className="repo-search__box">
+                <svg className="repo-search__icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <input
+                  id="repo-search-input"
+                  type="search"
+                  className="repo-search__input"
+                  placeholder="Ej.: cafetería, tienda, reservas"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+              <button type="button" className="repo-filter repo-filter--verified" aria-pressed={onlyVerified} onClick={() => setOnlyVerified((v) => !v)}>
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M12 2.5l2.7 6 6.5.6-4.9 4.3 1.4 6.4L12 16.6 6.3 19.8l1.4-6.4L2.8 9.1l6.5-.6z" fill="currentColor" />
+                </svg>
+                Solo verificados
+              </button>
+            </div>
 
-        {!compact && (
-        <div className="repo-filters" role="group" aria-label="Filtrar por tipo">
-          <button type="button" className="repo-filter" aria-pressed={filter === 'Todos'} onClick={() => setFilter('Todos')}>
-            Todos
-          </button>
-          {categories.map((c) => (
-            <button key={c} type="button" className="repo-filter" aria-pressed={filter === c} onClick={() => setFilter(c)}>
-              {c}
-            </button>
-          ))}
-        </div>
+            <div className="repo-filters" role="group" aria-label="Filtrar por tipo">
+              <button type="button" className="repo-filter" aria-pressed={filter === 'Todos'} onClick={() => setFilter('Todos')}>
+                Todos
+              </button>
+              {categories.map((c) => (
+                <button key={c} type="button" className="repo-filter" aria-pressed={filter === c} onClick={() => setFilter(c)}>
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         {visible.length === 0 && (

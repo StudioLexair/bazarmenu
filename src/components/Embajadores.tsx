@@ -32,7 +32,82 @@ import { CUBA_PREFIX, canSubmitSignup, validateSignup, type SignupErrors, type S
 import { shortDate } from './portal/format';
 import '../embajadores.css';
 
-/** Página pública del programa de embajadores: documentación, acceso y panel del embajador. */
+const HOW_STEPS = [
+  {
+    step: 1,
+    title: 'Regístrate',
+    shortDesc: 'Obtienes tu enlace EMB-.',
+    detail: 'Creas tu perfil en un minuto y recibes tu código personal EMB- para recomendar negocios.',
+    img: '/brand/embajadores/paso-1.webp',
+    alt: 'Credencial de embajador con enlace personal y escudo de bienvenida',
+  },
+  {
+    step: 2,
+    title: 'Comparte',
+    shortDesc: 'Vinculado durante 30 días o regístralo aquí.',
+    detail: 'Quien entre con tu enlace queda asociado a ti por 30 días, o puedes registrarlo directamente desde tu panel.',
+    img: '/brand/embajadores/paso-2.webp',
+    alt: 'Teléfono compartiendo enlace entre negocios y emprendedores',
+  },
+  {
+    step: 3,
+    title: 'Cobra al pagar',
+    shortDesc: 'Transferencia cuando se confirma el pago.',
+    detail: 'Cuando tu cliente contrata y confirma el pago, tu comisión se aprueba y se transfiere a tu tarjeta CUP.',
+    img: '/brand/embajadores/paso-3.webp',
+    alt: 'Tarjeta bancaria CUP, monedas y billetes con verificación de cobro',
+  },
+] as const;
+
+const STAGE_DETAILS: Record<number, string> = {
+  1: 'Tu cliente abrió tu enlace o lo registraste manualmente desde tu panel.',
+  2: 'Nuestro equipo ya conversa con el cliente sobre las necesidades de su negocio.',
+  3: 'El cliente revisa la propuesta o estamos construyendo su sitio web y herramientas.',
+  4: 'Pago confirmado: tu comisión se desbloquea automáticamente según tu rango.',
+  5: 'Transferencia enviada a tu tarjeta CUP vía Transfermóvil o EnZona.',
+};
+
+function PayoutMethodIcon({ method }: { method: string }) {
+  if (method === 'Transfermóvil') {
+    return (
+      <svg className="amb-pay-icon" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        {/* Marco verde móvil con flechas superior derecha e inferior izquierda */}
+        <path
+          d="M9 5h15l4 4-4 4V9H11v14h10v2H9a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
+          fill="#00a650"
+        />
+        <path
+          d="M23 27H8l-4-4 4-4v4h13V9h-2V7h4a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2Z"
+          fill="#00a650"
+        />
+        <polygon points="23,4 29,8.5 23,13" fill="#00a650" />
+        <polygon points="9,19 3,23.5 9,28" fill="#00a650" />
+        {/* Círculo azul ETECSA con franjas diagonales blancas */}
+        <circle cx="16" cy="16" r="6.4" fill="#1d4ed8" />
+        <path d="M11.6 15.2l7-4M12.2 18.2l7.4-4.2M14.2 20.6l5.6-3.2" stroke="#ffffff" strokeWidth="1.45" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (method === 'EnZona') {
+    return (
+      <svg className="amb-pay-icon" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <circle cx="16" cy="16" r="13" fill="#0066cc" />
+        <path d="M8.5 11.5h6.5v2h-4.3v1.6h3.8v1.9h-3.8v1.8h4.5v2H8.5Z" fill="#ffffff" />
+        <path d="M16.5 11.5h7v1.9l-4.2 5.4h4.4v2h-7.4v-1.9l4.2-5.4h-4Z" fill="#ffffff" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="amb-pay-icon" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect x="3" y="6.5" width="26" height="19" rx="3.5" fill="#0b5ed7" />
+      <rect x="3" y="10.5" width="26" height="3.5" fill="#1e3a8a" />
+      <rect x="6.5" y="16" width="6" height="4.5" rx="1" fill="#fbbf24" />
+      <rect x="15.5" y="18" width="9.5" height="2" rx="1" fill="#bfdbfe" />
+    </svg>
+  );
+}
+
+/** Página pública del programa de embajadores: guía interactiva primero para visitantes y panel primero con sesión activa. */
 export function EmbajadoresPage() {
   return (
     <>
@@ -42,63 +117,143 @@ export function EmbajadoresPage() {
             <p className="eyebrow">Programa de embajadores</p>
             <h1>Recomienda StudioLexair y <span className="accent">gana por cliente pagado</span></h1>
             <p className="lead">Enlace personal, seguimiento en vivo y comisiones de 3.000 a 5.000 CUP.</p>
-            <p className="amb-hero__links">
+            <div className="btn-row amb-hero__links">
+              <a className="btn btn--primary btn--small" href="#acceso">Quiero ser embajador</a>
               <a className="btn btn--ghost btn--small" href="#guia-programa">Ver reglas y rangos</a>
-            </p>
+            </div>
           </div>
           <PortalVisual variant="embajadores" />
         </div>
       </section>
       <section className="section amb">
         <div className="container">
-          <section id="acceso" className="amb-access amb-access--top" aria-labelledby="amb-acceso-titulo">
-            <AmbassadorArea />
-          </section>
-          <section id="guia-programa" className="amb-guide" aria-label="Reglas y rangos del programa">
-            <ProgramDocs />
-          </section>
+          <EmbajadoresContent />
         </div>
       </section>
     </>
   );
 }
 
-// ---------- Documentación compacta ----------
+function EmbajadoresContent() {
+  const [user, setUser] = useState<PortalUser | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void currentUser()
+      .catch(() => null)
+      .then((u) => {
+        if (!alive) return;
+        setUser(u);
+        setReady(true);
+      });
+    const stop = onAuthChange((u) => {
+      setUser(u);
+      setReady(true);
+    });
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, []);
+
+  const accessSection = (
+    <section id="acceso" className={`amb-access${user ? ' amb-access--top' : ' amb-access--bottom'}`} aria-labelledby="amb-acceso-titulo">
+      <AmbassadorArea user={user} ready={ready} />
+    </section>
+  );
+
+  const guideSection = (
+    <section id="guia-programa" className={`amb-guide${user ? ' amb-guide--below' : ''}`} aria-label="Reglas y rangos del programa">
+      <ProgramDocs />
+    </section>
+  );
+
+  if (user) {
+    return (
+      <>
+        {accessSection}
+        {guideSection}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {guideSection}
+      {accessSection}
+    </>
+  );
+}
+
+// ---------- Documentación interactiva ----------
 
 function ProgramDocs() {
+  const [activeHow, setActiveHow] = useState<number>(1);
   const [simClients, setSimClients] = useState(3);
+  const [activePipe, setActivePipe] = useState<number>(1);
+  const [pipeAuto, setPipeAuto] = useState<boolean>(true);
+  const [pipeHover, setPipeHover] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!pipeAuto || pipeHover) return;
+    const id = window.setInterval(() => {
+      setActivePipe((prev) => (prev >= AMBASSADOR_STAGES.length ? 1 : prev + 1));
+    }, 2600);
+    return () => window.clearInterval(id);
+  }, [pipeAuto, pipeHover]);
+
+  const howStep = HOW_STEPS.find((s) => s.step === activeHow) ?? HOW_STEPS[0];
   const currentTier = tierFor(simClients);
   const totalCup = cumulativeCommissionCup(simClients);
+  const pipeStage = AMBASSADOR_STAGES.find((s) => s.stage === activePipe) ?? AMBASSADOR_STAGES[0];
+  const pipePercent = ((activePipe - 1) / Math.max(1, AMBASSADOR_STAGES.length - 1)) * 100;
 
   return (
     <div className="amb-docs" aria-label="Documentación del programa">
       <section className="card amb-card amb-card--wide" aria-labelledby="amb-como-titulo">
-        <h2 id="amb-como-titulo" className="amb-card__title">Cómo funciona</h2>
-        <figure className="amb-figure amb-figure--compact">
-          <img
-            src="/brand/embajadores/flujo.webp"
-            width={1200}
-            height={670}
-            decoding="async"
-            alt="Tu enlace llega a tu cliente, tu panel sigue el proceso y la comisión se activa cuando el pago se confirma"
-          />
-        </figure>
+        <div className="amb-card__head-row">
+          <h2 id="amb-como-titulo" className="amb-card__title">Cómo funciona</h2>
+          <span className="amb-teaser__pill">Paso {howStep.step} de {HOW_STEPS.length} · Toca cada paso</span>
+        </div>
+
+        <div className="amb-how-stage">
+          <figure className="amb-figure amb-figure--transparent amb-how-stage__art">
+            <img
+              key={howStep.img}
+              className="amb-how-stage__img"
+              src={howStep.img}
+              width={900}
+              height={580}
+              decoding="async"
+              alt={howStep.alt}
+            />
+          </figure>
+          <div className="amb-how-stage__caption" key={`cap-${howStep.step}`}>
+            <span className="amb-how-stage__badge">Paso {howStep.step}</span>
+            <strong>{howStep.title}</strong>
+            <p className="portal-muted">{howStep.detail}</p>
+          </div>
+        </div>
+
         <ol className="amb-step-cards">
-          <li>
-            <span className="amb-step__num" aria-hidden="true">1</span>
-            <strong>Regístrate</strong>
-            <span className="portal-muted">Obtienes tu enlace EMB-.</span>
-          </li>
-          <li>
-            <span className="amb-step__num" aria-hidden="true">2</span>
-            <strong>Comparte</strong>
-            <span className="portal-muted">Vinculado durante 30 días o regístralo aquí.</span>
-          </li>
-          <li>
-            <span className="amb-step__num" aria-hidden="true">3</span>
-            <strong>Cobra al pagar</strong>
-            <span className="portal-muted">Transferencia cuando se confirma el pago.</span>
-          </li>
+          {HOW_STEPS.map((s) => {
+            const isCurrent = activeHow === s.step;
+            return (
+              <li key={s.step}>
+                <button
+                  type="button"
+                  className={`amb-step-card${isCurrent ? ' is-active' : ''}`}
+                  aria-pressed={isCurrent}
+                  onClick={() => setActiveHow(s.step)}
+                >
+                  <span className="amb-step__num" aria-hidden="true">{s.step}</span>
+                  <strong>{s.title}</strong>
+                  <span className="portal-muted">{s.shortDesc}</span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
       </section>
 
@@ -243,7 +398,10 @@ function ProgramDocs() {
         <h2 id="amb-pago-titulo" className="amb-card__title">Método de pago</h2>
         <ul className="amb-chips" aria-label="Formas de cobro">
           {PAYOUT_METHODS.map((m) => (
-            <li key={m}>{m}</li>
+            <li key={m} className="amb-chip-pay">
+              <PayoutMethodIcon method={m} />
+              <span>{m}</span>
+            </li>
           ))}
         </ul>
         <p>Pagamos vía <strong>Tarjeta CUP, Transfermóvil o EnZona</strong>. Tu número completo va cifrado y solo ves los últimos 4 dígitos.</p>
@@ -253,16 +411,74 @@ function ProgramDocs() {
         </details>
       </section>
 
-      <section className="card amb-card amb-card--wide" aria-labelledby="amb-seguimiento-titulo">
-        <h2 id="amb-seguimiento-titulo" className="amb-card__title">Seguimiento de tu cliente</h2>
-        <ol className="amb-pipe">
-          {AMBASSADOR_STAGES.map((s) => (
-            <li key={s.stage}>
-              <span className="amb-track__num" aria-hidden="true">{s.stage}</span>
-              <span>{s.label}</span>
-            </li>
-          ))}
-        </ol>
+      <section
+        className="card amb-card amb-card--wide"
+        aria-labelledby="amb-seguimiento-titulo"
+        onMouseEnter={() => setPipeHover(true)}
+        onMouseLeave={() => setPipeHover(false)}
+      >
+        <div className="amb-card__head-row">
+          <h2 id="amb-seguimiento-titulo" className="amb-card__title">Seguimiento de tu cliente</h2>
+          <div className="amb-pipe-controls">
+            <span className="amb-teaser__pill">Etapa {activePipe} de {AMBASSADOR_STAGES.length}</span>
+            <button
+              type="button"
+              className={`amb-pipe-toggle${pipeAuto ? ' is-live' : ''}`}
+              aria-pressed={pipeAuto}
+              onClick={() => setPipeAuto((v) => !v)}
+            >
+              <span className="amb-pipe-toggle__dot" aria-hidden="true" />
+              {pipeAuto ? 'En vivo · Pausar' : 'Reanudar recorrido'}
+            </button>
+          </div>
+        </div>
+
+        <div className="amb-pipe-wrap">
+          <div className="amb-pipe-rail" aria-hidden="true">
+            <span className="amb-pipe-rail__fill" style={{ width: `${pipePercent}%` }} />
+          </div>
+          <ol className="amb-pipe" aria-label="Etapas del seguimiento de tu cliente">
+            {AMBASSADOR_STAGES.map((s) => {
+              const isDone = s.stage < activePipe;
+              const isCurrent = s.stage === activePipe;
+              const stateClass = isDone ? 'is-done' : isCurrent ? 'is-current' : '';
+              return (
+                <li key={s.stage} className={stateClass}>
+                  <button
+                    type="button"
+                    className="amb-pipe__btn"
+                    aria-pressed={isCurrent}
+                    onClick={() => {
+                      setActivePipe(s.stage);
+                      setPipeAuto(false);
+                    }}
+                  >
+                    <span className="amb-track__num" aria-hidden="true">{s.stage}</span>
+                    <span className="amb-pipe__label">{s.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <div className="amb-pipe-detail" key={activePipe}>
+          <div className="amb-pipe-detail__head">
+            <span className={`amb-badge${activePipe >= 4 ? ' amb-badge--ok' : ''}`}>Etapa {pipeStage.stage}</span>
+            <strong>{pipeStage.label}</strong>
+            {activePipe === 4 && (
+              <span className="amb-pipe-unlock">
+                <CupMoneyIcon size={15} /> Comisión desbloqueada
+              </span>
+            )}
+            {activePipe === 5 && (
+              <span className="amb-pipe-unlock">
+                <CupMoneyIcon size={15} /> Pago completado
+              </span>
+            )}
+          </div>
+          <p className="portal-muted small">{STAGE_DETAILS[activePipe]}</p>
+        </div>
       </section>
     </div>
   );
@@ -270,31 +486,10 @@ function ProgramDocs() {
 
 // ---------- Acceso y registro ----------
 
-function AmbassadorArea() {
-  const [user, setUser] = useState<PortalUser | null>(null);
-  const [ready, setReady] = useState(false);
+function AmbassadorArea({ user, ready }: { user: PortalUser | null; ready: boolean }) {
   const [profile, setProfile] = useState<MyAmbassador | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    void currentUser()
-      .catch(() => null)
-      .then((u) => {
-        if (!alive) return;
-        setUser(u);
-        setReady(true);
-      });
-    const stop = onAuthChange((u) => {
-      setUser(u);
-      setReady(true);
-    });
-    return () => {
-      alive = false;
-      stop();
-    };
-  }, []);
 
   const reloadProfile = useCallback(async () => {
     setLoadingProfile(true);

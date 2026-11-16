@@ -22,11 +22,17 @@ function renderAt(path: string) {
 }
 
 describe('navegación y páginas', () => {
-  it('muestra el inicio con el lema de marca', () => {
-    renderAt('/');
+  it('muestra el inicio con el lema de marca, ilustración hero y el repositorio tras los planes', () => {
+    const { container } = renderAt('/');
     expect(screen.getByRole('heading', { level: 1, name: /Multiplica las ventas de tu negocio/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver Planes y Precios' })).toHaveAttribute('href', '#precios');
     expect(screen.getByRole('link', { name: 'Hablar con Yolexis por WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/5352678747'));
+    expect(container.querySelector('img[src="/brand/hero-editorial.webp"]')).toBeInTheDocument();
+    expect(container.querySelectorAll('.cmp-screen').length).toBe(3);
+    const prices = container.querySelector('#precios');
+    const repo = container.querySelector('#repositorio');
+    expect(prices && repo).toBeTruthy();
+    expect(Boolean(prices!.compareDocumentPosition(repo!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('muestra el repositorio con los proyectos actuales', () => {
