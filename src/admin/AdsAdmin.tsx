@@ -1,6 +1,7 @@
-// Gestión visual de anuncios multi-proyecto en /admin (alcance único, frecuencia anti-repetición e integración externa).
+// Gestión visual de anuncios multi-proyecto en /admin (Ads v3: A/B testing, dispositivo/idioma, métricas por proyecto y QA).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '../components/Icon';
+import { logAdminAction } from '../lib/audit';
 import {
   ADS_MEDIA_MAX_BYTES,
   ADS_MEDIA_WARN_BYTES,
@@ -18,10 +19,20 @@ import {
   type AdMediaType,
   type AdPlacement,
   type AdPosition,
+  type AdProjectStat,
   type AdTargetMode,
   type WebAd,
 } from '../lib/ads';
 import { getSupabase } from '../lib/supabase';
+
+export interface AdPrefill {
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  media_url?: string;
+  target_url: string;
+  project_slug?: string;
+}
 
 interface AdDraft {
   id: string | null;
@@ -44,6 +55,10 @@ interface AdDraft {
   auto_hide_seconds: number;
   frequency_mode: AdFrequencyMode;
   dedupe_across_projects: boolean;
+  ab_group: string;
+  variant_label: string;
+  target_devices: string[];
+  target_langs: string[];
   muted: boolean;
   exclude_paths_text: string;
   priority: number;
@@ -73,6 +88,10 @@ const EMPTY_DRAFT: AdDraft = {
   auto_hide_seconds: 0,
   frequency_mode: 'once',
   dedupe_across_projects: true,
+  ab_group: '',
+  variant_label: 'A',
+  target_devices: ['all'],
+  target_langs: ['all'],
   muted: true,
   exclude_paths_text: DEFAULT_EXCLUDE_PATHS.join(', '),
   priority: 10,
@@ -80,6 +99,20 @@ const EMPTY_DRAFT: AdDraft = {
   ends_at: '',
   active: true,
 };
+
+const DEVICE_OPTIONS = [
+  { id: 'all', label: 'Todos los equipos' },
+  { id: 'mobile', label: 'Móvil' },
+  { id: 'desktop', label: 'PC' },
+  { id: 'android', label: 'Android' },
+  { id: 'windows', label: 'Windows' },
+] as const;
+
+const LANG_OPTIONS = [
+  { id: 'all', label: 'Todos los idiomas' },
+  { id: 'es', label: 'ES' },
+  { id: 'en', label: 'EN' },
+] as const;
 
 const FORMAT_ITEMS: Array<{ value: AdPlacement; label: string; icon: IconName }> = [
   { value: 'corner', label: 'Esquina', icon: 'layers' },
@@ -138,6 +171,10 @@ function adToDraft(ad: WebAd): AdDraft {
     auto_hide_seconds: ad.auto_hide_seconds,
     frequency_mode: ad.frequency_mode ?? 'cooldown',
     dedupe_across_projects: ad.dedupe_across_projects !== false,
+    ab_group: ad.ab_group ?? '',
+    variant_label: ad.variant_label ?? 'A',
+    target_devices: ad.target_devices?.length ? ad.target_devices : ['all'],
+    target_langs: ad.target_langs?.length ? ad.target_langs : ['all'],
     muted: ad.muted,
     exclude_paths_text: (ad.exclude_paths?.length ? ad.exclude_paths : DEFAULT_EXCLUDE_PATHS).join(', '),
     priority: ad.priority,
@@ -216,8 +253,17 @@ function AdPreview({ draft }: { draft: AdDraft }) {
   );
 }
 
-export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
+export function AdsAdmin({
+  onChanged,
+  prefill,
+  onPrefillConsumed,
+}: {
+  onChanged?: () => void;
+  prefill?: AdPrefill | null;
+  onPrefillConsumed?: () => void;
+} = {}) {
   const [ads, setAds] = useState<WebAd[]>([]);
+  const [projectStats, setProjectStats] = useState<AdProjectStat[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -232,6 +278,23 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
   const [copiedCode, setCopiedCode] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (!prefill) return;
+    setDraft({
+      ...EMPTY_DRAFT,
+      title: prefill.title,
+      subtitle: prefill.subtitle ?? '',
+      badge: prefill.badge ?? 'Nuevo proyecto',
+      media_url: prefill.media_url ?? '',
+      target_url: prefill.target_url,
+      project_slug: prefill.project_slug ?? '',
+      cta_label: 'Ver proyecto',
+    });
+    setMediaMode(prefill.media_url ? 'url' : 'upload');
+    setFormOpen(true);
+    setMsg(null);
+  }, [prefill]);
+
   async function loadAds(silent = false) {
     const sb = getSupabase();
     if (!sb) {
@@ -239,15 +302,17 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
       return;
     }
     if (!silent) setLoading(true);
-    const { data, error } = await sb
-      .from('web_ads')
-      .select('*')
-      .order('priority', { ascending: false })
-      .order('created_at', { ascending: false });
-    if (error) {
-      setMsg({ kind: 'err', text: `Error al cargar anuncios: ${error.message}` });
-    } else if (Array.isArray(data)) {
-      setAds(data as WebAd[]);
+    const [adsRes, statsRes] = await Promise.all([
+      sb.from('web_ads').select('*').order('priority', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('web_ad_project_stats').select('ad_id, project, impressions, unique_users, clicks, unique_clicks').order('impressions', { ascending: false }),
+    ]);
+    if (adsRes.error) {
+      setMsg({ kind: 'err', text: `Error al cargar anuncios: ${adsRes.error.message}` });
+    } else if (Array.isArray(adsRes.data)) {
+      setAds(adsRes.data as WebAd[]);
+    }
+    if (!statsRes.error && Array.isArray(statsRes.data)) {
+      setProjectStats(statsRes.data as AdProjectStat[]);
     }
     if (!silent) setLoading(false);
   }
@@ -275,6 +340,52 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
     const ctr = base > 0 ? ((uniqueClicks / base) * 100).toFixed(1) : '0.0';
     return { total: ads.length, active, impressions, uniqueUsers, clicks, uniqueClicks, ctr };
   }, [ads]);
+
+  const statsByAd = useMemo(() => {
+    const map = new Map<string, AdProjectStat[]>();
+    for (const s of projectStats) {
+      const list = map.get(s.ad_id) ?? [];
+      list.push(s);
+      map.set(s.ad_id, list);
+    }
+    return map;
+  }, [projectStats]);
+
+  const abGroups = useMemo(() => {
+    const grouped = new Map<string, WebAd[]>();
+    for (const ad of ads) {
+      const grp = (ad.ab_group ?? '').trim();
+      if (!grp) continue;
+      const list = grouped.get(grp) ?? [];
+      list.push(ad);
+      grouped.set(grp, list);
+    }
+    return Array.from(grouped.entries()).filter(([, list]) => list.length >= 2);
+  }, [ads]);
+
+  function resetQaViews() {
+    try {
+      for (const store of [window.localStorage, window.sessionStorage]) {
+        const keys: string[] = [];
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          if (k && k.startsWith('lexair_ad_')) keys.push(k);
+        }
+        keys.forEach((k) => store.removeItem(k));
+      }
+      setMsg({ kind: 'ok', text: 'Vista de prueba restablecida en este navegador.' });
+    } catch {
+      setMsg({ kind: 'err', text: 'No pudimos limpiar el almacenamiento local.' });
+    }
+  }
+
+  function toggleChip(current: string[], value: string): string[] {
+    if (value === 'all') return ['all'];
+    const withoutAll = current.filter((x) => x !== 'all');
+    const exists = withoutAll.includes(value);
+    const next = exists ? withoutAll.filter((x) => x !== value) : [...withoutAll, value];
+    return next.length ? next : ['all'];
+  }
 
   const knownProjectSlugs = useMemo(() => {
     const map = new Map<string, string>();
@@ -392,6 +503,10 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
       auto_hide_seconds: Math.max(0, Math.min(180, Number(draft.auto_hide_seconds) || 0)),
       frequency_mode: draft.frequency_mode,
       dedupe_across_projects: draft.dedupe_across_projects,
+      ab_group: draft.ab_group.trim() || null,
+      variant_label: draft.variant_label.trim() || 'A',
+      target_devices: draft.target_devices.length ? draft.target_devices : ['all'],
+      target_langs: draft.target_langs.length ? draft.target_langs : ['all'],
       muted: draft.muted,
       exclude_paths: excludePaths.length ? excludePaths : DEFAULT_EXCLUDE_PATHS,
       priority: Number(draft.priority) || 0,
@@ -411,6 +526,8 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
       return;
     }
 
+    void logAdminAction('anuncios', draft.id ? 'editar_anuncio' : 'crear_anuncio', draft.title.trim());
+    onPrefillConsumed?.();
     setMsg({ kind: 'ok', text: draft.id ? 'Anuncio actualizado.' : 'Anuncio creado.' });
     setFormOpen(false);
     setDraft(EMPTY_DRAFT);
@@ -427,6 +544,7 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
       return;
     }
     setAds((prev) => prev.map((item) => (item.id === ad.id ? { ...item, active: !item.active } : item)));
+    void logAdminAction('anuncios', !ad.active ? 'activar_anuncio' : 'pausar_anuncio', ad.title);
     onChanged?.();
   }
 
@@ -440,6 +558,7 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
       return;
     }
     setAds((prev) => prev.filter((item) => item.id !== ad.id));
+    void logAdminAction('anuncios', 'eliminar_anuncio', ad.title);
     setMsg({ kind: 'ok', text: 'Anuncio eliminado.' });
     onChanged?.();
   }
@@ -468,6 +587,9 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
           <p className="muted">Control centralizado, alcance único y cero repetición molesta.</p>
         </div>
         <div className="adm-actions">
+          <button type="button" className="btn btn-outline btn-sm" onClick={resetQaViews}>
+            <Icon name="eye" size={14} /> Restablecer vista QA
+          </button>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadAds()} disabled={loading}>
             <Icon name="refresh" size={14} /> {loading ? 'Cargando…' : 'Actualizar'}
           </button>
@@ -824,6 +946,58 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
                 </div>
               </fieldset>
 
+              <fieldset className="adm-fieldset">
+                <legend><Icon name="sliders" size={14} /> Segmentación y prueba A/B (opcional)</legend>
+                <div className="adm-form-grid">
+                  <label className="field">
+                    <span>Grupo A/B (50/50 automático)</span>
+                    <input
+                      value={draft.ab_group}
+                      placeholder="Ej. verano-2026"
+                      maxLength={40}
+                      onChange={(e) => setDraft({ ...draft, ab_group: e.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Variante</span>
+                    <select value={draft.variant_label} onChange={(e) => setDraft({ ...draft, variant_label: e.target.value })}>
+                      <option value="A">Variante A</option>
+                      <option value="B">Variante B</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="adm-project-chips" aria-label="Dispositivos objetivo">
+                  {DEVICE_OPTIONS.map((dev) => {
+                    const checked = draft.target_devices.includes(dev.id);
+                    return (
+                      <label key={dev.id} className={`adm-chip-check${checked ? ' is-on' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => setDraft({ ...draft, target_devices: toggleChip(draft.target_devices, dev.id) })}
+                        />
+                        <span>{dev.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="adm-project-chips" aria-label="Idiomas objetivo">
+                  {LANG_OPTIONS.map((lg) => {
+                    const checked = draft.target_langs.includes(lg.id);
+                    return (
+                      <label key={lg.id} className={`adm-chip-check${checked ? ' is-on' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => setDraft({ ...draft, target_langs: toggleChip(draft.target_langs, lg.id) })}
+                        />
+                        <span>{lg.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
               <div className="adm-actions">
                 <button type="submit" className="btn btn-primary" disabled={saving || uploading}>
                   <Icon name="check" size={16} /> {saving ? 'Guardando…' : draft.id ? 'Guardar cambios' : 'Publicar anuncio'}
@@ -886,10 +1060,20 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
                               )}
                             </div>
                             <div style={{ display: 'grid', gap: 2 }}>
-                              <strong>{ad.title}</strong>
+                              <strong>
+                                {ad.title}
+                                {ad.ab_group ? <span className="tag" style={{ marginLeft: 6 }}>{ad.ab_group} · {ad.variant_label || 'A'}</span> : null}
+                              </strong>
                               <small className="muted">
                                 {FREQUENCY_LABELS[ad.frequency_mode ?? 'cooldown']}
                               </small>
+                              {(statsByAd.get(ad.id) ?? []).length > 0 && (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 2 }}>
+                                  {(statsByAd.get(ad.id) ?? []).slice(0, 4).map((st) => (
+                                    <span key={st.project} className="tag">{st.project}: {st.unique_users}u / {st.clicks}c</span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -932,6 +1116,15 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
                         </td>
                         <td>
                           <div className="adm-actions">
+                            <a
+                              className="btn btn-outline btn-sm"
+                              href={`/?ad_preview=${encodeURIComponent(ad.id)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Vista previa QA sin espera ni cooldown"
+                            >
+                              <Icon name="eye" size={14} /> QA
+                            </a>
                             <button type="button" className="btn btn-outline btn-sm" onClick={() => openEdit(ad)}>
                               <Icon name="edit" size={14} /> Editar
                             </button>
@@ -945,6 +1138,34 @@ export function AdsAdmin({ onChanged }: { onChanged?: () => void } = {}) {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+          {abGroups.length > 0 && (
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line, #e5e7eb)' }}>
+              <h4 style={{ margin: '0 0 8px' }}>Comparativa automática A/B</h4>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {abGroups.map(([group, items]) => {
+                  const scored = items
+                    .map((item) => {
+                      const base = item.unique_users ?? item.impressions ?? 0;
+                      const clicks = item.unique_clicks ?? item.clicks ?? 0;
+                      const rate = base > 0 ? (clicks / base) * 100 : 0;
+                      return { item, base, clicks, rate };
+                    })
+                    .sort((a, b) => b.rate - a.rate);
+                  const best = scored[0];
+                  return (
+                    <div key={group} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: '0.86rem' }}>
+                      <strong>{group}:</strong>
+                      {scored.map((s) => (
+                        <span key={s.item.id} className={`tag${s.item.id === best.item.id && s.base > 0 ? ' is-on' : ''}`}>
+                          {s.item.variant_label || 'A'} ({s.item.title}): {s.clicks}/{s.base} ({s.rate.toFixed(1)}%)
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

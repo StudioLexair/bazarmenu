@@ -350,3 +350,9 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Aplicada `supabase/migration_web_ads_v2.sql` y desplegada la Edge Function pública `ads-feed`: mide **personas alcanzadas** (`unique_users` / `unique_clicks`), evita repetir el mismo anuncio a la misma persona entre visitas y proyectos (`frequency_mode` + `web_ad_reach` + huella SHA-256 sin guardar IPs en claro), usa `keepalive: true` para no perder clics y ofrece API JSON (`GET`/`POST`) para proyectos fuera del repo sin `ads.js`.
 - Rediseñado `/admin > Anuncios` con tarjetas de iconos, menos texto, auto-refresco al volver al panel y pestañas de integración (`Web 1 línea` / `Apps API JSON` / `Estado`).
 
+### Plataforma v2: pilares 1–6 y ecosistema completo (2026-11-17)
+- Aplicada `supabase/migration_platform_v2.sql` y desplegadas `app-updates`, `ads-feed`, `catalog-links` y `telegram-agent` en producción (`ywrspyrplgwxkwdboaiz`), más cron diario `studiolexair-health-check` (`0 13 * * *`).
+- Activada conversión en 1 clic desde `Prospectos` y `Cotizaciones` hacia `Contratos` y `/para/:slug`, creación inmediata de anuncio tras publicar proyecto, importador CSV/WhatsApp + vista móvil `390 px` + comparativa 24h vs permanente + comprobación de `/slug` y envío directo a StudioLexair desde `/editor`, y demos coincidentes / casos `Antes → Después` en `/planes` y `/portafolio`.
+- Incorporado generador de historias `9:16` con QR para embajadores, simulador por mezcla de planes y barra opcional de reto mensual en `/admin` (5 rangos base intactos); Ads v3 (`A/B` 50/50, dispositivo/idioma, desglose por proyecto, QA `?ad_preview=` y reinicio de prueba); contadores y `SHA-256` en `/avs/`, seguimiento honesto de interés en `/lexairdownload/`, auditoría administrativa y recordatorios diarios en Telegram y `/admin > Resumen`.
+
+

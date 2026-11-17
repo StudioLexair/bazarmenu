@@ -138,7 +138,7 @@ async function handlePost(req: Request, origin: string | null): Promise<Response
   return json({ url: `/catalogo/${slug}`, slug, expires_at: new Date(expires).toISOString(), reused: !claim.created }, claim.created ? 201 : 200, origin);
 }
 
-// Purga de catálogos vencidos en las 10 bases D1 en paralelo.
+// Purga de catálogos vencidos en las 10 bases D1 en paralelo (omite enlaces permanentes).
 async function handlePurge(req: Request, origin: string | null): Promise<Response> {
   const key = req.headers.get('x-purge-key') ?? '';
   if (!safeEqual(key, PURGE_KEY)) return json({ error: 'No autorizado.' }, 401, origin);
@@ -148,7 +148,7 @@ async function handlePurge(req: Request, origin: string | null): Promise<Respons
       const i = idx + 1;
       const name = `shard-${String(i).padStart(2, '0')}`;
       try {
-        await d1(i, 'DELETE FROM catalogs WHERE expires_at < ?', [now]);
+        await d1(i, 'DELETE FROM catalogs WHERE expires_at < ? AND expires_at < 3000000000000', [now]);
         return [name, 'ok'];
       } catch (e) {
         return [name, (e as Error).message.slice(0, 120)];
@@ -158,11 +158,11 @@ async function handlePurge(req: Request, origin: string | null): Promise<Respons
   return json({ purged: Object.fromEntries(entries) }, 200, origin);
 }
 
-async function readToken(token: string, shard: number, origin: string | null, expiresAt?: string | null): Promise<Response> {
-  if (expiresAt && Date.parse(expiresAt) < Date.now()) return json({ error: 'Este enlace caducó.' }, 410, origin);
+async function readToken(token: string, shard: number, origin: string | null, expiresAt?: string | null, isPermanent = false): Promise<Response> {
+  if (!isPermanent && expiresAt && Date.parse(expiresAt) < Date.now()) return json({ error: 'Este enlace caducó.' }, 410, origin);
   const rows = await d1(shard, 'SELECT doc, expires_at FROM catalogs WHERE token = ?', [token]);
   if (!rows.length) return json({ error: 'Enlace no encontrado.' }, 404, origin);
-  if (Number(rows[0].expires_at) < Date.now()) return json({ error: 'Este enlace caducó.' }, 410, origin);
+  if (!isPermanent && Number(rows[0].expires_at) < Date.now()) return json({ error: 'Este enlace caducó.' }, 410, origin);
   return new Response(String(rows[0].doc), {
     status: 200,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...corsHeaders(origin) },
@@ -174,9 +174,11 @@ async function handleGet(req: Request, url: URL, origin: string | null): Promise
   if (check !== null) {
     const s = check.toLowerCase();
     if (!slugOk(s)) return json({ available: false, reason: 'invalid' }, 200, origin);
-    const { data } = await admin.from('web_catalog_links').select('owner_id, expires_at').eq('slug', s).limit(1);
+    const { data: proj } = await admin.from('web_projects').select('slug').eq('slug', s).limit(1);
+    if (proj && proj.length > 0) return json({ available: false, reason: 'taken' }, 200, origin);
+    const { data } = await admin.from('web_catalog_links').select('owner_id, expires_at, is_permanent').eq('slug', s).limit(1);
     const row = data?.[0];
-    if (!row || Date.parse(row.expires_at) < Date.now()) return json({ available: true }, 200, origin);
+    if (!row || (!row.is_permanent && Date.parse(row.expires_at) < Date.now())) return json({ available: true }, 200, origin);
     const uid = await userFromJwt(req);
     if (uid && uid === row.owner_id) return json({ available: true, mine: true }, 200, origin);
     return json({ available: false, reason: 'taken' }, 200, origin);
@@ -185,10 +187,10 @@ async function handleGet(req: Request, url: URL, origin: string | null): Promise
   const s = url.searchParams.get('s');
   if (s !== null) {
     if (!slugOk(s)) return json({ error: 'Enlace no encontrado.' }, 404, origin);
-    const { data } = await admin.from('web_catalog_links').select('token, shard, expires_at').eq('slug', s).order('created_at', { ascending: false }).limit(1);
+    const { data } = await admin.from('web_catalog_links').select('token, shard, expires_at, is_permanent').eq('slug', s).order('created_at', { ascending: false }).limit(1);
     const row = data?.[0];
     if (!row) return json({ error: 'Enlace no encontrado.' }, 404, origin);
-    return readToken(row.token, Number(row.shard), origin, row.expires_at);
+    return readToken(row.token, Number(row.shard), origin, row.expires_at, Boolean(row.is_permanent));
   }
 
   const t = url.searchParams.get('t') ?? '';

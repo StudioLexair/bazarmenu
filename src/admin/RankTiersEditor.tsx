@@ -5,6 +5,7 @@ import { formatCup } from '../data/repo';
 import { useAmbassadorTiers } from '../data/settings';
 import { Icon } from '../components/Icon';
 import { CupMoneyIcon, RankEmblem, cumulativeCommissionCup } from '../components/RankBadge';
+import { logAdminAction } from '../lib/audit';
 import {
   AMBASSADOR_TIERS,
   TIER_CUP_MAX,
@@ -127,6 +128,7 @@ export function RankTiersEditor() {
     setBusy(true);
     try {
       const saved = await saveAmbassadorTiers(draft);
+      void logAdminAction('embajadores', 'guardar_rangos', saved.map((t) => `${t.rank}:${t.cup}`).join(', '));
       setDraft(cloneList(saved));
       setHistory([]);
       activeFieldRef.current = null;

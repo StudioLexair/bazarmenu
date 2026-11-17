@@ -137,3 +137,87 @@ export function useAmbassadorTiers(): Tier[] {
 
   return tiers;
 }
+
+export interface AmbassadorMonthlyGoal {
+  active: boolean;
+  title: string;
+  target_paid: number;
+  bonus_cup: number;
+  ends_label: string;
+}
+
+export const AMBASSADOR_GOAL_KEY = 'ambassador_monthly_goal';
+export const AMBASSADOR_GOAL_EVENT = 'lexair:ambassador-goal';
+
+export const DEFAULT_MONTHLY_GOAL: AmbassadorMonthlyGoal = {
+  active: false,
+  title: 'Reto del mes',
+  target_paid: 3,
+  bonus_cup: 5000,
+  ends_label: 'Fin de mes',
+};
+
+export function isMonthlyGoal(v: unknown): v is AmbassadorMonthlyGoal {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.active === 'boolean' &&
+    typeof o.title === 'string' &&
+    typeof o.target_paid === 'number' &&
+    o.target_paid >= 1 &&
+    o.target_paid <= 100 &&
+    typeof o.bonus_cup === 'number' &&
+    o.bonus_cup >= 500 &&
+    typeof o.ends_label === 'string'
+  );
+}
+
+export async function loadMonthlyGoal(signal?: AbortSignal): Promise<LoadResult<AmbassadorMonthlyGoal>> {
+  const sb = getSupabase();
+  if (!sb) return { data: DEFAULT_MONTHLY_GOAL, source: 'respaldo' };
+  try {
+    const { data, error } = await sb
+      .from('web_site_settings')
+      .select('value')
+      .eq('key', AMBASSADOR_GOAL_KEY)
+      .abortSignal(signal ?? new AbortController().signal)
+      .maybeSingle();
+    if (error || !data || !isMonthlyGoal(data.value)) return { data: DEFAULT_MONTHLY_GOAL, source: 'respaldo' };
+    return { data: data.value, source: 'supabase' };
+  } catch {
+    return { data: DEFAULT_MONTHLY_GOAL, source: 'respaldo' };
+  }
+}
+
+export function useAmbassadorMonthlyGoal(): AmbassadorMonthlyGoal {
+  const [goal, setGoal] = useState<AmbassadorMonthlyGoal>(
+    () => readCache('web_ambassador_goal', isMonthlyGoal) ?? DEFAULT_MONTHLY_GOAL,
+  );
+  useEffect(() => {
+    let alive = true;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), NETWORK_TIMEOUT_MS);
+    loadMonthlyGoal(ctrl.signal)
+      .then((res) => {
+        if (alive && res.source === 'supabase') {
+          setGoal(res.data);
+          writeCache('web_ambassador_goal', res.data);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => clearTimeout(timer));
+    const onUpd = (ev: Event) => {
+      const detail = (ev as CustomEvent<unknown>).detail;
+      if (isMonthlyGoal(detail)) setGoal(detail);
+    };
+    window.addEventListener(AMBASSADOR_GOAL_EVENT, onUpd);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      ctrl.abort();
+      window.removeEventListener(AMBASSADOR_GOAL_EVENT, onUpd);
+    };
+  }, []);
+  return goal;
+}
+

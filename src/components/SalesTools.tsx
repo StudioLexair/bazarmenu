@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { PLAN_PRICING, CYCLES, PAY_MODE_LABEL, type Cycle } from '../data/pricing';
 import { formatCup, planLink, FALLBACK_PLANS } from '../data/repo';
+import { useProjects } from '../data/useRepoData';
 import { DEMO_PRODUCTOS, DOLOR_OPCIONES, INVERSION_OPCIONES, NEGOCIO_OPCIONES, SUPUESTOS_POR_DEFECTO, aplicarAccion, calcularRetorno, diagnostico, precioVisible, type AccionDueno, type Dolor, type Inversion, type Negocio, type Producto } from '../lib/tools';
 import { whatsappLink } from '../content';
 import { sanitizeText } from '../lib/guard';
@@ -42,6 +43,7 @@ export function DiagnosticoTres() {
   const [dolor, setDolor] = useState<Dolor | null>(null);
   const [inversion, setInversion] = useState<Inversion | null>(null);
   const [cycle, setCycle] = useState<Cycle>('mensual');
+  const projects = useProjects();
 
   const resultado = useMemo(
     () => (negocio && dolor && inversion ? diagnostico(negocio, dolor, inversion) : null),
@@ -49,6 +51,20 @@ export function DiagnosticoTres() {
   );
   const plan = resultado ? FALLBACK_PLANS.find((p) => p.code === resultado.plan) : undefined;
   const pricing = resultado ? PLAN_PRICING[resultado.plan] : undefined;
+  const matchedProjects = useMemo(() => {
+    if (!resultado) return [];
+    const targetCat =
+      resultado.plan === 'sistema' ? 'Sistema BD / PWA' :
+      resultado.plan === 'bots' ? 'Web + Bot' :
+      resultado.plan === 'avanzada' ? 'Catálogo Avanzado' :
+      'Web Básica';
+    const byCat = projects.filter((p) => p.active && p.category === targetCat);
+    return (byCat.length ? byCat : projects.filter((p) => p.active)).slice(0, 2);
+  }, [projects, resultado]);
+  const deliveryEstimate =
+    resultado?.plan === 'basica' ? '3–5 días' :
+    resultado?.plan === 'avanzada' ? '5–9 días' :
+    resultado?.plan === 'bots' ? '7–12 días' : '10–18 días';
 
   const reset = () => {
     setPaso(0);
@@ -130,6 +146,19 @@ export function DiagnosticoTres() {
                 Hablar de este plan por WhatsApp
               </a>
               <button type="button" className="btn btn--ghost btn--small" onClick={reset}>Empezar de nuevo</button>
+            </div>
+            <div className="diag-match">
+              <p className="small muted">Entrega estimada: <strong>{deliveryEstimate}</strong> · Ejemplos reales del portafolio para tu caso:</p>
+              {matchedProjects.length > 0 && (
+                <div className="diag-match__list">
+                  {matchedProjects.map((mp) => (
+                    <a key={mp.id} href={`/portafolio?ver=${encodeURIComponent(mp.slug)}`} className="diag-match__item">
+                      <strong>{mp.title}</strong>
+                      <span>{mp.category}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

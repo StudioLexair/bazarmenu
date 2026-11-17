@@ -1,8 +1,10 @@
 // Diálogo «Finalizar»: comprueba el nombre del enlace, pide sesión si hace falta y crea el enlace de 24 h.
 // Con sesión, el enlace se crea solo. Sin sesión, se crea solo al entrar o registrarse.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { whatsappLink } from '../content';
 import { currentUser, onAuthChange, signIn, signUp, type PortalUser } from '../lib/collab';
 import { absoluteCatalogUrl, checkSlug, createCatalogLink, CatalogLinkError, type CatalogLink } from '../lib/catalogLink';
+import { submitLead } from '../lib/leads';
 import { cleanSlug, docChars, MAX_DOC_CHARS, slugProblem, suggestSlugs, type CatalogDoc } from './catalogModel';
 
 const HOST = 'studiolexair.ddns.net';
@@ -24,6 +26,8 @@ export function FinishDialog({ doc, onSlugChange, onClose }: { doc: CatalogDoc; 
   const [copied, setCopied] = useState(false);
   const [newName, setNewName] = useState('');
   const [renamedFrom, setRenamedFrom] = useState<string | null>(null);
+  const [slugStatus, setSlugStatus] = useState<{ clean: string; ok: boolean; text: string } | null>(null);
+  const [requestSent, setRequestSent] = useState(false);
   const started = useRef(false);
 
   useEffect(() => {
@@ -155,6 +159,40 @@ export function FinishDialog({ doc, onSlugChange, onClose }: { doc: CatalogDoc; 
     }
   };
 
+  const checkLiveSlug = async () => {
+    const clean = cleanSlug(slug);
+    setSlug(clean);
+    const problem = slugProblem(clean);
+    if (problem) {
+      setSlugStatus({ clean, ok: false, text: problem });
+      return;
+    }
+    try {
+      const r = await checkSlug(clean);
+      setSlugStatus(
+        r.available
+          ? { clean, ok: true, text: `Disponible: /catalogo/${clean}` }
+          : { clean, ok: false, text: r.reason === 'reserved' ? `«${clean}» es una ruta reservada del sitio.` : `«${clean}» ya está ocupado.` },
+      );
+    } catch {
+      setSlugStatus({ clean, ok: false, text: 'No pudimos comprobar ahora.' });
+    }
+  };
+
+  const requestPermanentWeb = () => {
+    const targetSlug = link?.slug || cleanSlug(slug) || 'mi-catalogo';
+    const targetUrl = link?.full || `https://${HOST}/catalogo/${targetSlug}`;
+    void submitLead({
+      source: 'editor',
+      business: doc.name || targetSlug,
+      catalog_slug: targetSlug,
+      message: `Solicitud desde /editor para publicar web permanente con enlace /${targetSlug} (${targetUrl})`,
+    });
+    setRequestSent(true);
+    const waText = `Hola Studio Lexair, diseñé mi web en el editor (${doc.name || targetSlug}). Quiero publicarla de forma permanente con la ruta /${targetSlug}. Borrador: ${targetUrl}`;
+    window.open(whatsappLink(waText), '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className="cx-modal-wrap" role="dialog" aria-modal="true" aria-labelledby="cx-finish-title">
       <button type="button" className="cx-drawer-bg" aria-label="Cerrar" onClick={onClose} />
@@ -163,6 +201,17 @@ export function FinishDialog({ doc, onSlugChange, onClose }: { doc: CatalogDoc; 
           <h2 id="cx-finish-title">Tu enlace de catálogo</h2>
           <button type="button" className="cx-x" onClick={onClose} aria-label="Cerrar">×</button>
         </header>
+
+        <div className="cx-plan-compare" aria-label="Comparativa prueba 24 h vs plan permanente">
+          <div>
+            <strong>Prueba gratis · 24 h</strong>
+            <small>Enlace temporal en /catalogo/{cleanSlug(slug) || 'tu-negocio'} · Sin dominio ni soporte</small>
+          </div>
+          <div>
+            <strong>Plan permanente</strong>
+            <small>Enlace fijo en StudioLexair o dominio propio · Cambios, panel y WhatsApp directo</small>
+          </div>
+        </div>
 
         {(step === 'name' || step === 'check' || step === 'creating') && (
           <form
@@ -176,10 +225,14 @@ export function FinishDialog({ doc, onSlugChange, onClose }: { doc: CatalogDoc; 
               <span>Nombre en el enlace</span>
               <div className="cx-slug">
                 <small>{HOST}/catalogo/</small>
-                <input value={slug} onChange={(e) => setSlug(cleanSlug(e.target.value))} maxLength={40} aria-describedby="cx-slug-help" />
+                <input value={slug} onChange={(e) => { setSlug(cleanSlug(e.target.value)); setSlugStatus(null); }} maxLength={40} aria-describedby="cx-slug-help" />
               </div>
               <small id="cx-slug-help" className="cx-muted">Sin espacios ni tildes. Puedes usar letras, números, _ o -.</small>
             </label>
+            <div className="cx-row">
+              <button type="button" className="cx-btn-ghost" onClick={() => void checkLiveSlug()} disabled={busy}>Comprobar disponibilidad</button>
+              {slugStatus && <small className={slugStatus.ok ? 'cx-ok' : 'cx-error'} role="status">{slugStatus.text}</small>}
+            </div>
             {step === 'check' && <p className="cx-muted" role="status">Comprobando el nombre…</p>}
             {step === 'creating' && <p className="cx-muted" role="status">Creando tu enlace…</p>}
             {error && <p className="cx-error" role="alert">{error}</p>}
@@ -230,6 +283,12 @@ export function FinishDialog({ doc, onSlugChange, onClose }: { doc: CatalogDoc; 
               <button type="button" className="cx-btn-main" onClick={copy}>{copied ? 'Copiado' : 'Copiar enlace'}</button>
               <a className="cx-btn-ghost" href={link.url} target="_blank" rel="noopener noreferrer">Abrir</a>
               <button type="button" className="cx-btn-ghost" onClick={() => void create(slug)} disabled={busy}>Actualizar catálogo</button>
+            </div>
+            <div className="cx-stack" style={{ paddingTop: 6 }}>
+              <button type="button" className="cx-btn-main" onClick={requestPermanentWeb}>
+                Solicitar esta web exacta a Studio Lexair
+              </button>
+              {requestSent && <p className="cx-ok" role="status">Solicitud registrada. Continuamos por WhatsApp con el enlace /{link.slug}.</p>}
             </div>
             <form
               className="cx-stack"

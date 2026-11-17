@@ -495,3 +495,9 @@
 .cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--producto p { font-size: 13px !important; }
 .cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--producto strong { font-size: 16px !important; }
 .cx-page[data-mode='edit']:has(.cx-o--cuadricula) .cx-o--producto .cx-product-prices + span { font-size: 14px !important; padding: 8px 12px !important; }
+.cx-plan-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.cx-plan-compare > div { padding: 9px 11px; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; display: grid; gap: 3px; }
+.cx-plan-compare strong { font-size: 13px; color: #0f172a; }
+.cx-plan-compare small { font-size: 11.5px; color: #475569; line-height: 1.35; }
+@media (max-width: 520px) { .cx-plan-compare { grid-template-columns: 1fr; } }
+

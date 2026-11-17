@@ -424,3 +424,25 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - KPIs con iconos (`Personas alcanzadas`, `Vistas totales`, `Clics únicos`, `CTR`), tarjetas visuales con iconos para `Formato` y `Multimedia`, selector visual de frecuencia (`1 vez / persona`, `Cada X horas`, `Por visita`), recarga automática al volver a la pestaña y panel `Conectar proyectos` con pestañas `Web (1 línea)`, `Apps / API JSON` (para apps Android/Windows o sitios sin `ads.js`) y `Estado`.
 - **Verificación:** migración v2 aplicada en vivo, Edge Function `ads-feed` desplegada y probada por HTTP `200`, `npx tsc --noEmit` (0 errores), `npx vitest run` (41/41 archivos, 395/395 pruebas OK) y `npm run build`.
 
+## 2026-11-17 · Plataforma v2: conversión, editor, embajadores, Ads v3, apps nativas y automatización · agente: Arena
+- **Base de datos y Edge Functions (`supabase/migration_platform_v2.sql`, `app-updates`, `ads-feed`, `catalog-links`, `telegram-agent`):**
+  - Añadido origen `'editor'`, `catalog_slug`, `follow_up_at`, `follow_up_note` en `web_leads`/`web_quotes`, y vínculo `converted_contract_id` en `web_quotes`.
+  - Añadido `is_permanent` en `web_catalog_links` y comprobación unificada contra `web_projects` en `catalog_claim_link` y `catalog-links?check=...`.
+  - Añadidos triggers `web_contracts_signed_bot_card` (contrato firmado → Telegram) y `web_referrals_stage_bot_card` (avance de etapa en referidos → Telegram), recordatorios automáticos de seguimiento en `tickUnlocked()`, monitoreo diario `?op=health` vía `pg_cron` (`studiolexair-health-check`) para sitios caídos y cuotas Supabase/D1 (`get_infra_quota_snapshot()`), más `catalog_slug` en tarjetas de prospecto.
+  - Ads v3: columnas `ab_group`, `variant_label`, `target_devices`, `target_langs` en `web_ads`, tabla `web_ad_project_stats`, soporte A/B 50/50, dispositivo/idioma y vista QA `?preview=`/`?ad_preview=` en `ads-feed`, `ads.ts`, `SiteAds.tsx` y `public/ads.js`.
+  - Ecosistema de apps y auditoría: `web_app_releases` (`avs` `1.1.0` + `lexairdownload` `0.1.0-dev`), RPC `record_release_metric`, Edge Function `app-updates` (`GET`/`POST`), tabla `web_admin_audit`, y `ambassador_monthly_goal` en `web_site_settings`.
+- **Conversión comercial (`/admin`, `/editor`, `/planes`, `/portafolio`):**
+  - En `/admin > Prospectos`, conversión en 1 clic a contrato (`/contrato/:id`) o propuesta (`/para/:slug`) desde prospectos y cotizaciones con folio, más agenda de seguimiento (`follow_up_at`).
+  - Tras publicar un proyecto en `/admin > Publicar`, aviso «¿Crear anuncio para…?», prellenando `/admin > Anuncios`.
+  - En `/planes` (`SalesTools.tsx`), coincidencia de demos reales en vivo del portafolio y plazo estimado tras el diagnóstico; en `/portafolio` (`Repository.tsx`), tarjetas verificadas con resumen `Antes` / `Después` y enlace directo `?ver=<slug>`.
+- **Editor (`/editor`) y rutas personalizadas (`EditorPage.tsx`, `CatalogLinkPanel.tsx`, `listImport.ts`):**
+  - Importador rápido de listas CSV/WhatsApp (`Nombre - Precio - Categoría`), acceso directo «Móvil 390 px», comparativa clara «Prueba gratis 24 h vs. Plan permanente», comprobación de `/slug` en vivo y botón «Solicitar esta web exacta a Studio Lexair» (`source: 'editor'`).
+- **Embajadores (`/embajadores` y `/admin`):**
+  - Kit descargable de historias 9:16 (PNG 1080×1920 con QR y código `EMB-`, `src/lib/ambassadorKit.ts`), simulador interactivo por mezcla de planes, detalle por etapa y barra opcional de reto mensual configurable en `/admin > Embajadores` conservando intactos los 5 rangos oficiales.
+- **Apps nativas (`/avs/`, `/lexairdownload/` y `/admin > Resumen`):**
+  - `/avs/` expone notas de versión, `SHA-256` copiable y contador anónimo de descargas sincronizado con `app-updates`.
+  - `/lexairdownload/` se mantiene honesta («en desarrollo — aún no hay un paquete publicado») con notas del estado actual y botón «Me interesa cuando salga» conectado a `app-updates` (`event: 'interest'`).
+  - `/admin > Resumen` incorpora panel «A quién escribir hoy y vencimientos», gestión de versiones/contadores de apps nativas y registro reciente de auditoría (`web_admin_audit`).
+- **Verificación:** migración aplicada (`201`) y 4 Edge Functions desplegadas y probadas en vivo; `npx tsc --noEmit`, `npx vitest run` (incluyendo `listImport.test.ts` y extensiones en `ads.test.ts`, `leads.test.ts`, `AdminPage.test.tsx`) y `npm run build` (`vite build` + `vite build lexairdownload`).
+
+

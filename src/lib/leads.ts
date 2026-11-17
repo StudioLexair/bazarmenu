@@ -9,7 +9,7 @@ import { looksAutomated, sanitizeText } from './guard';
 import { readReferral, SLUG_RE } from './referral';
 import { AMBASSADOR_CODE_RE, readAmbassadorRef, readVisitorId } from './ambassadors';
 
-export type LeadSource = 'plan' | 'configurador' | 'repositorio' | 'contacto';
+export type LeadSource = 'plan' | 'configurador' | 'repositorio' | 'contacto' | 'editor';
 
 export interface LeadInput {
   source: LeadSource;
@@ -20,6 +20,7 @@ export interface LeadInput {
   plan_code?: string;
   modules?: string[];
   message?: string;
+  catalog_slug?: string | null;
   /** Proyecto de cliente que trajo la visita (sello viral). Si no se indica, se usa el guardado en el navegador. */
   referred_by_slug?: string | null;
   /** Embajador que trajo la visita (?ref=). Si no se indica, se usa el guardado en el navegador. */
@@ -41,6 +42,7 @@ export interface LeadRow {
   plan_code: string | null;
   modules: string[];
   message: string | null;
+  catalog_slug?: string | null;
   referred_by_slug: string | null;
   ambassador_code: string | null;
   visitor_id: string | null;
@@ -85,6 +87,7 @@ export function uuid(): string {
 }
 
 export function toRow(input: LeadInput): LeadRow {
+  const catalogSlug = clean(input.catalog_slug ?? undefined, 50);
   return {
     id: uuid(),
     source: input.source,
@@ -95,6 +98,7 @@ export function toRow(input: LeadInput): LeadRow {
     plan_code: clean(input.plan_code, 40),
     modules: (input.modules ?? []).map((m) => sanitizeText(m, 60)).filter(Boolean).slice(0, 20),
     message: clean(input.message, MAX_MESSAGE),
+    ...(catalogSlug ? { catalog_slug: catalogSlug } : {}),
     referred_by_slug: input.referred_by_slug && SLUG_RE.test(input.referred_by_slug) ? input.referred_by_slug : null,
     ambassador_code: input.ambassador_code && AMBASSADOR_CODE_RE.test(input.ambassador_code) ? input.ambassador_code : null,
     visitor_id: input.visitor_id && UUID_RE.test(input.visitor_id) ? input.visitor_id : null,

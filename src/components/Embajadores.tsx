@@ -23,8 +23,9 @@ import {
   type MyAmbassador,
   type Referral,
 } from '../lib/ambassadors';
-import { useAmbassadorTiers } from '../data/settings';
+import { useAmbassadorMonthlyGoal, useAmbassadorTiers } from '../data/settings';
 import { formatCup } from '../data/repo';
+import { drawAmbassadorStory, STORY_THEMES, type StoryThemeId } from '../lib/ambassadorKit';
 import { RegisterFields } from './RegisterFields';
 import { PortalVisual } from './PortalVisual';
 import { CupMoneyIcon, RankEmblem, cumulativeCommissionCup } from './RankBadge';
@@ -186,9 +187,19 @@ function ProgramDocs() {
   const tiers = useAmbassadorTiers();
   const [activeHow, setActiveHow] = useState<number>(1);
   const [simClients, setSimClients] = useState(3);
+  const [mixCounts, setMixCounts] = useState({ basica: 1, avanzada: 1, bots: 1, sistema: 0 });
   const [activePipe, setActivePipe] = useState<number>(1);
   const [pipeAuto, setPipeAuto] = useState<boolean>(true);
   const [pipeHover, setPipeHover] = useState<boolean>(false);
+
+  const applyMix = (patch: Partial<typeof mixCounts>) => {
+    setMixCounts((prev) => {
+      const next = { ...prev, ...patch };
+      const sum = next.basica + next.avanzada + next.bots + next.sistema;
+      setSimClients(Math.min(20, Math.max(0, sum)));
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!pipeAuto || pipeHover) return;
@@ -363,6 +374,29 @@ function ProgramDocs() {
                 <CupMoneyIcon size={18} />
                 <span>{formatCup(totalCup)}</span>
               </strong>
+            </div>
+          </div>
+
+          <div className="amb-sim__mix" aria-label="Simulador por mezcla de planes">
+            <span className="small portal-muted">Simula por tipo de plan recomendado este mes:</span>
+            <div className="amb-sim__mix-grid">
+              {([
+                ['basica', 'Web Básica'],
+                ['avanzada', 'Web Avanzada'],
+                ['bots', 'Web + Bot IA'],
+                ['sistema', 'Sistema'],
+              ] as const).map(([key, label]) => (
+                <label key={key} className="amb-sim__mix-item">
+                  <span>{label}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    value={mixCounts[key]}
+                    onChange={(e) => applyMix({ [key]: Math.max(0, Math.min(10, Number(e.target.value) || 0)) })}
+                  />
+                </label>
+              ))}
             </div>
           </div>
         </div>
@@ -691,9 +725,13 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
 
 function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; onChanged: () => void }) {
   const tiers = useAmbassadorTiers();
+  const monthlyGoal = useAmbassadorMonthlyGoal();
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedPitch, setCopiedPitch] = useState(false);
+  const [storyTheme, setStoryTheme] = useState<StoryThemeId>('negocios');
+  const storyCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const loadReferrals = useCallback(async () => {
     try {
@@ -712,6 +750,16 @@ function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; on
   const tier = tierFor(summary.paid, tiers);
   const link = ambassadorLink(profile.code);
 
+  useEffect(() => {
+    const canvas = storyCanvasRef.current;
+    if (!canvas) return;
+    try {
+      drawAmbassadorStory(canvas, { code: profile.code, link, themeId: storyTheme, minCupLabel: '36 000 CUP' });
+    } catch {
+      /* en navegadores sin 2D canvas se omite vista previa */
+    }
+  }, [profile.code, link, storyTheme]);
+
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -722,6 +770,36 @@ function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; on
     }
   };
 
+  const copyPitch = async () => {
+    const text = `Te recomiendo Studio Lexair para hacer la página web o catálogo de tu negocio con pedidos por WhatsApp. Entra con mi enlace personal: ${link}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedPitch(true);
+      setTimeout(() => setCopiedPitch(false), 2000);
+    } catch {
+      setCopiedPitch(false);
+    }
+  };
+
+  const downloadStory = () => {
+    const canvas = storyCanvasRef.current;
+    if (!canvas) return;
+    drawAmbassadorStory(canvas, { code: profile.code, link, themeId: storyTheme, minCupLabel: '36 000 CUP' });
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `historia-studiolexair-${profile.code}-${storyTheme}.png`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }, 'image/png');
+  };
+
+  const goalPct = monthlyGoal.active && monthlyGoal.target_paid > 0
+    ? Math.min(100, Math.round((summary.paid / monthlyGoal.target_paid) * 100))
+    : 0;
+
   return (
     <div className="amb-dash">
       <div className="amb-dash__head">
@@ -730,6 +808,22 @@ function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; on
           <h2 className="amb-dash__name">{profile.full_name} <span className="amb-code">{profile.code}</span></h2>
         </div>
       </div>
+
+      {monthlyGoal.active && (
+        <section className="card amb-card amb-goal-banner" aria-labelledby="amb-goal-titulo">
+          <div className="amb-card__head-row">
+            <div>
+              <span className="amb-badge amb-badge--ok">Bono activo</span>
+              <h3 id="amb-goal-titulo" className="amb-card__title">{monthlyGoal.title}</h3>
+              <p className="portal-muted">
+                Completa {monthlyGoal.target_paid} clientes pagados antes de {monthlyGoal.ends_label} y suma +{formatCup(monthlyGoal.bonus_cup)} extra.
+              </p>
+            </div>
+            <strong>{summary.paid} / {monthlyGoal.target_paid}</strong>
+          </div>
+          <ProgressBar percent={goalPct} label="Avance del reto del mes" />
+        </section>
+      )}
 
       <div className="amb-grid">
         <section className="card amb-card amb-rank" aria-labelledby="amb-rango-titulo">
@@ -753,14 +847,39 @@ function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; on
         </section>
 
         <section className="card amb-card" aria-labelledby="amb-enlace-titulo">
-          <h3 id="amb-enlace-titulo" className="amb-card__title">Tu enlace</h3>
+          <h3 id="amb-enlace-titulo" className="amb-card__title">Tu enlace y kit 9:16</h3>
           <div className="amb-link">
             <input readOnly value={link} aria-label="Tu enlace de referido" onFocus={(e) => e.currentTarget.select()} />
             <button type="button" className="btn btn--primary btn--small" onClick={() => void copyLink()}>
               {copied ? 'Copiado' : 'Copiar'}
             </button>
           </div>
-          <p className="portal-muted">Quien entre con tu enlace queda vinculado a ti durante 30 días. Cuando contrate y pague, aparece en tu seguimiento.</p>
+          <p className="portal-muted">Quien entre con tu enlace queda vinculado a ti durante 30 días.</p>
+          <div className="amb-kit">
+            <div className="amb-kit__themes" role="group" aria-label="Estilo de historia 9:16">
+              {STORY_THEMES.map((th) => (
+                <button
+                  key={th.id}
+                  type="button"
+                  className={`btn btn--small ${storyTheme === th.id ? 'btn--primary' : 'btn--ghost'}`}
+                  onClick={() => setStoryTheme(th.id)}
+                >
+                  {th.label}
+                </button>
+              ))}
+            </div>
+            <div className="amb-kit__row">
+              <canvas ref={storyCanvasRef} className="amb-kit__canvas" aria-label="Vista previa de historia 9:16 con código QR" />
+              <div className="amb-kit__actions">
+                <button type="button" className="btn btn--primary btn--small" onClick={downloadStory}>
+                  Descargar historia 9:16 (PNG)
+                </button>
+                <button type="button" className="btn btn--ghost btn--small" onClick={() => void copyPitch()}>
+                  {copiedPitch ? 'Mensaje copiado' : 'Copiar mensaje WhatsApp'}
+                </button>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section className="card amb-card amb-stats" aria-labelledby="amb-stats-titulo">
@@ -833,6 +952,7 @@ function ReferralItem({ referral: r }: { referral: Referral }) {
       </ol>
       <p className="amb-ref__meta">
         <span>{stageLabel(current)}</span>
+        <span> · {STAGE_DETAILS[current] ?? ''}</span>
         {r.commission_cup !== null && <span> · Comisión: {formatCup(r.commission_cup)}</span>}
         {r.transfer_sent_at && <span> · Transferida el {shortDate(r.transfer_sent_at)}</span>}
       </p>

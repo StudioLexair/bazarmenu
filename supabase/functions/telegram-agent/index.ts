@@ -929,7 +929,7 @@ async function buildQuoteCard(id: string): Promise<Card | null> {
 }
 
 async function buildLeadCard(id: string): Promise<Card | null> {
-  const rows: any[] = await db(`web_leads?id=eq.${id}&select=name,phone,email,business,source,plan_code,modules,message,ambassador_code,referred_by_slug`);
+  const rows: any[] = await db(`web_leads?id=eq.${id}&select=name,phone,email,business,source,plan_code,modules,message,ambassador_code,referred_by_slug,catalog_slug`);
   const l = rows?.[0];
   if (!l) return null;
   const modules = Array.isArray(l.modules) ? l.modules.join(', ') : '';
@@ -939,6 +939,7 @@ async function buildLeadCard(id: string): Promise<Card | null> {
     l.email ? `Correo: ${esc(String(l.email))}` : '',
     l.business ? `Negocio: ${esc(String(l.business))}` : '',
     `Origen: ${esc(String(l.source ?? 'web'))}${l.plan_code ? ` · Plan: ${esc(String(l.plan_code))}` : ''}`,
+    l.catalog_slug ? `Borrador editor: ${SITE}/catalogo/${esc(String(l.catalog_slug))}` : '',
     modules ? `Módulos: ${esc(modules)}` : '',
     l.message ? `Mensaje: ${esc(String(l.message).slice(0, 300))}` : '',
     l.ambassador_code ? `Embajador: ${esc(String(l.ambassador_code))}` : '',
@@ -954,12 +955,61 @@ async function buildLeadCard(id: string): Promise<Card | null> {
   };
 }
 
+async function buildContractSignedCard(id: string): Promise<Card | null> {
+  const rows: any[] = await db(`web_contracts?id=eq.${id}&select=contract_number,client_name,client_phone,plan_name,total_cup,advance_cup,signer_name,signed_at,signature_hash`);
+  const c = rows?.[0];
+  if (!c) return null;
+  const hash = String(c.signature_hash ?? '').slice(0, 12).toUpperCase() || 'VERIFICADA';
+  const text = [
+    `<b>Contrato firmado ${esc(String(c.contract_number))}</b>`,
+    `Cliente: ${esc(String(c.client_name ?? ''))} · ${esc(String(c.client_phone ?? ''))}`,
+    `Firmante: ${esc(String(c.signer_name ?? c.client_name ?? ''))}`,
+    `Plan: ${esc(String(c.plan_name ?? ''))}`,
+    `Total: ${fmtCup(Number(c.total_cup ?? 0))} · Anticipo: ${fmtCup(Number(c.advance_cup ?? 0))}`,
+    `Sello: <code>${esc(hash)}</code>`,
+  ].join('\n');
+  const wa = waUrl(c.client_phone);
+  return {
+    text,
+    kb: buttonRows(
+      [wa ? { text: 'WhatsApp al cliente', url: wa } : null, { text: 'Abrir contrato', url: `${SITE}/contrato/${id}` }],
+    ),
+  };
+}
+
+const REF_STAGE_LABEL: Record<number, string> = {
+  1: 'Registrado',
+  2: 'Contactado',
+  3: 'Propuesta / en desarrollo',
+  4: 'Pago confirmado (comisión aprobada)',
+  5: 'Transferido al embajador',
+};
+
+async function buildReferralStageCard(id: string): Promise<Card | null> {
+  const rows: any[] = await db(`web_referrals?id=eq.${id}&select=client_name,client_business,stage,commission_cup,ambassador_id`);
+  const r = rows?.[0];
+  if (!r) return null;
+  const ambRows: any[] = await db(`web_ambassadors?id=eq.${r.ambassador_id}&select=full_name,code`).catch(() => []);
+  const amb = ambRows?.[0];
+  const stageNum = Number(r.stage ?? 1);
+  const text = [
+    `<b>Referido actualizado · Etapa ${stageNum}</b>`,
+    `Cliente: ${esc(String(r.client_name ?? ''))}${r.client_business ? ` (${esc(String(r.client_business))})` : ''}`,
+    amb ? `Embajador: ${esc(String(amb.full_name ?? ''))} · <code>${esc(String(amb.code ?? ''))}</code>` : '',
+    `Estado: ${esc(REF_STAGE_LABEL[stageNum] ?? `Etapa ${stageNum}`)}`,
+    r.commission_cup != null ? `Comisión: ${fmtCup(Number(r.commission_cup))}` : '',
+  ].filter(Boolean).join('\n');
+  return { text, kb: [[{ text: 'Abrir panel /admin', url: `${SITE}/admin` }]] };
+}
+
 /** Envía la tarjeta a los destinos de alerta (administración). Llamada desde los disparadores. */
 async function notifyCard(kind: string, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return;
   const card = kind === 'pedido' ? await buildOrderCard(id)
     : kind === 'cotizacion' ? await buildQuoteCard(id)
     : kind === 'prospecto' ? await buildLeadCard(id)
+    : kind === 'contrato_firmado' ? await buildContractSignedCard(id)
+    : kind === 'referido_etapa' ? await buildReferralStageCard(id)
     : null;
   if (!card) return;
   for (const chat of ALERT_CHATS) {
@@ -1073,6 +1123,70 @@ async function tickUnlocked() {
   }
   // Limpieza de eventos de moderación de más de una hora.
   await db(`web_group_events?created_at=lt.${new Date(Date.now() - 3_600_000).toISOString()}`, { method: 'DELETE', prefer: 'return=minimal' });
+
+  // Recordatorios de seguimiento vencidos para prospectos (solo si hay vencidos).
+  const reminders: any[] = (await db(`web_leads?follow_up_at=not.is.null&follow_up_at=lte.${now}&status=neq.cerrado&select=id,name,phone,business,follow_up_note&limit=10`).catch(() => [])) ?? [];
+  for (const r of reminders) {
+    const wa = waUrl(r.phone);
+    const msg = [
+      '<b>Recordatorio de seguimiento</b>',
+      `Cliente: ${esc(String(r.name ?? 'Sin nombre'))}${r.business ? ` (${esc(String(r.business))})` : ''}`,
+      r.phone ? `Tel: ${esc(String(r.phone))}` : '',
+      r.follow_up_note ? `Nota: ${esc(String(r.follow_up_note).slice(0, 200))}` : '',
+    ].filter(Boolean).join('\n');
+    for (const chat of ALERT_CHATS) {
+      await tgOrder('sendMessage', {
+        chat_id: chat,
+        text: msg,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+        reply_markup: wa ? { inline_keyboard: [[{ text: 'WhatsApp al cliente', url: wa }]] } : undefined,
+      }).catch(() => undefined);
+    }
+    await db(`web_leads?id=eq.${r.id}`, { method: 'PATCH', prefer: 'return=minimal', body: { follow_up_at: null } }).catch(() => undefined);
+  }
+}
+
+async function runHealthCheck() {
+  const projects: any[] = (await db('web_projects?active=eq.true&select=title,project_url&limit=30').catch(() => [])) ?? [];
+  const alerts: string[] = [];
+  for (const p of projects) {
+    const u = safeUrl(p.project_url);
+    if (!u) continue;
+    try {
+      const resp = await fetch(u, { method: 'GET', signal: AbortSignal.timeout(6000) });
+      if (!resp.ok) alerts.push(`${p.title}: HTTP ${resp.status}`);
+    } catch {
+      alerts.push(`${p.title}: sin respuesta`);
+    }
+  }
+  const quota: any = await db('rpc/get_infra_quota_snapshot', { method: 'POST', body: {} }).catch(() => null);
+  if (quota && typeof quota === 'object') {
+    const dbMb = Number(quota.db_bytes ?? 0) / (1024 * 1024);
+    const stMb = Number(quota.storage_bytes ?? 0) / (1024 * 1024);
+    if (dbMb >= 400) alerts.push(`Supabase Postgres al ${Math.round((dbMb / 500) * 100)}% (${dbMb.toFixed(1)} MB / 500 MB)`);
+    if (stMb >= 820) alerts.push(`Supabase Storage al ${Math.round((stMb / 1024) * 100)}% (${stMb.toFixed(1)} MB / 1 GB)`);
+  }
+  if (CF_TOKEN && CF_ACCOUNT && D1_SHARDS.length > 0) {
+    let d1Total = 0;
+    for (const uuid of D1_SHARDS) {
+      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/d1/database/${uuid}`, {
+        headers: { Authorization: `Bearer ${CF_TOKEN}` },
+        signal: AbortSignal.timeout(5000),
+      }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      const sz = Number(r?.result?.file_size ?? 0);
+      d1Total += sz;
+      if (sz >= 400 * 1024 * 1024) alerts.push(`D1 shard ${r?.result?.name ?? uuid} cerca del límite (500 MB)`);
+    }
+    if (d1Total >= 4 * 1024 * 1024 * 1024) alerts.push(`Cloudflare D1 total sobre 80% de 5 GB`);
+  }
+  if (alerts.length > 0 && ADMIN_CHAT) {
+    await tgOrder('sendMessage', {
+      chat_id: ADMIN_CHAT,
+      text: `<b>Alerta del sistema StudioLexair</b>\n${alerts.map((d) => `• ${esc(d)}`).join('\n')}`,
+      parse_mode: 'HTML',
+    });
+  }
 }
 
 // ---------- moderación del grupo ----------
@@ -1399,6 +1513,7 @@ Deno.serve(async (req) => {
     }
     try {
       if (op === 'tick') await tick();
+      else if (op === 'health') await runHealthCheck();
       else if (op === 'notify') {
         const b = await req.json();
         await notifyCard(String(b.kind ?? ''), String(b.id ?? ''));

@@ -1,7 +1,9 @@
 // Gestor de contratos para Yolexis: crear un contrato en pocos campos, copiar el enlace o enviarlo por WhatsApp.
 import { useEffect, useState, type FormEvent } from 'react';
 import '../contracts.css';
+import { logAdminAction } from '../lib/audit';
 import { groupThousands } from '../lib/currency';
+import { getSupabase } from '../lib/supabase';
 import {
   DEFAULT_TIMELINE, advanceFor, contractError, contractLink, contractShareUrl, createContract, defaultWarranty,
   listContracts, normalizePhone, parsePhases, parseScope, type ContractRowSummary,
@@ -9,14 +11,24 @@ import {
 
 interface Created { id: string; contractNumber: string; link: string; shareUrl: string | null; clientName: string }
 
+export interface ContractPrefill {
+  clientName: string;
+  clientPhone: string;
+  planName: string;
+  totalCup: string;
+  scope?: string;
+  quoteFolio?: string;
+}
+
 const EMPTY = {
   clientName: '', clientPhone: '', planName: '', totalCup: '', advanceCup: '',
   scope: '', phases: '', timeline: DEFAULT_TIMELINE, warranty: defaultWarranty(),
 };
 
-export function ContractsAdmin() {
+export function ContractsAdmin({ prefill, onPrefillConsumed }: { prefill?: ContractPrefill | null; onPrefillConsumed?: () => void } = {}) {
   const [form, setForm] = useState(EMPTY);
   const [advanceEdited, setAdvanceEdited] = useState(false);
+  const [quoteFolio, setQuoteFolio] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<Created | null>(null);
@@ -27,6 +39,25 @@ export function ContractsAdmin() {
     listContracts().then(setRows).catch(() => setRows([]));
   };
   useEffect(refresh, []);
+
+  useEffect(() => {
+    if (!prefill) return;
+    const digits = prefill.totalCup.replace(/[^0-9]/g, '');
+    setForm({
+      ...EMPTY,
+      clientName: prefill.clientName,
+      clientPhone: prefill.clientPhone,
+      planName: prefill.planName,
+      totalCup: digits,
+      advanceCup: digits ? String(advanceFor(Number(digits))) : '',
+      scope: prefill.scope || 'Diseño y desarrollo de sitio web a medida\nPanel administrador y catálogo en línea\nPublicación en hosting y certificado HTTPS',
+      phases: 'Análisis y diseño | 4\nDesarrollo | 7\nEntrega | 2',
+    });
+    setAdvanceEdited(false);
+    setQuoteFolio(prefill.quoteFolio ?? null);
+    setCreated(null);
+    setError(null);
+  }, [prefill]);
 
   const set = <K extends keyof typeof EMPTY>(key: K, value: string) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -66,9 +97,16 @@ export function ContractsAdmin() {
       });
       const link = contractLink(window.location.origin, result.id);
       const message = `Hola ${form.clientName.trim()}, este es tu contrato ${result.contractNumber} para revisar y firmar antes de transferir el anticipo: ${link}`;
+      if (quoteFolio) {
+        const sb = getSupabase();
+        if (sb) await sb.from('web_quotes').update({ converted_contract_id: result.id }).eq('folio', quoteFolio);
+      }
+      void logAdminAction('contratos', 'crear_contrato', `${result.contractNumber} · ${form.clientName.trim()} (${total} CUP)`);
       setCreated({ id: result.id, contractNumber: result.contractNumber, link, shareUrl: contractShareUrl(phone, message), clientName: form.clientName.trim() });
       setForm(EMPTY);
       setAdvanceEdited(false);
+      setQuoteFolio(null);
+      onPrefillConsumed?.();
       refresh();
     } catch (err) {
       setError(contractError(err));

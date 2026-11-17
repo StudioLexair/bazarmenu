@@ -210,4 +210,10 @@ describe('código de embajador en prospectos', () => {
     expect(await submitLead({ ...lead, visitor_id: 'no-es-uuid' })).toBe('saved');
     expect(sim.inserted[0].visitor_id).toBeNull();
   });
+
+  it('conserva el slug de catálogo cuando el prospecto viene del editor', async () => {
+    expect(await submitLead({ source: 'editor', business: 'Dulces Sol', catalog_slug: 'dulces-sol' })).toBe('saved');
+    expect(sim.inserted[0].source).toBe('editor');
+    expect(sim.inserted[0].catalog_slug).toBe('dulces-sol');
+  });
 });

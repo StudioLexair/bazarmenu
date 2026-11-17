@@ -2,11 +2,19 @@
 // tickets de clientes y propuestas personalizadas (/para/:slug). Todo pasa por RLS con is_admin().
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { BRAND } from '../content';
+import { logAdminAction } from '../lib/audit';
 import { PHASE_NAMES, pixelSnippet } from '../lib/collab';
 import { getSupabase } from '../lib/supabase';
 import { PROJECT_CATEGORIES } from '../data/repo';
 
 type SubTab = 'vinculos' | 'tickets' | 'propuestas';
+
+export interface ProposalPrefill {
+  businessName: string;
+  slug: string;
+  planCode: string;
+  message?: string;
+}
 
 const PAYMENTS = [
   { id: 'pendiente', label: 'Pendiente' },
@@ -51,8 +59,19 @@ function useCopy() {
   return { copy, label };
 }
 
-export function ClientsAdmin() {
-  const [tab, setTab] = useState<SubTab>('vinculos');
+export function ClientsAdmin({
+  initialTab = 'vinculos',
+  prefillProposal,
+  onPrefillConsumed,
+}: {
+  initialTab?: SubTab;
+  prefillProposal?: ProposalPrefill | null;
+  onPrefillConsumed?: () => void;
+} = {}) {
+  const [tab, setTab] = useState<SubTab>(initialTab);
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   return (
     <section className="adm-card" aria-label="Clientes y colaboradores">
       <div className="seg" role="tablist" aria-label="Sección de clientes">
@@ -68,7 +87,7 @@ export function ClientsAdmin() {
       </div>
       {tab === 'vinculos' && <LinksTab />}
       {tab === 'tickets' && <TicketsTab />}
-      {tab === 'propuestas' && <ProposalsTab />}
+      {tab === 'propuestas' && <ProposalsTab prefill={prefillProposal} onConsumed={onPrefillConsumed} />}
     </section>
   );
 }
@@ -429,7 +448,7 @@ interface ProposalRow {
   views_count: number;
 }
 
-function ProposalsTab() {
+function ProposalsTab({ prefill, onConsumed }: { prefill?: ProposalPrefill | null; onConsumed?: () => void }) {
   const sb = getSupabase();
   const { copy, label } = useCopy();
   const [rows, setRows] = useState<ProposalRow[]>([]);
@@ -444,6 +463,16 @@ function ProposalsTab() {
   const [badge, setBadge] = useState('');
   const [busy, setBusy] = useState(false);
   const [ok, setOk] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setBusiness(prefill.businessName);
+    setSlug(prefill.slug || slugifyLocal(prefill.businessName));
+    if (prefill.planCode && PLANS.some((p) => p.id === prefill.planCode)) setPlan(prefill.planCode);
+    if (prefill.message) setMessage(prefill.message);
+    setOk(null);
+    setError(null);
+  }, [prefill]);
 
   const load = useCallback(async () => {
     if (!sb) return;
@@ -488,6 +517,8 @@ function ProposalsTab() {
     });
     setBusy(false);
     if (err) return setError(err.code === '23505' ? 'Ya existe una propuesta con ese enlace.' : err.message);
+    void logAdminAction('propuestas', 'crear_propuesta', `/para/${slug} · ${business.trim()}`);
+    onConsumed?.();
     setOk(`Propuesta creada: ${BRAND.siteUrl}/para/${slug}`);
     setBusiness('');
     setSlug('');

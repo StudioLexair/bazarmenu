@@ -29,6 +29,10 @@ export interface WebAd {
   auto_hide_seconds: number;
   frequency_mode?: AdFrequencyMode;
   dedupe_across_projects?: boolean;
+  ab_group?: string | null;
+  variant_label?: string;
+  target_devices?: string[];
+  target_langs?: string[];
   muted: boolean;
   exclude_paths: string[];
   priority: number;
@@ -41,6 +45,15 @@ export interface WebAd {
   unique_clicks?: number;
   created_at: string;
   updated_at?: string;
+}
+
+export interface AdProjectStat {
+  ad_id: string;
+  project: string;
+  impressions: number;
+  unique_users: number;
+  clicks: number;
+  unique_clicks: number;
 }
 
 export interface AdTargetOption {
@@ -235,17 +248,80 @@ export function incrementSessionAdViews(adId: string): void {
   }
 }
 
+export function getQaPreviewAdId(): string | null {
+  try {
+    const val = new URLSearchParams(window.location.search).get('ad_preview')?.trim() ?? '';
+    return /^[0-9a-f-]{36}$/i.test(val) ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+export function detectClientDevice(): 'android' | 'windows' | 'mobile' | 'desktop' {
+  try {
+    const ua = navigator.userAgent.toLowerCase();
+    if (/android/.test(ua)) return 'android';
+    if (/iphone|ipad|ipod|mobile/.test(ua)) return 'mobile';
+    if (/windows/.test(ua)) return 'windows';
+    return 'desktop';
+  } catch {
+    return 'desktop';
+  }
+}
+
+export function detectClientLang(): string {
+  try {
+    return (document.documentElement.lang || navigator.language || 'es').slice(0, 2).toLowerCase() || 'es';
+  } catch {
+    return 'es';
+  }
+}
+
+export function matchesDeviceTarget(ad: Pick<WebAd, 'target_devices'>, dev = detectClientDevice()): boolean {
+  const list = ad.target_devices;
+  if (!Array.isArray(list) || list.length === 0) return true;
+  return list.some((t) => {
+    const v = String(t).trim().toLowerCase();
+    if (!v || v === 'all') return true;
+    if (v === 'mobile') return dev === 'mobile' || dev === 'android';
+    if (v === 'desktop') return dev === 'desktop' || dev === 'windows';
+    return v === dev;
+  });
+}
+
+export function matchesLangTarget(ad: Pick<WebAd, 'target_langs'>, lang = detectClientLang()): boolean {
+  const list = ad.target_langs;
+  if (!Array.isArray(list) || list.length === 0) return true;
+  return list.some((t) => {
+    const v = String(t).trim().toLowerCase();
+    return !v || v === 'all' || v === lang;
+  });
+}
+
 export function selectAdsForVisit(
   ads: WebAd[],
-  opts: { projectSlug: string; pathname: string; nowMs?: number },
+  opts: { projectSlug: string; pathname: string; nowMs?: number; qaPreviewId?: string | null },
 ): { floating: WebAd | null; inline: WebAd | null } {
   const nowMs = opts.nowMs ?? Date.now();
+  const qaId = opts.qaPreviewId ?? getQaPreviewAdId();
+  if (qaId) {
+    const forced = ads.find((ad) => ad.id === qaId && isSafeAdUrl(ad.media_url) && isSafeAdUrl(ad.target_url));
+    if (forced) {
+      const qaCopy: WebAd = { ...forced, delay_seconds: 0 };
+      return forced.placement === 'inline'
+        ? { floating: null, inline: qaCopy }
+        : { floating: qaCopy, inline: null };
+    }
+  }
+
   const eligible = ads
     .filter((ad) =>
       isSafeAdUrl(ad.media_url) &&
       isSafeAdUrl(ad.target_url) &&
       isAdWithinWindow(ad, nowMs) &&
       matchesProject(ad, opts.projectSlug) &&
+      matchesDeviceTarget(ad) &&
+      matchesLangTarget(ad) &&
       !isPathExcluded(opts.pathname, ad.exclude_paths) &&
       !isAdOnCooldown(ad.id, ad.cooldown_hours, nowMs, ad.frequency_mode ?? 'cooldown') &&
       getSessionAdViews(ad.id) < ad.max_views_per_session,
@@ -261,11 +337,15 @@ export async function fetchActiveAds(signal?: AbortSignal, projectSlug = 'studio
   const sb = getSupabase();
   if (!sb) return [];
 
-  // Preferir Edge Function ads-feed (incluye deduplicación por servidor entre proyectos)
+  // Preferir Edge Function ads-feed (incluye deduplicación, A/B testing, dispositivo y ?ad_preview=)
   if (SUPABASE_URL.includes('.supabase.co')) {
     try {
       const visitor = getOrCreateVisitorId();
-      const feedUrl = `${SUPABASE_URL}/functions/v1/ads-feed?project=${encodeURIComponent(projectSlug)}&visitor=${encodeURIComponent(visitor)}&path=${encodeURIComponent(pathname)}`;
+      const previewId = getQaPreviewAdId();
+      const dev = detectClientDevice();
+      const lang = detectClientLang();
+      let feedUrl = `${SUPABASE_URL}/functions/v1/ads-feed?project=${encodeURIComponent(projectSlug)}&visitor=${encodeURIComponent(visitor)}&path=${encodeURIComponent(pathname)}&device=${encodeURIComponent(dev)}&lang=${encodeURIComponent(lang)}`;
+      if (previewId) feedUrl += `&preview=${encodeURIComponent(previewId)}`;
       const res = await fetch(feedUrl, {
         headers: SUPABASE_PUBLISHABLE_KEY ? { apikey: SUPABASE_PUBLISHABLE_KEY } : undefined,
         signal,

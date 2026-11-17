@@ -8,13 +8,35 @@ import { isVerifiedListing, loadDirectoryOpens, matchesSearch } from '../lib/dir
 
 type Filter = 'Todos' | ProjectCategory;
 
+const CASE_OUTCOMES: Record<string, { before: string; after: string }> = {
+  'catamarca': { before: 'Solo fotos sueltas por chat', after: 'Catálogo web ordenado con carrito directo' },
+  'pequemodas-jugueteria': { before: 'Pedidos manuales por mensajes', after: 'Tienda online con variantes CUP/USD y chat en vivo' },
+  'stock-desk': { before: 'Hojas manuales sin control de turnos', after: 'Inventario PWA en tiempo real y cierre por turno' },
+  'avs': { before: 'Sin página ni canal oficial verificable', after: 'Descarga directa APK + SHA-256 verificable' },
+};
+
+function caseOutcomeFor(p: RepoProject): { before: string; after: string } | null {
+  if (CASE_OUTCOMES[p.slug]) return CASE_OUTCOMES[p.slug];
+  if (!isVerifiedListing(p)) return null;
+  if (p.category === 'Sistema BD / PWA') return { before: 'Control disperso en notas/chat', after: 'Base de datos en vivo y reportes rápidos' };
+  if (p.category === 'Web + Bot') return { before: 'Respuestas lentas fuera de horario', after: 'Atención automatizada 24/7 + web propia' };
+  return { before: 'Presencia solo en estados/chat', after: 'Enlace profesional con catálogo y pedido directo' };
+}
+
 // Repositorio en vivo: tarjetas de proyectos desde Supabase (con respaldo) y visor integrado.
 // compact: vista resumida (solo destacados, sin filtros) para el resumen comercial.
 export function Repository({ compact = false, showHeader = true }: { compact?: boolean; showHeader?: boolean }) {
   const all = useProjects();
   const projects = compact ? all.filter((p) => p.featured) : all;
   const [filter, setFilter] = useState<Filter>('Todos');
-  const [open, setOpen] = useState<RepoProject | null>(null);
+  const [open, setOpen] = useState<RepoProject | null>(() => {
+    try {
+      const slug = new URLSearchParams(window.location.search).get('ver');
+      return slug ? (all.find((p) => p.slug === slug) ?? null) : null;
+    } catch {
+      return null;
+    }
+  });
   const [query, setQuery] = useState('');
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [opens, setOpens] = useState<Record<string, number>>({});
@@ -132,6 +154,15 @@ export function Repository({ compact = false, showHeader = true }: { compact?: b
                 </div>
                 <h3>{p.title}</h3>
                 <p className="repo-card__desc">{p.description}</p>
+                {(() => {
+                  const outcome = !compact ? caseOutcomeFor(p) : null;
+                  return outcome ? (
+                    <p className="repo-card__outcome">
+                      <span><strong>Antes:</strong> {outcome.before}</span>
+                      <span><strong>Después:</strong> {outcome.after}</span>
+                    </p>
+                  ) : null;
+                })()}
                 <ul className="repo-card__tags" aria-label="Tecnologías">
                   {p.tags.map((t) => (
                     <li key={t}>{t}</li>

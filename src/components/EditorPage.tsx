@@ -1,7 +1,9 @@
 // Editor del catálogo «Diseña tu web»: lienzo libre (arrastrar, redimensionar, capas, páginas, enlaces).
 // Pantalla propia que se abre en otra pestaña. Todo lo coloca la persona; el borrador queda en su navegador (24 h).
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type PointerEvent, type ReactNode } from 'react';
+import { whatsappLink } from '../content';
 import { setRobots } from '../lib/pageMeta';
+import { submitLead } from '../lib/leads';
 import '../editor/catalog.css';
 import { CatalogRender } from '../editor/CatalogRender';
 import { findTemplate, templateDoc } from '../editor/templates';
@@ -10,6 +12,7 @@ import { WEEKDAYS, isValidZone } from '../editor/businessHours';
 import { contactPhoneHref, contactEmailHref } from '../editor/contact';
 import { CartDrawer, useCart } from '../editor/CatalogCart';
 import { FinishDialog } from '../editor/CatalogLinkPanel';
+import { parseCatalogTextImport } from '../editor/listImport';
 import {
   BTN_ACTION_LABELS,
   BTN_ANIM_LABELS,
@@ -212,6 +215,8 @@ export function EditorPage() {
   const [previewDevice, setPreviewDevice] = useState<'auto' | 'mobile' | 'tablet' | 'desktop'>('auto');
   const [finishing, setFinishing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [importingList, setImportingList] = useState(false);
+  const [importText, setImportText] = useState('');
   const [pendingTemplate, setPendingTemplate] = useState(() => new URLSearchParams(window.location.search).get('plantilla') ?? '');
   const [toast, setToast] = useState('');
   // Cuadrícula visible, imán a la cuadrícula, guías de alineación mientras se arrastra y vista previa del menú.
@@ -625,11 +630,82 @@ export function EditorPage() {
           <button type="button" className={testing ? 'is-on' : ''} onClick={() => { setTesting((v) => !v); setSelId(null); setEditingId(null); }} aria-pressed={testing}>
             {testing ? 'Editar' : 'Probar'}
           </button>
+          <button
+            type="button"
+            className={testing && previewDevice === 'mobile' ? 'is-on' : ''}
+            onClick={() => {
+              if (testing && previewDevice === 'mobile') {
+                setTesting(false);
+                setPreviewDevice('auto');
+              } else {
+                setTesting(true);
+                setPreviewDevice('mobile');
+                setSelId(null);
+                setEditingId(null);
+              }
+            }}
+          >
+            Móvil 390 px
+          </button>
+          <button type="button" onClick={() => setImportingList(true)}>Importar lista</button>
           <a href="/catalogo/plantilla" target="_blank" rel="noopener noreferrer">Plantillas</a>
           <button type="button" onClick={() => setConfirmClear(true)}>Eliminar todo</button>
           <button type="button" className="cxe-primary" onClick={() => setFinishing(true)}>Finalizar</button>
         </div>
       </header>
+
+      {importingList && (
+        <div className="cxe-confirm" role="dialog" aria-modal="true" aria-label="Importar lista de productos">
+          <p><strong>Importar lista rápida (CSV o WhatsApp)</strong> — Pega una línea por producto: <code>Nombre - Precio - Categoría</code></p>
+          <textarea
+            rows={5}
+            style={{ width: '100%', maxWidth: 560, fontFamily: 'inherit', padding: 8, borderRadius: 8 }}
+            placeholder={'Camisa lino - 2400 - Ropa\nZapatillas urbanas - 6800 - Calzado'}
+            value={importText}
+            onChange={(e) => setImportText(e.target.value)}
+          />
+          <div className="cxe-row">
+            <button
+              type="button"
+              className="cxe-primary"
+              onClick={() => {
+                const items = parseCatalogTextImport(importText);
+                if (!items.length) return flash('No detectamos productos válidos. Usa «Nombre - Precio - Categoría».');
+                let nextDoc = doc;
+                let inserted = 0;
+                const startY = defaultSpot(page, 'producto').y;
+                for (let i = 0; i < items.length; i++) {
+                  const curPage = findPage(nextDoc, page.id) ?? page;
+                  if (curPage.objects.length >= 150) break;
+                  const col = i % 3;
+                  const row = Math.floor(i / 3);
+                  const base = makeObject('producto', { x: 48 + col * 372, y: startY + row * 410, bizName: doc.name }) as ProductoObj;
+                  const filled: ProductoObj = {
+                    ...base,
+                    name: items[i].name,
+                    price: items[i].price,
+                    category: items[i].category,
+                    note: items[i].desc || base.note,
+                  };
+                  nextDoc = addObject(nextDoc, page.id, { ...filled, ...fitRect(filled) });
+                  inserted += 1;
+                }
+                if (inserted > 0) {
+                  commit(nextDoc);
+                  setImportText('');
+                  setImportingList(false);
+                  flash(`${inserted} producto(s) añadidos al lienzo.`);
+                } else {
+                  flash('La página alcanzó el límite de 150 objetos.');
+                }
+              }}
+            >
+              Crear tarjetas ({parseCatalogTextImport(importText).length})
+            </button>
+            <button type="button" onClick={() => setImportingList(false)}>Cancelar</button>
+          </div>
+        </div>
+      )}
 
       {pendingTemplate && <div className="cxe-confirm" role="alertdialog" aria-label="Cargar plantilla">
         {findTemplate(pendingTemplate) ? <><p>¿Cargar «{findTemplate(pendingTemplate)?.category}»? Se reemplazará el borrador actual en este navegador. Puedes deshacer la carga mientras permanezcas en el editor. La plantilla original no cambia.</p><div className="cxe-row"><button type="button" className="cxe-primary" onClick={acceptTemplate}>Sí, cargar copia</button><button type="button" onClick={closeTemplatePrompt}>Cancelar</button></div></> : <><p>No encontramos esa plantilla. Tu borrador no se modificó.</p><button type="button" onClick={closeTemplatePrompt}>Cerrar</button></>}
@@ -858,6 +934,29 @@ export function EditorPage() {
                   />
                   <small className="cxe-hint">Con código de país y sin +. Si lo dejas vacío, el cliente copia el pedido.</small>
                 </label>
+                <div className="cxe-stack" style={{ paddingTop: 8 }}>
+                  <button
+                    type="button"
+                    className="cxe-primary"
+                    onClick={() => {
+                      const slug = cleanSlug(doc.name) || 'mi-negocio';
+                      void submitLead({
+                        source: 'editor',
+                        business: doc.name || slug,
+                        catalog_slug: slug,
+                        message: `Solicitud directa desde /editor (${doc.name || slug})`,
+                      });
+                      window.open(
+                        whatsappLink(`Hola Studio Lexair, quiero publicar mi catálogo (${doc.name || slug}) de forma permanente con ruta /${slug}.`),
+                        '_blank',
+                        'noopener,noreferrer',
+                      );
+                      flash('Solicitud registrada y abierta en WhatsApp.');
+                    }}
+                  >
+                    Solicitar esta web exacta a Studio Lexair
+                  </button>
+                </div>
               </div>
             )}
           </div>

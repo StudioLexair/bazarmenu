@@ -156,4 +156,19 @@ describe('sistema de anuncios multi-proyecto (ads.ts)', () => {
     );
     fetchSpy.mockRestore();
   });
+
+  it('soporta vista previa QA (?ad_preview=) saltando espera/cooldown y filtra por dispositivo/idioma', () => {
+    const ad = sampleAd({
+      id: '11111111-1111-4111-8111-111111111111',
+      delay_seconds: 30,
+      target_devices: ['mobile'],
+      target_langs: ['es'],
+      frequency_mode: 'once',
+    });
+    markAdSeen(ad.id);
+    expect(selectAdsForVisit([ad], { projectSlug: 'studiolexair', pathname: '/' }).floating).toBeNull();
+    const qa = selectAdsForVisit([ad], { projectSlug: 'studiolexair', pathname: '/', qaPreviewId: ad.id });
+    expect(qa.floating?.id).toBe(ad.id);
+    expect(qa.floating?.delay_seconds).toBe(0);
+  });
 });

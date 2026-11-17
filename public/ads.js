@@ -465,11 +465,32 @@
     if (inline) scheduleAd(inline, true, slug);
   }
 
+  function getQaPreview() {
+    try {
+      var m = /[?&]ad_preview=([0-9a-f-]{36})/i.exec(window.location.search || '');
+      return m ? m[1] : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function detectDevice() {
+    var ua = (navigator.userAgent || '').toLowerCase();
+    if (ua.indexOf('android') !== -1) return 'android';
+    if (/iphone|ipad|ipod|mobile/.test(ua)) return 'mobile';
+    if (ua.indexOf('windows') !== -1) return 'windows';
+    return 'desktop';
+  }
+
   function boot() {
     var slug = inferProjectSlug();
     var path = window.location.pathname || '/';
     var visitor = getVisitorId();
-    var url = FEED_URL + '?project=' + encodeURIComponent(slug) + '&visitor=' + encodeURIComponent(visitor) + '&path=' + encodeURIComponent(path);
+    var preview = getQaPreview();
+    var dev = detectDevice();
+    var lang = (document.documentElement.lang || navigator.language || 'es').slice(0, 2).toLowerCase() || 'es';
+    var url = FEED_URL + '?project=' + encodeURIComponent(slug) + '&visitor=' + encodeURIComponent(visitor) + '&path=' + encodeURIComponent(path) + '&device=' + encodeURIComponent(dev) + '&lang=' + encodeURIComponent(lang);
+    if (preview) url += '&preview=' + encodeURIComponent(preview);
 
     fetch(url, { headers: { apikey: SB_KEY } })
       .then(function (r) {
@@ -477,6 +498,11 @@
         return r.json();
       })
       .then(function (res) {
+        if (res && res.preview && Array.isArray(res.ads) && res.ads.length) {
+          var pAd = res.ads[0];
+          renderAd(pAd, pAd.placement === 'inline', slug);
+          return;
+        }
         processRows(res && Array.isArray(res.ads) ? res.ads : [], slug, path);
       })
       .catch(function () {

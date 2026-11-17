@@ -1,7 +1,8 @@
-// Edge Function pública para servir y registrar anuncios de StudioLexair Ads en cualquier
-// web o app externa (incluso proyectos sin ads.js: Android, Windows, React, PHP, etc.).
-// Incluye deduplicación en servidor por visitante + huella anónima (SHA-256 de IP + UA)
-// para evitar que a la misma persona le salga repetido aunque cambie de proyecto.
+// Edge Function pública v3 para StudioLexair Ads:
+// - GET: filtra por proyecto, dispositivo, idioma, ventana horaria y deduplicación por visitante / IP SHA-256.
+// - A/B testing automático (50/50 determinista cuando comparten `ab_group`).
+// - Modo QA (`?preview=<ad_id>`): ignora frecuencia/cooldown para previsualizar el anuncio al instante.
+// - POST: registra impresiones/clics en `web_ads`, `web_ad_reach` y `web_ad_project_stats`.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -42,6 +43,50 @@ async function computeIpHash(req: Request): Promise<string> {
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
   return `h-${hex.slice(0, 28)}`;
+}
+
+function detectDevice(req: Request, explicit: string | null): { isMobile: boolean; isAndroid: boolean; isWindows: boolean } {
+  const d = (explicit ?? '').trim().toLowerCase();
+  const ua = (req.headers.get('user-agent') ?? '').toLowerCase();
+  const isAndroid = d === 'android' || /android/.test(ua);
+  const isWindows = d === 'windows' || /windows/.test(ua);
+  const isMobile = d === 'mobile' || isAndroid || /iphone|ipad|ipod|mobile/.test(ua);
+  return { isMobile, isAndroid, isWindows };
+}
+
+function detectLang(req: Request, explicit: string | null): string {
+  const raw = (explicit || req.headers.get('accept-language') || 'es').trim().toLowerCase();
+  return raw.slice(0, 2) || 'es';
+}
+
+function fnv1aHash(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function matchesDevice(targets: unknown, dev: { isMobile: boolean; isAndroid: boolean; isWindows: boolean }): boolean {
+  if (!Array.isArray(targets) || targets.length === 0) return true;
+  return targets.some((t) => {
+    const v = String(t).trim().toLowerCase();
+    if (v === 'all' || !v) return true;
+    if (v === 'mobile') return dev.isMobile;
+    if (v === 'desktop') return !dev.isMobile;
+    if (v === 'android') return dev.isAndroid;
+    if (v === 'windows') return dev.isWindows;
+    return false;
+  });
+}
+
+function matchesLang(targets: unknown, lang: string): boolean {
+  if (!Array.isArray(targets) || targets.length === 0) return true;
+  return targets.some((t) => {
+    const v = String(t).trim().toLowerCase();
+    return !v || v === 'all' || v === lang;
+  });
 }
 
 function isSafeUrl(url: unknown): boolean {
@@ -98,7 +143,27 @@ Deno.serve(async (req) => {
   const project = (url.searchParams.get('project') ?? 'studiolexair').trim().toLowerCase() || 'studiolexair';
   const visitorParam = (url.searchParams.get('visitor') ?? '').trim().slice(0, 120);
   const path = url.searchParams.get('path') ?? '/';
+  const previewId = (url.searchParams.get('preview') ?? '').trim();
+  const device = detectDevice(req, url.searchParams.get('device'));
+  const lang = detectLang(req, url.searchParams.get('lang'));
   const nowMs = Date.now();
+
+  if (previewId && /^[0-9a-f-]{36}$/i.test(previewId)) {
+    const { data: prevRows } = await admin.from('web_ads').select('*').eq('id', previewId).limit(1);
+    const prevAd = prevRows?.[0] ?? null;
+    if (prevAd && isSafeUrl(prevAd.media_url) && isSafeUrl(prevAd.target_url)) {
+      const qaAd = { ...prevAd, delay_seconds: 0, active: true };
+      return json({
+        ok: true,
+        project,
+        preview: true,
+        visitorHash: ipHash,
+        ads: [qaAd],
+        floating: qaAd.placement !== 'inline' ? qaAd : null,
+        inline: qaAd.placement === 'inline' ? qaAd : null,
+      });
+    }
+  }
 
   const { data: rows, error } = await admin
     .from('web_ads')
@@ -117,6 +182,8 @@ Deno.serve(async (req) => {
       const targets = Array.isArray(ad.target_projects) ? ad.target_projects : [];
       if (!targets.some((t: string) => String(t).trim().toLowerCase() === project)) return false;
     }
+    if (!matchesDevice(ad.target_devices, device)) return false;
+    if (!matchesLang(ad.target_langs, lang)) return false;
     if (pathExcluded(path, ad.exclude_paths)) return false;
     return true;
   });
@@ -137,7 +204,7 @@ Deno.serve(async (req) => {
 
   const reachRows = [...(reachByVisitor ?? []), ...(reachByIp ?? [])];
 
-  const eligible = candidates.filter((ad) => {
+  let eligible = candidates.filter((ad) => {
     const mode = ad.frequency_mode ?? 'cooldown';
     const dedupeCross = ad.dedupe_across_projects !== false;
     const cooldownMs = Math.max(1, Number(ad.cooldown_hours) || 24) * 3_600_000;
@@ -158,6 +225,24 @@ Deno.serve(async (req) => {
     }
     return true;
   });
+
+  // Reparto A/B determinista (50/50) para grupos con ab_group no vacío
+  const seenGroups = new Set<string>();
+  const seed = visitorParam || ipHash;
+  const abPicked: typeof eligible = [];
+  for (const ad of eligible) {
+    const grp = typeof ad.ab_group === 'string' ? ad.ab_group.trim().toLowerCase() : '';
+    if (!grp) {
+      abPicked.push(ad);
+      continue;
+    }
+    if (seenGroups.has(grp)) continue;
+    seenGroups.add(grp);
+    const variants = eligible.filter((x) => String(x.ab_group ?? '').trim().toLowerCase() === grp);
+    const idx = fnv1aHash(`${seed}|${grp}`) % variants.length;
+    abPicked.push(variants[idx]);
+  }
+  eligible = abPicked;
 
   const floating = eligible.find((a) => a.placement !== 'inline') ?? null;
   const inline = eligible.find((a) => a.placement === 'inline') ?? null;

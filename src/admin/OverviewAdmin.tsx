@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { CupMoneyIcon, RankEmblem } from '../components/RankBadge';
+import { whatsappLink } from '../content';
 import { formatCup } from '../data/repo';
 import { useAmbassadorTiers } from '../data/settings';
 import { tiersCupRange } from '../lib/ambassadors';
+import { logAdminAction, type AdminAuditRow } from '../lib/audit';
 import { getSupabase } from '../lib/supabase';
 
 export type AdminTab =
@@ -25,10 +27,35 @@ interface RecentLead {
   id: string;
   created_at: string;
   name: string | null;
+  phone: string | null;
   source: string;
   status: string;
   plan_code: string | null;
   ambassador_code: string | null;
+  follow_up_at: string | null;
+  follow_up_note: string | null;
+}
+
+interface AppReleaseRow {
+  id: string;
+  app_slug: string;
+  app_name: string;
+  platform: string;
+  version: string;
+  status_label: string;
+  download_url: string | null;
+  sha256: string | null;
+  file_size_label: string;
+  changelog: string[] | string;
+  downloads_count: number;
+  interest_count: number;
+}
+
+interface ExpiringItem {
+  kind: 'cotización' | 'contrato';
+  ref: string;
+  who: string;
+  when: string;
 }
 
 export interface AdminCounts {
@@ -61,20 +88,102 @@ export function OverviewAdmin({ counts, loading, onNavigate, onRefresh }: Overvi
   const tiers = useAmbassadorTiers();
   const rangeCup = tiersCupRange(tiers);
   const [recentLeads, setRecentLeads] = useState<RecentLead[]>([]);
+  const [followUps, setFollowUps] = useState<RecentLead[]>([]);
+  const [releases, setReleases] = useState<AppReleaseRow[]>([]);
+  const [editingRelease, setEditingRelease] = useState<AppReleaseRow | null>(null);
+  const [auditRows, setAuditRows] = useState<AdminAuditRow[]>([]);
+  const [expiring, setExpiring] = useState<ExpiringItem[]>([]);
+  const [relMsg, setRelMsg] = useState<string | null>(null);
 
   const loadRecent = useCallback(async () => {
     if (!sb) return;
-    const { data } = await sb
-      .from('web_leads')
-      .select('id, created_at, name, source, status, plan_code, ambassador_code')
-      .order('created_at', { ascending: false })
-      .limit(6);
-    if (data) setRecentLeads(data as RecentLead[]);
+    const nowIso = new Date().toISOString();
+    const soonIso = new Date(Date.now() + 72 * 3600_000).toISOString();
+    const [lds, rels, aud, qts, ctrs] = await Promise.allSettled([
+      sb
+        .from('web_leads')
+        .select('id, created_at, name, phone, source, status, plan_code, ambassador_code, follow_up_at, follow_up_note')
+        .order('created_at', { ascending: false })
+        .limit(30),
+      sb.from('web_app_releases').select('*').order('app_slug', { ascending: true }),
+      sb.from('web_admin_audit').select('id, actor_email, section, action, detail, created_at').order('created_at', { ascending: false }).limit(8),
+      sb.from('web_quotes').select('folio, client_name, expires_at, converted_contract_id').order('created_at', { ascending: false }).limit(40),
+      sb.from('web_contracts').select('contract_number, client_name, status, created_at').order('created_at', { ascending: false }).limit(20),
+    ]);
+
+    if (lds.status === 'fulfilled' && !lds.value.error && Array.isArray(lds.value.data)) {
+      const list = lds.value.data as RecentLead[];
+      setRecentLeads(list.slice(0, 6));
+      setFollowUps(
+        list.filter(
+          (l) => l.status !== 'cerrado' && l.follow_up_at && l.follow_up_at <= nowIso,
+        ),
+      );
+    }
+    if (rels.status === 'fulfilled' && !rels.value.error && Array.isArray(rels.value.data)) {
+      setReleases(rels.value.data as AppReleaseRow[]);
+    }
+    if (aud.status === 'fulfilled' && !aud.value.error && Array.isArray(aud.value.data)) {
+      setAuditRows(aud.value.data as AdminAuditRow[]);
+    }
+
+    const alerts: ExpiringItem[] = [];
+    if (qts.status === 'fulfilled' && !qts.value.error && Array.isArray(qts.value.data)) {
+      for (const q of qts.value.data as Array<{ folio: string; client_name: string; expires_at: string; converted_contract_id: string | null }>) {
+        if (!q.converted_contract_id && q.expires_at && q.expires_at <= soonIso && q.expires_at >= nowIso) {
+          alerts.push({ kind: 'cotización', ref: q.folio, who: q.client_name, when: new Date(q.expires_at).toLocaleDateString('es-ES') });
+        }
+      }
+    }
+    if (ctrs.status === 'fulfilled' && !ctrs.value.error && Array.isArray(ctrs.value.data)) {
+      const oldThreshold = new Date(Date.now() - 3 * 86400_000).toISOString();
+      for (const c of ctrs.value.data as Array<{ contract_number: string; client_name: string; status: string; created_at: string }>) {
+        if (c.status !== 'firmado' && c.created_at <= oldThreshold) {
+          alerts.push({ kind: 'contrato', ref: c.contract_number, who: c.client_name, when: 'Pendiente >3 d' });
+        }
+      }
+    }
+    setExpiring(alerts.slice(0, 6));
   }, [sb]);
 
   useEffect(() => {
     void loadRecent();
   }, [loadRecent]);
+
+  const markFollowUpDone = async (id: string) => {
+    if (!sb) return;
+    await sb.from('web_leads').update({ follow_up_at: null, status: 'contactado' }).eq('id', id);
+    void logAdminAction('prospectos', 'seguimiento_completado', id);
+    await loadRecent();
+    onRefresh();
+  };
+
+  const saveRelease = async () => {
+    if (!sb || !editingRelease) return;
+    setRelMsg(null);
+    const notes = Array.isArray(editingRelease.changelog)
+      ? editingRelease.changelog
+      : String(editingRelease.changelog || '')
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean);
+    const { error } = await sb
+      .from('web_app_releases')
+      .update({
+        version: editingRelease.version.trim(),
+        status_label: editingRelease.status_label,
+        download_url: editingRelease.download_url?.trim() || null,
+        sha256: editingRelease.sha256?.trim() || null,
+        file_size_label: editingRelease.file_size_label.trim(),
+        changelog: notes,
+      })
+      .eq('id', editingRelease.id);
+    if (error) return setRelMsg(error.message);
+    void logAdminAction('apps', 'actualizar_release', `${editingRelease.app_slug} v${editingRelease.version.trim()}`);
+    setRelMsg(`${editingRelease.app_name} actualizado en vivo (JSON feed + landing).`);
+    setEditingRelease(null);
+    await loadRecent();
+  };
 
   return (
     <div className="adm-overview">
@@ -244,6 +353,163 @@ export function OverviewAdmin({ counts, loading, onNavigate, onRefresh }: Overvi
           </div>
         </section>
       </div>
+
+      <div className="adm-overview-grid">
+        <section className="adm-card">
+          <div className="adm-section-head">
+            <div>
+              <h2>A quién escribir hoy y vencimientos</h2>
+              <p className="adm-small adm-muted">Seguimientos vencidos y cotizaciones/contratos por cerrar.</p>
+            </div>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('prospectos')}>
+              Abrir prospectos
+            </button>
+          </div>
+          {followUps.length === 0 && expiring.length === 0 ? (
+            <p className="adm-muted">Sin seguimientos urgentes ni vencimientos próximos.</p>
+          ) : (
+            <ul className="adm-tier-summary">
+              {followUps.map((f) => (
+                <li key={f.id} className="adm-tier-summary__item">
+                  <div className="adm-tier-summary__meta">
+                    <strong>{f.name ?? 'Contacto sin nombre'}</strong>
+                    <span className="adm-small adm-muted">{f.follow_up_note || f.plan_code || f.source}</span>
+                  </div>
+                  <div className="adm-row-actions">
+                    {f.phone && (
+                      <a
+                        className="btn btn--ghost btn--small"
+                        href={whatsappLink(`Hola ${f.name || ''}, te escribimos de Studio Lexair para dar seguimiento a tu proyecto.`.trim())}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        WhatsApp
+                      </a>
+                    )}
+                    <button type="button" className="btn btn--ghost btn--small" onClick={() => void markFollowUpDone(f.id)}>
+                      Hecho
+                    </button>
+                  </div>
+                </li>
+              ))}
+              {expiring.map((ex) => (
+                <li key={`${ex.kind}-${ex.ref}`} className="adm-tier-summary__item">
+                  <div className="adm-tier-summary__meta">
+                    <strong>{ex.kind === 'cotización' ? 'Cotización por vencer' : 'Contrato sin firma'} · {ex.ref}</strong>
+                    <span className="adm-small adm-muted">{ex.who} · {ex.when}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--small"
+                    onClick={() => onNavigate(ex.kind === 'cotización' ? 'prospectos' : 'contratos')}
+                  >
+                    Ver
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="adm-card">
+          <div className="adm-section-head">
+            <div>
+              <h2>Apps nativas y feed público</h2>
+              <p className="adm-small adm-muted">Descargas de AVS, interés en Lexair Download y versiones en vivo.</p>
+            </div>
+          </div>
+          {relMsg && <p className="adm-ok" role="status">{relMsg}</p>}
+          {releases.length === 0 ? (
+            <p className="adm-muted">Sin aplicaciones registradas.</p>
+          ) : (
+            <div className="adm-table-wrap">
+              <table className="adm-table">
+                <thead>
+                  <tr><th>App</th><th>Versión</th><th>Métrica</th><th /></tr>
+                </thead>
+                <tbody>
+                  {releases.map((r) => (
+                    <tr key={r.id || r.app_slug}>
+                      <td>
+                        <strong>{r.app_name}</strong>
+                        <br />
+                        <span className="adm-small adm-muted">{r.platform} · {r.status_label}</span>
+                      </td>
+                      <td className="adm-small"><code>v{r.version}</code><br />{r.file_size_label || '-'}</td>
+                      <td className="adm-small">
+                        <strong>{r.downloads_count}</strong> desc.<br />
+                        <span>{r.interest_count} interés</span>
+                      </td>
+                      <td>
+                        <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditingRelease({ ...r })}>
+                          Editar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {editingRelease && (
+            <div className="adm-inline-editor" style={{ marginTop: 12 }}>
+              <div className="adm-form-grid">
+                <label className="field"><span>Versión</span><input value={editingRelease.version} onChange={(e) => setEditingRelease({ ...editingRelease, version: e.target.value })} /></label>
+                <label className="field"><span>Estado</span>
+                  <select value={editingRelease.status_label} onChange={(e) => setEditingRelease({ ...editingRelease, status_label: e.target.value })}>
+                    <option value="disponible">disponible</option>
+                    <option value="en_desarrollo">en_desarrollo</option>
+                    <option value="pausado">pausado</option>
+                  </select>
+                </label>
+                <label className="field"><span>Tamaño</span><input value={editingRelease.file_size_label} onChange={(e) => setEditingRelease({ ...editingRelease, file_size_label: e.target.value })} /></label>
+                <label className="field"><span>URL descarga (https)</span><input value={editingRelease.download_url ?? ''} onChange={(e) => setEditingRelease({ ...editingRelease, download_url: e.target.value || null })} /></label>
+              </div>
+              <label className="field"><span>SHA-256</span><input value={editingRelease.sha256 ?? ''} onChange={(e) => setEditingRelease({ ...editingRelease, sha256: e.target.value || null })} /></label>
+              <label className="field">
+                <span>Notas de versión (una por línea)</span>
+                <textarea
+                  rows={3}
+                  value={Array.isArray(editingRelease.changelog) ? editingRelease.changelog.join('\n') : editingRelease.changelog}
+                  onChange={(e) => setEditingRelease({ ...editingRelease, changelog: e.target.value })}
+                />
+              </label>
+              <div className="adm-actions">
+                <button type="button" className="btn btn--primary btn--small" onClick={() => void saveRelease()}>Guardar versión</button>
+                <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditingRelease(null)}>Cancelar</button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {auditRows.length > 0 && (
+        <section className="adm-card" style={{ marginTop: 16 }}>
+          <div className="adm-section-head">
+            <div>
+              <h2>Auditoría de cambios recientes</h2>
+              <p className="adm-small adm-muted">Últimas acciones administrativas en precios, rangos, proyectos, contratos y anuncios.</p>
+            </div>
+          </div>
+          <div className="adm-table-wrap">
+            <table className="adm-table">
+              <thead>
+                <tr><th>Fecha</th><th>Sección</th><th>Acción</th><th>Detalle</th></tr>
+              </thead>
+              <tbody>
+                {auditRows.map((a) => (
+                  <tr key={a.id}>
+                    <td className="adm-small">{new Date(a.created_at).toLocaleString('es-ES')}</td>
+                    <td className="adm-small"><strong>{a.section}</strong></td>
+                    <td className="adm-small">{a.action}</td>
+                    <td className="adm-small">{a.detail || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

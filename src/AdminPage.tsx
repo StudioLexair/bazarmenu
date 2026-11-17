@@ -1,14 +1,15 @@
 import { SiteStatus } from './components/SiteStatus';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Icon } from './components/Icon';
-import { ClientsAdmin } from './admin/ClientsAdmin';
+import { ClientsAdmin, slugifyLocal, type ProposalPrefill } from './admin/ClientsAdmin';
 import { AmbassadorsAdmin } from './admin/AmbassadorsAdmin';
 import { RateEditor } from './admin/RateEditor';
-import { ContractsAdmin } from './admin/ContractsAdmin';
+import { ContractsAdmin, type ContractPrefill } from './admin/ContractsAdmin';
 import { InfraAdmin } from './admin/InfraAdmin';
-import { AdsAdmin } from './admin/AdsAdmin';
+import { AdsAdmin, type AdPrefill } from './admin/AdsAdmin';
 import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
 import { RepoViewer } from './components/RepoViewer';
+import { logAdminAction } from './lib/audit';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
 import { writeCache } from './lib/cache';
 import { selloHtml } from './lib/viral';
@@ -36,6 +37,9 @@ type Lead = {
   message: string | null;
   status: string;
   ambassador_code: string | null;
+  catalog_slug?: string | null;
+  follow_up_at?: string | null;
+  follow_up_note?: string | null;
 };
 
 const LEAD_STATUS = ['nuevo', 'contactado', 'cerrado'] as const;
@@ -189,6 +193,10 @@ export function AdminPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>('resumen');
   const [ambView, setAmbView] = useState<'gestion' | 'rangos'>('gestion');
+  const [clientsSubTab, setClientsSubTab] = useState<'vinculos' | 'tickets' | 'propuestas'>('vinculos');
+  const [contractPrefill, setContractPrefill] = useState<ContractPrefill | null>(null);
+  const [proposalPrefill, setProposalPrefill] = useState<ProposalPrefill | null>(null);
+  const [adPrefill, setAdPrefill] = useState<AdPrefill | null>(null);
   const [hoverPc, setHoverPc] = useState<boolean>(() => isHoverPcDevice());
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => !isHoverPcDevice() && isDesktopViewport());
   const [sidebarHovered, setSidebarHovered] = useState(false);
@@ -367,6 +375,9 @@ export function AdminPage() {
     if (nextTab === 'embajadores') {
       setAmbView(subOption === 'rangos' ? 'rangos' : 'gestion');
     }
+    if (nextTab === 'clientes' && (subOption === 'vinculos' || subOption === 'tickets' || subOption === 'propuestas')) {
+      setClientsSubTab(subOption);
+    }
     if (!isDesktopViewport()) setSidebarOpen(false);
   };
 
@@ -494,19 +505,56 @@ export function AdminPage() {
               onRefresh={() => void refreshCounts()}
             />
           )}
-          {tab === 'publicar' && <PublishForm onPublished={() => void refreshCounts()} />}
+          {tab === 'publicar' && (
+            <PublishForm
+              onPublished={() => void refreshCounts()}
+              onCreateAd={(prefill) => {
+                setAdPrefill(prefill);
+                navigate('anuncios');
+              }}
+            />
+          )}
           {tab === 'proyectos' && <ProjectsList onChanged={() => void refreshCounts()} />}
-          {tab === 'anuncios' && <AdsAdmin onChanged={() => void refreshCounts()} />}
+          {tab === 'anuncios' && (
+            <AdsAdmin
+              prefill={adPrefill}
+              onPrefillConsumed={() => setAdPrefill(null)}
+              onChanged={() => void refreshCounts()}
+            />
+          )}
           {tab === 'planes' && <PlansEditor onChanged={() => void refreshCounts()} />}
-          {tab === 'prospectos' && <LeadsList onChanged={() => void refreshCounts()} />}
-          {tab === 'clientes' && <ClientsAdmin />}
+          {tab === 'prospectos' && (
+            <LeadsList
+              onChanged={() => void refreshCounts()}
+              onConvertContract={(prefill) => {
+                setContractPrefill(prefill);
+                navigate('contratos');
+              }}
+              onCreateProposal={(prefill) => {
+                setProposalPrefill(prefill);
+                navigate('clientes', 'propuestas');
+              }}
+            />
+          )}
+          {tab === 'clientes' && (
+            <ClientsAdmin
+              initialTab={clientsSubTab}
+              prefillProposal={proposalPrefill}
+              onPrefillConsumed={() => setProposalPrefill(null)}
+            />
+          )}
           {tab === 'embajadores' && (
             <AmbassadorsAdmin
               initialView={ambView}
               onChanged={() => void refreshCounts()}
             />
           )}
-          {tab === 'contratos' && <ContractsAdmin />}
+          {tab === 'contratos' && (
+            <ContractsAdmin
+              prefill={contractPrefill}
+              onPrefillConsumed={() => setContractPrefill(null)}
+            />
+          )}
           {tab === 'infra' && <InfraAdmin />}
           {tab === 'estado' && <SiteStatus />}
         </main>
@@ -575,7 +623,7 @@ function LoginForm({ error, onSignedIn }: { error: string | null; onSignedIn: ()
   );
 }
 
-function PublishForm({ onPublished }: { onPublished?: () => void }) {
+function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; onCreateAd?: (prefill: AdPrefill) => void }) {
   const sb = getSupabase();
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
@@ -588,6 +636,7 @@ function PublishForm({ onPublished }: { onPublished?: () => void }) {
   const [featured, setFeatured] = useState(false);
   const [preview, setPreview] = useState(false);
   const [status, setStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [justPublished, setJustPublished] = useState<AdPrefill | null>(null);
   const [busy, setBusy] = useState(false);
 
   const draft: RepoProject = useMemo(
@@ -629,7 +678,20 @@ function PublishForm({ onPublished }: { onPublished?: () => void }) {
       setStatus({ kind: 'err', text: `No se pudo publicar: ${error.message}` });
       return;
     }
-    setStatus({ kind: 'ok', text: `«${title.trim()}» ya está en el repositorio.` });
+    const cleanTitle = title.trim();
+    const cleanDesc = description.trim();
+    const cleanUrl = url.trim();
+    const cleanImg = image.trim();
+    void logAdminAction('proyectos', 'publicar_proyecto', `${cleanTitle} (${slug})`);
+    setStatus({ kind: 'ok', text: `«${cleanTitle}» ya está en el repositorio.` });
+    setJustPublished({
+      title: cleanTitle,
+      subtitle: cleanDesc || 'Nuevo proyecto publicado en Studio Lexair',
+      badge: 'Nuevo proyecto',
+      media_url: cleanImg,
+      target_url: cleanUrl || `/portafolio?ver=${slug}`,
+      project_slug: slug,
+    });
     setTitle(''); setUrl(''); setDescription(''); setTags(''); setImage(''); setNote(''); setFeatured(false); setEmbeddable(true);
     onPublished?.();
   };
@@ -692,6 +754,19 @@ function PublishForm({ onPublished }: { onPublished?: () => void }) {
         </p>
 
         {status && <p className={status.kind === 'ok' ? 'adm-ok' : 'config__error'} role="status">{status.text}</p>}
+        {justPublished && onCreateAd && (
+          <div className="adm-inline-editor" role="status">
+            <strong>¿Crear anuncio para «{justPublished.title}»?</strong>
+            <div className="adm-actions" style={{ marginTop: 8 }}>
+              <button type="button" className="btn btn--primary btn--small" onClick={() => onCreateAd(justPublished)}>
+                Sí, preparar anuncio ahora
+              </button>
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => setJustPublished(null)}>
+                Más tarde
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="adm-actions">
           <button type="button" className="btn btn--ghost" onClick={() => setPreview(true)} disabled={!isValidUrl(url.trim())}>
@@ -975,6 +1050,7 @@ function PlansEditor({ onChanged }: { onChanged?: () => void }) {
     }
     const nextPlans = plans.map((item) => (item.code === p.code ? { ...p, price_cup: price, badge: cleanBadge } : item));
     writeCache('web_plans', nextPlans.filter((item) => item.active));
+    void logAdminAction('planes', 'actualizar_plan', `${p.name}: ${price} CUP`);
     setMsg(`${p.name} guardado. Precio: ${formatCup(price)}.`);
     onChanged?.();
   };
@@ -1005,10 +1081,18 @@ function PlansEditor({ onChanged }: { onChanged?: () => void }) {
   );
 }
 
-function LeadsList({ onChanged }: { onChanged?: () => void }) {
+function LeadsList({
+  onChanged,
+  onConvertContract,
+  onCreateProposal,
+}: {
+  onChanged?: () => void;
+  onConvertContract?: (prefill: ContractPrefill) => void;
+  onCreateProposal?: (prefill: ProposalPrefill) => void;
+}) {
   const sb = getSupabase();
   const [rows, setRows] = useState<Lead[]>([]);
-  const [quotes, setQuotes] = useState<Array<QuoteRecord & { client_name: string; client_phone: string; referred_by_slug: string | null }>>([]);
+  const [quotes, setQuotes] = useState<Array<QuoteRecord & { client_name: string; client_phone: string; referred_by_slug: string | null; converted_contract_id?: string | null }>>([]);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'todos' | (typeof LEAD_STATUS)[number]>('todos');
   const [msg, setMsg] = useState<string | null>(null);
@@ -1020,7 +1104,7 @@ function LeadsList({ onChanged }: { onChanged?: () => void }) {
     else setRows((data ?? []) as Lead[]);
     const q = await sb
       .from('web_quotes')
-      .select('folio,client_name,client_phone,plan_name,payment_mode,cycle,total_cup,first_payment_cup,periodic_cup,referred_by_slug,created_at,expires_at')
+      .select('folio,client_name,client_phone,plan_name,payment_mode,cycle,total_cup,first_payment_cup,periodic_cup,referred_by_slug,converted_contract_id,created_at,expires_at')
       .order('created_at', { ascending: false })
       .limit(100);
     if (!q.error) setQuotes((q.data ?? []) as typeof quotes);
@@ -1035,6 +1119,19 @@ function LeadsList({ onChanged }: { onChanged?: () => void }) {
     const { error } = await sb.from('web_leads').update({ status }).eq('id', id);
     if (error) setMsg(error.message);
     else {
+      void logAdminAction('prospectos', 'estado_prospecto', `${id}: ${status}`);
+      await load();
+      onChanged?.();
+    }
+  };
+
+  const setFollowUp = async (id: string, dateVal: string) => {
+    if (!sb) return;
+    const iso = dateVal ? new Date(`${dateVal}T14:00:00Z`).toISOString() : null;
+    const { error } = await sb.from('web_leads').update({ follow_up_at: iso }).eq('id', id);
+    if (error) setMsg(error.message);
+    else {
+      void logAdminAction('prospectos', 'programar_seguimiento', `${id}: ${dateVal || 'borrado'}`);
       await load();
       onChanged?.();
     }
@@ -1128,20 +1225,77 @@ function LeadsList({ onChanged }: { onChanged?: () => void }) {
         <div className="adm-table-wrap">
           <table className="adm-table">
             <thead>
-              <tr><th>Fecha</th><th>Origen</th><th>Contacto</th><th>Interés</th><th>Mensaje</th><th>Estado</th></tr>
+              <tr><th>Fecha</th><th>Origen</th><th>Contacto</th><th>Interés</th><th>Mensaje / Seguimiento</th><th>Estado y acciones</th></tr>
             </thead>
             <tbody>
               {filtered.map((l) => (
                 <tr key={l.id}>
                   <td className="adm-small">{new Date(l.created_at).toLocaleString('es-ES')}</td>
-                  <td>{l.source}{l.ambassador_code && <><br /><span className="adm-small">Embajador {l.ambassador_code}</span></>}</td>
+                  <td>
+                    {l.source}
+                    {l.ambassador_code && <><br /><span className="adm-small">Embajador {l.ambassador_code}</span></>}
+                    {l.catalog_slug && (
+                      <>
+                        <br />
+                        <a className="adm-small" href={`/catalogo/${encodeURIComponent(l.catalog_slug)}`} target="_blank" rel="noopener noreferrer">
+                          /catalogo/{l.catalog_slug}
+                        </a>
+                      </>
+                    )}
+                  </td>
                   <td>{l.name ?? '-'}<br /><span className="adm-small">{l.phone ?? l.email ?? ''}</span></td>
                   <td className="adm-small">{[l.plan_code, l.business, ...(l.modules ?? [])].filter(Boolean).join(', ') || '-'}</td>
-                  <td className="adm-small">{l.message ?? ''}</td>
+                  <td className="adm-small">
+                    {l.message ?? ''}
+                    <div style={{ marginTop: 4 }}>
+                      <input
+                        type="date"
+                        aria-label={`Seguimiento para ${l.name ?? l.id}`}
+                        value={l.follow_up_at ? l.follow_up_at.slice(0, 10) : ''}
+                        onChange={(e) => void setFollowUp(l.id, e.target.value)}
+                      />
+                    </div>
+                  </td>
                   <td>
-                    <select value={l.status} aria-label="Estado del prospecto" onChange={(e) => void setStatus(l.id, e.target.value)}>
-                      {LEAD_STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
+                    <div className="adm-row-actions">
+                      <select value={l.status} aria-label="Estado del prospecto" onChange={(e) => void setStatus(l.id, e.target.value)}>
+                        {LEAD_STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                      {onConvertContract && (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--small"
+                          onClick={() =>
+                            onConvertContract({
+                              clientName: l.name || l.business || '',
+                              clientPhone: l.phone || '',
+                              planName: l.plan_code || l.business || 'Web Avanzada',
+                              totalCup: '',
+                              scope: l.message || '',
+                            })
+                          }
+                        >
+                          Contrato
+                        </button>
+                      )}
+                      {onCreateProposal && (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--small"
+                          onClick={() => {
+                            const biz = l.business || l.name || 'proyecto';
+                            onCreateProposal({
+                              businessName: biz,
+                              slug: l.catalog_slug || slugifyLocal(biz),
+                              planCode: l.plan_code || 'avanzada',
+                              message: l.message || '',
+                            });
+                          }}
+                        >
+                          /para
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -1156,7 +1310,7 @@ function LeadsList({ onChanged }: { onChanged?: () => void }) {
         <div className="adm-table-wrap">
           <table className="adm-table">
             <thead>
-              <tr><th>Creada</th><th>Folio</th><th>Cliente</th><th>Plan y modalidad</th><th>Total</th><th>Vence</th><th>Origen</th></tr>
+              <tr><th>Creada</th><th>Folio</th><th>Cliente</th><th>Plan y modalidad</th><th>Total</th><th>Vence</th><th>Origen</th><th>Acciones</th></tr>
             </thead>
             <tbody>
               {quotes.map((c) => (
@@ -1168,6 +1322,48 @@ function LeadsList({ onChanged }: { onChanged?: () => void }) {
                   <td>{formatCup(c.total_cup)}{c.periodic_cup ? <span className="adm-small"><br />Cuota {formatCup(c.periodic_cup)}</span> : null}</td>
                   <td className="adm-small">{formatQuoteDate(c.expires_at)}</td>
                   <td className="adm-small">{c.referred_by_slug ?? '-'}</td>
+                  <td>
+                    <div className="adm-row-actions">
+                      {c.converted_contract_id ? (
+                        <span className="adm-status-pill adm-status-pill--cerrado">Con contrato</span>
+                      ) : (
+                        onConvertContract && (
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--small"
+                            onClick={() =>
+                              onConvertContract({
+                                clientName: c.client_name,
+                                clientPhone: c.client_phone,
+                                planName: c.plan_name,
+                                totalCup: String(c.total_cup),
+                                quoteFolio: c.folio,
+                                scope: `Cotización ${c.folio}: ${c.plan_name}\nModalidad: ${c.payment_mode === 'unico' ? 'Pago único' : `Inicial + cuotas (${c.cycle ?? ''})`}`,
+                              })
+                            }
+                          >
+                            Convertir en contrato
+                          </button>
+                        )
+                      )}
+                      {onCreateProposal && (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--small"
+                          onClick={() =>
+                            onCreateProposal({
+                              businessName: c.client_name,
+                              slug: slugifyLocal(c.client_name),
+                              planCode: c.plan_name.toLowerCase().includes('bás') ? 'basica' : c.plan_name.toLowerCase().includes('bot') ? 'bots' : c.plan_name.toLowerCase().includes('sist') ? 'sistema' : 'avanzada',
+                              message: `Propuesta preparada para ${c.client_name} (folio ${c.folio}).`,
+                            })
+                          }
+                        >
+                          /para
+                        </button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

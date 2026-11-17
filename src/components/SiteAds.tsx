@@ -95,7 +95,7 @@ function AdCtaLink({ ad, projectSlug }: { ad: Pick<WebAd, 'id' | 'cta_label' | '
 }
 
 export function SiteAds({ projectSlug = 'studiolexair', slot = 'floating' }: { projectSlug?: string; slot?: 'floating' | 'inline' }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [ads, setAds] = useState<WebAd[]>([]);
   const [visibleAd, setVisibleAd] = useState<WebAd | null>(null);
   const trackedRef = useRef<Set<string>>(new Set());
@@ -106,7 +106,7 @@ export function SiteAds({ projectSlug = 'studiolexair', slot = 'floating' }: { p
       .then((rows) => setAds(rows))
       .catch(() => undefined);
     return () => ctrl.abort();
-  }, [projectSlug, pathname]);
+  }, [projectSlug, pathname, search]);
 
   useEffect(() => {
     setVisibleAd(null);

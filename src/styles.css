@@ -1611,4 +1611,18 @@ input, textarea, select, [contenteditable="true"], [data-copiable], html.allow-s
   margin: 0; padding: 0.75rem 0.85rem; border-radius: 10px; background: #0f172a; color: #e2e8f0;
   font-size: 0.75rem; line-height: 1.45; overflow-x: auto; max-height: 220px;
 }
+.diag-match { margin-top: 1rem; padding-top: 0.85rem; border-top: 1px solid var(--border); display: grid; gap: 0.55rem; }
+.diag-match__list { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+.diag-match__item {
+  display: grid; gap: 2px; padding: 0.55rem 0.8rem; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface-2); text-decoration: none; color: inherit;
+}
+.diag-match__item strong { font-size: 0.88rem; }
+.diag-match__item span { font-size: 0.76rem; color: var(--muted); }
+.repo-card__outcome {
+  margin: 0.45rem 0 0.65rem; padding: 0.55rem 0.7rem; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface-2);
+  display: grid; gap: 0.25rem; font-size: 0.8rem; line-height: 1.35;
+}
+
 

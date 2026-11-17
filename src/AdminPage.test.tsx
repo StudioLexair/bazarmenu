@@ -333,4 +333,30 @@ describe('panel /admin', () => {
     expect(created.frequency_mode).toBe('once');
     expect(created.dedupe_across_projects).toBe(true);
   });
+
+  it('ofrece crear un anuncio tras publicar un proyecto y prellena /admin > Anuncios', async () => {
+    sim.user = { id: 'adm-1', email: 'yolexis@studiolexair.cu' };
+    render(
+      <MemoryRouter>
+        <AdminPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Centro de control StudioLexair' });
+    fireEvent.click(screen.getAllByRole('button', { name: /Publicar proyecto/i })[0]);
+
+    fireEvent.change(screen.getByLabelText('Enlace del proyecto (https)'), {
+      target: { value: 'https://cafeteria.vercel.app/' },
+    });
+    fireEvent.change(screen.getByLabelText('Nombre del negocio'), {
+      target: { value: 'Café Central' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar en repositorio' }));
+
+    expect(await screen.findByText(/¿Crear anuncio para «Café Central»\?/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, preparar anuncio ahora' }));
+
+    expect(await screen.findByRole('heading', { name: 'Nuevo anuncio' })).toBeInTheDocument();
+    expect((screen.getByPlaceholderText('Ej. Stock Desk 2.0') as HTMLInputElement).value).toBe('Café Central');
+  });
 });

@@ -2,8 +2,15 @@
 // Solo el administrador puede aprobar comisiones (etapa 4) y registrar la transferencia (etapa 5).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getSupabase } from '../lib/supabase';
+import { logAdminAction } from '../lib/audit';
 import { formatCup } from '../data/repo';
-import { useAmbassadorTiers } from '../data/settings';
+import {
+  AMBASSADOR_GOAL_EVENT,
+  AMBASSADOR_GOAL_KEY,
+  useAmbassadorMonthlyGoal,
+  useAmbassadorTiers,
+  type AmbassadorMonthlyGoal,
+} from '../data/settings';
 import { shortDate } from '../components/portal/format';
 import { CupMoneyIcon, RankEmblem } from '../components/RankBadge';
 import { RankTiersEditor } from './RankTiersEditor';
@@ -31,6 +38,9 @@ type StageFilter = 'todas' | 'proceso' | 'pendiente_pago' | 'transferido';
 
 export function AmbassadorsAdmin({ initialView = 'gestion', onChanged }: { initialView?: SubView; onChanged?: () => void }) {
   const tiers = useAmbassadorTiers();
+  const liveGoal = useAmbassadorMonthlyGoal();
+  const [goalDraft, setGoalDraft] = useState<AmbassadorMonthlyGoal>(liveGoal);
+  const [goalSaving, setGoalSaving] = useState(false);
   const [subView, setSubView] = useState<SubView>(initialView);
   const [ambassadors, setAmbassadors] = useState<AmbassadorAdminRow[]>([]);
   const [referrals, setReferrals] = useState<ReferralAdmin[]>([]);
@@ -43,8 +53,32 @@ export function AmbassadorsAdmin({ initialView = 'gestion', onChanged }: { initi
   const [cardMsg, setCardMsg] = useState<{ ambassadorId: string; kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
+    setGoalDraft(liveGoal);
+  }, [liveGoal]);
+
+  useEffect(() => {
     setSubView(initialView);
   }, [initialView]);
+
+  const saveMonthlyGoal = async () => {
+    const sb = getSupabase();
+    if (!sb) return;
+    setGoalSaving(true);
+    setMsg(null);
+    const payload: AmbassadorMonthlyGoal = {
+      active: Boolean(goalDraft.active),
+      title: goalDraft.title.trim().slice(0, 80) || 'Reto del mes',
+      target_paid: Math.max(1, Math.min(100, Math.round(Number(goalDraft.target_paid) || 3))),
+      bonus_cup: Math.max(500, Math.min(200000, Math.round(Number(goalDraft.bonus_cup) || 5000))),
+      ends_label: goalDraft.ends_label.trim().slice(0, 40) || 'Fin de mes',
+    };
+    const { error } = await sb.from('web_site_settings').upsert({ key: AMBASSADOR_GOAL_KEY, value: payload });
+    setGoalSaving(false);
+    if (error) return setMsg({ kind: 'err', text: error.message });
+    window.dispatchEvent(new CustomEvent(AMBASSADOR_GOAL_EVENT, { detail: payload }));
+    void logAdminAction('embajadores', 'guardar_reto_mensual', `${payload.active ? 'Activo' : 'Inactivo'}: ${payload.target_paid} clientes / +${payload.bonus_cup} CUP`);
+    setMsg({ kind: 'ok', text: payload.active ? 'Reto mensual publicado en /embajadores.' : 'Reto mensual desactivado.' });
+  };
 
   const load = useCallback(async () => {
     try {
@@ -232,7 +266,36 @@ export function AmbassadorsAdmin({ initialView = 'gestion', onChanged }: { initi
       {msg && <p className={msg.kind === 'ok' ? 'adm-ok' : 'config__error'} role={msg.kind === 'err' ? 'alert' : 'status'}>{msg.text}</p>}
 
       {subView === 'rangos' ? (
-        <RankTiersEditor />
+        <>
+          <RankTiersEditor />
+          <div className="adm-inline-editor" style={{ marginTop: 18 }}>
+            <div className="adm-section-head">
+              <div>
+                <h3>Reto / bono mensual opcional (sin alterar los 5 rangos)</h3>
+                <p className="adm-small adm-muted">Cuando está activo, aparece como barra de avance en el panel de cada embajador.</p>
+              </div>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={goalDraft.active}
+                  onChange={(e) => setGoalDraft({ ...goalDraft, active: e.target.checked })}
+                />
+                Activo en /embajadores
+              </label>
+            </div>
+            <div className="adm-form-grid">
+              <label className="field"><span>Título del reto</span><input value={goalDraft.title} maxLength={80} onChange={(e) => setGoalDraft({ ...goalDraft, title: e.target.value })} /></label>
+              <label className="field"><span>Meta (clientes pagados)</span><input type="number" min={1} max={100} value={goalDraft.target_paid} onChange={(e) => setGoalDraft({ ...goalDraft, target_paid: Number(e.target.value) })} /></label>
+              <label className="field"><span>Bono extra (CUP)</span><input type="number" min={500} step={500} value={goalDraft.bonus_cup} onChange={(e) => setGoalDraft({ ...goalDraft, bonus_cup: Number(e.target.value) })} /></label>
+              <label className="field"><span>Vigencia visible</span><input value={goalDraft.ends_label} maxLength={40} onChange={(e) => setGoalDraft({ ...goalDraft, ends_label: e.target.value })} /></label>
+            </div>
+            <div className="adm-actions">
+              <button type="button" className="btn btn--primary btn--small" onClick={() => void saveMonthlyGoal()} disabled={goalSaving}>
+                {goalSaving ? 'Guardando…' : 'Guardar reto mensual'}
+              </button>
+            </div>
+          </div>
+        </>
       ) : (
         <>
           <div className="adm-toolbar">
