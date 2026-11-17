@@ -445,4 +445,14 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - `/admin > Resumen` incorpora panel «A quién escribir hoy y vencimientos», gestión de versiones/contadores de apps nativas y registro reciente de auditoría (`web_admin_audit`).
 - **Verificación:** migración aplicada (`201`) y 4 Edge Functions desplegadas y probadas en vivo; `npx tsc --noEmit`, `npx vitest run` (incluyendo `listImport.test.ts` y extensiones en `ads.test.ts`, `leads.test.ts`, `AdminPage.test.tsx`) y `npm run build` (`vite build` + `vite build lexairdownload`).
 
+## 2026-11-17 · Panel dedicado de embajadores (`/embajadores/panel`) · agente: Arena
+- **Ruta independiente sin cabecera ni pie públicos (`src/components/AmbassadorPortalPage.tsx`, `src/App.tsx`, `src/embajadores.css`, `src/lib/ads.ts`):**
+  - Creada la ruta `/embajadores/panel` (`noindex, nofollow`, excluida de anuncios en `DEFAULT_EXCLUDE_PATHS`) con barra lateral colapsable en PC al pasar el cursor y menú hamburguesa en móvil (misma arquitectura limpia que `/admin`).
+  - Organiza el panel del embajador en secciones limpias sin amontonar tarjetas en columnas estrechas: `Resumen` (rango, progreso, reto mensual, KPIs y acciones rápidas), `Enlace y Kit 9:16` (enlace personal, mensaje WhatsApp y vista previa + descarga PNG `1080×1920`), `Referidos` (alta rápida + seguimiento de 5 etapas), `Rangos y simulador` (`RankScaleAndSimulator` compartido) y `Datos de cobro` (`PayoutCard`).
+- **Redirección automática y sin parpadeos tras entrar o completar registro (`src/components/Embajadores.tsx`):**
+  - Al iniciar sesión desde `/embajadores#acceso`, entrar a `/embajadores#acceso` con sesión activa o terminar `Completa tu registro`, se envía automáticamente al usuario a `/embajadores/panel`.
+  - Corregido el estado de carga de perfil por `userId` (`waitingProfile`) para evitar el parpadeo breve de `Completa tu registro` mientras carga el perfil real desde Supabase.
+- **Verificación:** `npx tsc --noEmit`, `npx vitest run` (actualizado `src/components/Embajadores.test.tsx` cubriendo redirección, registro completo -> `/embajadores/panel` y pestañas del portal) y `npm run build`.
+
+
 

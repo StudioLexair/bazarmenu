@@ -355,4 +355,9 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Activada conversión en 1 clic desde `Prospectos` y `Cotizaciones` hacia `Contratos` y `/para/:slug`, creación inmediata de anuncio tras publicar proyecto, importador CSV/WhatsApp + vista móvil `390 px` + comparativa 24h vs permanente + comprobación de `/slug` y envío directo a StudioLexair desde `/editor`, y demos coincidentes / casos `Antes → Después` en `/planes` y `/portafolio`.
 - Incorporado generador de historias `9:16` con QR para embajadores, simulador por mezcla de planes y barra opcional de reto mensual en `/admin` (5 rangos base intactos); Ads v3 (`A/B` 50/50, dispositivo/idioma, desglose por proyecto, QA `?ad_preview=` y reinicio de prueba); contadores y `SHA-256` en `/avs/`, seguimiento honesto de interés en `/lexairdownload/`, auditoría administrativa y recordatorios diarios en Telegram y `/admin > Resumen`.
 
+### Panel dedicado de embajadores (`/embajadores/panel`, 2026-11-17)
+- Separado el dashboard de embajadores de la página pública `/embajadores` hacia su propia ruta dedicada `/embajadores/panel` (sin cabecera/pie públicos y `noindex`, con la misma barra lateral inteligente que `/admin`: `Resumen`, `Enlace y Kit 9:16`, `Referidos`, `Rangos y simulador` y `Datos de cobro`).
+- Al iniciar sesión o completar el registro de tarjeta/teléfono en `/embajadores`, el usuario pasa automáticamente a `/embajadores/panel`, y `/embajadores` conserva un puente directo limpio cuando la sesión ya está activa.
+
+
 

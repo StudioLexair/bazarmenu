@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const sim = vi.hoisted(() => ({
@@ -13,15 +13,33 @@ vi.mock('../lib/collab', async (orig) => ({
   currentUser: async () => sim.user,
   onAuthChange: () => () => undefined,
   signOut: async () => undefined,
+  signIn: async () => {
+    sim.user = { id: 'u1', email: 'ana@example.com' };
+  },
 }));
 
 vi.mock('../lib/ambassadors', async (orig) => ({
   ...(await orig<typeof import('../lib/ambassadors')>()),
   loadMyAmbassador: async () => sim.profile,
   listMyReferrals: async () => sim.referrals,
+  registerAmbassador: async () => {
+    sim.profile = {
+      code: 'EMB-NEW999',
+      full_name: 'Ana Nueva',
+      status: 'activo',
+      phone: '+53 5267 8747',
+      holder: 'Ana Nueva',
+      last4: '4321',
+      referrals: 0,
+      leads: 0,
+      visits: 0,
+      visitors: 0,
+    };
+  },
 }));
 
 import { EmbajadoresPage } from './Embajadores';
+import { AmbassadorPortalPage } from './AmbassadorPortalPage';
 import { EmbajadoresTeaser } from './EmbajadoresTeaser';
 import { cumulativeCommissionCup } from './RankBadge';
 
@@ -33,9 +51,18 @@ afterEach(() => {
 
 const EMOJI = /\p{Emoji_Presentation}|\u200d|\ufe0f/u;
 
+function Where() {
+  const loc = useLocation();
+  return <span data-testid="where">{loc.pathname + loc.hash}</span>;
+}
+
 describe('página de embajadores', () => {
   it('documenta rangos, regla de cobro, método de pago y seguimiento, sin emojis', async () => {
-    const { container } = render(<EmbajadoresPage />);
+    const { container } = render(
+      <MemoryRouter>
+        <EmbajadoresPage />
+      </MemoryRouter>,
+    );
     expect(await screen.findByRole('heading', { name: 'Escala de rangos' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Regla de cobro' })).toBeTruthy();
     expect(screen.getByText(/únicamente cuando el cliente referido contrata y realiza el pago real/)).toBeTruthy();
@@ -48,7 +75,11 @@ describe('página de embajadores', () => {
   });
 
   it('sin sesión muestra el acceso al final por debajo de la guía y no pide la tarjeta completa', async () => {
-    const { container } = render(<EmbajadoresPage />);
+    const { container } = render(
+      <MemoryRouter>
+        <EmbajadoresPage />
+      </MemoryRouter>,
+    );
     const access = await screen.findByRole('heading', { name: 'Entra o regístrate como embajador' });
     const guide = container.querySelector('#guia-programa');
     const accessSection = container.querySelector('#acceso');
@@ -58,22 +89,57 @@ describe('página de embajadores', () => {
     expect(screen.queryByLabelText(/número de tarjeta/i)).toBeNull();
   });
 
-  it('con sesión muestra el panel por encima de la guía', async () => {
+  it('con sesión y perfil en /embajadores muestra puente al panel por encima de la guía y redirige desde #acceso', async () => {
     sim.user = { id: 'u1', email: 'ana@example.com' };
     sim.profile = {
       code: 'EMB-ABC234', full_name: 'Ana Embajadora', status: 'activo', phone: '+53 5267 8747',
       holder: 'Ana Pérez', last4: '9012', referrals: 0, leads: 0, visits: 0, visitors: 0,
     };
-    const { container } = render(<EmbajadoresPage />);
-    await screen.findByText('Rango 1 · Inicial');
+    const { container } = render(
+      <MemoryRouter initialEntries={['/embajadores']}>
+        <Routes>
+          <Route path="/embajadores" element={<EmbajadoresPage />} />
+          <Route path="/embajadores/panel" element={<AmbassadorPortalPage />} />
+        </Routes>
+        <Where />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('button', { name: 'Ir a mi panel de embajador' });
     const guide = container.querySelector('#guia-programa');
     const accessSection = container.querySelector('#acceso');
     expect(guide && accessSection).toBeTruthy();
     expect(Boolean(accessSection!.compareDocumentPosition(guide!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a mi panel de embajador' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/embajadores/panel'));
+    expect(await screen.findByText('Rango 1 · Inicial')).toBeTruthy();
+  });
+
+  it('al entrar con sesión desde /embajadores#acceso redirige automáticamente a /embajadores/panel', async () => {
+    sim.user = { id: 'u1', email: 'ana@example.com' };
+    sim.profile = {
+      code: 'EMB-ABC234', full_name: 'Ana Embajadora', status: 'activo', phone: '+53 5267 8747',
+      holder: 'Ana Pérez', last4: '9012', referrals: 0, leads: 0, visits: 0, visitors: 0,
+    };
+    render(
+      <MemoryRouter initialEntries={['/embajadores#acceso']}>
+        <Routes>
+          <Route path="/embajadores" element={<EmbajadoresPage />} />
+          <Route path="/embajadores/panel" element={<AmbassadorPortalPage />} />
+        </Routes>
+        <Where />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/embajadores/panel'));
+    expect(await screen.findByText('Rango 1 · Inicial')).toBeTruthy();
   });
 
   it('Cómo funciona, Método de pago y Seguimiento de cliente son interactivos y sin emojis', async () => {
-    const { container } = render(<EmbajadoresPage />);
+    const { container } = render(
+      <MemoryRouter>
+        <EmbajadoresPage />
+      </MemoryRouter>,
+    );
     await screen.findByRole('heading', { name: 'Cómo funciona' });
 
     const imgAntes = container.querySelector('.amb-how-stage__img') as HTMLImageElement;
@@ -91,7 +157,7 @@ describe('página de embajadores', () => {
     expect(EMOJI.test(container.textContent ?? '')).toBe(false);
   });
 
-  it('con sesión y perfil muestra rango, progreso, enlace y clientes', async () => {
+  it('el panel dedicado /embajadores/panel muestra sidebar, rango, progreso, kit 9:16, referidos y cobros', async () => {
     sim.user = { id: 'u1', email: 'ana@example.com' };
     sim.profile = {
       code: 'EMB-ABC234', full_name: 'Ana Embajadora', status: 'activo', phone: '+53 5267 8747',
@@ -102,35 +168,73 @@ describe('página de embajadores', () => {
       { id: 'r2', client_name: 'Cliente Dos', client_business: null, note: null, stage: 4, paid_at: '2026-10-02T00:00:00Z', commission_cup: 3000, transfer_sent_at: '2026-10-03T00:00:00Z', created_at: '2026-10-01T00:00:00Z' },
       { id: 'r3', client_name: 'Cliente Tres', client_business: null, note: null, stage: 3, paid_at: null, commission_cup: null, transfer_sent_at: null, created_at: '2026-10-04T00:00:00Z' },
     ];
-    render(<EmbajadoresPage />);
+    const { container } = render(
+      <MemoryRouter initialEntries={['/embajadores/panel']}>
+        <AmbassadorPortalPage />
+      </MemoryRouter>,
+    );
+
     expect(await screen.findByText('Rango 1 · Inicial')).toBeTruthy();
-    // Los referidos llegan después del perfil: esperamos a que el progreso se recalcule.
     expect(await screen.findByText(/Te faltan 1 para Bronce/)).toBeTruthy();
     const bar = screen.getByRole('progressbar', { name: /Progreso hacia Bronce/ });
     expect(bar.getAttribute('aria-valuenow')).toBe('67');
-    const link = screen.getByLabelText('Tu enlace de referido') as HTMLInputElement;
-    expect(link.value).toBe('https://studiolexair.ddns.net/?ref=EMB-ABC234');
-    expect(await screen.findByText('Cliente Uno')).toBeTruthy();
     expect(screen.getByText('Comisión aprobada').nextSibling?.textContent).toBe('6.000 CUP');
     expect(screen.getByText('Transferido').nextSibling?.textContent).toBe('3.000 CUP');
     expect(screen.getByText('Visitas al enlace').nextSibling?.textContent).toBe('7');
     expect(screen.getByText('Personas distintas').nextSibling?.textContent).toBe('5');
     expect(screen.getByText('Pendiente de transferir').nextSibling?.textContent).toBe('3.000 CUP');
-    // Datos de cobro: solo últimos 4 dígitos de la tarjeta y del teléfono.
+
+    // Pestaña Enlace y Kit 9:16
+    fireEvent.click(screen.getByRole('button', { name: /Enlace y Kit 9:16/i }));
+    const link = screen.getByLabelText('Tu enlace de referido') as HTMLInputElement;
+    expect(link.value).toBe('https://studiolexair.ddns.net/?ref=EMB-ABC234');
+    expect(screen.getByRole('button', { name: /Descargar historia 9:16 \(PNG\)/i })).toBeTruthy();
+
+    // Pestaña Referidos
+    fireEvent.click(screen.getByRole('button', { name: /Referidos/i }));
+    expect(await screen.findByText('Cliente Uno')).toBeTruthy();
+
+    // Pestaña Datos de cobro
+    fireEvent.click(screen.getByRole('button', { name: /Datos de cobro/i }));
     expect(screen.getByText('•••• •••• •••• 9012')).toBeTruthy();
     expect(screen.queryByText(/5267 8747/)).toBeNull();
     expect(screen.getByText('•••• 8747')).toBeTruthy();
+    expect(EMOJI.test(container.textContent ?? '')).toBe(false);
   });
 
-  it('sin perfil ofrece el registro con campo de últimos 4 dígitos', async () => {
+  it('sin perfil ofrece el registro con campo de tarjeta de 16 dígitos y pasa al panel tras completar', async () => {
     sim.user = { id: 'u2', email: 'nuevo@example.com' };
     sim.profile = null;
-    render(<EmbajadoresPage />);
-    expect(await screen.findByRole('heading', { name: 'Completa tu registro' })).toBeTruthy();
-    const card = screen.getByLabelText(/Número de tarjeta CUP/) as HTMLInputElement;
-    expect(card).toBeTruthy();
-    expect(card.getAttribute('autocomplete')).toBe('off');
-    expect(screen.getByLabelText(/Teléfono/)).toBeTruthy();
+    let fakeNow = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => fakeNow);
+    try {
+      render(
+        <MemoryRouter initialEntries={['/embajadores']}>
+          <Routes>
+            <Route path="/embajadores" element={<EmbajadoresPage />} />
+            <Route path="/embajadores/panel" element={<AmbassadorPortalPage />} />
+          </Routes>
+          <Where />
+        </MemoryRouter>,
+      );
+      expect(await screen.findByRole('heading', { name: 'Completa tu registro' })).toBeTruthy();
+      const card = screen.getByLabelText(/Número de tarjeta CUP/) as HTMLInputElement;
+      expect(card).toBeTruthy();
+      expect(card.getAttribute('autocomplete')).toBe('off');
+      expect(screen.getByLabelText(/Teléfono/)).toBeTruthy();
+
+      fakeNow += 5000;
+      fireEvent.change(screen.getByLabelText(/Nombre completo/i), { target: { value: 'Ana Nueva' } });
+      fireEvent.change(screen.getByLabelText(/Teléfono/i), { target: { value: '+53 5267 8747' } });
+      fireEvent.change(screen.getByLabelText(/Titular de la tarjeta/i), { target: { value: 'Ana Nueva' } });
+      fireEvent.change(card, { target: { value: '9205 1111 2222 4321' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Crear mi perfil de embajador' }));
+
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/embajadores/panel'));
+      expect(await screen.findByText('Embajador verificado · EMB-NEW999')).toBeTruthy();
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it('el simulador interactivo calcula comisiones acumuladas y sube de rango', async () => {
@@ -138,7 +242,11 @@ describe('página de embajadores', () => {
     expect(cumulativeCommissionCup(3)).toBe(19000);
     expect(cumulativeCommissionCup(15)).toBe(120000);
 
-    render(<EmbajadoresPage />);
+    render(
+      <MemoryRouter>
+        <EmbajadoresPage />
+      </MemoryRouter>,
+    );
     expect(await screen.findByText('Nivel 2 · Bronce')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Máximo Élite/i }));
     expect(screen.getByText('Nivel 5 · Máximo Élite')).toBeTruthy();

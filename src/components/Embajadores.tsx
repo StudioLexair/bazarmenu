@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import { Honeypot } from './Honeypot';
 import { looksAutomated } from '../lib/guard';
 import { currentUser, onAuthChange, signIn, signOut, signUp, type PortalUser } from '../lib/collab';
@@ -130,6 +131,20 @@ export function EmbajadoresPage() {
 }
 
 function EmbajadoresContent() {
+  const inRouter = useInRouterContext();
+  return inRouter ? <EmbajadoresRouterBridge /> : <EmbajadoresInner onGoPanel={() => window.location.assign('/embajadores/panel')} currentHash={typeof window !== 'undefined' ? window.location.hash : ''} />;
+}
+
+function EmbajadoresRouterBridge() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const goPanel = useCallback(() => {
+    navigate('/embajadores/panel', { replace: true });
+  }, [navigate]);
+  return <EmbajadoresInner onGoPanel={goPanel} currentHash={location.hash} />;
+}
+
+function EmbajadoresInner({ onGoPanel, currentHash }: { onGoPanel: () => void; currentHash: string }) {
   const [user, setUser] = useState<PortalUser | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -154,7 +169,7 @@ function EmbajadoresContent() {
 
   const accessSection = (
     <section id="acceso" className={`amb-access${user ? ' amb-access--top' : ' amb-access--bottom'}`} aria-labelledby="amb-acceso-titulo">
-      <AmbassadorArea user={user} ready={ready} />
+      <AmbassadorArea user={user} ready={ready} onGoPanel={onGoPanel} currentHash={currentHash} />
     </section>
   );
 
@@ -183,14 +198,10 @@ function EmbajadoresContent() {
 
 // ---------- Documentación interactiva ----------
 
-function ProgramDocs() {
+export function RankScaleAndSimulator({ showBannerImg = true }: { showBannerImg?: boolean }) {
   const tiers = useAmbassadorTiers();
-  const [activeHow, setActiveHow] = useState<number>(1);
   const [simClients, setSimClients] = useState(3);
   const [mixCounts, setMixCounts] = useState({ basica: 1, avanzada: 1, bots: 1, sistema: 0 });
-  const [activePipe, setActivePipe] = useState<number>(1);
-  const [pipeAuto, setPipeAuto] = useState<boolean>(true);
-  const [pipeHover, setPipeHover] = useState<boolean>(false);
 
   const applyMix = (patch: Partial<typeof mixCounts>) => {
     setMixCounts((prev) => {
@@ -201,6 +212,159 @@ function ProgramDocs() {
     });
   };
 
+  const currentTier = tierFor(simClients, tiers);
+  const totalCup = cumulativeCommissionCup(simClients, tiers);
+
+  return (
+    <section className="card amb-card amb-card--wide" aria-labelledby="amb-rangos-titulo">
+      <div className="amb-card__head-row">
+        <h2 id="amb-rangos-titulo" className="amb-card__title">Escala de rangos</h2>
+        <span className="amb-teaser__pill">Toca un rango o simula tu ascenso</span>
+      </div>
+
+      {showBannerImg && (
+        <figure className="amb-figure amb-figure--transparent">
+          <img
+            src="/brand/embajadores/ascenso.webp"
+            width={1200}
+            height={640}
+            decoding="async"
+            alt="Cinco rangos ascendentes con insignias de nivel inicial, bronce, plata, oro y máximo élite junto a billetes y monedas"
+          />
+        </figure>
+      )}
+
+      <ol className="amb-ladder" aria-label="Rangos, clientes con pago real y comisión por cliente">
+        {tiers.map((t, i) => {
+          const next = tiers[i + 1];
+          const range = next ? `${t.minPaid}–${next.minPaid - 1}` : `${t.minPaid}+`;
+          const isCurrent = currentTier.rank === t.rank;
+          const isUnlocked = simClients >= t.minPaid;
+          return (
+            <li key={t.rank} className={isCurrent ? 'is-active' : isUnlocked ? 'is-unlocked' : ''}>
+              <button
+                type="button"
+                className="amb-ladder__card"
+                aria-pressed={isCurrent}
+                onClick={() => setSimClients(t.minPaid)}
+              >
+                <span className="amb-ladder__lv">Nv. {t.rank}</span>
+                <RankEmblem rank={t.rank} size={46} locked={!isUnlocked} />
+                <strong className="amb-ladder__name">{t.rank}. {t.name}</strong>
+                <span className="amb-ladder__range">{range} clientes</span>
+                <span className="amb-ladder__cup">
+                  <CupMoneyIcon size={16} />
+                  <span>{formatCup(t.cup)}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="amb-sim" aria-live="polite">
+        <div className="amb-sim__head">
+          <div className="amb-sim__badge">
+            <RankEmblem rank={currentTier.rank} size={44} />
+            <div>
+              <strong>Nivel {currentTier.rank} · {currentTier.name}</strong>
+              <p className="portal-muted small">
+                {currentTier.next
+                  ? `Te faltan ${currentTier.remaining} clientes para desbloquear ${currentTier.next.name}`
+                  : '¡Nivel máximo desbloqueado!'}
+              </p>
+            </div>
+          </div>
+          <div className="amb-sim__controls">
+            <button
+              type="button"
+              className="amb-step-btn"
+              aria-label="Restar cliente simulado"
+              disabled={simClients <= 0}
+              onClick={() => setSimClients((n) => Math.max(0, n - 1))}
+            >
+              -
+            </button>
+            <label className="amb-sim__slider">
+              <span className="sr-only">Clientes pagados simulados</span>
+              <input
+                type="range"
+                min={0}
+                max={20}
+                value={simClients}
+                onChange={(e) => setSimClients(Number(e.target.value))}
+              />
+            </label>
+            <button
+              type="button"
+              className="amb-step-btn"
+              aria-label="Sumar cliente simulado"
+              disabled={simClients >= 20}
+              onClick={() => setSimClients((n) => Math.min(20, n + 1))}
+            >
+              +1
+            </button>
+          </div>
+        </div>
+
+        <div className="amb-xp-bar" aria-hidden="true">
+          <span className="amb-xp-bar__fill" style={{ width: `${currentTier.percent}%` }} />
+        </div>
+
+        <div className="amb-sim__stats">
+          <div className="amb-sim__stat">
+            <span className="small portal-muted">Clientes pagados</span>
+            <strong>{simClients}</strong>
+          </div>
+          <div className="amb-sim__stat">
+            <span className="small portal-muted">Por cada cliente</span>
+            <strong className="amb-cup-inline">
+              <CupMoneyIcon size={18} />
+              <span>{formatCup(currentTier.cup)}</span>
+            </strong>
+          </div>
+          <div className="amb-sim__stat">
+            <span className="small portal-muted">Ganancia acumulada</span>
+            <strong className="amb-cup-inline">
+              <CupMoneyIcon size={18} />
+              <span>{formatCup(totalCup)}</span>
+            </strong>
+          </div>
+        </div>
+
+        <div className="amb-sim__mix" aria-label="Simulador por mezcla de planes">
+          <span className="small portal-muted">Simula por tipo de plan recomendado este mes:</span>
+          <div className="amb-sim__mix-grid">
+            {([
+              ['basica', 'Web Básica'],
+              ['avanzada', 'Web Avanzada'],
+              ['bots', 'Web + Bot IA'],
+              ['sistema', 'Sistema'],
+            ] as const).map(([key, label]) => (
+              <label key={key} className="amb-sim__mix-item">
+                <span>{label}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={10}
+                  value={mixCounts[key]}
+                  onChange={(e) => applyMix({ [key]: Math.max(0, Math.min(10, Number(e.target.value) || 0)) })}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ProgramDocs() {
+  const [activeHow, setActiveHow] = useState<number>(1);
+  const [activePipe, setActivePipe] = useState<number>(1);
+  const [pipeAuto, setPipeAuto] = useState<boolean>(true);
+  const [pipeHover, setPipeHover] = useState<boolean>(false);
+
   useEffect(() => {
     if (!pipeAuto || pipeHover) return;
     const id = window.setInterval(() => {
@@ -210,8 +374,6 @@ function ProgramDocs() {
   }, [pipeAuto, pipeHover]);
 
   const howStep = HOW_STEPS.find((s) => s.step === activeHow) ?? HOW_STEPS[0];
-  const currentTier = tierFor(simClients, tiers);
-  const totalCup = cumulativeCommissionCup(simClients, tiers);
   const pipeStage = AMBASSADOR_STAGES.find((s) => s.stage === activePipe) ?? AMBASSADOR_STAGES[0];
   const pipePercent = ((activePipe - 1) / Math.max(1, AMBASSADOR_STAGES.length - 1)) * 100;
 
@@ -263,144 +425,7 @@ function ProgramDocs() {
         </ol>
       </section>
 
-      <section className="card amb-card amb-card--wide" aria-labelledby="amb-rangos-titulo">
-        <div className="amb-card__head-row">
-          <h2 id="amb-rangos-titulo" className="amb-card__title">Escala de rangos</h2>
-          <span className="amb-teaser__pill">Toca un rango o simula tu ascenso</span>
-        </div>
-
-        <figure className="amb-figure amb-figure--transparent">
-          <img
-            src="/brand/embajadores/ascenso.webp"
-            width={1200}
-            height={640}
-            decoding="async"
-            alt="Cinco rangos ascendentes con insignias de nivel inicial, bronce, plata, oro y máximo élite junto a billetes y monedas"
-          />
-        </figure>
-
-        <ol className="amb-ladder" aria-label="Rangos, clientes con pago real y comisión por cliente">
-          {tiers.map((t, i) => {
-            const next = tiers[i + 1];
-            const range = next ? `${t.minPaid}–${next.minPaid - 1}` : `${t.minPaid}+`;
-            const isCurrent = currentTier.rank === t.rank;
-            const isUnlocked = simClients >= t.minPaid;
-            return (
-              <li key={t.rank} className={isCurrent ? 'is-active' : isUnlocked ? 'is-unlocked' : ''}>
-                <button
-                  type="button"
-                  className="amb-ladder__card"
-                  aria-pressed={isCurrent}
-                  onClick={() => setSimClients(t.minPaid)}
-                >
-                  <span className="amb-ladder__lv">Nv. {t.rank}</span>
-                  <RankEmblem rank={t.rank} size={46} locked={!isUnlocked} />
-                  <strong className="amb-ladder__name">{t.rank}. {t.name}</strong>
-                  <span className="amb-ladder__range">{range} clientes</span>
-                  <span className="amb-ladder__cup">
-                    <CupMoneyIcon size={16} />
-                    <span>{formatCup(t.cup)}</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-
-        <div className="amb-sim" aria-live="polite">
-          <div className="amb-sim__head">
-            <div className="amb-sim__badge">
-              <RankEmblem rank={currentTier.rank} size={44} />
-              <div>
-                <strong>Nivel {currentTier.rank} · {currentTier.name}</strong>
-                <p className="portal-muted small">
-                  {currentTier.next
-                    ? `Te faltan ${currentTier.remaining} clientes para desbloquear ${currentTier.next.name}`
-                    : '¡Nivel máximo desbloqueado!'}
-                </p>
-              </div>
-            </div>
-            <div className="amb-sim__controls">
-              <button
-                type="button"
-                className="amb-step-btn"
-                aria-label="Restar cliente simulado"
-                disabled={simClients <= 0}
-                onClick={() => setSimClients((n) => Math.max(0, n - 1))}
-              >
-                -
-              </button>
-              <label className="amb-sim__slider">
-                <span className="sr-only">Clientes pagados simulados</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={20}
-                  value={simClients}
-                  onChange={(e) => setSimClients(Number(e.target.value))}
-                />
-              </label>
-              <button
-                type="button"
-                className="amb-step-btn"
-                aria-label="Sumar cliente simulado"
-                disabled={simClients >= 20}
-                onClick={() => setSimClients((n) => Math.min(20, n + 1))}
-              >
-                +1
-              </button>
-            </div>
-          </div>
-
-          <div className="amb-xp-bar" aria-hidden="true">
-            <span className="amb-xp-bar__fill" style={{ width: `${currentTier.percent}%` }} />
-          </div>
-
-          <div className="amb-sim__stats">
-            <div className="amb-sim__stat">
-              <span className="small portal-muted">Clientes pagados</span>
-              <strong>{simClients}</strong>
-            </div>
-            <div className="amb-sim__stat">
-              <span className="small portal-muted">Por cada cliente</span>
-              <strong className="amb-cup-inline">
-                <CupMoneyIcon size={18} />
-                <span>{formatCup(currentTier.cup)}</span>
-              </strong>
-            </div>
-            <div className="amb-sim__stat">
-              <span className="small portal-muted">Ganancia acumulada</span>
-              <strong className="amb-cup-inline">
-                <CupMoneyIcon size={18} />
-                <span>{formatCup(totalCup)}</span>
-              </strong>
-            </div>
-          </div>
-
-          <div className="amb-sim__mix" aria-label="Simulador por mezcla de planes">
-            <span className="small portal-muted">Simula por tipo de plan recomendado este mes:</span>
-            <div className="amb-sim__mix-grid">
-              {([
-                ['basica', 'Web Básica'],
-                ['avanzada', 'Web Avanzada'],
-                ['bots', 'Web + Bot IA'],
-                ['sistema', 'Sistema'],
-              ] as const).map(([key, label]) => (
-                <label key={key} className="amb-sim__mix-item">
-                  <span>{label}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={10}
-                    value={mixCounts[key]}
-                    onChange={(e) => applyMix({ [key]: Math.max(0, Math.min(10, Number(e.target.value) || 0)) })}
-                  />
-                </label>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+      <RankScaleAndSimulator />
 
       <section className="card amb-card" aria-labelledby="amb-regla-titulo">
         <h2 id="amb-regla-titulo" className="amb-card__title">Regla de cobro</h2>
@@ -515,12 +540,20 @@ function ProgramDocs() {
 
 // ---------- Acceso y registro ----------
 
-function AmbassadorArea({ user, ready }: { user: PortalUser | null; ready: boolean }) {
+function AmbassadorArea({ user, ready, onGoPanel, currentHash }: { user: PortalUser | null; ready: boolean; onGoPanel: () => void; currentHash: string }) {
   const [profile, setProfile] = useState<MyAmbassador | null>(null);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const reloadProfile = useCallback(async () => {
+  const userId = user?.id ?? null;
+
+  const reloadProfile = useCallback(async (uid: string | null) => {
+    if (!uid) {
+      setProfile(null);
+      setLoadedUserId(null);
+      return;
+    }
     setLoadingProfile(true);
     setLoadError(null);
     try {
@@ -529,18 +562,25 @@ function AmbassadorArea({ user, ready }: { user: PortalUser | null; ready: boole
       setProfile(null);
       setLoadError(err instanceof Error ? err.message : 'No pudimos cargar tu perfil.');
     } finally {
+      setLoadedUserId(uid);
       setLoadingProfile(false);
     }
   }, []);
 
-  const userId = user?.id ?? null;
   useEffect(() => {
-    if (userId) void reloadProfile();
-    else setProfile(null);
+    void reloadProfile(userId);
   }, [userId, reloadProfile]);
 
+  const waitingProfile = loadingProfile || (Boolean(userId) && loadedUserId !== userId);
+
+  useEffect(() => {
+    if (user && !waitingProfile && profile && currentHash === '#acceso') {
+      onGoPanel();
+    }
+  }, [user, waitingProfile, profile, currentHash, onGoPanel]);
+
   if (!ready) return <p className="portal-muted">Cargando…</p>;
-  if (!user) return <AmbassadorAccess />;
+  if (!user) return <AmbassadorAccess onSignedIn={onGoPanel} />;
 
   return (
     <div className="amb-panel">
@@ -548,20 +588,33 @@ function AmbassadorArea({ user, ready }: { user: PortalUser | null; ready: boole
         <p className="portal-muted">Sesión: {user.email}</p>
         <button type="button" className="btn btn--ghost btn--small" onClick={() => void signOut()}>Cerrar sesión</button>
       </div>
-      {loadingProfile && <p className="portal-muted">Cargando tu perfil…</p>}
-      {!loadingProfile && loadError && (
+      {waitingProfile && <p className="portal-muted">Cargando tu perfil…</p>}
+      {!waitingProfile && loadError && (
         <div className="amb-empty">
           <p className="portal-note portal-note--err" role="alert">{loadError}</p>
-          <button type="button" className="btn btn--ghost btn--small" onClick={() => void reloadProfile()}>Intentar de nuevo</button>
+          <button type="button" className="btn btn--ghost btn--small" onClick={() => void reloadProfile(userId)}>Intentar de nuevo</button>
         </div>
       )}
-      {!loadingProfile && !loadError && !profile && <RegisterForm onDone={() => void reloadProfile()} />}
-      {!loadingProfile && !loadError && profile && <AmbassadorDashboard profile={profile} onChanged={() => void reloadProfile()} />}
+      {!waitingProfile && !loadError && !profile && <RegisterForm onDone={onGoPanel} />}
+      {!waitingProfile && !loadError && profile && (
+        <section className="card amb-card amb-session-bridge" aria-labelledby="amb-panel-bridge-titulo">
+          <div className="amb-session-bridge__copy">
+            <span className="eyebrow">Panel activo</span>
+            <h2 id="amb-panel-bridge-titulo">{profile.full_name} <span className="amb-code">{profile.code}</span></h2>
+            <p className="portal-muted">Tu panel de embajador tiene espacio propio para tu enlace, kit 9:16, referidos y cobros.</p>
+          </div>
+          <div className="amb-session-bridge__actions">
+            <button type="button" className="btn btn--primary" onClick={onGoPanel}>
+              Ir a mi panel de embajador
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
 
-function AmbassadorAccess() {
+export function AmbassadorAccess({ onSignedIn }: { onSignedIn?: () => void }) {
   const [mode, setMode] = useState<'entrar' | 'crear'>('entrar');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -593,9 +646,11 @@ function AmbassadorAccess() {
     try {
       if (mode === 'entrar') {
         await signIn(email, password);
+        onSignedIn?.();
       } else {
         const hasSession = await signUp(email, password, { fullName: signup.name, phone: `${CUBA_PREFIX} ${signup.phone}` });
-        if (!hasSession) setInfo('Te enviamos un correo para confirmar la cuenta. Confírmala y vuelve a entrar aquí para completar tu registro.');
+        if (hasSession) onSignedIn?.();
+        else setInfo('Te enviamos un correo para confirmar la cuenta. Confírmala y vuelve a entrar aquí para completar tu registro.');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos completar la acción. Inténtalo de nuevo.');
@@ -653,7 +708,7 @@ function AmbassadorAccess() {
   );
 }
 
-function RegisterForm({ onDone }: { onDone: () => void }) {
+export function RegisterForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [holder, setHolder] = useState('');
@@ -723,7 +778,7 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
 
 // ---------- Panel del embajador ----------
 
-function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; onChanged: () => void }) {
+export function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; onChanged: () => void }) {
   const tiers = useAmbassadorTiers();
   const monthlyGoal = useAmbassadorMonthlyGoal();
   const [referrals, setReferrals] = useState<Referral[]>([]);
@@ -915,7 +970,7 @@ function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; on
   );
 }
 
-function ProgressBar({ percent, label }: { percent: number; label: string }) {
+export function ProgressBar({ percent, label }: { percent: number; label: string }) {
   const p = Math.min(100, Math.max(0, percent));
   return (
     <div className="amb-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p}>
@@ -928,7 +983,7 @@ function ProgressBar({ percent, label }: { percent: number; label: string }) {
   );
 }
 
-function ReferralItem({ referral: r }: { referral: Referral }) {
+export function ReferralItem({ referral: r }: { referral: Referral }) {
   const current = r.stage;
   return (
     <li className="amb-ref">
@@ -960,7 +1015,7 @@ function ReferralItem({ referral: r }: { referral: Referral }) {
   );
 }
 
-function AddReferralForm({ onAdded }: { onAdded: () => void }) {
+export function AddReferralForm({ onAdded }: { onAdded: () => void }) {
   const [client, setClient] = useState('');
   const [business, setBusiness] = useState('');
   const [note, setNote] = useState('');
@@ -1013,7 +1068,7 @@ function AddReferralForm({ onAdded }: { onAdded: () => void }) {
   );
 }
 
-function PayoutCard({ profile, onSaved }: { profile: MyAmbassador; onSaved: () => void }) {
+export function PayoutCard({ profile, onSaved }: { profile: MyAmbassador; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
   const [phone, setPhone] = useState(profile.phone);
   const [holder, setHolder] = useState(profile.holder);

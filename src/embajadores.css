@@ -330,11 +330,27 @@
 .amb-goal-banner { margin-bottom: var(--space-4); border-color: var(--blue); background: var(--sky); }
 .amb-kit { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); display: grid; gap: 0.75rem; }
 .amb-kit__themes { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.amb-kit__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; }
-.amb-kit__canvas { width: 92px; height: 164px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14); flex-shrink: 0; }
-.amb-kit__actions { display: grid; gap: 0.5rem; flex: 1; min-width: 170px; }
+.amb-kit__row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.amb-kit__canvas { width: 108px; height: 192px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14); flex-shrink: 0; }
+.amb-kit__actions { display: grid; gap: 0.55rem; flex: 1; min-width: 210px; }
+.amb-kit__actions .btn { white-space: nowrap; width: 100%; justify-content: center; }
 .amb-sim__mix { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px dashed var(--border); display: grid; gap: 0.55rem; }
 .amb-sim__mix-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.55rem; }
 .amb-sim__mix-item { display: grid; gap: 0.25rem; font-size: 0.82rem; font-weight: 600; }
 .amb-sim__mix-item input { padding: 0.35rem 0.55rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-weight: 700; }
+
+/* Tarjeta puente en /embajadores cuando ya existe sesión activa */
+.amb-session-bridge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border-color: var(--blue); background: var(--sky); }
+.amb-session-bridge__copy { display: grid; gap: 0.25rem; min-width: 0; }
+.amb-session-bridge__copy h2 { margin: 0; font-size: 1.25rem; }
+.amb-session-bridge__actions { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
+
+/* Vistas dedicadas dentro del Dashboard /embajadores/panel */
+.amb-portal-stack { display: grid; gap: var(--space-5); align-content: start; }
+.amb-portal-kit-grid { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1.35fr) auto; align-items: start; }
+.amb-portal-kit-preview { display: grid; gap: 0.55rem; justify-items: center; padding: var(--space-4); border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); }
+.amb-portal-kit-canvas { width: 180px; height: 320px; border-radius: 14px; border: 1px solid var(--border); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16); display: block; }
+@media (max-width: 780px) {
+  .amb-portal-kit-grid { grid-template-columns: 1fr; }
+}
 

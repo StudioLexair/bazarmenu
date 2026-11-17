@@ -62,7 +62,7 @@ export interface AdTargetOption {
   url: string;
 }
 
-export const DEFAULT_EXCLUDE_PATHS = ['/admin', '/editor', '/contrato', '/checkout', '/pago'];
+export const DEFAULT_EXCLUDE_PATHS = ['/admin', '/embajadores/panel', '/editor', '/contrato', '/checkout', '/pago'];
 
 export const KNOWN_AD_PROJECTS: AdTargetOption[] = [
   { slug: 'studiolexair', label: 'Studio Lexair', url: 'https://studiolexair.ddns.net/' },
