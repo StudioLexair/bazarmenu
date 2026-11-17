@@ -150,7 +150,8 @@ export function ambassadorLink(code: string): string {
 
 /** Extrae y normaliza el parámetro ref. Devuelve null si no tiene el formato de código. */
 export function parseAmbassadorRef(search: string): string | null {
-  const raw = new URLSearchParams(search).get('ref') ?? '';
+  const sp = new URLSearchParams(search);
+  const raw = sp.get('ref') ?? sp.get('emb') ?? '';
   const code = raw.trim().toUpperCase();
   return AMBASSADOR_CODE_RE.test(code) ? code : null;
 }

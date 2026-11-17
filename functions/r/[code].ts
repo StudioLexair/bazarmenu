@@ -1,5 +1,5 @@
 // Función Cloudflare Pages para /r/:code — entrega tarjeta Open Graph limpia en WhatsApp/Telegram
-// y redirige al visitante a StudioLexair conservando su código de embajador (?emb=...).
+// y redirige al visitante a StudioLexair conservando su código de embajador (?ref=...).
 interface PagesEnv {
   ASSETS?: { fetch: (input: RequestInfo) => Promise<Response> };
 }
@@ -14,7 +14,7 @@ export async function onRequest(context: { params: { code?: string }; request: R
   const cleanCode = valid ? rawCode : '';
   const url = new URL(context.request.url);
   const target = cleanCode
-    ? `${url.origin}/?emb=${encodeURIComponent(cleanCode)}#precios`
+    ? `${url.origin}/?ref=${encodeURIComponent(cleanCode)}#precios`
     : `${url.origin}/#precios`;
 
   const ua = (context.request.headers.get('user-agent') || '').toLowerCase();
