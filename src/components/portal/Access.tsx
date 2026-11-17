@@ -23,7 +23,7 @@ import { paymentLabel } from './format';
 
 type Mode = 'entrar' | 'crear';
 
-export function AccessPanel() {
+export function AccessPanel({ onSignedIn }: { onSignedIn?: () => void } = {}) {
   const [mode, setMode] = useState<Mode>('entrar');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,10 +59,12 @@ export function AccessPanel() {
     try {
       if (mode === 'entrar') {
         await signIn(email, password);
-        // La sesión cambia sola (onAuthChange) y el panel canjea el código pendiente.
+        onSignedIn?.();
       } else {
         const hasSession = await signUp(email, password, { fullName: signup.name, phone: `${CUBA_PREFIX} ${signup.phone}` });
-        if (!hasSession) {
+        if (hasSession) {
+          onSignedIn?.();
+        } else {
           setInfo('Te enviamos un correo para confirmar la cuenta. Confírmala y vuelve a entrar aquí: tu código quedó guardado.');
         }
       }

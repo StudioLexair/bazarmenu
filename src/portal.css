@@ -214,3 +214,15 @@
 .cart-total strong.is-bump { animation: lx-bump 220ms ease-out; }
 @keyframes lx-bump { from { transform: scale(1.12); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .cart-total strong.is-bump { animation: none; } }
+
+/* Panel dedicado /colaboradores/panel y tarjeta puente */
+.collab-portal-stack { display: grid; gap: var(--space-5); align-content: start; }
+.collab-summary-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+.collab-session-bridge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); border-color: var(--blue); background: var(--sky); }
+.collab-session-bridge h2 { margin: 0 0 0.25rem; }
+.collab-session-bridge p { margin: 0; }
+.collab-session-bridge__actions { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
+.collab-project-select select {
+  min-height: 36px; padding: 0.25rem 0.65rem; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; font-size: 0.85rem;
+}

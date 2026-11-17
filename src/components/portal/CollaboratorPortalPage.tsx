@@ -1,0 +1,721 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { formatCup } from '../../data/repo';
+import { repoProjectFromSummary, useAnalytics, useCollabProjects, useRequests } from '../../data/useCollab';
+import {
+  claimCode,
+  currentUser,
+  onAuthChange,
+  signOut,
+  takePendingClaim,
+  type CollabProject,
+  type PortalUser,
+} from '../../lib/collab';
+import { CODE_MAX_FAILS, CODE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../../lib/guard';
+import { Icon } from '../Icon';
+import { RepoViewer } from '../RepoViewer';
+import { AccessPanel } from './Access';
+import { DeviceRing, PhaseTimeline, RevisionPips, TrendChart } from './Charts';
+import { LinkForm } from './Dashboard';
+import { paidPercent, paymentLabel, shortDate } from './format';
+import { QrKit } from './QrKit';
+import { RequestForm, RequestList, UpsellCards } from './Support';
+import '../../portal.css';
+
+export type CollabPortalTab = 'resumen' | 'analiticas' | 'qr' | 'entrega' | 'soporte' | 'vincular';
+
+const TAB_LABELS: Record<CollabPortalTab, string> = {
+  resumen: 'Resumen',
+  analiticas: 'Analíticas',
+  qr: 'Kit QR',
+  entrega: 'Estado y entrega',
+  soporte: 'Ajustes y mejoras',
+  vincular: 'Vincular proyecto',
+};
+
+function isDesktopViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth >= 960;
+}
+
+function isHoverPcDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.innerWidth < 960) return false;
+  if (typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
+export function CollaboratorPortalPage() {
+  const [user, setUser] = useState<PortalUser | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Panel de Colaborador | StudioLexair';
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'robots';
+      document.head.appendChild(meta);
+    }
+    meta.content = 'noindex, nofollow';
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void currentUser()
+      .catch(() => null)
+      .then((u) => {
+        if (!alive) return;
+        setUser(u);
+        setReady(true);
+      });
+    const stop = onAuthChange((u) => {
+      setUser(u);
+      setReady(true);
+    });
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, []);
+
+  if (!ready) {
+    return (
+      <CollabGateShell>
+        <p className="adm-muted">Cargando tu panel de colaborador…</p>
+      </CollabGateShell>
+    );
+  }
+
+  if (!user) {
+    return (
+      <CollabGateShell>
+        <div className="collab-portal-stack">
+          <AccessPanel />
+          <p className="adm-small adm-muted">
+            ¿Primera vez aquí? <a href="/colaboradores#como-empezar">Ver cómo empezar con tu código LEX</a>
+          </p>
+        </div>
+      </CollabGateShell>
+    );
+  }
+
+  return <CollaboratorShell user={user} />;
+}
+
+function CollaboratorShell({ user }: { user: PortalUser }) {
+  const { data: projects, status, reload } = useCollabProjects(user.id);
+  const [active, setActive] = useState(0);
+  const [tab, setTab] = useState<CollabPortalTab>('resumen');
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [hoverPc, setHoverPc] = useState<boolean>(() => isHoverPcDevice());
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => !isHoverPcDevice() && isDesktopViewport());
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+
+  useEffect(() => {
+    const syncDevice = () => {
+      const nextHover = isHoverPcDevice();
+      setHoverPc(nextHover);
+      if (nextHover) setSidebarHovered(false);
+    };
+    window.addEventListener('resize', syncDevice);
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+    mq?.addEventListener?.('change', syncDevice);
+    return () => {
+      window.removeEventListener('resize', syncDevice);
+      mq?.removeEventListener?.('change', syncDevice);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !isDesktopViewport()) setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const claim = async (code: string) => {
+    setNotice(null);
+    const limit = checkRate('codigos', CODE_MAX_FAILS, CODE_WINDOW_MS);
+    if (!limit.allowed) {
+      setNotice({ kind: 'err', text: `Hay demasiados intentos con códigos. Vuelve a intentarlo en ${formatWait(limit.retryInMs)}.` });
+      return false;
+    }
+    try {
+      const linked = await claimCode(code);
+      setNotice({ kind: 'ok', text: `Proyecto vinculado: ${linked.business_name}.` });
+      reload();
+      setTab('resumen');
+      return true;
+    } catch (err) {
+      registerAttempt('codigos', CODE_WINDOW_MS);
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No pudimos vincular el código.' });
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    const pending = takePendingClaim();
+    if (pending) void claim(pending);
+    // Solo al montar: el código pendiente se consume una sola vez.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const project: CollabProject | undefined = projects[Math.min(active, Math.max(projects.length - 1, 0))];
+  const loading = status === 'loading' && projects.length === 0;
+  const effectiveSidebarOpen = hoverPc ? sidebarOpen || sidebarHovered : sidebarOpen;
+  const hoverFloating = hoverPc && !sidebarOpen && sidebarHovered;
+  const shellClass = [
+    'adm adm-shell',
+    hoverPc ? 'is-hover-pc' : '',
+    effectiveSidebarOpen ? 'is-sidebar-open' : 'is-sidebar-collapsed',
+    hoverFloating ? 'is-hover-floating' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const navigateTab = (next: CollabPortalTab) => {
+    setTab(next);
+    setSidebarHovered(false);
+    if (!isDesktopViewport()) setSidebarOpen(false);
+  };
+
+  const remainingRevisions = project ? Math.max(0, project.revisions.total - project.revisions.used) : 0;
+
+  return (
+    <div className={shellClass}>
+      <header className="adm-top">
+        <div className="adm-top__left">
+          <button
+            type="button"
+            className="adm-burger"
+            aria-label={sidebarOpen ? 'Contraer menú lateral' : 'Expandir menú lateral'}
+            aria-expanded={effectiveSidebarOpen}
+            aria-controls="collab-sidebar"
+            onClick={() => {
+              if (hoverPc) setSidebarHovered(false);
+              setSidebarOpen((v) => !v);
+            }}
+          >
+            <span className="adm-burger__lines" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </button>
+          <a href="/" className="adm-brand" aria-label="Volver a StudioLexair">
+            <span className="adm-brand__mark">SL</span>
+            <span>Colaborador <strong>StudioLexair</strong></span>
+          </a>
+          <span className="adm-breadcrumb" aria-current="page">
+            {TAB_LABELS[tab]}
+          </span>
+        </div>
+
+        <div className="adm-session">
+          {projects.length > 1 && (
+            <label className="collab-project-select">
+              <span className="sr-only">Cambiar proyecto activo</span>
+              <select
+                aria-label="Proyecto activo"
+                value={Math.min(active, projects.length - 1)}
+                onChange={(e) => setActive(Number(e.target.value))}
+              >
+                {projects.map((p, i) => (
+                  <option key={p.link_id} value={i}>{p.business_name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <a href="/colaboradores#como-empezar" className="btn btn--ghost btn--small adm-web-link">
+            <Icon name="doc" size={14} /> Guía
+          </a>
+          <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small adm-web-link">
+            <Icon name="external" size={14} /> Ver web
+          </a>
+          <span className="adm-user-chip" title={user.email}>
+            {project ? project.business_name : user.email}
+          </span>
+          <button type="button" className="btn btn--ghost btn--small" onClick={() => void signOut()}>
+            Cerrar sesión
+          </button>
+        </div>
+      </header>
+
+      <div className="adm-layout">
+        {effectiveSidebarOpen && (
+          <div
+            className="adm-backdrop"
+            aria-hidden="true"
+            onClick={() => {
+              setSidebarOpen(false);
+              setSidebarHovered(false);
+            }}
+          />
+        )}
+
+        <aside
+          id="collab-sidebar"
+          className="adm-sidebar"
+          aria-label="Navegación del panel de colaborador"
+          onMouseEnter={() => { if (hoverPc) setSidebarHovered(true); }}
+          onMouseLeave={() => { if (hoverPc) setSidebarHovered(false); }}
+        >
+          <nav className="adm-nav" aria-label="Secciones de colaborador">
+            <div className="adm-nav__group">
+              <p className="adm-nav__title">Mi proyecto</p>
+              <div className="adm-nav__list">
+                <button
+                  type="button"
+                  className={`adm-nav__item${tab === 'resumen' ? ' is-active' : ''}`}
+                  aria-current={tab === 'resumen' ? 'page' : undefined}
+                  title="Resumen"
+                  onClick={() => navigateTab('resumen')}
+                >
+                  <span className="adm-nav__icon"><Icon name="panel" size={18} /></span>
+                  <span className="adm-nav__label">Resumen</span>
+                </button>
+                <button
+                  type="button"
+                  className={`adm-nav__item${tab === 'analiticas' ? ' is-active' : ''}`}
+                  aria-current={tab === 'analiticas' ? 'page' : undefined}
+                  title="Analíticas"
+                  onClick={() => navigateTab('analiticas')}
+                >
+                  <span className="adm-nav__icon"><Icon name="chart" size={18} /></span>
+                  <span className="adm-nav__label">Analíticas</span>
+                </button>
+                <button
+                  type="button"
+                  className={`adm-nav__item${tab === 'qr' ? ' is-active' : ''}`}
+                  aria-current={tab === 'qr' ? 'page' : undefined}
+                  title="Kit QR"
+                  onClick={() => navigateTab('qr')}
+                >
+                  <span className="adm-nav__icon"><Icon name="qr" size={18} /></span>
+                  <span className="adm-nav__label">Kit QR</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="adm-nav__group">
+              <p className="adm-nav__title">Gestión y soporte</p>
+              <div className="adm-nav__list">
+                <button
+                  type="button"
+                  className={`adm-nav__item${tab === 'entrega' ? ' is-active' : ''}`}
+                  aria-current={tab === 'entrega' ? 'page' : undefined}
+                  title="Estado y entrega"
+                  onClick={() => navigateTab('entrega')}
+                >
+                  <span className="adm-nav__icon"><Icon name="checkCircle" size={18} /></span>
+                  <span className="adm-nav__label">Estado y entrega</span>
+                </button>
+                <button
+                  type="button"
+                  className={`adm-nav__item${tab === 'soporte' ? ' is-active' : ''}`}
+                  aria-current={tab === 'soporte' ? 'page' : undefined}
+                  title="Ajustes y mejoras"
+                  onClick={() => navigateTab('soporte')}
+                >
+                  <span className="adm-nav__icon"><Icon name="sliders" size={18} /></span>
+                  <span className="adm-nav__label">Ajustes y mejoras</span>
+                  {project && remainingRevisions > 0 && <span className="adm-nav__badge">{remainingRevisions}</span>}
+                </button>
+                <button
+                  type="button"
+                  className={`adm-nav__item${tab === 'vincular' ? ' is-active' : ''}`}
+                  aria-current={tab === 'vincular' ? 'page' : undefined}
+                  title="Vincular proyecto"
+                  onClick={() => navigateTab('vincular')}
+                >
+                  <span className="adm-nav__icon"><Icon name="key" size={18} /></span>
+                  <span className="adm-nav__label">Vincular proyecto</span>
+                </button>
+              </div>
+            </div>
+          </nav>
+
+          <div className="adm-sidebar__foot">
+            <div className="adm-sidebar__status">
+              <span className="adm-sidebar__dot" aria-hidden="true" />
+              <div>
+                <strong>{project ? project.plan.name : 'Portal activo'}</strong>
+                <span className="adm-small adm-muted">{user.email}</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <main className="adm-workspace">
+          <div className="collab-portal-stack">
+            {status === 'cached' && (
+              <p className="portal-note" role="status">Sin conexión: mostramos los últimos datos guardados.</p>
+            )}
+            {status === 'error' && projects.length === 0 && (
+              <p className="portal-note portal-note--err" role="alert">
+                No pudimos cargar tus proyectos. Revisa tu conexión y recarga la página.
+              </p>
+            )}
+            {notice && (
+              <p
+                className={notice.kind === 'ok' ? 'portal-note portal-note--ok' : 'portal-note portal-note--err'}
+                role={notice.kind === 'ok' ? 'status' : 'alert'}
+              >
+                {notice.text}
+              </p>
+            )}
+
+            {loading && <p className="adm-muted">Cargando tu proyecto…</p>}
+
+            {!loading && projects.length === 0 && status !== 'error' && (
+              <section className="card portal-card portal-empty">
+                <h1>Aún no tienes proyectos vinculados</h1>
+                <p className="portal-muted">
+                  Escribe el código LEX-XXXX-XXXX que te entregamos al contratar para ver tu web, tus analíticas y tu estado de pago.
+                </p>
+                <LinkForm onClaim={claim} />
+              </section>
+            )}
+
+            {project && tab !== 'vincular' && (
+              <CollaboratorProjectWorkspace
+                key={project.link_id}
+                project={project}
+                user={user}
+                tab={tab}
+                onNavigate={navigateTab}
+              />
+            )}
+
+            {tab === 'vincular' && (
+              <div className="collab-portal-stack">
+                <section className="card portal-card">
+                  <h1>Vincular otro proyecto</h1>
+                  <p className="portal-muted">Introduce tu código privado LEX-XXXX-XXXX para agregar otro negocio a tu cuenta.</p>
+                  <LinkForm onClaim={claim} />
+                </section>
+                {projects.length > 0 && (
+                  <section className="card portal-card">
+                    <h2>Tus proyectos vinculados</h2>
+                    <ul className="req-list">
+                      {projects.map((p, i) => (
+                        <li key={p.link_id} className="req-list__item">
+                          <div>
+                            <strong>{p.business_name}</strong>
+                            <span className="portal-muted"> · {p.plan.name} · {p.project.title}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className={`btn btn--small ${i === active ? 'btn--primary' : 'btn--ghost'}`}
+                            onClick={() => {
+                              setActive(i);
+                              navigateTab('resumen');
+                            }}
+                          >
+                            {i === active ? 'Activo' : 'Abrir'}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function CollaboratorProjectWorkspace({
+  project,
+  user,
+  tab,
+  onNavigate,
+}: {
+  project: CollabProject;
+  user: PortalUser;
+  tab: Exclude<CollabPortalTab, 'vincular'>;
+  onNavigate: (next: CollabPortalTab) => void;
+}) {
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const analytics = useAnalytics(project.link_id, 14);
+  const requests = useRequests(user.id);
+  const data = analytics.data;
+  const views = data?.views ?? project.counters.views;
+  const waClicks = data?.whatsapp_clicks ?? project.counters.whatsapp_clicks;
+  const repoOpens = data?.repo_opens ?? 0;
+  const mobileShare = data && data.devices.mobile + data.devices.tablet + data.devices.desktop > 0
+    ? Math.round((data.devices.mobile / (data.devices.mobile + data.devices.tablet + data.devices.desktop)) * 100)
+    : 0;
+  const paid = paidPercent(project.payment.paid_cup, project.payment.total_cup);
+  const repoProject = repoProjectFromSummary(project.project);
+  const remainingRevisions = Math.max(0, project.revisions.total - project.revisions.used);
+
+  const copyProjectUrl = async () => {
+    if (!project.project.project_url) return;
+    try {
+      await navigator.clipboard.writeText(project.project.project_url);
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {
+      setCopiedUrl(false);
+    }
+  };
+
+  return (
+    <div className="collab-portal-stack">
+      {tab === 'resumen' && (
+        <>
+          <div className="adm-hero-strip adm-card">
+            <div className="adm-hero-strip__copy">
+              <span className="adm-pill-live">{project.plan.name}</span>
+              <h1>{project.business_name}</h1>
+              <p className="adm-muted">
+                {project.project.title} · actualizado {shortDate(project.updated_at)}
+              </p>
+            </div>
+            <div className="adm-hero-strip__actions">
+              <button className="btn btn--primary btn--small" type="button" onClick={() => setViewerOpen(true)}>
+                <Icon name="eye" size={15} /> Ver mi web en el repositorio
+              </button>
+              <button className="btn btn--ghost btn--small" type="button" onClick={() => onNavigate('qr')}>
+                <Icon name="qr" size={15} /> Kit QR
+              </button>
+              <button className="btn btn--ghost btn--small" type="button" onClick={() => onNavigate('soporte')}>
+                <Icon name="sliders" size={15} /> Solicitar ajuste
+              </button>
+            </div>
+          </div>
+
+          <div className="kpis" role="list">
+            <div className="kpi" role="listitem">
+              <span className="kpi__value">{views}</span>
+              <span className="kpi__label">Visitas</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi__value">{waClicks}</span>
+              <span className="kpi__label">Clics a WhatsApp</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi__value">{repoOpens}</span>
+              <span className="kpi__label">Aperturas del repositorio</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi__value">{`${mobileShare} %`}</span>
+              <span className="kpi__label">Visitas desde móvil</span>
+            </div>
+          </div>
+
+          <section className="card portal-card" aria-labelledby={`res-pay-${project.link_id}`}>
+            <div className="portal-card__head">
+              <h2 id={`res-pay-${project.link_id}`}>Estado del proyecto</h2>
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('entrega')}>
+                Ver entrega y pagos
+              </button>
+            </div>
+            <PhaseTimeline phase={project.phase} progress={project.progress_percent} />
+            <div className="paybox">
+              <div className="paybox__head">
+                <span>Pago: <strong>{paymentLabel(project.payment.status)}</strong></span>
+                <span className="portal-muted">
+                  {formatCup(project.payment.paid_cup)} de {formatCup(project.payment.total_cup)}
+                </span>
+              </div>
+              <div className="paybox__track" role="progressbar" aria-label="Porcentaje pagado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={paid}>
+                <span style={{ width: `${paid}%` }} />
+              </div>
+            </div>
+          </section>
+
+          <div className="collab-summary-grid">
+            <section className="card portal-card">
+              <div className="portal-card__head">
+                <h2>Analíticas recientes</h2>
+                <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('analiticas')}>
+                  Ver gráficas
+                </button>
+              </div>
+              {data ? (
+                <TrendChart daily={data.daily} />
+              ) : (
+                <p className="portal-muted">
+                  {analytics.status === 'loading' ? 'Cargando analíticas…' : 'Abre la pestaña Analíticas para consultar el detalle diario.'}
+                </p>
+              )}
+            </section>
+
+            <section className="card portal-card">
+              <div className="portal-card__head">
+                <h2>Ajustes disponibles</h2>
+                <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('soporte')}>
+                  Ir a soporte
+                </button>
+              </div>
+              <div className="revisions">
+                <RevisionPips used={project.revisions.used} total={project.revisions.total} />
+                <p>
+                  Te quedan <strong>{remainingRevisions}</strong> de {project.revisions.total} ajustes incluidos.
+                </p>
+              </div>
+              <p className="portal-muted">
+                {project.deliverables.unlocked
+                  ? 'Tu entrega final está desbloqueada en Estado y entrega.'
+                  : 'Los archivos de entrega se desbloquean automáticamente al completar el pago total.'}
+              </p>
+            </section>
+          </div>
+        </>
+      )}
+
+      {tab === 'analiticas' && (
+        <>
+          <div className="kpis" role="list">
+            <div className="kpi" role="listitem">
+              <span className="kpi__value">{views}</span>
+              <span className="kpi__label">Visitas</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi__value">{waClicks}</span>
+              <span className="kpi__label">Clics a WhatsApp</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi__value">{repoOpens}</span>
+              <span className="kpi__label">Aperturas del repositorio</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi__value">{`${mobileShare} %`}</span>
+              <span className="kpi__label">Visitas desde móvil</span>
+            </div>
+          </div>
+
+          <section className="card portal-card" aria-labelledby={`an-${project.link_id}`}>
+            <div className="portal-card__head">
+              <h1 id={`an-${project.link_id}`}>Analíticas de los últimos 14 días</h1>
+              {analytics.status === 'cached' && <span className="pbadge">Guardado</span>}
+            </div>
+            {analytics.status === 'loading' && !data && <p className="portal-muted">Cargando analíticas…</p>}
+            {analytics.status === 'error' && !data && (
+              <p className="portal-note portal-note--err" role="alert">No pudimos cargar las analíticas ahora.</p>
+            )}
+            {data && (
+              <div className="analytics-grid">
+                <TrendChart daily={data.daily} />
+                <DeviceRing devices={data.devices} />
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {tab === 'qr' && (
+        <section className="card portal-card" aria-labelledby={`qr-${project.link_id}`}>
+          <div className="portal-card__head">
+            <h1 id={`qr-${project.link_id}`}>Kit digital: código QR</h1>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => void copyProjectUrl()}>
+              <Icon name="copy" size={14} /> {copiedUrl ? 'Enlace copiado' : 'Copiar enlace web'}
+            </button>
+          </div>
+          <QrKit url={project.project.project_url || 'https://studiolexair.ddns.net/'} businessName={project.business_name} />
+        </section>
+      )}
+
+      {tab === 'entrega' && (
+        <>
+          <section className="card portal-card" aria-labelledby={`pay-${project.link_id}`}>
+            <h1 id={`pay-${project.link_id}`}>Estado del proyecto</h1>
+            <PhaseTimeline phase={project.phase} progress={project.progress_percent} />
+            <div className="paybox">
+              <div className="paybox__head">
+                <span>Pago: <strong>{paymentLabel(project.payment.status)}</strong></span>
+                <span className="portal-muted">
+                  {formatCup(project.payment.paid_cup)} de {formatCup(project.payment.total_cup)}
+                </span>
+              </div>
+              <div className="paybox__track" role="progressbar" aria-label="Porcentaje pagado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={paid}>
+                <span style={{ width: `${paid}%` }} />
+              </div>
+              <p className="portal-muted">
+                Montos en pesos cubanos (CUP). Para pagos desde el extranjero hay una referencia en USD en la página de planes.
+              </p>
+            </div>
+          </section>
+
+          <section className="card portal-card" aria-labelledby={`vault-${project.link_id}`}>
+            <h2 id={`vault-${project.link_id}`}>Entrega</h2>
+            {project.deliverables.unlocked ? (
+              <div className="vault">
+                {project.deliverables.apk_download_url && (
+                  <a className="btn btn--primary" href={project.deliverables.apk_download_url} download>Descargar APK</a>
+                )}
+                {project.deliverables.notes && <p>{project.deliverables.notes}</p>}
+                {!project.deliverables.apk_download_url && !project.deliverables.notes && (
+                  <p className="portal-muted">Tu entrega está lista. Escribe a Yolexis si necesitas el archivo.</p>
+                )}
+              </div>
+            ) : (
+              <div className="vault vault--locked">
+                <p><strong>Se desbloquea al completar el pago total.</strong></p>
+                <p className="portal-muted">Aquí aparecerán el archivo de entrega y las notas de uso cuando el pago esté completo.</p>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {tab === 'soporte' && (
+        <>
+          <section className="card portal-card" aria-labelledby={`req-${project.link_id}`}>
+            <h1 id={`req-${project.link_id}`}>Ajustes y solicitudes</h1>
+            <div className="revisions">
+              <RevisionPips used={project.revisions.used} total={project.revisions.total} />
+              <p>
+                Te quedan <strong>{remainingRevisions}</strong> de {project.revisions.total} ajustes incluidos.
+              </p>
+            </div>
+            <RequestForm linkId={project.link_id} businessName={project.business_name} onSent={() => requests.reload()} />
+            <h2>Tus solicitudes</h2>
+            {requests.status === 'loading' && requests.data.length === 0 ? (
+              <p className="portal-muted">Cargando…</p>
+            ) : (
+              <RequestList rows={requests.data} />
+            )}
+          </section>
+
+          <section className="card portal-card" aria-labelledby={`up-${project.link_id}`}>
+            <h2 id={`up-${project.link_id}`}>Mejora tu web</h2>
+            <UpsellCards
+              planCode={project.plan.code}
+              maintenanceActive={project.maintenance_active}
+              linkId={project.link_id}
+              businessName={project.business_name}
+            />
+          </section>
+        </>
+      )}
+
+      {viewerOpen && <RepoViewer project={repoProject} onClose={() => setViewerOpen(false)} />}
+    </div>
+  );
+}
+
+function CollabGateShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="adm">
+      <header className="adm-top">
+        <a href="/colaboradores" className="adm-brand" aria-label="Volver al portal de colaboradores">
+          <span className="adm-brand__mark">SL</span>
+          <span>Portal <strong>Colaborador</strong></span>
+        </a>
+        <div className="adm-session">
+          <a href="/colaboradores#como-empezar" className="btn btn--ghost btn--small adm-web-link">
+            <Icon name="doc" size={14} /> Guía
+          </a>
+        </div>
+      </header>
+      <main className="adm-main">{children}</main>
+    </div>
+  );
+}

@@ -48,6 +48,12 @@
 /colaboradores
   X-Robots-Tag: noindex, nofollow
 
+/colaboradores/panel
+  X-Robots-Tag: noindex, nofollow
+
+/embajadores/panel
+  X-Robots-Tag: noindex, nofollow
+
 /para/*
   X-Robots-Tag: noindex, nofollow
 

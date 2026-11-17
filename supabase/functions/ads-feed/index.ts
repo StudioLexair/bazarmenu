@@ -97,7 +97,7 @@ function isSafeUrl(url: unknown): boolean {
 
 function pathExcluded(pathname: string, excludes: string[] | null): boolean {
   const norm = (pathname || '/').toLowerCase();
-  const list = Array.isArray(excludes) && excludes.length ? excludes : ['/admin', '/embajadores/panel', '/editor', '/contrato', '/checkout', '/pago'];
+  const list = Array.isArray(excludes) && excludes.length ? excludes : ['/admin', '/embajadores/panel', '/colaboradores/panel', '/editor', '/contrato', '/checkout', '/pago'];
   return list.some((p) => {
     const clean = String(p || '').trim().toLowerCase();
     return clean.length > 0 && norm.startsWith(clean);

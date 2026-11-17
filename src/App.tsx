@@ -10,6 +10,7 @@ const TemplatesPage = lazy(() => import('./components/TemplatesPage').then((m) =
 const CatalogPage = lazy(() => import('./components/CatalogPage').then((m) => ({ default: m.CatalogPage })));
 // Páginas pesadas o privadas: se cargan solo cuando se visitan.
 const ColaboradoresPage = lazy(() => import('./components/Colaboradores').then((m) => ({ default: m.ColaboradoresPage })));
+const CollaboratorPortalPage = lazy(() => import('./components/portal/CollaboratorPortalPage').then((m) => ({ default: m.CollaboratorPortalPage })));
 const ProposalPage = lazy(() => import('./ProposalPage').then((m) => ({ default: m.ProposalPage })));
 const EmbajadoresPage = lazy(() => import('./components/Embajadores').then((m) => ({ default: m.EmbajadoresPage })));
 const AmbassadorPortalPage = lazy(() => import('./components/AmbassadorPortalPage').then((m) => ({ default: m.AmbassadorPortalPage })));
@@ -49,8 +50,9 @@ export function AppRoutes() {
       <Routes>
         {/* Panel privado: sin cabecera ni pie públicos y sin indexar. */}
         <Route path="admin" element={<AdminPage />} />
-        {/* Panel dedicado del embajador: sin cabecera ni pie públicos y sin indexar. */}
+        {/* Paneles dedicados de embajadores y colaboradores: sin cabecera ni pie públicos y sin indexar. */}
         <Route path="embajadores/panel" element={<AmbassadorPortalPage />} />
+        <Route path="colaboradores/panel" element={<CollaboratorPortalPage />} />
         {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
         <Route path="editor" element={<EditorPage />} />
         {/* Catálogo temporal de 24 h con nombre propio (enlace compartido, solo lectura). */}

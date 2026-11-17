@@ -363,5 +363,9 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Reemplazado el estado estático en `/admin > Anuncios > Conectar proyectos > Estado` por verificación real vía `ads-feed?op=verify` + `web_ad_project_pings` (`migration_ads_verify.sql`), combinando inspección de HTML/bundles JS en producción con tráfico y pings reales de cada sitio o app.
 - Corregidos los iconos faltantes en `Icon.tsx` (`activity`, `filter`, `sliders`, `layout`, `zap`, `checkCircle`, `upload`, `trash`), el ancho completo de la tabla `Campañas` (`.adm-ads-form-grid` vs. `.adm-ads-grid`) y el contraste de `.adm-status-pill` (`is-ok`, `is-ready`, `is-muted`, `is-err`).
 
+### Panel dedicado de colaboradores (`/colaboradores/panel`, 2026-11-17)
+- Integrado el dashboard independiente `/colaboradores/panel` (sin cabecera/pie públicos y `noindex`, con la misma barra lateral adaptable que `/admin` y `/embajadores/panel`: `Resumen`, `Analíticas`, `Kit QR`, `Estado y entrega`, `Ajustes y mejoras` y `Vincular proyecto`).
+- Al iniciar sesión o entrar a `/colaboradores` con sesión activa, redirige automáticamente a `/colaboradores/panel`, manteniendo `/colaboradores#como-empezar` accesible con puente directo cuando el usuario consulta la guía.
+
 
 

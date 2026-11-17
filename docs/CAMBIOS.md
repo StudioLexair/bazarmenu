@@ -464,5 +464,13 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Separada la cuadrícula de edición (`.adm-ads-form-grid` 2 columnas) de la vista inferior (`.adm-ads-grid` ancho completo `1fr`) y añadidos los estilos de contraste de `.adm-status-pill` (`.is-ok`, `.is-ready`, `.is-warn`, `.is-err`, `.is-muted`) y `.adm-ad-status-list`, eliminando el recorte de columnas `Clics` / `Acciones` en `Campañas`.
 - **Verificación:** migración aplicada en Supabase (`201`), Edge Function `ads-feed` desplegada y probada en vivo (`?op=verify`), `npx tsc --noEmit`, `npx vitest run` y `npm run build`.
 
+## 2026-11-17 · Panel dedicado de colaboradores (`/colaboradores/panel`) · agente: Arena
+- **Dashboard independiente sin cabecera ni pie públicos (`src/components/portal/CollaboratorPortalPage.tsx`, `src/App.tsx`, `src/portal.css`):**
+  - Creada la ruta `/colaboradores/panel` (`noindex, nofollow` en `pageMeta.ts` y `public/_headers`, excluida de anuncios en `DEFAULT_EXCLUDE_PATHS` y `ads-feed`) con la misma barra lateral colapsable en PC al pasar el cursor y menú hamburguesa en móvil que `/admin` y `/embajadores/panel`.
+  - Organiza el portal del cliente en 6 vistas limpias: `Resumen` (KPIs, visor de web, estado actual y resumen de analíticas/ajustes), `Analíticas` (14 días y dispositivos), `Kit QR` (descarga PNG + copia de enlace), `Estado y entrega` (fases, barra de pago CUP y bóveda de entrega), `Ajustes y mejoras` (revisiones restantes, solicitudes y mejoras de plan) y `Vincular proyecto` (código `LEX-XXXX-XXXX` y cambio rápido entre proyectos).
+- **Redirección automática al iniciar sesión (`src/components/Colaboradores.tsx`, `src/components/portal/Access.tsx`):**
+  - Al iniciar sesión desde `/colaboradores` o entrar con sesión activa (excepto si se consulta explícitamente `/colaboradores#como-empezar`, donde aparece un acceso directo limpio), abre automáticamente `/colaboradores/panel` conservando el canje automático del código `LEX-`.
+- **Verificación:** `npx tsc --noEmit`, `npx vitest run` (añadido `src/components/portal/CollaboratorPortalPage.test.tsx`) y `npm run build`.
+
 
 

@@ -12,6 +12,8 @@ export function setRobots(content: 'index, follow' | 'noindex, nofollow'): void 
 export function isPrivatePath(pathname: string): boolean {
   return (
     pathname === '/colaboradores' ||
+    pathname === '/colaboradores/panel' ||
+    pathname === '/embajadores/panel' ||
     pathname === '/admin' ||
     pathname === '/editor' ||
     pathname.startsWith('/para/') ||
