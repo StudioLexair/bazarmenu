@@ -97,11 +97,192 @@ function isSafeUrl(url: unknown): boolean {
 
 function pathExcluded(pathname: string, excludes: string[] | null): boolean {
   const norm = (pathname || '/').toLowerCase();
-  const list = Array.isArray(excludes) && excludes.length ? excludes : ['/admin', '/editor', '/contrato', '/checkout', '/pago'];
+  const list = Array.isArray(excludes) && excludes.length ? excludes : ['/admin', '/embajadores/panel', '/editor', '/contrato', '/checkout', '/pago'];
   return list.some((p) => {
     const clean = String(p || '').trim().toLowerCase();
     return clean.length > 0 && norm.startsWith(clean);
   });
+}
+
+function recordProjectPing(project: string | null | undefined, source: string) {
+  const clean = String(project ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (clean.length < 2 || clean === 'all') return;
+  const src = source === 'adsjs' || source === 'ads.js' ? 'ads.js' : source === 'app' ? 'app' : 'api';
+  void admin.rpc('record_ad_ping', { p_project: clean, p_source: src }).then(() => {}, () => {});
+}
+
+interface VerifiedTargetResult {
+  slug: string;
+  title: string;
+  url: string;
+  http_status: number | null;
+  code_detected: boolean;
+  code_method: 'html' | 'bundle' | 'none';
+  last_seen_at: string | null;
+  last_source: string | null;
+  hits_count: number;
+  impressions: number;
+  unique_users: number;
+  clicks: number;
+  status: 'connected' | 'code_ready' | 'unreachable' | 'missing';
+  detail: string;
+}
+
+async function probeProjectUrl(url: string): Promise<{ httpStatus: number | null; codeDetected: boolean; codeMethod: 'html' | 'bundle' | 'none' }> {
+  if (!url || !url.startsWith('https://')) {
+    return { httpStatus: null, codeDetected: false, codeMethod: 'none' };
+  }
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { 'User-Agent': 'StudioLexair-Verify/1.0' },
+      signal: AbortSignal.timeout(4000),
+    });
+    const httpStatus = res.status;
+    if (!res.ok) return { httpStatus, codeDetected: false, codeMethod: 'none' };
+    const html = (await res.text()).slice(0, 450_000);
+    if (
+      /\/ads\.js\b/i.test(html) ||
+      /studiolexair\.ddns\.net\/ads\.js/i.test(html) ||
+      /functions\/v1\/ads-feed/i.test(html)
+    ) {
+      return { httpStatus, codeDetected: true, codeMethod: 'html' };
+    }
+
+    const candidates = new Set<string>();
+    const scriptMatches = html.matchAll(/(?:src|href)=["']([^"']+\.js(?:\?[^"']*)?)["']/gi);
+    for (const m of scriptMatches) candidates.add(m[1]);
+    const nextChunkMatches = html.matchAll(/((?:\/_next\/static\/|\/assets\/)[^"'\\\s<>]+\.js)/gi);
+    for (const m of nextChunkMatches) candidates.add(m[1]);
+
+    const resolved = Array.from(candidates)
+      .filter((s) => !/studiolexair\.ddns\.net\/ads\.js/i.test(s))
+      .slice(0, 8)
+      .map((src) => {
+        try {
+          return new URL(src, url).toString();
+        } catch {
+          return null;
+        }
+      })
+      .filter((u): u is string => Boolean(u && u.startsWith('https://')));
+
+    let foundInBundle = false;
+    await Promise.all(
+      resolved.map(async (jsUrl) => {
+        if (foundInBundle) return;
+        try {
+          const jr = await fetch(jsUrl, {
+            method: 'GET',
+            headers: { 'User-Agent': 'StudioLexair-Verify/1.0' },
+            signal: AbortSignal.timeout(3000),
+          });
+          if (!jr.ok) return;
+          const body = (await jr.text()).slice(0, 650_000);
+          if (
+            body.includes('ads-feed') ||
+            body.includes('studiolexair.ddns.net/ads.js')
+          ) {
+            foundInBundle = true;
+          }
+        } catch {
+          /* ignorar chunk inaccesible */
+        }
+      }),
+    );
+
+    if (foundInBundle) return { httpStatus, codeDetected: true, codeMethod: 'bundle' };
+    return { httpStatus, codeDetected: false, codeMethod: 'none' };
+  } catch {
+    return { httpStatus: null, codeDetected: false, codeMethod: 'none' };
+  }
+}
+
+async function handleVerifyProjects(): Promise<Response> {
+  const [projRes, statsRes, pingRes] = await Promise.all([
+    admin.from('web_projects').select('slug, title, project_url, active').eq('active', true).order('sort_order', { ascending: true }),
+    admin.from('web_ad_project_stats').select('project, impressions, unique_users, clicks'),
+    admin.from('web_ad_project_pings').select('project, last_seen_at, last_source, hits_count'),
+  ]);
+
+  const targetsMap = new Map<string, { slug: string; title: string; url: string }>();
+  targetsMap.set('studiolexair', {
+    slug: 'studiolexair',
+    title: 'Studio Lexair',
+    url: 'https://studiolexair.ddns.net/',
+  });
+  for (const row of (projRes.data ?? []) as Array<{ slug: string; title: string; project_url: string }>) {
+    const s = String(row.slug || '').trim().toLowerCase();
+    if (!s || targetsMap.has(s)) continue;
+    targetsMap.set(s, { slug: s, title: row.title || s, url: row.project_url || '' });
+  }
+
+  const statsMap = new Map<string, { impressions: number; unique_users: number; clicks: number }>();
+  for (const s of (statsRes.data ?? []) as Array<{ project: string; impressions: number; unique_users: number; clicks: number }>) {
+    const key = String(s.project || '').trim().toLowerCase();
+    const prev = statsMap.get(key) ?? { impressions: 0, unique_users: 0, clicks: 0 };
+    statsMap.set(key, {
+      impressions: prev.impressions + Number(s.impressions || 0),
+      unique_users: prev.unique_users + Number(s.unique_users || 0),
+      clicks: prev.clicks + Number(s.clicks || 0),
+    });
+  }
+
+  const pingMap = new Map<string, { last_seen_at: string; last_source: string; hits_count: number }>();
+  for (const p of (pingRes.data ?? []) as Array<{ project: string; last_seen_at: string; last_source: string; hits_count: number }>) {
+    pingMap.set(String(p.project || '').trim().toLowerCase(), p);
+  }
+
+  const targets = Array.from(targetsMap.values());
+  const results: VerifiedTargetResult[] = await Promise.all(
+    targets.map(async (t) => {
+      const probe = await probeProjectUrl(t.url);
+      const st = statsMap.get(t.slug) ?? { impressions: 0, unique_users: 0, clicks: 0 };
+      const pg = pingMap.get(t.slug);
+      const hitsCount = Number(pg?.hits_count ?? 0);
+      const hasSignal = hitsCount > 0 || st.impressions > 0;
+
+      let status: VerifiedTargetResult['status'] = 'missing';
+      let detail = 'Sin script/API detectado en portada ni pings aún';
+      if (hasSignal) {
+        status = 'connected';
+        if (probe.codeDetected && st.impressions > 0) {
+          detail = `Código en ${probe.codeMethod === 'html' ? 'HTML' : 'app JS'} + ${st.unique_users || st.impressions} pers.`;
+        } else if (probe.codeDetected) {
+          detail = `Código detectado + ${hitsCount} pings (${pg?.last_source ?? 'api'})`;
+        } else {
+          detail = st.impressions > 0
+            ? `Tráfico activo: ${st.unique_users || st.impressions} pers. (${st.impressions} vistas)`
+            : `Señal recibida (${hitsCount} pings vía ${pg?.last_source ?? 'api'})`;
+        }
+      } else if (probe.codeDetected) {
+        status = 'code_ready';
+        detail = `Código detectado (${probe.codeMethod === 'html' ? 'script en HTML' : 'bundle JS'}), sin visitas aún`;
+      } else if (probe.httpStatus === null || probe.httpStatus >= 400) {
+        status = 'unreachable';
+        detail = probe.httpStatus ? `HTTP ${probe.httpStatus}` : 'Sin respuesta al verificar URL';
+      }
+
+      return {
+        slug: t.slug,
+        title: t.title,
+        url: t.url,
+        http_status: probe.httpStatus,
+        code_detected: probe.codeDetected,
+        code_method: probe.codeMethod,
+        last_seen_at: pg?.last_seen_at ?? null,
+        last_source: pg?.last_source ?? null,
+        hits_count: hitsCount,
+        impressions: st.impressions,
+        unique_users: st.unique_users,
+        clicks: st.clicks,
+        status,
+        detail,
+      };
+    }),
+  );
+
+  return json({ ok: true, checked_at: new Date().toISOString(), projects: results });
 }
 
 Deno.serve(async (req) => {
@@ -110,7 +291,7 @@ Deno.serve(async (req) => {
   const ipHash = await computeIpHash(req);
 
   if (req.method === 'POST') {
-    let body: { ad_id?: string; event?: string; visitor_id?: string; project?: string } = {};
+    let body: { ad_id?: string; event?: string; visitor_id?: string; project?: string; source?: string } = {};
     try {
       const text = await req.text();
       if (text) body = JSON.parse(text);
@@ -125,6 +306,7 @@ Deno.serve(async (req) => {
       ? body.visitor_id.trim().slice(0, 120)
       : ipHash;
     const project = typeof body.project === 'string' ? body.project.trim().slice(0, 60) : null;
+    const src = typeof body.source === 'string' ? body.source.trim().toLowerCase() : 'api';
 
     const { error } = await admin.rpc('record_ad_event', {
       p_ad_id: adId,
@@ -134,19 +316,30 @@ Deno.serve(async (req) => {
       p_ip_hash: ipHash,
     });
     if (error) return json({ error: error.message }, 400);
+    recordProjectPing(project, src);
     return json({ ok: true, visitorHash: ipHash });
   }
 
   if (req.method !== 'GET') return json({ error: 'Método no permitido' }, 405);
 
   const url = new URL(req.url);
+  if (url.searchParams.get('op') === 'verify') {
+    return await handleVerifyProjects();
+  }
+
   const project = (url.searchParams.get('project') ?? 'studiolexair').trim().toLowerCase() || 'studiolexair';
   const visitorParam = (url.searchParams.get('visitor') ?? '').trim().slice(0, 120);
   const path = url.searchParams.get('path') ?? '/';
   const previewId = (url.searchParams.get('preview') ?? '').trim();
+  const srcParam = (url.searchParams.get('source') ?? '').trim().toLowerCase();
+  const noPing = url.searchParams.get('noping') === '1';
   const device = detectDevice(req, url.searchParams.get('device'));
   const lang = detectLang(req, url.searchParams.get('lang'));
   const nowMs = Date.now();
+
+  if (!previewId && !noPing) {
+    recordProjectPing(project, srcParam || 'api');
+  }
 
   if (previewId && /^[0-9a-f-]{36}$/i.test(previewId)) {
     const { data: prevRows } = await admin.from('web_ads').select('*').eq('id', previewId).limit(1);

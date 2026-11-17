@@ -454,5 +454,15 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Corregido el estado de carga de perfil por `userId` (`waitingProfile`) para evitar el parpadeo breve de `Completa tu registro` mientras carga el perfil real desde Supabase.
 - **Verificación:** `npx tsc --noEmit`, `npx vitest run` (actualizado `src/components/Embajadores.test.tsx` cubriendo redirección, registro completo -> `/embajadores/panel` y pestañas del portal) y `npm run build`.
 
+## 2026-11-17 · Verificación real de proyectos en Anuncios + corrección de iconos y tabla (`/admin`) · agente: Arena
+- **Verificación en vivo multi-capa (`supabase/migration_ads_verify.sql`, `ads-feed?op=verify`, `public/ads.js`, `src/lib/ads.ts`, `src/admin/AdsAdmin.tsx`):**
+  - Creada la tabla `public.web_ad_project_pings` y la función segura `public.record_ad_ping(p_project, p_source)` para registrar automáticamente cada llamada entrante (`ads.js`, `web`, `api`, `app`) sin depender solo de inspecciones HTML.
+  - Ampliado `ads-feed` con `GET ?op=verify`: consulta los proyectos activos de `web_projects`, `web_ad_project_stats` y `web_ad_project_pings`, e inspecciona en paralelo el HTML y los chunks JS publicados de cada sitio para reportar el estado real (`Conectado`, `Código listo`, `Sin detectar` o `Sin respuesta`).
+  - Reemplazada la lista estática `BUILTIN_INTEGRATED` en `AdsAdmin.tsx` por la comprobación real automática al abrir `Estado` (y botón `Verificar ahora`), fusionando proyectos en vivo de `web_projects`.
+- **Corrección visual en `/admin > Anuncios` (`src/components/Icon.tsx`, `src/styles.css`, `src/admin/AdsAdmin.tsx`):**
+  - Añadidos los glifos faltantes (`sliders`, `layout`, `zap`, `checkCircle`, `upload`, `trash`, `activity`, `filter`) en `Icon.tsx` para eliminar el icono de globo repetido en KPIs, tarjetas de formato/frecuencia, subida de archivos y botones.
+  - Separada la cuadrícula de edición (`.adm-ads-form-grid` 2 columnas) de la vista inferior (`.adm-ads-grid` ancho completo `1fr`) y añadidos los estilos de contraste de `.adm-status-pill` (`.is-ok`, `.is-ready`, `.is-warn`, `.is-err`, `.is-muted`) y `.adm-ad-status-list`, eliminando el recorte de columnas `Clics` / `Acciones` en `Campañas`.
+- **Verificación:** migración aplicada en Supabase (`201`), Edge Function `ads-feed` desplegada y probada en vivo (`?op=verify`), `npx tsc --noEmit`, `npx vitest run` y `npm run build`.
+
 
 

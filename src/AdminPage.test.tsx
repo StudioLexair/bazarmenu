@@ -334,6 +334,93 @@ describe('panel /admin', () => {
     expect(created.dedupe_across_projects).toBe(true);
   });
 
+  it('verifica en vivo la conexión de proyectos en /admin > Anuncios > Conectar proyectos > Estado', async () => {
+    sim.user = { id: 'adm-1', email: 'yolexis@studiolexair.cu' };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          checked_at: '2026-11-17T05:20:00Z',
+          projects: [
+            {
+              slug: 'pequemodas',
+              title: 'PequeModas-Juguetería',
+              url: 'https://pequemodas.vercel.app/',
+              http_status: 200,
+              code_detected: true,
+              code_method: 'html',
+              last_seen_at: '2026-11-17T05:10:00Z',
+              last_source: 'ads.js',
+              hits_count: 1,
+              impressions: 1,
+              unique_users: 1,
+              clicks: 0,
+              status: 'connected',
+              detail: 'Código en HTML + 1 pers.',
+            },
+            {
+              slug: 'menis-cake',
+              title: "Meñi's Cake",
+              url: 'https://menis-cake.vercel.app/',
+              http_status: 200,
+              code_detected: true,
+              code_method: 'html',
+              last_seen_at: null,
+              last_source: null,
+              hits_count: 0,
+              impressions: 0,
+              unique_users: 0,
+              clicks: 0,
+              status: 'code_ready',
+              detail: 'Código detectado (script en HTML), sin visitas aún',
+            },
+            {
+              slug: 'stock-desk',
+              title: 'Stock Desk',
+              url: 'https://stockdesk-lexair.vercel.app/',
+              http_status: 200,
+              code_detected: false,
+              code_method: 'none',
+              last_seen_at: null,
+              last_source: null,
+              hits_count: 0,
+              impressions: 0,
+              unique_users: 0,
+              clicks: 0,
+              status: 'missing',
+              detail: 'Sin script/API detectado en portada ni pings aún',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    render(
+      <MemoryRouter>
+        <AdminPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Centro de control StudioLexair' });
+    fireEvent.click(screen.getByRole('button', { name: 'Anuncios' }));
+    await screen.findByRole('heading', { name: 'Anuncios' });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Estado/i }));
+
+    expect(await screen.findByText('PequeModas-Juguetería')).toBeInTheDocument();
+    expect(screen.getByText('Código en HTML + 1 pers.')).toBeInTheDocument();
+    expect(screen.getByText("Meñi's Cake")).toBeInTheDocument();
+    expect(screen.getByText('Código listo')).toBeInTheDocument();
+    expect(screen.getByText('Stock Desk')).toBeInTheDocument();
+    expect(screen.getByText('Sin script/API detectado en portada ni pings aún')).toBeInTheDocument();
+    expect(screen.getAllByText('Sin detectar').length).toBeGreaterThanOrEqual(1);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://example.supabase.co/functions/v1/ads-feed?op=verify',
+      expect.objectContaining({ method: 'GET' }),
+    );
+  });
+
   it('ofrece crear un anuncio tras publicar un proyecto y prellena /admin > Anuncios', async () => {
     sim.user = { id: 'adm-1', email: 'yolexis@studiolexair.cu' };
     render(

@@ -359,5 +359,9 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Separado el dashboard de embajadores de la página pública `/embajadores` hacia su propia ruta dedicada `/embajadores/panel` (sin cabecera/pie públicos y `noindex`, con la misma barra lateral inteligente que `/admin`: `Resumen`, `Enlace y Kit 9:16`, `Referidos`, `Rangos y simulador` y `Datos de cobro`).
 - Al iniciar sesión o completar el registro de tarjeta/teléfono en `/embajadores`, el usuario pasa automáticamente a `/embajadores/panel`, y `/embajadores` conserva un puente directo limpio cuando la sesión ya está activa.
 
+### Verificación real de proyectos en Anuncios + corrección visual `/admin` (2026-11-17)
+- Reemplazado el estado estático en `/admin > Anuncios > Conectar proyectos > Estado` por verificación real vía `ads-feed?op=verify` + `web_ad_project_pings` (`migration_ads_verify.sql`), combinando inspección de HTML/bundles JS en producción con tráfico y pings reales de cada sitio o app.
+- Corregidos los iconos faltantes en `Icon.tsx` (`activity`, `filter`, `sliders`, `layout`, `zap`, `checkCircle`, `upload`, `trash`), el ancho completo de la tabla `Campañas` (`.adm-ads-form-grid` vs. `.adm-ads-grid`) y el contraste de `.adm-status-pill` (`is-ok`, `is-ready`, `is-muted`, `is-err`).
+
 
 

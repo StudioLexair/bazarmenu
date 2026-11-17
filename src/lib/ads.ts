@@ -344,7 +344,7 @@ export async function fetchActiveAds(signal?: AbortSignal, projectSlug = 'studio
       const previewId = getQaPreviewAdId();
       const dev = detectClientDevice();
       const lang = detectClientLang();
-      let feedUrl = `${SUPABASE_URL}/functions/v1/ads-feed?project=${encodeURIComponent(projectSlug)}&visitor=${encodeURIComponent(visitor)}&path=${encodeURIComponent(pathname)}&device=${encodeURIComponent(dev)}&lang=${encodeURIComponent(lang)}`;
+      let feedUrl = `${SUPABASE_URL}/functions/v1/ads-feed?project=${encodeURIComponent(projectSlug)}&visitor=${encodeURIComponent(visitor)}&path=${encodeURIComponent(pathname)}&device=${encodeURIComponent(dev)}&lang=${encodeURIComponent(lang)}&source=web`;
       if (previewId) feedUrl += `&preview=${encodeURIComponent(previewId)}`;
       const res = await fetch(feedUrl, {
         headers: SUPABASE_PUBLISHABLE_KEY ? { apikey: SUPABASE_PUBLISHABLE_KEY } : undefined,
@@ -390,6 +390,7 @@ export async function recordAdEvent(adId: string, event: 'impression' | 'click',
           event,
           visitor_id: visitorId,
           project: projectSlug,
+          source: 'web',
         }),
       });
       if (res.ok) return;
@@ -436,6 +437,45 @@ export async function uploadAdMedia(file: File): Promise<{ url: string; mediaTyp
   const { data: pub } = sb.storage.from('ads-media').getPublicUrl(objectPath);
   const publicUrl = pub?.publicUrl || `${SUPABASE_URL}/storage/v1/object/public/ads-media/${objectPath}`;
   return { url: publicUrl, mediaType };
+}
+
+export interface VerifiedProjectStatus {
+  slug: string;
+  title: string;
+  url: string;
+  http_status: number | null;
+  code_detected: boolean;
+  code_method: 'html' | 'bundle' | 'none';
+  last_seen_at: string | null;
+  last_source: string | null;
+  hits_count: number;
+  impressions: number;
+  unique_users: number;
+  clicks: number;
+  status: 'connected' | 'code_ready' | 'unreachable' | 'missing';
+  detail: string;
+}
+
+export interface VerifyProjectsResponse {
+  ok: boolean;
+  checked_at: string;
+  projects: VerifiedProjectStatus[];
+}
+
+export async function verifyAdProjects(signal?: AbortSignal): Promise<VerifyProjectsResponse | null> {
+  if (!SUPABASE_URL.includes('.supabase.co')) return null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/ads-feed?op=verify`, {
+      method: 'GET',
+      headers: SUPABASE_PUBLISHABLE_KEY ? { apikey: SUPABASE_PUBLISHABLE_KEY } : undefined,
+      signal,
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as VerifyProjectsResponse;
+    return json?.ok && Array.isArray(json.projects) ? json : null;
+  } catch {
+    return null;
+  }
 }
 
 export function buildEmbedCode(projectSlug: string, includeInlineSlot = false): string {

@@ -14,6 +14,7 @@ import {
   matchesProject,
   recordAdEvent,
   selectAdsForVisit,
+  verifyAdProjects,
   type WebAd,
 } from './ads';
 
@@ -170,5 +171,43 @@ describe('sistema de anuncios multi-proyecto (ads.ts)', () => {
     const qa = selectAdsForVisit([ad], { projectSlug: 'studiolexair', pathname: '/', qaPreviewId: ad.id });
     expect(qa.floating?.id).toBe(ad.id);
     expect(qa.floating?.delay_seconds).toBe(0);
+  });
+
+  it('consulta verificación real de proyectos en ads-feed?op=verify', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          checked_at: '2026-11-17T05:20:00Z',
+          projects: [
+            {
+              slug: 'pequemodas',
+              title: 'PequeModas-Juguetería',
+              url: 'https://pequemodas.vercel.app/',
+              http_status: 200,
+              code_detected: true,
+              code_method: 'html',
+              last_seen_at: '2026-11-17T05:10:00Z',
+              last_source: 'ads.js',
+              hits_count: 1,
+              impressions: 1,
+              unique_users: 1,
+              clicks: 0,
+              status: 'connected',
+              detail: 'Código en HTML + 1 pers.',
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const res = await verifyAdProjects();
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/functions/v1/ads-feed?op=verify'),
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(res?.projects[0]?.status).toBe('connected');
+    expect(res?.projects[0]?.slug).toBe('pequemodas');
+    fetchSpy.mockRestore();
   });
 });

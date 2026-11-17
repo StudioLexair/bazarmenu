@@ -15,12 +15,14 @@ import {
   PLACEMENT_LABELS,
   POSITION_OPTIONS_BY_PLACEMENT,
   uploadAdMedia,
+  verifyAdProjects,
   type AdFrequencyMode,
   type AdMediaType,
   type AdPlacement,
   type AdPosition,
   type AdProjectStat,
   type AdTargetMode,
+  type VerifiedProjectStatus,
   type WebAd,
 } from '../lib/ads';
 import { getSupabase } from '../lib/supabase';
@@ -133,7 +135,18 @@ const FREQ_ITEMS: Array<{ value: AdFrequencyMode; label: string; icon: IconName 
   { value: 'session', label: FREQUENCY_LABELS.session, icon: 'refresh' },
 ];
 
-const BUILTIN_INTEGRATED = new Set(['studiolexair', 'avs', 'lexairdownload']);
+interface LiveWebProject {
+  slug: string;
+  title: string;
+  project_url: string;
+}
+
+const VERIFY_BADGE: Record<VerifiedProjectStatus['status'], { label: string; cls: string; icon: IconName }> = {
+  connected: { label: 'Conectado', cls: 'is-ok', icon: 'checkCircle' },
+  code_ready: { label: 'Código listo', cls: 'is-ready', icon: 'zap' },
+  unreachable: { label: 'Sin respuesta', cls: 'is-err', icon: 'close' },
+  missing: { label: 'Sin detectar', cls: 'is-muted', icon: 'code' },
+};
 
 function toLocalInput(iso: string | null): string {
   if (!iso) return '';
@@ -264,6 +277,11 @@ export function AdsAdmin({
 } = {}) {
   const [ads, setAds] = useState<WebAd[]>([]);
   const [projectStats, setProjectStats] = useState<AdProjectStat[]>([]);
+  const [liveProjects, setLiveProjects] = useState<LiveWebProject[]>([]);
+  const [verifiedProjects, setVerifiedProjects] = useState<VerifiedProjectStatus[] | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -302,9 +320,10 @@ export function AdsAdmin({
       return;
     }
     if (!silent) setLoading(true);
-    const [adsRes, statsRes] = await Promise.all([
+    const [adsRes, statsRes, projRes] = await Promise.all([
       sb.from('web_ads').select('*').order('priority', { ascending: false }).order('created_at', { ascending: false }),
       sb.from('web_ad_project_stats').select('ad_id, project, impressions, unique_users, clicks, unique_clicks').order('impressions', { ascending: false }),
+      sb.from('web_projects').select('slug, title, project_url').eq('active', true).order('sort_order', { ascending: true }),
     ]);
     if (adsRes.error) {
       setMsg({ kind: 'err', text: `Error al cargar anuncios: ${adsRes.error.message}` });
@@ -314,7 +333,23 @@ export function AdsAdmin({
     if (!statsRes.error && Array.isArray(statsRes.data)) {
       setProjectStats(statsRes.data as AdProjectStat[]);
     }
+    if (!projRes.error && Array.isArray(projRes.data)) {
+      setLiveProjects(projRes.data as LiveWebProject[]);
+    }
     if (!silent) setLoading(false);
+  }
+
+  async function runVerification() {
+    setVerifying(true);
+    setVerifyError(null);
+    const res = await verifyAdProjects();
+    if (res) {
+      setVerifiedProjects(res.projects);
+      setVerifiedAt(res.checked_at);
+    } else {
+      setVerifyError('No pudimos conectar con el verificador en vivo; mostrando datos locales.');
+    }
+    setVerifying(false);
   }
 
   useEffect(() => {
@@ -329,6 +364,12 @@ export function AdsAdmin({
       document.removeEventListener('visibilitychange', refreshOnReturn);
     };
   }, []);
+
+  useEffect(() => {
+    if (embedTab === 'sites' && !verifiedProjects && !verifying) {
+      void runVerification();
+    }
+  }, [embedTab, verifiedProjects, verifying]);
 
   const totals = useMemo(() => {
     const active = ads.filter((a) => a.active).length;
@@ -390,11 +431,96 @@ export function AdsAdmin({
   const knownProjectSlugs = useMemo(() => {
     const map = new Map<string, string>();
     for (const p of KNOWN_AD_PROJECTS) map.set(p.slug, p.label);
+    for (const p of liveProjects) {
+      const slug = p.slug.trim().toLowerCase();
+      if (slug) map.set(slug, p.title || slug);
+    }
     for (const s of draft.target_projects) {
       if (!map.has(s)) map.set(s, s);
     }
     return Array.from(map.entries()).map(([slug, label]) => ({ slug, label }));
-  }, [draft.target_projects]);
+  }, [liveProjects, draft.target_projects]);
+
+  const statusRows = useMemo<VerifiedProjectStatus[]>(() => {
+    const statsBySlug = new Map<string, { impressions: number; unique_users: number; clicks: number }>();
+    for (const s of projectStats) {
+      const slug = (s.project || '').trim().toLowerCase();
+      if (!slug) continue;
+      const cur = statsBySlug.get(slug) ?? { impressions: 0, unique_users: 0, clicks: 0 };
+      statsBySlug.set(slug, {
+        impressions: cur.impressions + (s.impressions || 0),
+        unique_users: cur.unique_users + (s.unique_users || 0),
+        clicks: cur.clicks + (s.clicks || 0),
+      });
+    }
+
+    if (verifiedProjects && verifiedProjects.length > 0) {
+      const seen = new Set(verifiedProjects.map((v) => v.slug.toLowerCase()));
+      const extra: VerifiedProjectStatus[] = [];
+      for (const p of knownProjectSlugs) {
+        if (seen.has(p.slug)) continue;
+        const st = statsBySlug.get(p.slug) ?? { impressions: 0, unique_users: 0, clicks: 0 };
+        extra.push({
+          slug: p.slug,
+          title: p.label,
+          url: '',
+          http_status: null,
+          code_detected: false,
+          code_method: 'none',
+          last_seen_at: null,
+          last_source: null,
+          hits_count: 0,
+          impressions: st.impressions,
+          unique_users: st.unique_users,
+          clicks: st.clicks,
+          status: st.impressions > 0 ? 'connected' : 'missing',
+          detail: st.impressions > 0 ? `Tráfico activo (${st.impressions} vistas)` : 'Sin URL pública registrada',
+        });
+      }
+      return [...verifiedProjects, ...extra];
+    }
+
+    const urlBySlug = new Map<string, string>();
+    urlBySlug.set('studiolexair', 'https://studiolexair.ddns.net/');
+    for (const lp of liveProjects) {
+      if (lp.slug && lp.project_url) urlBySlug.set(lp.slug.toLowerCase(), lp.project_url);
+    }
+
+    return knownProjectSlugs.map((p) => {
+      const st = statsBySlug.get(p.slug) ?? { impressions: 0, unique_users: 0, clicks: 0 };
+      const hasTraffic = st.impressions > 0 || st.clicks > 0;
+      return {
+        slug: p.slug,
+        title: p.label,
+        url: urlBySlug.get(p.slug) ?? '',
+        http_status: null,
+        code_detected: false,
+        code_method: 'none',
+        last_seen_at: null,
+        last_source: null,
+        hits_count: 0,
+        impressions: st.impressions,
+        unique_users: st.unique_users,
+        clicks: st.clicks,
+        status: hasTraffic ? 'connected' : 'missing',
+        detail: hasTraffic
+          ? `Tráfico real (${st.unique_users || st.impressions} pers.)`
+          : verifying ? 'Comprobando sitio…' : 'Sin verificar en vivo aún',
+      };
+    });
+  }, [verifiedProjects, knownProjectSlugs, liveProjects, projectStats, verifying]);
+
+  const statusCounts = useMemo(() => {
+    let connected = 0;
+    let ready = 0;
+    let missing = 0;
+    for (const r of statusRows) {
+      if (r.status === 'connected') connected += 1;
+      else if (r.status === 'code_ready') ready += 1;
+      else missing += 1;
+    }
+    return { connected, ready, missing };
+  }, [statusRows]);
 
   function openNew() {
     setDraft(EMPTY_DRAFT);
@@ -652,7 +778,7 @@ export function AdsAdmin({
             </button>
           </div>
 
-          <div className="adm-ads-grid">
+          <div className="adm-ads-form-grid">
             <form onSubmit={saveAd} className="adm-form-stack">
               <fieldset className="adm-fieldset">
                 <legend><Icon name="edit" size={14} /> Contenido</legend>
@@ -1208,18 +1334,57 @@ export function AdsAdmin({
           </div>
 
           {embedTab === 'sites' ? (
-            <div className="adm-ad-status-list">
-              {KNOWN_AD_PROJECTS.map((p) => {
-                const integrated = BUILTIN_INTEGRATED.has(p.slug);
-                return (
-                  <div key={p.slug} className="adm-ad-status-item">
-                    <span><strong>{p.label}</strong> · <code>{p.slug}</code></span>
-                    <span className={`adm-status-pill ${integrated ? 'is-ok' : 'is-muted'}`}>
-                      {integrated ? 'Conectado' : 'Pegar script/API'}
-                    </span>
-                  </div>
-                );
-              })}
+            <div className="adm-form-stack">
+              <div className="adm-card__head" style={{ marginBottom: 4 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                  <span className="adm-status-pill is-ok">{statusCounts.connected} conectados</span>
+                  <span className="adm-status-pill is-ready">{statusCounts.ready} código listo</span>
+                  <span className="adm-status-pill is-muted">{statusCounts.missing} sin detectar</span>
+                  {verifiedAt && (
+                    <small style={{ color: 'var(--muted)', fontSize: '0.75rem' }}>
+                      Comprobado {new Date(verifiedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                    </small>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => void runVerification()}
+                  disabled={verifying}
+                >
+                  <Icon name="refresh" size={14} /> {verifying ? 'Verificando…' : 'Verificar ahora'}
+                </button>
+              </div>
+
+              {verifyError && (
+                <div className="adm-alert is-err" role="status">{verifyError}</div>
+              )}
+
+              <div className="adm-ad-status-list">
+                {statusRows.map((row) => {
+                  const badge = VERIFY_BADGE[row.status];
+                  const shortHost = row.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+                  return (
+                    <div key={row.slug} className="adm-ad-status-item">
+                      <div className="adm-ad-status-meta">
+                        <span>
+                          <strong>{row.title}</strong> · <code>{row.slug}</code>
+                        </span>
+                        <small>{row.detail}</small>
+                        {shortHost && (
+                          <small>
+                            <a href={row.url} target="_blank" rel="noopener noreferrer">{shortHost}</a>
+                            {row.impressions > 0 ? ` · ${row.impressions} vistas · ${row.clicks} clics` : ''}
+                          </small>
+                        )}
+                      </div>
+                      <span className={`adm-status-pill ${badge.cls}`}>
+                        <Icon name={badge.icon} size={12} /> {badge.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <div className="adm-form-stack">
@@ -1227,7 +1392,7 @@ export function AdsAdmin({
                 <label className="field">
                   <span>Proyecto</span>
                   <select value={embedProject} onChange={(e) => setEmbedProject(e.target.value)}>
-                    {KNOWN_AD_PROJECTS.map((p) => (
+                    {knownProjectSlugs.map((p) => (
                       <option key={p.slug} value={p.slug}>{p.label}</option>
                     ))}
                   </select>

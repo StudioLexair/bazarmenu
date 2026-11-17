@@ -134,6 +134,7 @@
       event: eventName,
       visitor_id: getVisitorId(),
       project: slug,
+      source: 'ads.js',
     });
     try {
       fetch(FEED_URL, {
@@ -489,7 +490,7 @@
     var preview = getQaPreview();
     var dev = detectDevice();
     var lang = (document.documentElement.lang || navigator.language || 'es').slice(0, 2).toLowerCase() || 'es';
-    var url = FEED_URL + '?project=' + encodeURIComponent(slug) + '&visitor=' + encodeURIComponent(visitor) + '&path=' + encodeURIComponent(path) + '&device=' + encodeURIComponent(dev) + '&lang=' + encodeURIComponent(lang);
+    var url = FEED_URL + '?project=' + encodeURIComponent(slug) + '&visitor=' + encodeURIComponent(visitor) + '&path=' + encodeURIComponent(path) + '&device=' + encodeURIComponent(dev) + '&lang=' + encodeURIComponent(lang) + '&source=adsjs';
     if (preview) url += '&preview=' + encodeURIComponent(preview);
 
     fetch(url, { headers: { apikey: SB_KEY } })

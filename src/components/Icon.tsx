@@ -67,6 +67,14 @@ export const PATHS: Record<string, string> = {
   image: 'M4 5h16v14H4zM8.5 10a1.5 1.5 0 1 0 0 .01M21 16l-5-5-6 6-2-2-4 4',
   film: 'M3 5h18v14H3zM7 5v14M17 5v14M3 9h4M17 9h4M3 15h4M17 15h4M10 9.5l5 2.5-5 2.5z',
   code: 'm8 9-4 3 4 3m8-6 4 3-4 3m-5 2 2-10',
+  sliders: 'M4 7h16M4 17h16M9 4v6M15 14v6',
+  layout: 'M3 4h18v16H3zM3 10h18M10 10v10',
+  zap: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
+  checkCircle: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-3 10 2 2 4-4',
+  upload: 'M12 15V4m-5 5 5-5 5 5M4 20h16',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  activity: 'M3 12h4l2-5 4 10 2-5h6',
+  filter: 'M4 5h16l-6 7v6l-4 2v-8L4 5Z',
 };
 
 export type IconName = string;
