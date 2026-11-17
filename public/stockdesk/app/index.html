@@ -31,6 +31,34 @@
   <link rel="stylesheet" href="css/styles.css?v=999">
   <meta name="theme-color" content="#f97316">
   <meta name="robots" content="noindex, nofollow">
+  <style>
+    html, body, body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    img, svg, picture, video, canvas { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+    input, textarea, select, [contenteditable="true"], [data-copiable], [data-copiable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+  </style>
+  <script>
+    (function () {
+      var h = (location.hostname || '').toLowerCase();
+      var ok = location.protocol === 'https:' && (h === 'studiolexair.ddns.net' || h === 'studiolexair.pages.dev' || /^[a-z0-9-]+\.studiolexair\.pages\.dev$/.test(h));
+      if (!ok && h !== 'localhost' && h !== '127.0.0.1') {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
+        document.documentElement.innerHTML = '<body style="background:#0f172a;color:#fff;font-family:sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center"><div><h1>Copia no autorizada</h1><p>Accede desde <a style="color:#60a5fa" href="https://studiolexair.ddns.net/stockdesk">studiolexair.ddns.net/stockdesk</a></p></div></body>';
+        return;
+      }
+      var free = 'input, textarea, select, [contenteditable="true"], [data-copiable]';
+      function isFree(t) { return t && t.closest && t.closest(free) !== null; }
+      document.addEventListener('contextmenu', function (e) { if (!isFree(e.target)) e.preventDefault(); });
+      document.addEventListener('dragstart', function (e) { if (!isFree(e.target)) e.preventDefault(); });
+      document.addEventListener('selectstart', function (e) { if (!isFree(e.target)) e.preventDefault(); });
+      document.addEventListener('copy', function (e) { if (!isFree(e.target) && !isFree(document.activeElement)) e.preventDefault(); });
+      document.addEventListener('cut', function (e) { if (!isFree(e.target) && !isFree(document.activeElement)) e.preventDefault(); });
+      document.addEventListener('keydown', function (e) {
+        var mod = e.ctrlKey || e.metaKey;
+        var k = (e.key || '').toLowerCase();
+        if (e.key === 'F12' || (mod && (k === 'u' || k === 's')) || (mod && e.shiftKey && (k === 'i' || k === 'j' || k === 'c'))) e.preventDefault();
+      });
+    })();
+  </script>
 </head>
 
 <body class="font-sans bg-slate-50 text-slate-900">

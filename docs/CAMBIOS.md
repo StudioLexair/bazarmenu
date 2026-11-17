@@ -527,6 +527,18 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Configurado `Access-Control-Allow-Origin: *` y `Cross-Origin-Resource-Policy: cross-origin` en `/portfolio/*` y `/brand/*` para carga directa de medios en clientes Flutter Web, y `X-Frame-Options: DENY` + `frame-ancestors 'none'` en `/stockdesk/app/*`.
 - **Verificación y retiro de Vercel:** pruebas `tsc`, `vitest` y `npm run build`, despliegue de `ads-feed` y Cloudflare Pages preservando `/avs/` `1.5.0` (`9a1696d6`), comprobaciones en vivo de `ads-feed` GET/POST/reintento/CORS, y eliminación del proyecto independiente `stockdesk-lexair` (`prj_h2M74YtRJEUPiswxqFFHzTpRTYkt`) en Vercel una vez validado `/stockdesk` en producción.
 
+## 2026-11-17 · Detección rápida de actualizaciones, protección uniforme en /admin y escudo anticlonación · agente: Arena
+- **Detección inmediata de versiones (`src/pwa.ts`, `src/components/PwaStatus.tsx`, `src/App.tsx`, `src/components/Layout.tsx`, `vite.config.ts`, `src/vite-env.d.ts`):**
+  - Movido `<PwaStatus />` al nivel raíz (`AppRoutes`) para detectar novedades también en `/admin`, `/colaboradores/panel`, `/embajadores/panel`, `/editor` y `/catalogo/...`.
+  - Inyectado `__APP_VERSION__` desde `public/release-notes.json` en el build; `registerServiceWorker()` ahora consulta `/sw.js` con `updateViaCache: 'none'` y compara `/release-notes.json` (`cache: 'no-store'`) al montar, al enfocar/volver a la pestaña, al recuperar red y cada `30 s`, mostrando el aviso una sola vez por versión si se pospone en la sesión.
+- **Misma protección anticopia e imágenes en `/admin` y toda la plataforma (`src/components/ContentGuard.tsx`, `src/styles.css`, `src/admin/AdsAdmin.tsx`, `public/stockdesk/app/index.html`, `lexairdownload/`):**
+  - Eliminada la exención `OPEN_PREFIXES = ['/admin', '/colaboradores']` y `.allow-select`: ahora todas las rutas y sub-apps (`Studio Lexair`, `/admin`, portales, `/stockdesk/app/` y `/lexairdownload/`) bloquean selección de texto (`selectstart`, `user-select: none`), copia/corte (`copy`, `cut`), arrastre de imágenes/SVG/vídeo/canvas, menú contextual y teclas de inspección/guardado (`F12`, `Ctrl+U`, `Ctrl+S`, `Ctrl+Shift+I/J/C`), manteniendo operativos los campos de formulario, botones de copia programática y `[data-copiable]`.
+- **Sistema anticlonación y antiarchivadores (`functions/_middleware.ts`, `src/lib/antiClone.ts`, `vite.config.ts`):**
+  - Añadido middleware en el borde (`functions/_middleware.ts`) que bloquea descargadores/archivadores (`SaveWeb2Zip`, `HTTrack`, `Cyotek WebCopy`, `SiteSucker`, `wget`, `Scrapy`, etc.), bloquea rutas fuente/`.map`/`.git` y frena hotlinks externos a `/assets/*` y `/stockdesk/app/*` (conservando intactos `/portfolio/*`, `/brand/*`, `/ads.js`, `/r/*` y `/avs/*`), junto a cabecera `X-Robots-Tag: noarchive`.
+  - Añadido `enforceOriginLock()` en el arranque y en `ContentGuard` (más guarda equivalente en `/stockdesk/app/` y `/lexairdownload/`) para invalidar copias ejecutadas desde `file://`, dominios ajenos o firmas de clonadores web, más `legalComments: 'none'` y `sourcemap: false` en Vite.
+- **Verificación:** `npx tsc --noEmit`, `npx vitest run`, `npm run build`, despliegue en Cloudflare Pages preservando `/avs/` `1.5.0` y pruebas en vivo contra `https://studiolexair.ddns.net/`.
+
+
 
 
 

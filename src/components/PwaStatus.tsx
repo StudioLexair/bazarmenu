@@ -3,6 +3,7 @@ import { registerServiceWorker, subscribeUpdate, applyUpdate, type InstallPrompt
 import { Icon } from './Icon';
 
 interface ReleaseNotes {
+  version?: string;
   title: string;
   description: string;
   features: string[];
@@ -18,6 +19,8 @@ export const DEFAULT_RELEASE_NOTES: ReleaseNotes = {
   ],
 };
 
+const DISMISSED_KEY = 'lexair_update_dismissed';
+
 // Muestra el botón de instalación si el navegador lo permite, el estado de conexión
 // y una ventana accesible cuando hay una versión nueva lista para aplicar.
 export function PwaStatus() {
@@ -29,6 +32,16 @@ export function PwaStatus() {
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const dialogRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const dismiss = () => {
+    try {
+      const ver = releaseNotes.version?.trim() || 'sw-waiting';
+      sessionStorage.setItem(DISMISSED_KEY, ver);
+    } catch {
+      /* sin almacenamiento */
+    }
+    setUpdateReady(false);
+  };
 
   useEffect(() => {
     registerServiceWorker();
@@ -70,7 +83,12 @@ export function PwaStatus() {
           ? data.features.filter((f): f is string => typeof f === 'string' && f.trim().length > 0).slice(0, 4)
           : [];
         if (typeof data.title === 'string' && data.title.trim() && typeof data.description === 'string' && data.description.trim() && features.length > 0) {
-          setReleaseNotes({ title: data.title.trim(), description: data.description.trim(), features });
+          setReleaseNotes({
+            version: typeof data.version === 'string' ? data.version.trim() : undefined,
+            title: data.title.trim(),
+            description: data.description.trim(),
+            features,
+          });
         }
       })
       .catch(() => {
@@ -90,7 +108,7 @@ export function PwaStatus() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (!updating) setUpdateReady(false);
+        if (!updating) dismiss();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -154,7 +172,7 @@ export function PwaStatus() {
         <div
           className="pwa-update"
           onClick={(event) => {
-            if (event.target === event.currentTarget && !updating) setUpdateReady(false);
+            if (event.target === event.currentTarget && !updating) dismiss();
           }}
         >
           <section
@@ -181,7 +199,7 @@ export function PwaStatus() {
               className="pwa-update__close"
               aria-label="Cerrar aviso de actualización"
               disabled={updating}
-              onClick={() => setUpdateReady(false)}
+              onClick={dismiss}
             >
               <Icon name="close" size={19} />
             </button>
@@ -213,7 +231,7 @@ export function PwaStatus() {
                   <span>{updating ? 'Actualizando…' : 'Actualizar ahora'}</span>
                   <Icon name="arrow" size={18} />
                 </button>
-                <button type="button" className="pwa-update__later" disabled={updating} onClick={() => setUpdateReady(false)}>
+                <button type="button" className="pwa-update__later" disabled={updating} onClick={dismiss}>
                   Ahora no
                 </button>
               </div>

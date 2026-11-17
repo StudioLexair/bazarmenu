@@ -390,6 +390,12 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Migrado el contenido comercial de `stockdesk-lexair.vercel.app` (planes en CUP *Esencial/Profesional/Negocio*, FAQs, flujo offline en desarrollo y formulario de consulta) a `/stockdesk` bajo el nombre unificado **StockDesk** (`slug: 'stockdesk'`), eliminando referencias a `Stock Desk 2`.
 - Aplicada `supabase/migration_stockdesk_v1_unify.sql` (deduplicación segura de reintentos en `record_ad_event` + normalización `stockdesk` preservando campañas/métricas), desplegada `ads-feed` (`no-store` + resolución HTTPS de medios + normalización `stockdesk`), añadidas cabeceras CORS en `/portfolio/*` y `/brand/*` + `X-Frame-Options: DENY` en `/stockdesk/app/*`, preservado `/avs/` `1.5.0` en Cloudflare Pages y eliminado `stockdesk-lexair` (`prj_h2M74YtRJEUPiswxqFFHzTpRTYkt`) en Vercel.
 
+### Actualización rápida, protección uniforme en `/admin` y sistema anticlonación (2026-11-17)
+- Activada detección inmediata de nuevas versiones (`__APP_VERSION__` + `/release-notes.json` sin caché + `reg.update()` en foco/visibilidad/red/30s) con `<PwaStatus />` global en `AppRoutes` y aviso único por versión.
+- Eliminadas las exenciones de `/admin` y `/colaboradores` en `ContentGuard` y CSS (`selectstart`/`copy`/`cut`/`contextmenu`/`dragstart`/`user-select: none` aplicados en toda la web, `/admin`, portales, `/stockdesk/app/` y `/lexairdownload/`).
+- Añadidos `functions/_middleware.ts` (bloqueo de archivadores/clonadores como `SaveWeb2Zip`/`HTTrack`/`SiteSucker`, rutas fuente/`.map` y hotlink de `/assets/*` con `X-Robots-Tag: noarchive`) y `src/lib/antiClone.ts` (bloqueo de ejecución en dominios no autorizados o `file://` y limpieza de metadatos en `vite.config.ts`).
+
+
 
 
 

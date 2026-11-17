@@ -55,14 +55,29 @@ describe('ContentGuard', () => {
     input.remove();
   });
 
-  it('no bloquea nada en el panel privado', () => {
-    mount('/admin');
-    expect(document.documentElement.classList.contains('allow-select')).toBe(true);
-    const f12 = new KeyboardEvent('keydown', { key: 'F12', bubbles: true, cancelable: true });
-    act(() => {
-      document.dispatchEvent(f12);
-    });
-    expect(f12.defaultPrevented).toBe(false);
+  it('aplica la misma protección contra selección, copia, imágenes e inspección en /admin y /colaboradores', () => {
+    for (const path of ['/admin', '/colaboradores/panel', '/stockdesk']) {
+      const { unmount } = mount(path);
+      expect(document.documentElement.classList.contains('allow-select')).toBe(false);
+
+      const f12 = new KeyboardEvent('keydown', { key: 'F12', bubbles: true, cancelable: true });
+      const ctx = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      const sel = new Event('selectstart', { bubbles: true, cancelable: true });
+      const copyEv = new Event('copy', { bubbles: true, cancelable: true });
+
+      act(() => {
+        document.dispatchEvent(f12);
+        document.body.dispatchEvent(ctx);
+        document.body.dispatchEvent(sel);
+        document.body.dispatchEvent(copyEv);
+      });
+
+      expect(f12.defaultPrevented).toBe(true);
+      expect(ctx.defaultPrevented).toBe(true);
+      expect(sel.defaultPrevented).toBe(true);
+      expect(copyEv.defaultPrevented).toBe(true);
+      unmount();
+    }
   });
 
   it('oculta el aviso después de un rato', () => {

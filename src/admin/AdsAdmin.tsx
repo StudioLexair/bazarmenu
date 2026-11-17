@@ -1435,7 +1435,7 @@ export function AdsAdmin({
                 )}
               </div>
 
-              <pre className="adm-code-pre"><code>{snippetToCopy}</code></pre>
+              <pre className="adm-code-pre" data-copiable><code>{snippetToCopy}</code></pre>
 
               <button type="button" className="btn btn-outline btn-sm" onClick={() => void copyEmbed()}>
                 <Icon name="copy" size={14} /> {copiedCode ? 'Copiado' : 'Copiar código'}

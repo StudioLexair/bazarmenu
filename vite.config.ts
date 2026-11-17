@@ -5,6 +5,16 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
+function readAppVersion(): string {
+  try {
+    const raw = JSON.parse(readFileSync(resolve(process.cwd(), 'public/release-notes.json'), 'utf-8')) as { version?: string };
+    if (typeof raw.version === 'string' && raw.version.trim()) return raw.version.trim();
+  } catch {
+    /* respaldo si falta release-notes.json */
+  }
+  return 'dev';
+}
+
 // Tras el build, escribe en dist/sw.js la lista de archivos a precargar y un identificador
 // de compilación (cambia en cada despliegue, así la caché antigua se elimina sola).
 function serviceWorkerPrecache(): Plugin {
@@ -51,13 +61,21 @@ function serviceWorkerPrecache(): Plugin {
   };
 }
 
+const APP_VERSION = readAppVersion();
 
 export default defineConfig({
   plugins: [react(), serviceWorkerPrecache()],
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+  },
   // Solo afecta a `vite preview` (revisión local). El build de producción no depende de esto.
   preview: {
     host: '0.0.0.0',
     allowedHosts: true,
+  },
+  esbuild: {
+    legalComments: 'none',
+    drop: ['debugger'],
   },
   build: {
     target: 'es2020',

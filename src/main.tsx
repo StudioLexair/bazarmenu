@@ -7,9 +7,13 @@ import { startOfflineSync } from './lib/offlineSync';
 import { startEventSync } from './lib/collab';
 import { captureReferral } from './lib/referral';
 import { captureAmbassadorRef } from './lib/ambassadors';
+import { enforceOriginLock } from './lib/antiClone';
 import './styles.css';
 import './portal.css';
 import './polish.css';
+
+// Bloquea ejecución en clones o copias descargadas antes de hidratar la aplicación.
+enforceOriginLock();
 
 // Tema claro por defecto; si el visitante eligió otro, se respeta.
 document.documentElement.dataset.theme = 'light';

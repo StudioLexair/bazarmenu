@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { ContentGuard } from './components/ContentGuard';
 import { PageLoader } from './components/PageLoader';
+import { PwaStatus } from './components/PwaStatus';
 import { SyncPill } from './components/SyncPill';
 import { ResumenPage } from './SalesPages';
 const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
@@ -48,6 +49,7 @@ export function AppRoutes() {
     <>
     <PageLoader />
     <ContentGuard />
+    <PwaStatus />
     <SyncPill />
     <ErrorBoundary>
       <Suspense fallback={null}>

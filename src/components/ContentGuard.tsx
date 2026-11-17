@@ -1,17 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { enforceOriginLock } from '../lib/antiClone';
 
 export const PROTECTED_MESSAGE = 'Contenido y diseño original protegidos por StudioLexair';
 
-// Zonas donde sí hace falta copiar o inspeccionar (panel privado y portal de clientes).
-const OPEN_PREFIXES = ['/admin', '/colaboradores'];
-
-function isOpenPath(path: string): boolean {
-  return OPEN_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
-}
-
-// Elementos donde el usuario escribe o copia a propósito: nunca se bloquean.
-// Las asas de reordenar del editor (data-reorder) también son libres: arrastrar filas no es copiar contenido.
+// Elementos interactivos donde el usuario escribe, copia o reordena a propósito: nunca se bloquean.
 const FREE_TARGET = 'input, textarea, select, [contenteditable="true"], [data-copiable], [data-reorder]';
 
 function isFreeTarget(target: EventTarget | null): boolean {
@@ -19,17 +11,18 @@ function isFreeTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Protección ligera de la presentación: clic derecho, arrastre y atajos del navegador para ver el código.
- * Es disuasoria: el código siempre llega al navegador, así que no hay protección técnica completa.
+ * Blindaje visual y de contenido aplicado por igual en TODA la plataforma
+ * (portada, páginas públicas, /admin, /colaboradores, /embajadores, /stockdesk y /editor):
+ * bloquea selección de texto, copia/arrastre de imágenes y atajos de inspección/guardado,
+ * además de comprobar la integridad de origen anticlonación.
  */
 export function ContentGuard() {
-  const location = useLocation();
   const [notice, setNotice] = useState(false);
 
   useEffect(() => {
-    const open = isOpenPath(location.pathname);
-    document.documentElement.classList.toggle('allow-select', open);
-  }, [location.pathname]);
+    document.documentElement.classList.remove('allow-select');
+    enforceOriginLock();
+  }, []);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -38,19 +31,26 @@ export function ContentGuard() {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setNotice(false), 2600);
     };
-    const blocked = () => isOpenPath(window.location.pathname);
 
     const onContext = (e: MouseEvent) => {
-      if (blocked() || isFreeTarget(e.target)) return;
+      if (isFreeTarget(e.target)) return;
       e.preventDefault();
       show();
     };
     const onDrag = (e: DragEvent) => {
-      if (blocked() || isFreeTarget(e.target)) return;
+      if (isFreeTarget(e.target)) return;
       e.preventDefault();
     };
+    const onSelectStart = (e: Event) => {
+      if (isFreeTarget(e.target)) return;
+      e.preventDefault();
+    };
+    const onCopyOrCut = (e: ClipboardEvent) => {
+      if (isFreeTarget(e.target) || isFreeTarget(document.activeElement)) return;
+      e.preventDefault();
+      show();
+    };
     const onKey = (e: KeyboardEvent) => {
-      if (blocked()) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
       const viewSource = mod && (key === 'u' || key === 's');
@@ -63,11 +63,17 @@ export function ContentGuard() {
 
     document.addEventListener('contextmenu', onContext);
     document.addEventListener('dragstart', onDrag);
+    document.addEventListener('selectstart', onSelectStart);
+    document.addEventListener('copy', onCopyOrCut);
+    document.addEventListener('cut', onCopyOrCut);
     document.addEventListener('keydown', onKey);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('contextmenu', onContext);
       document.removeEventListener('dragstart', onDrag);
+      document.removeEventListener('selectstart', onSelectStart);
+      document.removeEventListener('copy', onCopyOrCut);
+      document.removeEventListener('cut', onCopyOrCut);
       document.removeEventListener('keydown', onKey);
     };
   }, []);

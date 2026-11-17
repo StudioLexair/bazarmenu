@@ -1294,11 +1294,19 @@ p { margin: 0 0 var(--space-3); max-width: 68ch; }
 }
 .theme-toggle:hover { border-color: var(--blue); color: var(--blue); }
 
-/* ===== Blindaje visual ===== */
-html:not(.allow-select) body { -webkit-user-select: none; user-select: none; }
-html:not(.allow-select) img, html:not(.allow-select) svg { -webkit-user-drag: none; }
-input, textarea, select, [contenteditable="true"], [data-copiable], html.allow-select, html.allow-select body, html.allow-select body * {
+/* ===== Blindaje visual uniforme en toda la plataforma (incluidos /admin y portales) ===== */
+html, body, body * {
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+}
+img, svg, picture, video, canvas {
+  -webkit-user-select: none; user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+input, textarea, select, [contenteditable="true"], [data-copiable], [data-copiable] * {
   -webkit-user-select: text; user-select: text;
+  -webkit-touch-callout: default;
 }
 .guard-toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9999; max-width: calc(100vw - 32px);

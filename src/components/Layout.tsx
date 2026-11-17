@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { Icon } from './Icon';
-import { PwaStatus } from './PwaStatus';
 import { SiteAds } from './SiteAds';
 import { CommandPalette, type CommandItem } from './CommandPalette';
 
@@ -271,7 +270,6 @@ export function Layout() {
         <Icon name="whatsapp" size={22} /> <span className="wa-float__label">Escribir por WhatsApp</span>
       </a>
 
-      <PwaStatus />
       <SiteAds projectSlug={pathname.startsWith('/stockdesk') ? 'stockdesk' : 'studiolexair'} slot="floating" />
 
       {pathname !== '/' && <BackBar />}

@@ -28,6 +28,7 @@ import { DEFAULT_RELEASE_NOTES, PwaStatus } from './PwaStatus';
 
 describe('PwaStatus', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     pwaMocks.registerServiceWorker.mockClear();
     pwaMocks.subscribeUpdate.mockClear();
     pwaMocks.applyUpdate.mockClear();
@@ -35,6 +36,7 @@ describe('PwaStatus', () => {
   });
 
   afterEach(() => {
+    sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
