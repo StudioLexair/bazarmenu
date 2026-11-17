@@ -329,3 +329,6 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 - Duplicadas (`x2`) las comisiones de los 5 rangos oficiales de embajadores (`6.000 / 7.000 / 8.000 / 9.000 / 10.000 CUP`) en frontend y SQL (`migration_embajadores_tiers_config.sql`), conectadas a `web_site_settings` (`ambassador_tiers`) y editables en vivo desde `/admin` (`RankTiersEditor`). Validado con `tsc`, `vitest` (`381/381`), `vite build` y pruebas SQL en producción.
 - Integrado oficialmente el proyecto **AVS · Segundo Espacio en Android** (`https://studiolexair.ddns.net/avs/`) con sus activos (`public/avs/`, `public/downloads/AVS-1.1.0-release-signed.apk`, `public/portfolio/avs-desktop.webp`), reglas `/avs/*` y `/downloads/*` en `_headers`, bypass en `sw.js`, entrada en `sitemap.xml`, `FALLBACK_PROJECTS` (`repo.ts`), `supabase_schema.sql` y tabla en vivo `web_projects` de Supabase.
 
+
+## 2026-11-17 — Lexair Download en ruta propia
+El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integración modular de la web en la ruta dedicada del sitio principal sin modificar pagos, autenticación ni datos. Typecheck, pruebas y build correctos; vista previa Cloudflare y navegador comprobados. Despliegue de producción pendiente de verificar la versión remota.

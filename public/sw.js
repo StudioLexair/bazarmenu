@@ -103,6 +103,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Lexair Download tiene su propio HTML y recursos: no los guardar como shell de Studio.
+  if (url.pathname === '/lexairdownload' || url.pathname.startsWith('/lexairdownload/')) return;
 
   if (url.pathname === '/avs' || url.pathname.startsWith('/avs/') || url.pathname.startsWith('/downloads/')) {
     return;

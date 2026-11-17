@@ -386,3 +386,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Incorporados al repositorio los archivos estáticos de la landing oficial y APK (`public/avs/index.html`, `public/avs/avs.js`, `public/portfolio/avs-desktop.webp`, `public/downloads/AVS-1.1.0-release-signed.apk`).
   - Añadidas reglas `/avs/*` (`X-Frame-Options: SAMEORIGIN` y `frame-ancestors 'self'`) y `/downloads/*` (`Content-Disposition: attachment`) en `public/_headers`, exclusión de `/avs`, `/avs/*` y `/downloads/*` en `public/sw.js` y URL `/avs/` en `public/sitemap.xml`.
   - Registrado **AVS · Segundo Espacio en Android** (`slug: 'avs'`, `sort_order: 0`, `Herramienta Digital`, `embeddable: true`, `featured: true`) en `src/data/repo.ts`, `supabase/supabase_schema.sql`, tabla en vivo `web_projects` de Supabase y pruebas (`src/data/repo.test.ts`, `src/App.test.tsx`).
+
+## 2026-11-17 · Ruta Lexair Download · agente: Arena
+- Se integra la web modular de Lexair Download bajo `/lexairdownload/`, con su fuente en `lexairdownload/` y compilación Vite separada dentro del build principal. La URL sin barra redirige a la ruta con barra.
+- El service worker de Studio deja pasar esta ruta a red para no confundir el HTML de Lexair Download con el shell de la web principal.
+- La web de la nueva versión sigue indicando que está en desarrollo y no incluye un ZIP Windows inexistente. No se cambia lógica de pagos, autenticación ni datos.
+- Verificación: typecheck, Vitest y build correctos; en preview Cloudflare se verificaron ruta, recursos y portada. Prueba Playwright en móvil y escritorio: correcta, incluido el aviso cuando no hay ZIP. Despliegue de producción pendiente de comprobar la versión remota.
