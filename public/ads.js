@@ -7,11 +7,29 @@
 
   var SB_URL = 'https://ywrspyrplgwxkwdboaiz.supabase.co';
   var SB_KEY = 'sb_publishable_wX4mqmMp8mb0C_mc0YwbJw_vprpzMXr';
+  var FEED_URL = SB_URL + '/functions/v1/ads-feed';
   var DISMISS_PREFIX = 'lexair_ad_dismiss_';
+  var SEEN_PREFIX = 'lexair_ad_seen_';
+  var CLICKED_PREFIX = 'lexair_ad_clicked_';
   var SESSION_PREFIX = 'lexair_ad_views_';
+  var VISITOR_KEY = 'lexair_vid';
 
   var currentScript = document.currentScript || document.querySelector('script[src*="/ads.js"]');
   var explicitSlug = currentScript ? (currentScript.getAttribute('data-project') || '').trim().toLowerCase() : '';
+
+  function getVisitorId() {
+    try {
+      var existing = localStorage.getItem(VISITOR_KEY);
+      if (existing && existing.length >= 6) return existing;
+      var next = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? 'v-' + window.crypto.randomUUID()
+        : 'v-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem(VISITOR_KEY, next);
+      return next;
+    } catch (_) {
+      return 'v-anon';
+    }
+  }
 
   function inferProjectSlug() {
     if (explicitSlug) return explicitSlug;
@@ -45,15 +63,38 @@
     return false;
   }
 
-  function isOnCooldown(id) {
+  function isOnCooldown(ad) {
+    var id = ad.id;
+    var hours = Math.max(1, Number(ad.cooldown_hours) || 24);
+    var mode = ad.frequency_mode || 'cooldown';
+    var now = Date.now();
     try {
+      if (localStorage.getItem(CLICKED_PREFIX + id) === '1') return true;
       var raw = localStorage.getItem(DISMISS_PREFIX + id);
-      if (!raw) return false;
-      var until = Number(raw);
-      if (Number.isFinite(until) && until > Date.now()) return true;
-      localStorage.removeItem(DISMISS_PREFIX + id);
+      if (raw) {
+        if (mode === 'once') return true;
+        var until = Number(raw);
+        if (Number.isFinite(until) && Math.min(until, now + hours * 3600000) > now) return true;
+        localStorage.removeItem(DISMISS_PREFIX + id);
+      }
+      var seen = localStorage.getItem(SEEN_PREFIX + id);
+      if (seen) {
+        if (mode === 'once') return true;
+        if (mode === 'cooldown') {
+          var seenAt = Number(seen);
+          if (Number.isFinite(seenAt) && seenAt + hours * 3600000 > now) return true;
+        }
+      }
     } catch (_) {}
     return false;
+  }
+
+  function markSeen(id) {
+    try { localStorage.setItem(SEEN_PREFIX + id, String(Date.now())); } catch (_) {}
+  }
+
+  function markClicked(id) {
+    try { localStorage.setItem(CLICKED_PREFIX + id, '1'); } catch (_) {}
   }
 
   function markDismissed(id, hours) {
@@ -87,18 +128,25 @@
     return false;
   }
 
-  function track(adId, eventName) {
+  function track(adId, eventName, slug) {
+    var payload = JSON.stringify({
+      ad_id: adId,
+      event: eventName,
+      visitor_id: getVisitorId(),
+      project: slug,
+    });
     try {
-      fetch(SB_URL + '/rest/v1/rpc/record_ad_event', {
+      fetch(FEED_URL, {
         method: 'POST',
         keepalive: true,
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: SB_KEY,
-        },
-        body: JSON.stringify({ p_ad_id: adId, p_event: eventName }),
+        headers: { 'Content-Type': 'application/json', apikey: SB_KEY },
+        body: payload,
       }).catch(function () {});
-    } catch (_) {}
+    } catch (_) {
+      try {
+        if (navigator.sendBeacon) navigator.sendBeacon(FEED_URL, payload);
+      } catch (__) {}
+    }
   }
 
   function isTypingInForm() {
@@ -111,7 +159,6 @@
   var SHARED_CSS = [
     ':host { all: initial; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }',
     '.lx-box { box-sizing: border-box; color: #0f172a; background: #ffffff; border: 1px solid rgba(15,23,42,0.12); box-shadow: 0 18px 42px rgba(15,23,42,0.16); border-radius: 16px; overflow: hidden; transition: opacity 220ms ease, transform 220ms ease; }',
-    '.lx-box.is-hidden { opacity: 0; pointer-events: none; transform: translateY(10px); }',
     '.lx-corner { position: fixed; z-index: 2147483000; width: min(336px, calc(100vw - 24px)); }',
     '.lx-pos-bottom-right { right: 16px; bottom: 78px; }',
     '.lx-pos-bottom-left { left: 16px; bottom: 18px; }',
@@ -187,7 +234,7 @@
     return wrap;
   }
 
-  function renderAd(ad, isInline) {
+  function renderAd(ad, isInline, slug) {
     var host = document.createElement('div');
     host.id = isInline ? 'lexair-ad-inline-host' : 'lexair-ad-float-host';
     var shadow = host.attachShadow({ mode: 'open' });
@@ -220,7 +267,10 @@
       cta.target = '_blank';
       cta.rel = 'noopener noreferrer';
     }
-    cta.onclick = function () { track(ad.id, 'click'); };
+    cta.onclick = function () {
+      markClicked(ad.id);
+      track(ad.id, 'click', slug);
+    };
 
     if (ad.placement === 'banner') {
       box.className = 'lx-box lx-banner ' + (ad.position === 'top' ? 'lx-pos-top' : 'lx-pos-bottom');
@@ -285,7 +335,7 @@
       foot.appendChild(cta);
       var sp = document.createElement('span');
       sp.className = 'lx-sponsor';
-      sp.textContent = 'Anuncio · Studio Lexair';
+      sp.textContent = 'Studio Lexair';
       foot.appendChild(sp);
       body.appendChild(foot);
       box.appendChild(media);
@@ -320,7 +370,7 @@
       ifoot.appendChild(cta);
       var isp = document.createElement('span');
       isp.className = 'lx-sponsor';
-      isp.textContent = 'Destacado · Studio Lexair';
+      isp.textContent = 'Studio Lexair';
       ifoot.appendChild(isp);
       ibody.appendChild(ifoot);
       box.appendChild(imedia);
@@ -366,7 +416,8 @@
     }
 
     incViews(ad.id);
-    track(ad.id, 'impression');
+    markSeen(ad.id);
+    track(ad.id, 'impression', slug);
     if (ad.auto_hide_seconds > 0) {
       window.setTimeout(function () {
         if (!dismissed) host.remove();
@@ -374,53 +425,68 @@
     }
   }
 
-  function scheduleAd(ad, isInline) {
+  function scheduleAd(ad, isInline, slug) {
     var delayMs = Math.max(0, Number(ad.delay_seconds) || 0) * 1000;
     function launch() {
       if (isTypingInForm()) {
         window.setTimeout(launch, 3000);
         return;
       }
-      renderAd(ad, isInline);
+      renderAd(ad, isInline, slug);
     }
     if (delayMs === 0) launch();
     else window.setTimeout(launch, delayMs);
   }
 
+  function processRows(rows, slug, path) {
+    if (!Array.isArray(rows) || !rows.length) return;
+    var eligible = [];
+    for (var i = 0; i < rows.length; i++) {
+      var ad = rows[i];
+      if (
+        safeUrl(ad.media_url) &&
+        safeUrl(ad.target_url) &&
+        withinWindow(ad) &&
+        matchesProject(ad, slug) &&
+        !pathExcluded(path, ad.exclude_paths) &&
+        !isOnCooldown(ad) &&
+        getViews(ad.id) < (ad.max_views_per_session || 1)
+      ) {
+        eligible.push(ad);
+      }
+    }
+    var floating = null;
+    var inline = null;
+    for (var j = 0; j < eligible.length; j++) {
+      if (eligible[j].placement === 'inline' && !inline) inline = eligible[j];
+      if (eligible[j].placement !== 'inline' && !floating) floating = eligible[j];
+    }
+    if (floating) scheduleAd(floating, false, slug);
+    if (inline) scheduleAd(inline, true, slug);
+  }
+
   function boot() {
     var slug = inferProjectSlug();
     var path = window.location.pathname || '/';
-    fetch(SB_URL + '/rest/v1/web_ads?active=eq.true&order=priority.desc,created_at.desc', {
-      headers: { apikey: SB_KEY },
-    })
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .then(function (rows) {
-        if (!Array.isArray(rows) || !rows.length) return;
-        var eligible = [];
-        for (var i = 0; i < rows.length; i++) {
-          var ad = rows[i];
-          if (
-            safeUrl(ad.media_url) &&
-            safeUrl(ad.target_url) &&
-            withinWindow(ad) &&
-            matchesProject(ad, slug) &&
-            !pathExcluded(path, ad.exclude_paths) &&
-            !isOnCooldown(ad.id) &&
-            getViews(ad.id) < (ad.max_views_per_session || 1)
-          ) {
-            eligible.push(ad);
-          }
-        }
-        var floating = null;
-        var inline = null;
-        for (var j = 0; j < eligible.length; j++) {
-          if (eligible[j].placement === 'inline' && !inline) inline = eligible[j];
-          if (eligible[j].placement !== 'inline' && !floating) floating = eligible[j];
-        }
-        if (floating) scheduleAd(floating, false);
-        if (inline) scheduleAd(inline, true);
+    var visitor = getVisitorId();
+    var url = FEED_URL + '?project=' + encodeURIComponent(slug) + '&visitor=' + encodeURIComponent(visitor) + '&path=' + encodeURIComponent(path);
+
+    fetch(url, { headers: { apikey: SB_KEY } })
+      .then(function (r) {
+        if (!r.ok) throw new Error('feed');
+        return r.json();
       })
-      .catch(function () {});
+      .then(function (res) {
+        processRows(res && Array.isArray(res.ads) ? res.ads : [], slug, path);
+      })
+      .catch(function () {
+        fetch(SB_URL + '/rest/v1/web_ads?active=eq.true&order=priority.desc,created_at.desc', {
+          headers: { apikey: SB_KEY },
+        })
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (rows) { processRows(rows, slug, path); })
+          .catch(function () {});
+      });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

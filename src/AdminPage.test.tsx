@@ -284,7 +284,7 @@ describe('panel /admin', () => {
     );
   });
 
-  it('permite crear un anuncio con formato, selector de proyectos y script externo desde /admin > Anuncios', async () => {
+  it('permite crear un anuncio con formato, selector de proyectos y script/API externo desde /admin > Anuncios', async () => {
     sim.user = { id: 'adm-1', email: 'yolexis@studiolexair.cu' };
     render(
       <MemoryRouter>
@@ -295,31 +295,42 @@ describe('panel /admin', () => {
     await screen.findByRole('heading', { name: 'Centro de control StudioLexair' });
     fireEvent.click(screen.getByRole('button', { name: 'Anuncios' }));
 
-    expect(await screen.findByRole('heading', { name: 'Nuevo anuncio multi-proyecto' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Anuncios' })).toBeInTheDocument();
     expect(screen.getByText(/https:\/\/studiolexair\.ddns\.net\/ads\.js/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText('Ej. Descarga AVS gratis en Android'), {
+    fireEvent.click(screen.getByRole('tab', { name: /Apps \/ API JSON/i }));
+    expect(screen.getByText(/functions\/v1\/ads-feed/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Nuevo anuncio/i }));
+    expect(await screen.findByRole('heading', { name: 'Nuevo anuncio' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('Ej. Stock Desk 2.0'), {
       target: { value: 'Promo PequeModas Navidad' },
     });
-    fireEvent.change(screen.getByPlaceholderText('https://studiolexair.ddns.net/avs/'), {
+    fireEvent.change(screen.getByPlaceholderText('https://... o /planes'), {
       target: { value: 'https://pequemodas.vercel.app/' },
     });
-    fireEvent.change(screen.getByPlaceholderText('https://.../archivo.webp o .gif o .mp4'), {
+    fireEvent.click(screen.getByRole('tab', { name: /URL/i }));
+    fireEvent.change(screen.getByPlaceholderText('https://.../banner.webp'), {
       target: { value: 'https://studiolexair.ddns.net/portfolio/pequemodas-desktop.webp' },
     });
-    fireEvent.click(screen.getByLabelText('Solo en proyectos seleccionados'));
-    fireEvent.change(screen.getByLabelText('Formato visual'), { target: { value: 'banner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Seleccionados' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Barra' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publicar anuncio' }));
 
-    expect(await screen.findByText(/Anuncio creado y publicado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Anuncio creado\./)).toBeInTheDocument();
     expect(sim.inserts.some((i) => i.table === 'web_ads')).toBe(true);
     const created = sim.inserts.find((i) => i.table === 'web_ads')?.payload as {
       title: string;
       placement: string;
       target_mode: string;
+      frequency_mode: string;
+      dedupe_across_projects: boolean;
     };
     expect(created.title).toBe('Promo PequeModas Navidad');
     expect(created.placement).toBe('banner');
     expect(created.target_mode).toBe('selected');
+    expect(created.frequency_mode).toBe('once');
+    expect(created.dedupe_across_projects).toBe(true);
   });
 });

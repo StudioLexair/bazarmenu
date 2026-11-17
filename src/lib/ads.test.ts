@@ -1,13 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildEmbedCode,
+  buildJsonApiExample,
+  getOrCreateVisitorId,
   inferMediaTypeFromUrl,
   isAdOnCooldown,
   isAdWithinWindow,
   isPathExcluded,
   isSafeAdUrl,
+  markAdClicked,
   markAdDismissed,
+  markAdSeen,
   matchesProject,
+  recordAdEvent,
   selectAdsForVisit,
   type WebAd,
 } from './ads';
@@ -107,11 +112,48 @@ describe('sistema de anuncios multi-proyecto (ads.ts)', () => {
     expect(secondPick.floating?.id).toBe('ad-2');
   });
 
-  it('genera código de inserción de 1 línea para proyectos externos', () => {
+  it('genera código de inserción de 1 línea y ejemplo API JSON para proyectos externos', () => {
     const code = buildEmbedCode('pequemodas');
     expect(code).toContain('https://studiolexair.ddns.net/ads.js');
     expect(code).toContain('data-project="pequemodas"');
     const withSlot = buildEmbedCode('cataloga', true);
     expect(withSlot).toContain('data-lexair-ad-slot="inline"');
+    const apiCode = buildJsonApiExample('mi-app-android');
+    expect(apiCode).toContain('functions/v1/ads-feed?project=mi-app-android');
+    expect(apiCode).toContain('keepalive: true');
+  });
+
+  it('evita repetir anuncios ya vistos o pulsados según frequency_mode y genera ID de visitante', () => {
+    const vid = getOrCreateVisitorId();
+    expect(vid.length).toBeGreaterThanOrEqual(6);
+    expect(getOrCreateVisitorId()).toBe(vid);
+
+    const onceAd = sampleAd({ id: 'ad-once', frequency_mode: 'once' });
+    expect(selectAdsForVisit([onceAd], { projectSlug: 'avs', pathname: '/' }).floating?.id).toBe('ad-once');
+    markAdSeen('ad-once');
+    expect(isAdOnCooldown('ad-once', 1, Date.now(), 'once')).toBe(true);
+    expect(selectAdsForVisit([onceAd], { projectSlug: 'avs', pathname: '/' }).floating).toBeNull();
+
+    const sessionAd = sampleAd({ id: 'ad-click', frequency_mode: 'session' });
+    expect(selectAdsForVisit([sessionAd], { projectSlug: 'avs', pathname: '/' }).floating?.id).toBe('ad-click');
+    markAdClicked('ad-click');
+    expect(isAdOnCooldown('ad-click', 1, Date.now(), 'session')).toBe(true);
+    expect(selectAdsForVisit([sessionAd], { projectSlug: 'avs', pathname: '/' }).floating).toBeNull();
+  });
+
+  it('envía eventos de clic por ads-feed con keepalive: true y visitor_id persistente', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+    await recordAdEvent('ad-99', 'click', 'pequemodas');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/functions/v1/ads-feed'),
+      expect.objectContaining({
+        method: 'POST',
+        keepalive: true,
+        body: expect.stringContaining('"event":"click"'),
+      }),
+    );
+    fetchSpy.mockRestore();
   });
 });

@@ -344,3 +344,9 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Aplicada `supabase/migration_web_ads.sql` en producción: tabla `public.web_ads`, RPC segura `record_ad_event` y bucket público `ads-media` (15 MB máx.).
 - Implementado módulo `/admin > Anuncios` (`src/admin/AdsAdmin.tsx`) con subida a Storage o URL externa, soporte de imagen/GIF/vídeo, vista previa en vivo, carga rápida de proyectos, selector por proyecto (`Todos` o específicos), ajustes anti-molestia por anuncio y generador de snippet de 1 línea (`https://studiolexair.ddns.net/ads.js`).
 - Integrado renderizador no intrusivo `<SiteAds />` en StudioLexair principal y `<script src="/ads.js" ...>` en `/avs/` y `/lexairdownload/`, con `Cross-Origin-Resource-Policy: cross-origin` para `/ads.js` y `media-src` en `public/_headers`.
+
+### Ads v2: alcance único, anti-repetición, Edge Function `ads-feed` y limpieza `/admin` (2026-11-17)
+- Limpiados los registros de prueba en `web_leads` (6) y `web_quotes` (9 `"Prueba"`), conservando intacta la cotización real `COT-2026-2U728W` (`Airien Yolexis Rojas Roque`).
+- Aplicada `supabase/migration_web_ads_v2.sql` y desplegada la Edge Function pública `ads-feed`: mide **personas alcanzadas** (`unique_users` / `unique_clicks`), evita repetir el mismo anuncio a la misma persona entre visitas y proyectos (`frequency_mode` + `web_ad_reach` + huella SHA-256 sin guardar IPs en claro), usa `keepalive: true` para no perder clics y ofrece API JSON (`GET`/`POST`) para proyectos fuera del repo sin `ads.js`.
+- Rediseñado `/admin > Anuncios` con tarjetas de iconos, menos texto, auto-refresco al volver al panel y pestañas de integración (`Web 1 línea` / `Apps API JSON` / `Estado`).
+

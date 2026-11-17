@@ -6,7 +6,9 @@ import { useLocation } from 'react-router-dom';
 import {
   fetchActiveAds,
   incrementSessionAdViews,
+  markAdClicked,
   markAdDismissed,
+  markAdSeen,
   recordAdEvent,
   selectAdsForVisit,
   type WebAd,
@@ -74,7 +76,7 @@ export function AdMedia({
   );
 }
 
-function AdCtaLink({ ad }: { ad: Pick<WebAd, 'id' | 'cta_label' | 'target_url'> }) {
+function AdCtaLink({ ad, projectSlug }: { ad: Pick<WebAd, 'id' | 'cta_label' | 'target_url'>; projectSlug: string }) {
   const external = ad.target_url.startsWith('https://');
   return (
     <a
@@ -83,7 +85,8 @@ function AdCtaLink({ ad }: { ad: Pick<WebAd, 'id' | 'cta_label' | 'target_url'> 
       target={external ? '_blank' : undefined}
       rel={external ? 'noopener noreferrer' : undefined}
       onClick={() => {
-        void recordAdEvent(ad.id, 'click').catch(() => undefined);
+        markAdClicked(ad.id);
+        void recordAdEvent(ad.id, 'click', projectSlug).catch(() => undefined);
       }}
     >
       {ad.cta_label || 'Ver más'}
@@ -99,11 +102,11 @@ export function SiteAds({ projectSlug = 'studiolexair', slot = 'floating' }: { p
 
   useEffect(() => {
     const ctrl = new AbortController();
-    fetchActiveAds(ctrl.signal)
+    fetchActiveAds(ctrl.signal, projectSlug, pathname)
       .then((rows) => setAds(rows))
       .catch(() => undefined);
     return () => ctrl.abort();
-  }, []);
+  }, [projectSlug, pathname]);
 
   useEffect(() => {
     setVisibleAd(null);
@@ -124,9 +127,10 @@ export function SiteAds({ projectSlug = 'studiolexair', slot = 'floating' }: { p
       }
       setVisibleAd(candidate);
       incrementSessionAdViews(candidate.id);
+      markAdSeen(candidate.id);
       if (!trackedRef.current.has(candidate.id)) {
         trackedRef.current.add(candidate.id);
-        void recordAdEvent(candidate.id, 'impression').catch(() => undefined);
+        void recordAdEvent(candidate.id, 'impression', projectSlug).catch(() => undefined);
       }
       if (candidate.auto_hide_seconds > 0) {
         hideTimer = window.setTimeout(() => {
@@ -175,7 +179,7 @@ export function SiteAds({ projectSlug = 'studiolexair', slot = 'floating' }: { p
           <strong>{visibleAd.badge ? `${visibleAd.badge} · ` : ''}{visibleAd.title}</strong>
           {visibleAd.subtitle && <span>{visibleAd.subtitle}</span>}
         </div>
-        <AdCtaLink ad={visibleAd} />
+        <AdCtaLink ad={visibleAd} projectSlug={projectSlug} />
         <button type="button" className="site-ad__close" aria-label="Cerrar anuncio" onClick={dismiss}>
           <Icon name="close" size={16} />
         </button>
@@ -205,7 +209,7 @@ export function SiteAds({ projectSlug = 'studiolexair', slot = 'floating' }: { p
             <h3>{visibleAd.title}</h3>
             {visibleAd.subtitle && <p>{visibleAd.subtitle}</p>}
             <div className="site-ad__foot">
-              <AdCtaLink ad={visibleAd} />
+              <AdCtaLink ad={visibleAd} projectSlug={projectSlug} />
               <span className="site-ad__tag">Anuncio · Studio Lexair</span>
             </div>
           </div>
@@ -228,7 +232,7 @@ export function SiteAds({ projectSlug = 'studiolexair', slot = 'floating' }: { p
             <h3>{visibleAd.title}</h3>
             {visibleAd.subtitle && <p>{visibleAd.subtitle}</p>}
             <div className="site-ad__foot">
-              <AdCtaLink ad={visibleAd} />
+              <AdCtaLink ad={visibleAd} projectSlug={projectSlug} />
               <span className="site-ad__tag">Destacado · Studio Lexair</span>
             </div>
           </div>
@@ -250,7 +254,7 @@ export function SiteAds({ projectSlug = 'studiolexair', slot = 'floating' }: { p
         <h3>{visibleAd.title}</h3>
         {visibleAd.subtitle && <p>{visibleAd.subtitle}</p>}
         <div className="site-ad__foot">
-          <AdCtaLink ad={visibleAd} />
+          <AdCtaLink ad={visibleAd} projectSlug={projectSlug} />
           <span className="site-ad__tag">Studio Lexair</span>
         </div>
       </div>

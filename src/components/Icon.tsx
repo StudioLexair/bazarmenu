@@ -64,7 +64,12 @@ export const PATHS: Record<string, string> = {
   external: 'M14 4h6v6M10 14 20 4M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   megaphone: 'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Zm12-3.5a6 6 0 0 1 0 9m3-11.5a10 10 0 0 1 0 14',
+  image: 'M4 5h16v14H4zM8.5 10a1.5 1.5 0 1 0 0 .01M21 16l-5-5-6 6-2-2-4 4',
+  film: 'M3 5h18v14H3zM7 5v14M17 5v14M3 9h4M17 9h4M3 15h4M17 15h4M10 9.5l5 2.5-5 2.5z',
+  code: 'm8 9-4 3 4 3m8-6 4 3-4 3m-5 2 2-10',
 };
+
+export type IconName = string;
 
 export function iconPath(name: string): string {
   return PATHS[name] ?? PATHS.globe;

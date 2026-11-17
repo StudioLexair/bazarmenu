@@ -1,11 +1,12 @@
 // Motor compartido y utilidades del sistema centralizado de anuncios multi-proyecto (web_ads).
 import { FALLBACK_PROJECTS } from '../data/repo';
-import { getSupabase, SUPABASE_URL } from './supabase';
+import { getSupabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './supabase';
 
 export type AdMediaType = 'image' | 'gif' | 'video';
 export type AdPlacement = 'corner' | 'banner' | 'inline' | 'modal';
 export type AdPosition = 'bottom-right' | 'bottom-left' | 'top' | 'bottom';
 export type AdTargetMode = 'all' | 'selected';
+export type AdFrequencyMode = 'once' | 'cooldown' | 'session';
 
 export interface WebAd {
   id: string;
@@ -26,6 +27,8 @@ export interface WebAd {
   cooldown_hours: number;
   max_views_per_session: number;
   auto_hide_seconds: number;
+  frequency_mode?: AdFrequencyMode;
+  dedupe_across_projects?: boolean;
   muted: boolean;
   exclude_paths: string[];
   priority: number;
@@ -33,7 +36,9 @@ export interface WebAd {
   ends_at: string | null;
   active: boolean;
   impressions: number;
+  unique_users?: number;
   clicks: number;
+  unique_clicks?: number;
   created_at: string;
   updated_at?: string;
 }
@@ -47,15 +52,21 @@ export interface AdTargetOption {
 export const DEFAULT_EXCLUDE_PATHS = ['/admin', '/editor', '/contrato', '/checkout', '/pago'];
 
 export const KNOWN_AD_PROJECTS: AdTargetOption[] = [
-  { slug: 'studiolexair', label: 'Studio Lexair (Web principal)', url: 'https://studiolexair.ddns.net/' },
+  { slug: 'studiolexair', label: 'Studio Lexair', url: 'https://studiolexair.ddns.net/' },
   ...FALLBACK_PROJECTS.map((p) => ({ slug: p.slug, label: p.title, url: p.project_url })),
 ];
 
 export const PLACEMENT_LABELS: Record<AdPlacement, string> = {
-  corner: 'Mini-tarjeta en esquina',
-  banner: 'Barra delgada (superior o inferior)',
-  inline: 'Bloque integrado en página',
-  modal: 'Ventana modal ocasional',
+  corner: 'Esquina',
+  banner: 'Barra',
+  inline: 'Integrado',
+  modal: 'Modal',
+};
+
+export const FREQUENCY_LABELS: Record<AdFrequencyMode, string> = {
+  once: '1 vez / persona',
+  cooldown: 'Cada X horas',
+  session: 'Por visita',
 };
 
 export const POSITION_OPTIONS_BY_PLACEMENT: Record<AdPlacement, Array<{ value: AdPosition; label: string }>> = {
@@ -64,19 +75,19 @@ export const POSITION_OPTIONS_BY_PLACEMENT: Record<AdPlacement, Array<{ value: A
     { value: 'bottom-left', label: 'Abajo izquierda' },
   ],
   banner: [
-    { value: 'top', label: 'Arriba de la página' },
-    { value: 'bottom', label: 'Abajo de la página' },
+    { value: 'top', label: 'Arriba' },
+    { value: 'bottom', label: 'Abajo' },
   ],
   inline: [
-    { value: 'bottom', label: 'Integrado en el contenido' },
+    { value: 'bottom', label: 'En el contenido' },
   ],
   modal: [
-    { value: 'top', label: 'Centro destacado (modal)' },
+    { value: 'top', label: 'Centro destacado' },
   ],
 };
 
-export const ADS_MEDIA_MAX_BYTES = 15 * 1024 * 1024; // 15 MB límite duro del bucket
-export const ADS_MEDIA_WARN_BYTES = 5 * 1024 * 1024; // Aviso para cuidar egress mensual (5 GB Free)
+export const ADS_MEDIA_MAX_BYTES = 15 * 1024 * 1024;
+export const ADS_MEDIA_WARN_BYTES = 5 * 1024 * 1024;
 
 export function isSafeAdUrl(url: string | null | undefined): boolean {
   if (!url) return false;
@@ -125,21 +136,74 @@ export function matchesProject(ad: Pick<WebAd, 'target_mode' | 'target_projects'
 }
 
 const DISMISS_PREFIX = 'lexair_ad_dismiss_';
+const SEEN_PREFIX = 'lexair_ad_seen_';
+const CLICKED_PREFIX = 'lexair_ad_clicked_';
 const SESSION_PREFIX = 'lexair_ad_views_';
+const VISITOR_KEY = 'lexair_vid';
 
-export function isAdOnCooldown(adId: string, cooldownHours: number, nowMs = Date.now()): boolean {
+export function getOrCreateVisitorId(): string {
   try {
-    const raw = localStorage.getItem(`${DISMISS_PREFIX}${adId}`);
-    if (!raw) return false;
-    const until = Number(raw);
-    if (!Number.isFinite(until)) return false;
-    const maxWindowEnd = nowMs + Math.max(1, cooldownHours) * 3_600_000;
-    const effectiveUntil = Math.min(until, maxWindowEnd);
-    if (effectiveUntil > nowMs) return true;
-    localStorage.removeItem(`${DISMISS_PREFIX}${adId}`);
+    const existing = localStorage.getItem(VISITOR_KEY);
+    if (existing && existing.length >= 6) return existing;
+    const generated = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `v-${crypto.randomUUID()}`
+      : `v-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    localStorage.setItem(VISITOR_KEY, generated);
+    return generated;
+  } catch {
+    return 'v-anon';
+  }
+}
+
+export function isAdOnCooldown(
+  adId: string,
+  cooldownHours: number,
+  nowMs = Date.now(),
+  frequencyMode: AdFrequencyMode = 'cooldown',
+): boolean {
+  try {
+    if (localStorage.getItem(`${CLICKED_PREFIX}${adId}`) === '1') return true;
+
+    const dismissRaw = localStorage.getItem(`${DISMISS_PREFIX}${adId}`);
+    if (dismissRaw) {
+      if (frequencyMode === 'once') return true;
+      const until = Number(dismissRaw);
+      if (Number.isFinite(until)) {
+        const effectiveUntil = Math.min(until, nowMs + Math.max(1, cooldownHours) * 3_600_000);
+        if (effectiveUntil > nowMs) return true;
+        localStorage.removeItem(`${DISMISS_PREFIX}${adId}`);
+      }
+    }
+
+    const seenRaw = localStorage.getItem(`${SEEN_PREFIX}${adId}`);
+    if (seenRaw) {
+      if (frequencyMode === 'once') return true;
+      if (frequencyMode === 'cooldown') {
+        const seenAt = Number(seenRaw);
+        if (Number.isFinite(seenAt) && seenAt + Math.max(1, cooldownHours) * 3_600_000 > nowMs) {
+          return true;
+        }
+      }
+    }
     return false;
   } catch {
     return false;
+  }
+}
+
+export function markAdSeen(adId: string, nowMs = Date.now()): void {
+  try {
+    localStorage.setItem(`${SEEN_PREFIX}${adId}`, String(nowMs));
+  } catch {
+    /* modo privado */
+  }
+}
+
+export function markAdClicked(adId: string): void {
+  try {
+    localStorage.setItem(`${CLICKED_PREFIX}${adId}`, '1');
+  } catch {
+    /* modo privado */
   }
 }
 
@@ -183,7 +247,7 @@ export function selectAdsForVisit(
       isAdWithinWindow(ad, nowMs) &&
       matchesProject(ad, opts.projectSlug) &&
       !isPathExcluded(opts.pathname, ad.exclude_paths) &&
-      !isAdOnCooldown(ad.id, ad.cooldown_hours, nowMs) &&
+      !isAdOnCooldown(ad.id, ad.cooldown_hours, nowMs, ad.frequency_mode ?? 'cooldown') &&
       getSessionAdViews(ad.id) < ad.max_views_per_session,
     )
     .sort((a, b) => b.priority - a.priority || Date.parse(b.created_at) - Date.parse(a.created_at));
@@ -193,9 +257,28 @@ export function selectAdsForVisit(
   return { floating, inline };
 }
 
-export async function fetchActiveAds(signal?: AbortSignal): Promise<WebAd[]> {
+export async function fetchActiveAds(signal?: AbortSignal, projectSlug = 'studiolexair', pathname = '/'): Promise<WebAd[]> {
   const sb = getSupabase();
   if (!sb) return [];
+
+  // Preferir Edge Function ads-feed (incluye deduplicación por servidor entre proyectos)
+  if (SUPABASE_URL.includes('.supabase.co')) {
+    try {
+      const visitor = getOrCreateVisitorId();
+      const feedUrl = `${SUPABASE_URL}/functions/v1/ads-feed?project=${encodeURIComponent(projectSlug)}&visitor=${encodeURIComponent(visitor)}&path=${encodeURIComponent(pathname)}`;
+      const res = await fetch(feedUrl, {
+        headers: SUPABASE_PUBLISHABLE_KEY ? { apikey: SUPABASE_PUBLISHABLE_KEY } : undefined,
+        signal,
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { ok?: boolean; ads?: WebAd[] };
+        if (json?.ok && Array.isArray(json.ads)) return json.ads;
+      }
+    } catch {
+      /* fallback directo a tabla web_ads */
+    }
+  }
+
   let q = sb
     .from('web_ads')
     .select('*')
@@ -208,17 +291,47 @@ export async function fetchActiveAds(signal?: AbortSignal): Promise<WebAd[]> {
   return data as WebAd[];
 }
 
-export async function recordAdEvent(adId: string, event: 'impression' | 'click'): Promise<void> {
+export async function recordAdEvent(adId: string, event: 'impression' | 'click', projectSlug = 'studiolexair'): Promise<void> {
   const sb = getSupabase();
+  const visitorId = getOrCreateVisitorId();
+
+  // En navegador real usa keepalive para que no se aborte el clic al cambiar de página
+  if (SUPABASE_URL.includes('.supabase.co')) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/ads-feed`, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(SUPABASE_PUBLISHABLE_KEY ? { apikey: SUPABASE_PUBLISHABLE_KEY } : {}),
+        },
+        body: JSON.stringify({
+          ad_id: adId,
+          event,
+          visitor_id: visitorId,
+          project: projectSlug,
+        }),
+      });
+      if (res.ok) return;
+    } catch {
+      /* fallback RPC */
+    }
+  }
+
   if (!sb) return;
-  await sb.rpc('record_ad_event', { p_ad_id: adId, p_event: event });
+  await sb.rpc('record_ad_event', {
+    p_ad_id: adId,
+    p_event: event,
+    p_visitor_key: visitorId,
+    p_project: projectSlug,
+  });
 }
 
 export async function uploadAdMedia(file: File): Promise<{ url: string; mediaType: AdMediaType }> {
   const sb = getSupabase();
   if (!sb) throw new Error('Supabase no configurado.');
   if (file.size > ADS_MEDIA_MAX_BYTES) {
-    throw new Error(`El archivo pesa ${(file.size / 1048576).toFixed(1)} MB y supera el límite de 15 MB. Comprímelo o usa un enlace externo.`);
+    throw new Error(`El archivo pesa ${(file.size / 1048576).toFixed(1)} MB (máx. 15 MB).`);
   }
   const mediaType = inferMediaTypeFromFile(file);
   const extRaw = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? '';
@@ -249,5 +362,11 @@ export function buildEmbedCode(projectSlug: string, includeInlineSlot = false): 
   const cleanSlug = projectSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '') || 'studiolexair';
   const scriptTag = `<script src="https://studiolexair.ddns.net/ads.js" data-project="${cleanSlug}" defer></script>`;
   if (!includeInlineSlot) return scriptTag;
-  return `${scriptTag}\n<!-- Opcional: ubica un bloque integrado donde quieras mostrar anuncios inline -->\n<div data-lexair-ad-slot="inline"></div>`;
+  return `${scriptTag}\n<div data-lexair-ad-slot="inline"></div>`;
+}
+
+export function buildJsonApiExample(projectSlug: string): string {
+  const cleanSlug = projectSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '') || 'mi-app';
+  const endpoint = `${SUPABASE_URL}/functions/v1/ads-feed`;
+  return `// 1) Obtener anuncio listo (GET)\nfetch("${endpoint}?project=${cleanSlug}&visitor=ID_USUARIO")\n  .then(r => r.json())\n  .then(({ floating }) => { /* mostrar floating */ });\n\n// 2) Registrar vista o clic (POST)\nfetch("${endpoint}", {\n  method: "POST",\n  keepalive: true,\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ ad_id, event: "click", visitor_id: "ID_USUARIO", project: "${cleanSlug}" })\n});`;
 }

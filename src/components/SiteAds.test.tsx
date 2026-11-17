@@ -9,7 +9,7 @@ const mockState = vi.hoisted(() => ({
 }));
 
 vi.mock('../lib/supabase', () => ({
-  SUPABASE_URL: 'https://example.supabase.co',
+  SUPABASE_URL: 'https://test.local',
   SUPABASE_PUBLISHABLE_KEY: 'test',
   getSupabase: () => ({
     from: () => {
@@ -94,16 +94,22 @@ describe('SiteAds (renderizado no intrusivo)', () => {
     });
 
     expect(screen.getByText('Lanzamiento Lexair Download')).toBeInTheDocument();
-    expect(mockState.events).toContainEqual({ p_ad_id: 'ad-vid-1', p_event: 'impression' });
+    expect(mockState.events).toContainEqual(
+      expect.objectContaining({ p_ad_id: 'ad-vid-1', p_event: 'impression' }),
+    );
+    expect(localStorage.getItem('lexair_ad_seen_ad-vid-1')).not.toBeNull();
 
     // Permite activar y desactivar el audio del vídeo
     const muteBtn = screen.getByRole('button', { name: 'Activar audio' });
     fireEvent.click(muteBtn);
     expect(screen.getByRole('button', { name: 'Silenciar' })).toBeInTheDocument();
 
-    // Registra clic al pulsar CTA
+    // Registra clic al pulsar CTA y marca clicked en localStorage
     fireEvent.click(screen.getByRole('link', { name: 'Descubrir' }));
-    expect(mockState.events).toContainEqual({ p_ad_id: 'ad-vid-1', p_event: 'click' });
+    expect(mockState.events).toContainEqual(
+      expect.objectContaining({ p_ad_id: 'ad-vid-1', p_event: 'click' }),
+    );
+    expect(localStorage.getItem('lexair_ad_clicked_ad-vid-1')).toBe('1');
 
     // Al cerrar guarda descanso en localStorage
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar anuncio' }));
