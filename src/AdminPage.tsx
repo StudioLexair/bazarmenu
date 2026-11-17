@@ -5,8 +5,10 @@ import { ClientsAdmin } from './admin/ClientsAdmin';
 import { AmbassadorsAdmin } from './admin/AmbassadorsAdmin';
 import { RateEditor } from './admin/RateEditor';
 import { ContractsAdmin } from './admin/ContractsAdmin';
+import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
 import { RepoViewer } from './components/RepoViewer';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
+import { writeCache } from './lib/cache';
 import { selloHtml } from './lib/viral';
 import { formatQuoteDate, type QuoteRecord } from './lib/quotes';
 import {
@@ -19,14 +21,124 @@ import {
 
 // Panel privado /admin. El acceso real lo decide Supabase: solo un perfil con rol ADMIN
 // puede leer o escribir en las tablas web_* (políticas RLS con is_admin()).
-type Tab = 'publicar' | 'proyectos' | 'planes' | 'prospectos' | 'clientes' | 'embajadores' | 'contratos' | 'estado';
 type Lead = {
-  id: string; created_at: string; name: string | null; phone: string | null; email: string | null;
-  business: string | null; source: string; plan_code: string | null; modules: string[]; message: string | null; status: string;
+  id: string;
+  created_at: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  business: string | null;
+  source: string;
+  plan_code: string | null;
+  modules: string[];
+  message: string | null;
+  status: string;
   ambassador_code: string | null;
 };
 
 const LEAD_STATUS = ['nuevo', 'contactado', 'cerrado'] as const;
+
+const EMPTY_COUNTS: AdminCounts = {
+  projectsActive: 0,
+  projectsTotal: 0,
+  projectsFeatured: 0,
+  plansActive: 4,
+  leadsTotal: 0,
+  leadsNew: 0,
+  quotesTotal: 0,
+  ambassadorsActive: 0,
+  ambassadorsTotal: 0,
+  referralsPaid: 0,
+  pendingTransferCup: 0,
+  pendingTransferCount: 0,
+  contractsTotal: 0,
+  contractsSigned: 0,
+  linksTotal: 0,
+};
+
+interface NavItem {
+  id: AdminTab;
+  label: string;
+  icon: string;
+  badge?: (c: AdminCounts) => string | null;
+  alert?: (c: AdminCounts) => boolean;
+}
+
+const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
+  {
+    title: 'General',
+    items: [
+      { id: 'resumen', label: 'Resumen', icon: 'chart' },
+    ],
+  },
+  {
+    title: 'Catálogo',
+    items: [
+      { id: 'publicar', label: 'Publicar proyecto', icon: 'send' },
+      {
+        id: 'proyectos',
+        label: 'Proyectos',
+        icon: 'grid',
+        badge: (c) => (c.projectsTotal > 0 ? `${c.projectsActive}/${c.projectsTotal}` : null),
+      },
+      {
+        id: 'planes',
+        label: 'Planes y tasas',
+        icon: 'cart',
+        badge: (c) => (c.plansActive > 0 ? String(c.plansActive) : null),
+      },
+    ],
+  },
+  {
+    title: 'Operación',
+    items: [
+      {
+        id: 'prospectos',
+        label: 'Prospectos',
+        icon: 'users',
+        badge: (c) => (c.leadsNew > 0 ? `${c.leadsNew} nuevos` : c.leadsTotal > 0 ? String(c.leadsTotal) : null),
+        alert: (c) => c.leadsNew > 0,
+      },
+      {
+        id: 'clientes',
+        label: 'Clientes',
+        icon: 'key',
+        badge: (c) => (c.linksTotal > 0 ? String(c.linksTotal) : null),
+      },
+      {
+        id: 'embajadores',
+        label: 'Embajadores',
+        icon: 'star',
+        badge: (c) => (c.pendingTransferCount > 0 ? `${c.pendingTransferCount} por pagar` : c.ambassadorsTotal > 0 ? String(c.ambassadorsTotal) : null),
+        alert: (c) => c.pendingTransferCount > 0,
+      },
+      {
+        id: 'contratos',
+        label: 'Contratos',
+        icon: 'doc',
+        badge: (c) => (c.contractsTotal > 0 ? String(c.contractsTotal) : null),
+      },
+    ],
+  },
+  {
+    title: 'Sistema',
+    items: [
+      { id: 'estado', label: 'Estado del sitio', icon: 'pulse' },
+    ],
+  },
+];
+
+const TAB_LABELS: Record<AdminTab, string> = {
+  resumen: 'Resumen ejecutivo',
+  publicar: 'Publicar proyecto',
+  proyectos: 'Proyectos publicados',
+  planes: 'Planes y tasas',
+  prospectos: 'Prospectos y folios',
+  clientes: 'Clientes y enlaces',
+  embajadores: 'Embajadores y rangos',
+  contratos: 'Contratos digitales',
+  estado: 'Estado del sitio',
+};
 
 function slugify(s: string): string {
   return s
@@ -47,12 +159,26 @@ function isValidImage(v: string): boolean {
   return v.startsWith('/') || isValidUrl(v);
 }
 
+function csvCell(value: unknown): string {
+  const s = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function isDesktopViewport(): boolean {
+  return typeof window === 'undefined' ? true : window.innerWidth >= 960;
+}
+
 export function AdminPage() {
   const sb = getSupabase();
   const [session, setSession] = useState<{ email: string; id: string } | null>(null);
   const [checking, setChecking] = useState(true);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('publicar');
+  const [tab, setTab] = useState<AdminTab>('resumen');
+  const [ambView, setAmbView] = useState<'gestion' | 'rangos'>('gestion');
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => isDesktopViewport());
+  const [counts, setCounts] = useState<AdminCounts>(EMPTY_COUNTS);
+  const [countsLoading, setCountsLoading] = useState(false);
 
   useEffect(() => {
     document.title = 'Panel Studio Lexair';
@@ -65,6 +191,81 @@ export function AdminPage() {
     meta.content = 'noindex, nofollow';
   }, []);
 
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !isDesktopViewport()) setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const refreshCounts = useCallback(async () => {
+    if (!sb) return;
+    setCountsLoading(true);
+    try {
+      const [prj, pln, lds, qts, amb, refs, ctr, lnk] = await Promise.allSettled([
+        sb.from('web_projects').select('active, featured'),
+        sb.from('web_plans').select('active'),
+        sb.from('web_leads').select('status'),
+        sb.from('web_quotes').select('folio'),
+        sb.from('web_ambassadors').select('status'),
+        sb.from('web_referrals').select('stage, paid_at, commission_cup, transfer_sent_at'),
+        sb.from('web_contracts').select('signed_at'),
+        sb.from('web_collaborator_links').select('id'),
+      ]);
+
+      const next: AdminCounts = { ...EMPTY_COUNTS };
+      if (prj.status === 'fulfilled' && !prj.value.error && Array.isArray(prj.value.data)) {
+        const rows = prj.value.data as Array<{ active: boolean; featured: boolean }>;
+        next.projectsTotal = rows.length;
+        next.projectsActive = rows.filter((r) => r.active).length;
+        next.projectsFeatured = rows.filter((r) => r.featured).length;
+      }
+      if (pln.status === 'fulfilled' && !pln.value.error && Array.isArray(pln.value.data)) {
+        next.plansActive = (pln.value.data as Array<{ active: boolean }>).filter((r) => r.active).length;
+      }
+      if (lds.status === 'fulfilled' && !lds.value.error && Array.isArray(lds.value.data)) {
+        const rows = lds.value.data as Array<{ status: string }>;
+        next.leadsTotal = rows.length;
+        next.leadsNew = rows.filter((r) => r.status === 'nuevo').length;
+      }
+      if (qts.status === 'fulfilled' && !qts.value.error && Array.isArray(qts.value.data)) {
+        next.quotesTotal = qts.value.data.length;
+      }
+      if (amb.status === 'fulfilled' && !amb.value.error && Array.isArray(amb.value.data)) {
+        const rows = amb.value.data as Array<{ status: string }>;
+        next.ambassadorsTotal = rows.length;
+        next.ambassadorsActive = rows.filter((r) => r.status === 'activo').length;
+      }
+      if (refs.status === 'fulfilled' && !refs.value.error && Array.isArray(refs.value.data)) {
+        const rows = refs.value.data as Array<{
+          stage: number;
+          paid_at: string | null;
+          commission_cup: number | null;
+          transfer_sent_at: string | null;
+        }>;
+        for (const r of rows) {
+          if (r.paid_at) next.referralsPaid += 1;
+          if (r.stage === 4 && r.paid_at && !r.transfer_sent_at) {
+            next.pendingTransferCount += 1;
+            next.pendingTransferCup += r.commission_cup ?? 0;
+          }
+        }
+      }
+      if (ctr.status === 'fulfilled' && !ctr.value.error && Array.isArray(ctr.value.data)) {
+        const rows = ctr.value.data as Array<{ signed_at: string | null }>;
+        next.contractsTotal = rows.length;
+        next.contractsSigned = rows.filter((r) => Boolean(r.signed_at)).length;
+      }
+      if (lnk.status === 'fulfilled' && !lnk.value.error && Array.isArray(lnk.value.data)) {
+        next.linksTotal = lnk.value.data.length;
+      }
+      setCounts(next);
+    } finally {
+      setCountsLoading(false);
+    }
+  }, [sb]);
+
   const verify = useCallback(async () => {
     if (!sb) return;
     const { data } = await sb.auth.getUser();
@@ -76,13 +277,14 @@ export function AdminPage() {
     const { data: prof } = await sb.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
     if (prof?.role === 'ADMIN') {
       setSession({ email: data.user.email ?? '', id: data.user.id });
+      void refreshCounts();
     } else {
       await sb.auth.signOut();
       setLoginError('Esta cuenta no tiene acceso al panel.');
       setSession(null);
     }
     setChecking(false);
-  }, [sb]);
+  }, [sb, refreshCounts]);
 
   useEffect(() => {
     if (!sb) {
@@ -98,26 +300,26 @@ export function AdminPage() {
 
   if (!sb) {
     return (
-      <Shell>
+      <AuthShell>
         <div className="adm-card adm-card--narrow">
           <h1>Panel no configurado</h1>
           <p className="adm-muted">Falta la clave publicable de Supabase en la configuración de la web.</p>
         </div>
-      </Shell>
+      </AuthShell>
     );
   }
 
   if (checking) {
     return (
-      <Shell>
+      <AuthShell>
         <p className="adm-muted">Verificando acceso...</p>
-      </Shell>
+      </AuthShell>
     );
   }
 
   if (!session) {
     return (
-      <Shell>
+      <AuthShell>
         <LoginForm
           error={loginError}
           onSignedIn={() => {
@@ -126,52 +328,141 @@ export function AdminPage() {
             void verify();
           }}
         />
-      </Shell>
+      </AuthShell>
     );
   }
 
+  const navigate = (nextTab: AdminTab, subOption?: string) => {
+    setTab(nextTab);
+    if (nextTab === 'embajadores') {
+      setAmbView(subOption === 'rangos' ? 'rangos' : 'gestion');
+    }
+    if (!isDesktopViewport()) setSidebarOpen(false);
+  };
+
   return (
-    <Shell
-      right={
+    <div className={`adm adm-shell${sidebarOpen ? ' is-sidebar-open' : ' is-sidebar-collapsed'}`}>
+      <header className="adm-top">
+        <div className="adm-top__left">
+          <button
+            type="button"
+            className="adm-burger"
+            aria-label={sidebarOpen ? 'Contraer menú lateral' : 'Expandir menú lateral'}
+            aria-expanded={sidebarOpen}
+            aria-controls="adm-sidebar"
+            onClick={() => setSidebarOpen((v) => !v)}
+          >
+            <span className="adm-burger__lines" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </button>
+          <a href="/" className="adm-brand" aria-label="Volver a la web">
+            <span className="adm-brand__mark">SL</span>
+            <span>Panel <strong>StudioLexair</strong></span>
+          </a>
+          <span className="adm-breadcrumb" aria-current="page">
+            {TAB_LABELS[tab]}
+          </span>
+        </div>
+
         <div className="adm-session">
-          <span className="adm-muted">{session.email}</span>
+          <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small adm-web-link">
+            <Icon name="external" size={14} /> Ver web
+          </a>
+          <span className="adm-user-chip" title={session.email}>{session.email}</span>
           <button type="button" className="btn btn--ghost btn--small" onClick={() => void sb.auth.signOut()}>
             Salir
           </button>
         </div>
-      }
-    >
-      <nav className="adm-tabs" aria-label="Secciones del panel">
-        {(
-          [
-            ['publicar', 'Publicar proyecto', 'send'],
-            ['proyectos', 'Proyectos', 'grid'],
-            ['planes', 'Planes', 'cart'],
-            ['prospectos', 'Prospectos', 'users'],
-            ['clientes', 'Clientes', 'key'],
-            ['embajadores', 'Embajadores', 'users'],
-            ['contratos', 'Contratos', 'doc'],
-            ['estado', 'Estado', 'grid'],
-          ] as const
-        ).map(([id, label, icon]) => (
-          <button key={id} type="button" className="adm-tab" aria-pressed={tab === id} onClick={() => setTab(id)}>
-            <Icon name={icon} size={16} /> {label}
-          </button>
-        ))}
-      </nav>
-      {tab === 'publicar' && <PublishForm />}
-      {tab === 'proyectos' && <ProjectsList />}
-      {tab === 'planes' && <PlansEditor />}
-      {tab === 'prospectos' && <LeadsList />}
-      {tab === 'clientes' && <ClientsAdmin />}
-      {tab === 'embajadores' && <AmbassadorsAdmin />}
-      {tab === 'contratos' && <ContractsAdmin />}
-      {tab === 'estado' && <SiteStatus />}
-    </Shell>
+      </header>
+
+      <div className="adm-layout">
+        {sidebarOpen && (
+          <div
+            className="adm-backdrop"
+            aria-hidden="true"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
+        <aside id="adm-sidebar" className="adm-sidebar" aria-label="Menú principal del panel">
+          <nav className="adm-nav" aria-label="Secciones del panel">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.title} className="adm-nav__group">
+                <p className="adm-nav__title">{group.title}</p>
+                <div className="adm-nav__list">
+                  {group.items.map((item) => {
+                    const active = tab === item.id;
+                    const badgeText = item.badge?.(counts) ?? null;
+                    const isAlert = item.alert?.(counts) ?? false;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`adm-nav__item${active ? ' is-active' : ''}`}
+                        aria-current={active ? 'page' : undefined}
+                        title={item.label}
+                        onClick={() => navigate(item.id)}
+                      >
+                        <span className="adm-nav__icon">
+                          <Icon name={item.icon} size={18} />
+                        </span>
+                        <span className="adm-nav__label">{item.label}</span>
+                        {badgeText && (
+                          <span className={`adm-nav__badge${isAlert ? ' is-alert' : ''}`}>
+                            {badgeText}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+
+          <div className="adm-sidebar__foot">
+            <div className="adm-sidebar__status">
+              <span className="adm-sidebar__dot" aria-hidden="true" />
+              <div>
+                <strong>Base conectada</strong>
+                <span className="adm-small adm-muted">{new URL(SUPABASE_URL).host.split('.')[0]}</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <main className="adm-workspace">
+          {tab === 'resumen' && (
+            <OverviewAdmin
+              counts={counts}
+              loading={countsLoading}
+              onNavigate={navigate}
+              onRefresh={() => void refreshCounts()}
+            />
+          )}
+          {tab === 'publicar' && <PublishForm onPublished={() => void refreshCounts()} />}
+          {tab === 'proyectos' && <ProjectsList onChanged={() => void refreshCounts()} />}
+          {tab === 'planes' && <PlansEditor onChanged={() => void refreshCounts()} />}
+          {tab === 'prospectos' && <LeadsList onChanged={() => void refreshCounts()} />}
+          {tab === 'clientes' && <ClientsAdmin />}
+          {tab === 'embajadores' && (
+            <AmbassadorsAdmin
+              initialView={ambView}
+              onChanged={() => void refreshCounts()}
+            />
+          )}
+          {tab === 'contratos' && <ContractsAdmin />}
+          {tab === 'estado' && <SiteStatus />}
+        </main>
+      </div>
+    </div>
   );
 }
 
-function Shell({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="adm">
       <header className="adm-top">
@@ -179,7 +470,6 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
           <span className="adm-brand__mark">SL</span>
           <span>Panel <strong>StudioLexair</strong></span>
         </a>
-        {right}
       </header>
       <main className="adm-main">{children}</main>
     </div>
@@ -232,7 +522,7 @@ function LoginForm({ error, onSignedIn }: { error: string | null; onSignedIn: ()
   );
 }
 
-function PublishForm() {
+function PublishForm({ onPublished }: { onPublished?: () => void }) {
   const sb = getSupabase();
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
@@ -275,7 +565,6 @@ function PublishForm() {
     setBusy(true);
     setStatus(null);
     const base = slugify(title);
-    // Evita colisiones de slug añadiendo un sufijo corto.
     const slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
     const { error } = await sb.from('web_projects').insert({
       slug, title: title.trim(), description: description.trim(), project_url: url.trim(),
@@ -289,6 +578,7 @@ function PublishForm() {
     }
     setStatus({ kind: 'ok', text: `«${title.trim()}» ya está en el repositorio.` });
     setTitle(''); setUrl(''); setDescription(''); setTags(''); setImage(''); setNote(''); setFeatured(false); setEmbeddable(true);
+    onPublished?.();
   };
 
   return (
@@ -374,18 +664,22 @@ function PublishForm() {
   );
 }
 
-function ProjectsList() {
+function ProjectsList({ onChanged }: { onChanged?: () => void }) {
   const sb = getSupabase();
   const [rows, setRows] = useState<RepoProject[]>([]);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'todos' | 'activos' | 'destacados'>('todos');
+  const [editing, setEditing] = useState<RepoProject | null>(null);
+  const [tagsDraft, setTagsDraft] = useState('');
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [referrals, setReferrals] = useState<Record<string, number>>({});
   const [copied, setCopied] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     if (!sb) return;
     const { data, error } = await sb.from('web_projects').select('*').order('sort_order', { ascending: true });
-    if (error) setMsg(error.message);
+    if (error) setMsg({ kind: 'err', text: error.message });
     else setRows((data ?? []) as RepoProject[]);
-    // Prospectos atribuidos por el sello de cada proyecto (solo el slug, sin datos personales).
     const leads = await sb.from('web_leads').select('referred_by_slug').not('referred_by_slug', 'is', null).limit(5000);
     if (!leads.error) {
       const counts: Record<string, number> = {};
@@ -400,14 +694,64 @@ function ProjectsList() {
     void load();
   }, [load]);
 
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((p) => {
+      if (filter === 'activos' && !p.active) return false;
+      if (filter === 'destacados' && !p.featured) return false;
+      if (!q) return true;
+      return (
+        p.title.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.project_url.toLowerCase().includes(q)
+      );
+    });
+  }, [rows, query, filter]);
+
   const patch = async (id: string, fields: Partial<RepoProject>) => {
     if (!sb) return;
     const { error } = await sb.from('web_projects').update(fields).eq('id', id);
-    if (error) setMsg(error.message);
-    else void load();
+    if (error) setMsg({ kind: 'err', text: error.message });
+    else {
+      await load();
+      onChanged?.();
+    }
   };
 
-  // Consentimiento y verificación: quitar cualquiera de los dos saca el proyecto del directorio.
+  const openEditor = (p: RepoProject) => {
+    setEditing({ ...p });
+    setTagsDraft((p.tags ?? []).join(', '));
+    setMsg(null);
+  };
+
+  const saveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!sb || !editing) return;
+    if (editing.title.trim().length < 2) return setMsg({ kind: 'err', text: 'El nombre debe tener al menos 2 caracteres.' });
+    if (!isValidUrl(editing.project_url.trim())) return setMsg({ kind: 'err', text: 'El enlace debe empezar por https://' });
+    if (editing.image_url && !isValidImage(editing.image_url.trim())) return setMsg({ kind: 'err', text: 'La imagen debe ser https:// o empezar por /' });
+
+    const { error } = await sb.from('web_projects').update({
+      title: editing.title.trim(),
+      category: editing.category,
+      project_url: editing.project_url.trim(),
+      image_url: editing.image_url?.trim() || null,
+      description: editing.description.trim(),
+      note: editing.note?.trim() || null,
+      tags: tagsDraft.split(',').map((t) => t.trim()).filter(Boolean),
+      sort_order: Math.max(0, Math.round(Number(editing.sort_order) || 0)),
+    }).eq('id', editing.id);
+
+    if (error) {
+      setMsg({ kind: 'err', text: error.message });
+      return;
+    }
+    setMsg({ kind: 'ok', text: `«${editing.title.trim()}» actualizado.` });
+    setEditing(null);
+    await load();
+    onChanged?.();
+  };
+
   const setConsent = (p: RepoProject, on: boolean) =>
     void patch(p.id, on
       ? { directory_consent_at: new Date().toISOString() }
@@ -419,37 +763,99 @@ function ProjectsList() {
 
   const copySello = async (p: RepoProject) => {
     const html = selloHtml(p.slug);
-    if (!html) return setMsg('El identificador del proyecto no es válido para el sello.');
+    if (!html) return setMsg({ kind: 'err', text: 'El identificador del proyecto no es válido para el sello.' });
     try {
       await navigator.clipboard.writeText(html);
       setCopied(p.id);
       setMsg(null);
     } catch {
-      setMsg('No se pudo copiar automáticamente. Revisa que el navegador permita el portapapeles.');
+      setMsg({ kind: 'err', text: 'No se pudo copiar automáticamente. Revisa que el navegador permita el portapapeles.' });
     }
   };
 
   const remove = async (p: RepoProject) => {
     if (!sb || !window.confirm(`¿Eliminar «${p.title}» del repositorio?`)) return;
     const { error } = await sb.from('web_projects').delete().eq('id', p.id);
-    if (error) setMsg(error.message);
-    else void load();
+    if (error) setMsg({ kind: 'err', text: error.message });
+    else {
+      await load();
+      onChanged?.();
+    }
   };
 
   return (
     <section className="adm-card">
-      <h2>Proyectos publicados</h2>
-      {msg && <p className="config__error" role="alert">{msg}</p>}
+      <div className="adm-section-head">
+        <div>
+          <h2>Proyectos publicados</h2>
+          <p className="adm-small adm-muted">Edita textos, orden o visibilidad de cualquier demo del portafolio.</p>
+        </div>
+        <span className="adm-pill-live">{rows.filter((r) => r.active).length} activos de {rows.length}</span>
+      </div>
+
+      <div className="adm-toolbar">
+        <label className="adm-search">
+          <span className="sr-only">Buscar proyecto</span>
+          <input type="search" value={query} placeholder="Buscar proyecto, URL o categoría..." onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <div className="seg" role="group" aria-label="Filtrar proyectos">
+          {([
+            ['todos', 'Todos'],
+            ['activos', 'Activos'],
+            ['destacados', 'Destacados'],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" className={filter === id ? 'seg__btn is-on' : 'seg__btn'} onClick={() => setFilter(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {msg && <p className={msg.kind === 'ok' ? 'adm-ok' : 'config__error'} role={msg.kind === 'err' ? 'alert' : 'status'}>{msg.text}</p>}
+
+      {editing && (
+        <form className="adm-inline-editor" onSubmit={saveEdit}>
+          <div className="adm-section-head">
+            <h3>Editando: {editing.title}</h3>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing(null)}>Cerrar</button>
+          </div>
+          <div className="adm-row">
+            <label className="field"><span>Nombre</span><input value={editing.title} maxLength={80} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label>
+            <label className="field">
+              <span>Categoría</span>
+              <select value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value as ProjectCategory })}>
+                {PROJECT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="adm-row">
+            <label className="field"><span>URL (https)</span><input value={editing.project_url} onChange={(e) => setEditing({ ...editing, project_url: e.target.value })} /></label>
+            <label className="field"><span>Imagen</span><input value={editing.image_url ?? ''} onChange={(e) => setEditing({ ...editing, image_url: e.target.value || null })} /></label>
+          </div>
+          <label className="field"><span>Descripción</span><textarea rows={2} maxLength={400} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></label>
+          <div className="adm-row">
+            <label className="field"><span>Etiquetas (coma)</span><input value={tagsDraft} onChange={(e) => setTagsDraft(e.target.value)} /></label>
+            <label className="field"><span>Orden (sort_order)</span><input type="number" min={0} max={9999} value={editing.sort_order} onChange={(e) => setEditing({ ...editing, sort_order: Number(e.target.value) })} /></label>
+          </div>
+          <label className="field"><span>Nota</span><input value={editing.note ?? ''} maxLength={300} onChange={(e) => setEditing({ ...editing, note: e.target.value || null })} /></label>
+          <div className="adm-actions">
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setEditing(null)}>Cancelar</button>
+            <button type="submit" className="btn btn--primary btn--small">Guardar cambios</button>
+          </div>
+        </form>
+      )}
+
       <div className="adm-table-wrap">
         <table className="adm-table">
           <thead>
-            <tr><th>Proyecto</th><th>Categoría</th><th>Activo</th><th>Destacado</th><th>Visor</th><th>Consentimiento escrito</th><th>Verificado</th><th>En directorio</th><th>Prospectos por sello</th><th>Sello viral</th><th /></tr>
+            <tr><th>Orden</th><th>Proyecto</th><th>Categoría</th><th>Activo</th><th>Destacado</th><th>Visor</th><th>Consentimiento</th><th>Verificado</th><th>Directorio</th><th>Prospectos</th><th>Sello</th><th>Acciones</th></tr>
           </thead>
           <tbody>
-            {rows.map((p) => (
+            {filtered.map((p) => (
               <tr key={p.id}>
+                <td className="adm-small"><strong>#{p.sort_order}</strong></td>
                 <td><strong>{p.title}</strong><br /><a className="adm-small" href={p.project_url} target="_blank" rel="noopener noreferrer">{p.project_url}</a></td>
-                <td>{p.category}</td>
+                <td className="adm-small">{p.category}</td>
                 <td><input type="checkbox" aria-label={`Activo: ${p.title}`} checked={p.active} onChange={(e) => void patch(p.id, { active: e.target.checked })} /></td>
                 <td><input type="checkbox" aria-label={`Destacado: ${p.title}`} checked={p.featured} onChange={(e) => void patch(p.id, { featured: e.target.checked })} /></td>
                 <td><input type="checkbox" aria-label={`Se puede ver dentro: ${p.title}`} checked={p.embeddable} onChange={(e) => void patch(p.id, { embeddable: e.target.checked })} /></td>
@@ -466,8 +872,13 @@ function ProjectsList() {
                   />
                 </td>
                 <td>{referrals[p.slug] ?? 0}</td>
-                <td><button type="button" className="btn btn--ghost btn--small" onClick={() => void copySello(p)} aria-label={`Copiar sello viral de ${p.title}`}>{copied === p.id ? 'Copiado' : 'Copiar sello'}</button></td>
-                <td><button type="button" className="btn btn--ghost btn--small" onClick={() => void remove(p)}>Eliminar</button></td>
+                <td><button type="button" className="btn btn--ghost btn--small" onClick={() => void copySello(p)} aria-label={`Copiar sello viral de ${p.title}`}>{copied === p.id ? 'Copiado' : 'Copiar'}</button></td>
+                <td>
+                  <div className="adm-row-actions">
+                    <button type="button" className="btn btn--ghost btn--small" onClick={() => openEditor(p)}>Editar</button>
+                    <button type="button" className="btn btn--ghost btn--small" onClick={() => void remove(p)}>Eliminar</button>
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -477,7 +888,7 @@ function ProjectsList() {
   );
 }
 
-function PlansEditor() {
+function PlansEditor({ onChanged }: { onChanged?: () => void }) {
   const sb = getSupabase();
   const [plans, setPlans] = useState<RepoPlan[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -500,11 +911,19 @@ function PlansEditor() {
       setMsg('El precio debe ser un número positivo.');
       return;
     }
+    const cleanBadge = p.badge?.trim() || null;
     const { error } = await sb
       .from('web_plans')
-      .update({ name: p.name, subtitle: p.subtitle, price_cup: price, badge: p.badge || null, points: p.points.filter(Boolean).slice(0, 3), active: p.active })
+      .update({ name: p.name, subtitle: p.subtitle, price_cup: price, badge: cleanBadge, points: p.points.filter(Boolean).slice(0, 3), active: p.active })
       .eq('code', p.code);
-    setMsg(error ? error.message : `${p.name} guardado. Precio: ${formatCup(price)}.`);
+    if (error) {
+      setMsg(error.message);
+      return;
+    }
+    const nextPlans = plans.map((item) => (item.code === p.code ? { ...p, price_cup: price, badge: cleanBadge } : item));
+    writeCache('web_plans', nextPlans.filter((item) => item.active));
+    setMsg(`${p.name} guardado. Precio: ${formatCup(price)}.`);
+    onChanged?.();
   };
 
   return (
@@ -533,10 +952,12 @@ function PlansEditor() {
   );
 }
 
-function LeadsList() {
+function LeadsList({ onChanged }: { onChanged?: () => void }) {
   const sb = getSupabase();
   const [rows, setRows] = useState<Lead[]>([]);
   const [quotes, setQuotes] = useState<Array<QuoteRecord & { client_name: string; client_phone: string; referred_by_slug: string | null }>>([]);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'todos' | (typeof LEAD_STATUS)[number]>('todos');
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -560,37 +981,121 @@ function LeadsList() {
     if (!sb) return;
     const { error } = await sb.from('web_leads').update({ status }).eq('id', id);
     if (error) setMsg(error.message);
-    else void load();
+    else {
+      await load();
+      onChanged?.();
+    }
   };
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((l) => {
+      if (statusFilter !== 'todos' && l.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (l.name ?? '').toLowerCase().includes(q) ||
+        (l.phone ?? '').toLowerCase().includes(q) ||
+        (l.business ?? '').toLowerCase().includes(q) ||
+        (l.ambassador_code ?? '').toLowerCase().includes(q) ||
+        (l.plan_code ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [rows, query, statusFilter]);
+
+  const exportCsv = () => {
+    const header = ['Fecha', 'Origen', 'Embajador', 'Nombre', 'Telefono', 'Correo', 'Negocio', 'Plan', 'Estado', 'Mensaje'];
+    const lines = [
+      header.map(csvCell).join(','),
+      ...filtered.map((l) =>
+        [
+          l.created_at,
+          l.source,
+          l.ambassador_code ?? '',
+          l.name ?? '',
+          l.phone ?? '',
+          l.email ?? '',
+          l.business ?? '',
+          l.plan_code ?? '',
+          l.status,
+          l.message ?? '',
+        ]
+          .map(csvCell)
+          .join(','),
+      ),
+    ];
+    const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `prospectos-studiolexair-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+
+  const newCount = rows.filter((r) => r.status === 'nuevo').length;
+  const contactedCount = rows.filter((r) => r.status === 'contactado').length;
+  const closedCount = rows.filter((r) => r.status === 'cerrado').length;
 
   return (
     <section className="adm-card">
-      <h2>Prospectos</h2>
-      {msg && <p className="config__error" role="alert">{msg}</p>}
-      {rows.length === 0 && <p className="adm-muted">Todavía no hay prospectos.</p>}
-      <div className="adm-table-wrap">
-        <table className="adm-table">
-          <thead>
-            <tr><th>Fecha</th><th>Origen</th><th>Contacto</th><th>Interés</th><th>Mensaje</th><th>Estado</th></tr>
-          </thead>
-          <tbody>
-            {rows.map((l) => (
-              <tr key={l.id}>
-                <td className="adm-small">{new Date(l.created_at).toLocaleString('es-ES')}</td>
-                <td>{l.source}{l.ambassador_code && <><br /><span className="adm-small">Embajador {l.ambassador_code}</span></>}</td>
-                <td>{l.name ?? '-'}<br /><span className="adm-small">{l.phone ?? l.email ?? ''}</span></td>
-                <td className="adm-small">{[l.plan_code, l.business, ...(l.modules ?? [])].filter(Boolean).join(', ') || '-'}</td>
-                <td className="adm-small">{l.message ?? ''}</td>
-                <td>
-                  <select value={l.status} aria-label="Estado del prospecto" onChange={(e) => void setStatus(l.id, e.target.value)}>
-                    {LEAD_STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="adm-section-head">
+        <div>
+          <h2>Prospectos</h2>
+          <p className="adm-small adm-muted">Filtra por estado o exporta el listado completo en CSV.</p>
+        </div>
+        {filtered.length > 0 && (
+          <button type="button" className="btn btn--ghost btn--small" onClick={exportCsv}>
+            <Icon name="download" size={15} /> Exportar CSV
+          </button>
+        )}
       </div>
+
+      <div className="adm-mini-stats">
+        <div className="adm-mini-stat"><span className="adm-small adm-muted">Total</span><strong>{rows.length}</strong></div>
+        <div className="adm-mini-stat"><span className="adm-small adm-muted">Nuevos</span><strong>{newCount}</strong></div>
+        <div className="adm-mini-stat"><span className="adm-small adm-muted">Contactados</span><strong>{contactedCount}</strong></div>
+        <div className="adm-mini-stat"><span className="adm-small adm-muted">Cerrados</span><strong>{closedCount}</strong></div>
+        <div className="adm-mini-stat"><span className="adm-small adm-muted">Cotizaciones</span><strong>{quotes.length}</strong></div>
+      </div>
+
+      <div className="adm-toolbar">
+        <label className="adm-search">
+          <span className="sr-only">Buscar prospecto</span>
+          <input type="search" value={query} placeholder="Buscar por nombre, teléfono, negocio o código..." onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <select value={statusFilter} aria-label="Filtrar por estado" onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}>
+          <option value="todos">Todos los estados ({rows.length})</option>
+          {LEAD_STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+
+      {msg && <p className="config__error" role="alert">{msg}</p>}
+      {filtered.length === 0 && <p className="adm-muted">No hay prospectos en este filtro.</p>}
+      {filtered.length > 0 && (
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
+              <tr><th>Fecha</th><th>Origen</th><th>Contacto</th><th>Interés</th><th>Mensaje</th><th>Estado</th></tr>
+            </thead>
+            <tbody>
+              {filtered.map((l) => (
+                <tr key={l.id}>
+                  <td className="adm-small">{new Date(l.created_at).toLocaleString('es-ES')}</td>
+                  <td>{l.source}{l.ambassador_code && <><br /><span className="adm-small">Embajador {l.ambassador_code}</span></>}</td>
+                  <td>{l.name ?? '-'}<br /><span className="adm-small">{l.phone ?? l.email ?? ''}</span></td>
+                  <td className="adm-small">{[l.plan_code, l.business, ...(l.modules ?? [])].filter(Boolean).join(', ') || '-'}</td>
+                  <td className="adm-small">{l.message ?? ''}</td>
+                  <td>
+                    <select value={l.status} aria-label="Estado del prospecto" onChange={(e) => void setStatus(l.id, e.target.value)}>
+                      {LEAD_STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <h2 className="adm-subtitle">Cotizaciones con folio</h2>
       {quotes.length === 0 && <p className="adm-muted">Todavía no hay cotizaciones.</p>}

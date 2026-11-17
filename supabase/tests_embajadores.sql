@@ -152,7 +152,7 @@ begin
   if not v_failed or v_err not like '%sin_pago_pendiente%' then raise exception 'se copió la tarjeta sin pago pendiente (%)', v_err; end if;
 
   update public.web_referrals set stage = 4 where lead_id = v_lead_id;
-  if (select commission_cup from public.web_referrals where lead_id = v_lead_id) <> 3000 then
+  if (select commission_cup from public.web_referrals where lead_id = v_lead_id) <> public.ambassador_tier(1) then
     raise exception 'comisión del pago no aprobada';
   end if;
 

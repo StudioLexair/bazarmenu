@@ -8,24 +8,83 @@
 // - Visitas: id del navegador (lx_vid), huella del IP con sal (la hace la base) y user agent.
 import { getSupabase } from './supabase';
 import { SITE_URL } from './viral';
+import { writeCache } from './cache';
 
 export const AMBASSADOR_CODE_RE = /^EMB-[A-HJ-NP-Z2-9]{6}$/;
 export const AMB_REF_KEY = 'lx_amb';
 export const AMB_REF_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const AMB_RPC_TIMEOUT_MS = 8000;
 export const VISITOR_KEY = 'lx_vid';
+export const TIER_CUP_MIN = 500;
+export const TIER_CUP_MAX = 500000;
+export const TIER_MIN_PAID_MAX = 1000;
+export const AMBASSADOR_TIERS_EVENT = 'lexair:ambassador-tiers';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Escala oficial. El umbral es el número de clientes con pago real a partir del cual se alcanza el rango. */
-export const AMBASSADOR_TIERS = [
-  { rank: 1, name: 'Inicial', minPaid: 0, cup: 3000 },
-  { rank: 2, name: 'Bronce', minPaid: 3, cup: 3500 },
-  { rank: 3, name: 'Plata', minPaid: 6, cup: 4000 },
-  { rank: 4, name: 'Oro', minPaid: 10, cup: 4500 },
-  { rank: 5, name: 'Máximo Élite', minPaid: 15, cup: 5000 },
+export interface AmbassadorTierConfig {
+  rank: number;
+  name: string;
+  minPaid: number;
+  cup: number;
+}
+
+export type Tier = AmbassadorTierConfig;
+
+/** Escala oficial (x2). El umbral es el número de clientes con pago real a partir del cual se alcanza el rango. */
+export const AMBASSADOR_TIERS: readonly Tier[] = [
+  { rank: 1, name: 'Inicial', minPaid: 0, cup: 6000 },
+  { rank: 2, name: 'Bronce', minPaid: 3, cup: 7000 },
+  { rank: 3, name: 'Plata', minPaid: 6, cup: 8000 },
+  { rank: 4, name: 'Oro', minPaid: 10, cup: 9000 },
+  { rank: 5, name: 'Máximo Élite', minPaid: 15, cup: 10000 },
 ] as const;
 
-export type Tier = (typeof AMBASSADOR_TIERS)[number];
+export function cloneDefaultTiers(): Tier[] {
+  return AMBASSADOR_TIERS.map((t) => ({ ...t }));
+}
+
+function isCleanTierName(name: string): boolean {
+  const s = name.trim();
+  if (s.length < 2 || s.length > 40) return false;
+  return !/<\s*\/?\s*(script|iframe|object|embed|svg|img|style|link|meta|base|form)/i.test(s)
+    && !/javascript\s*:/i.test(s)
+    && !/\son[a-z]+\s*=/i.test(s);
+}
+
+/** Valida exactamente 5 rangos ordenados (1..5), con minPaid estricto desde 0 y comisión positiva en CUP. */
+export function isAmbassadorTierList(value: unknown): value is Tier[] {
+  if (!Array.isArray(value) || value.length !== AMBASSADOR_TIERS.length) return false;
+  let prevMin = -1;
+  for (let i = 0; i < value.length; i += 1) {
+    const raw = value[i] as Record<string, unknown> | null;
+    if (!raw || typeof raw !== 'object') return false;
+    if (raw.rank !== i + 1) return false;
+    if (typeof raw.name !== 'string' || !isCleanTierName(raw.name)) return false;
+    const minPaid = raw.minPaid;
+    if (typeof minPaid !== 'number' || !Number.isInteger(minPaid)) return false;
+    if (i === 0 && minPaid !== 0) return false;
+    if (minPaid <= prevMin || minPaid < 0 || minPaid > TIER_MIN_PAID_MAX) return false;
+    const cup = raw.cup;
+    if (typeof cup !== 'number' || !Number.isInteger(cup) || cup < TIER_CUP_MIN || cup > TIER_CUP_MAX) return false;
+    prevMin = minPaid;
+  }
+  return true;
+}
+
+export function normalizeAmbassadorTiers(tiers: readonly Tier[]): Tier[] {
+  return tiers.map((t, i) => ({
+    rank: i + 1,
+    name: String(t.name).trim(),
+    minPaid: i === 0 ? 0 : Math.round(Number(t.minPaid)),
+    cup: Math.round(Number(t.cup)),
+  }));
+}
+
+export function tiersCupRange(tiers: readonly Tier[] = AMBASSADOR_TIERS): { min: number; max: number } {
+  const active = isAmbassadorTierList(tiers) ? tiers : AMBASSADOR_TIERS;
+  const cups = active.map((t) => t.cup);
+  return { min: Math.min(...cups), max: Math.max(...cups) };
+}
 
 export interface TierInfo {
   rank: number;
@@ -44,12 +103,13 @@ function paidCount(value: number): number {
 }
 
 /** Rango, comisión y progreso para un número de clientes pagados. Igual que ambassador_tier() en SQL. */
-export function tierFor(paid: number): TierInfo {
+export function tierFor(paid: number, tiers: readonly Tier[] = AMBASSADOR_TIERS): TierInfo {
+  const list = isAmbassadorTierList(tiers) ? tiers : AMBASSADOR_TIERS;
   const n = paidCount(paid);
-  let current: Tier = AMBASSADOR_TIERS[0];
-  for (const t of AMBASSADOR_TIERS) if (n >= t.minPaid) current = t;
-  const index = AMBASSADOR_TIERS.indexOf(current);
-  const next = AMBASSADOR_TIERS[index + 1] ?? null;
+  let current: Tier = list[0];
+  for (const t of list) if (n >= t.minPaid) current = t;
+  const index = list.indexOf(current);
+  const next = list[index + 1] ?? null;
   const percent = next ? Math.round(((n - current.minPaid) / (next.minPaid - current.minPaid)) * 100) : 100;
   return {
     rank: current.rank,
@@ -63,8 +123,8 @@ export function tierFor(paid: number): TierInfo {
 }
 
 /** Comisión del cliente que se aprueba cuando el embajador ya tiene `paidBefore` clientes pagados. */
-export function commissionForNextPayment(paidBefore: number): number {
-  return tierFor(paidBefore + 1).cup;
+export function commissionForNextPayment(paidBefore: number, tiers: readonly Tier[] = AMBASSADOR_TIERS): number {
+  return tierFor(paidBefore + 1, tiers).cup;
 }
 
 export const AMBASSADOR_STAGES = [
@@ -466,6 +526,27 @@ export async function setReferralStage(id: string, stage: number): Promise<void>
   if (!Number.isInteger(stage) || stage < 1 || stage > 5) throw new Error('Etapa no válida.');
   const { error } = await withAmbTimeout(client().from('web_referrals').update({ stage }).eq('id', id));
   if (error) fail(error);
+}
+
+export async function setAmbassadorStatus(id: string, status: 'activo' | 'pausado'): Promise<void> {
+  const { error } = await withAmbTimeout(client().from('web_ambassadors').update({ status }).eq('id', id));
+  if (error) fail(error);
+}
+
+export async function saveAmbassadorTiers(tiers: readonly Tier[]): Promise<Tier[]> {
+  const clean = normalizeAmbassadorTiers(tiers);
+  if (!isAmbassadorTierList(clean)) {
+    throw new Error(`Revisa los 5 rangos: nombres de 2 a 40 letras, mínimos ascendentes desde 0 y comisiones entre ${TIER_CUP_MIN} y ${TIER_CUP_MAX} CUP.`);
+  }
+  const { error } = await withAmbTimeout(
+    client().from('web_site_settings').upsert({ key: 'ambassador_tiers', value: clean }, { onConflict: 'key' }),
+  );
+  if (error) fail(error);
+  writeCache('web_ambassador_tiers', clean);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(AMBASSADOR_TIERS_EVENT, { detail: clean }));
+  }
+  return clean;
 }
 
 /**

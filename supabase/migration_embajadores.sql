@@ -5,7 +5,7 @@
 -- Reglas:
 --  - Rango por clientes con pago real. La comisión de cada cliente es el importe
 --    del rango que alcanza el embajador al aprobar ese pago:
---      0-2 pagados: 3.000 CUP · 3 pagados: 3.500 · 6: 4.000 · 10: 4.500 · 15: 5.000.
+--      0-2 pagados: 6.000 CUP · 3 pagados: 7.000 · 6: 8.000 · 10: 9.000 · 15: 10.000 (configurable en /admin).
 --  - La comisión solo se aprueba cuando el administrador marca «Cliente pagó» (etapa 4).
 --    El embajador no puede cambiar etapas: no tiene permiso de escritura en web_referrals.
 --  - Datos de pago: teléfono, titular y últimos 4 dígitos de la tarjeta, cifrados con Vault.

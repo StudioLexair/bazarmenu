@@ -1,5 +1,5 @@
 // Emblemas vectoriales de rangos estilo juego e icono de dinero CUP (sin emojis Unicode).
-import { commissionForNextPayment } from '../lib/ambassadors';
+import { AMBASSADOR_TIERS, commissionForNextPayment, type Tier } from '../lib/ambassadors';
 
 export function CupMoneyIcon({ size = 18 }: { size?: number }) {
   return (
@@ -118,12 +118,12 @@ export function RankEmblem({
   );
 }
 
-/** Suma exacta de comisiones progresivas por N clientes pagados según la regla de la base. */
-export function cumulativeCommissionCup(paidCount: number): number {
+/** Suma exacta de comisiones progresivas por N clientes pagados según la escala vigente. */
+export function cumulativeCommissionCup(paidCount: number, tiers: readonly Tier[] = AMBASSADOR_TIERS): number {
   const n = Math.max(0, Math.floor(paidCount));
   let total = 0;
   for (let i = 0; i < n; i += 1) {
-    total += commissionForNextPayment(i);
+    total += commissionForNextPayment(i, tiers);
   }
   return total;
 }

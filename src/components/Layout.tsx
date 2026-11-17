@@ -91,7 +91,7 @@ const PAGE_META: Record<string, { title: string; description?: string }> = {
   '/portafolio': { title: 'Portafolio', description: 'Proyectos publicados por Studio Lexair, con vista previa en vivo para celular, tableta y PC.' },
   '/privacidad': { title: 'Política de privacidad', description: 'Cómo Studio Lexair trata los datos que compartes en su sitio.' },
   '/colaboradores': { title: 'Portal de colaboradores', description: 'Tu web, tus analíticas, tu código QR y el estado de tu proyecto, con tu código de colaborador.' },
-  '/embajadores': { title: 'Programa de embajadores', description: 'Recomienda StudioLexair y gana por cada cliente que paga. Rangos de 3.000 a 5.000 CUP por cliente, con seguimiento en vivo.' },
+  '/embajadores': { title: 'Programa de embajadores', description: 'Recomienda StudioLexair y gana por cada cliente que paga. Rangos de 6.000 a 10.000 CUP por cliente, con seguimiento en vivo.' },
   '/resumen': { title: 'Resumen comercial', description: 'Servicios, proyectos en vivo, planes, condiciones y documentos descargables de Studio Lexair en una sola página.' },
 };
 

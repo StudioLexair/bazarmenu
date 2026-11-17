@@ -1,9 +1,16 @@
-// Ajustes del sitio guardados en Supabase (web_site_settings): tasa CUP/USD y tasa CUP/MLC de referencia,
-// editables desde /admin. Si no hay red o el dato no es válido, se usa USD_REFERENCE_CUP; la tasa MLC
-// queda en null (no se muestra) hasta que se guarde.
+// Ajustes del sitio guardados en Supabase (web_site_settings): tasa CUP/USD, tasa CUP/MLC y
+// escala editable de rangos de embajadores, gestionados desde /admin.
+import { useEffect, useState } from 'react';
 import { getSupabase } from '../lib/supabase';
 import { USD_REFERENCE_CUP, type Rates } from '../lib/currency';
-import type { LoadResult } from './repo';
+import { readCache, writeCache } from '../lib/cache';
+import {
+  AMBASSADOR_TIERS_EVENT,
+  cloneDefaultTiers,
+  isAmbassadorTierList,
+  type Tier,
+} from '../lib/ambassadors';
+import { NETWORK_TIMEOUT_MS, type LoadResult } from './repo';
 import { useCachedData } from './useRepoData';
 
 export const RATE_KEY = 'usd_reference_cup';
@@ -75,4 +82,58 @@ export function useRates(): Rates {
   const usd = useUsdRate();
   const mlc = useMlcRate();
   return { usd, mlc };
+}
+
+export const AMBASSADOR_TIERS_KEY = 'ambassador_tiers';
+
+export async function loadAmbassadorTiers(signal?: AbortSignal): Promise<LoadResult<Tier[]>> {
+  const fallback = cloneDefaultTiers();
+  const sb = getSupabase();
+  if (!sb) return { data: fallback, source: 'respaldo' };
+  try {
+    const { data, error } = await sb
+      .from('web_site_settings')
+      .select('value')
+      .eq('key', AMBASSADOR_TIERS_KEY)
+      .abortSignal(signal ?? new AbortController().signal)
+      .maybeSingle();
+    if (error || !data || !isAmbassadorTierList(data.value)) return { data: fallback, source: 'respaldo' };
+    return { data: data.value, source: 'supabase' };
+  } catch {
+    return { data: fallback, source: 'respaldo' };
+  }
+}
+
+/** Rangos oficiales de embajadores (6.000 - 10.000 CUP por defecto, editables en vivo desde /admin). */
+export function useAmbassadorTiers(): Tier[] {
+  const [tiers, setTiers] = useState<Tier[]>(() => readCache('web_ambassador_tiers', isAmbassadorTierList) ?? cloneDefaultTiers());
+
+  useEffect(() => {
+    let alive = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
+    loadAmbassadorTiers(controller.signal)
+      .then((res) => {
+        if (alive && res.source === 'supabase') {
+          setTiers(res.data);
+          writeCache('web_ambassador_tiers', res.data);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => clearTimeout(timer));
+
+    const onUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<unknown>).detail;
+      if (isAmbassadorTierList(detail)) setTiers(detail);
+    };
+    window.addEventListener(AMBASSADOR_TIERS_EVENT, onUpdated);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      controller.abort();
+      window.removeEventListener(AMBASSADOR_TIERS_EVENT, onUpdated);
+    };
+  }, []);
+
+  return tiers;
 }

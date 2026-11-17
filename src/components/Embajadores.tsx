@@ -4,7 +4,6 @@ import { looksAutomated } from '../lib/guard';
 import { currentUser, onAuthChange, signIn, signOut, signUp, type PortalUser } from '../lib/collab';
 import {
   AMBASSADOR_STAGES,
-  AMBASSADOR_TIERS,
   PAYOUT_METHODS,
   addReferral,
   ambassadorLink,
@@ -17,12 +16,14 @@ import {
   stageLabel,
   summarizeReferrals,
   tierFor,
+  tiersCupRange,
   updatePayout,
   validatePayout,
   validateRegistration,
   type MyAmbassador,
   type Referral,
 } from '../lib/ambassadors';
+import { useAmbassadorTiers } from '../data/settings';
 import { formatCup } from '../data/repo';
 import { RegisterFields } from './RegisterFields';
 import { PortalVisual } from './PortalVisual';
@@ -100,6 +101,8 @@ function PayoutMethodIcon({ method }: { method: string }) {
 
 /** Página pública del programa de embajadores: guía interactiva primero para visitantes y panel primero con sesión activa. */
 export function EmbajadoresPage() {
+  const tiers = useAmbassadorTiers();
+  const rangeCup = tiersCupRange(tiers);
   return (
     <>
       <section className="page-hero portal-hero">
@@ -107,7 +110,7 @@ export function EmbajadoresPage() {
           <div className="portal-hero__text">
             <p className="eyebrow">Programa de embajadores</p>
             <h1>Recomienda StudioLexair y <span className="accent">gana por cliente pagado</span></h1>
-            <p className="lead">Enlace personal, seguimiento en vivo y comisiones de 3.000 a 5.000 CUP.</p>
+            <p className="lead">Enlace personal, seguimiento en vivo y comisiones de {formatCup(rangeCup.min).replace(' CUP', '')} a {formatCup(rangeCup.max)}.</p>
             <div className="btn-row amb-hero__links">
               <a className="btn btn--primary btn--small" href="#acceso">Quiero ser embajador</a>
               <a className="btn btn--ghost btn--small" href="#guia-programa">Ver reglas y rangos</a>
@@ -180,6 +183,7 @@ function EmbajadoresContent() {
 // ---------- Documentación interactiva ----------
 
 function ProgramDocs() {
+  const tiers = useAmbassadorTiers();
   const [activeHow, setActiveHow] = useState<number>(1);
   const [simClients, setSimClients] = useState(3);
   const [activePipe, setActivePipe] = useState<number>(1);
@@ -195,8 +199,8 @@ function ProgramDocs() {
   }, [pipeAuto, pipeHover]);
 
   const howStep = HOW_STEPS.find((s) => s.step === activeHow) ?? HOW_STEPS[0];
-  const currentTier = tierFor(simClients);
-  const totalCup = cumulativeCommissionCup(simClients);
+  const currentTier = tierFor(simClients, tiers);
+  const totalCup = cumulativeCommissionCup(simClients, tiers);
   const pipeStage = AMBASSADOR_STAGES.find((s) => s.stage === activePipe) ?? AMBASSADOR_STAGES[0];
   const pipePercent = ((activePipe - 1) / Math.max(1, AMBASSADOR_STAGES.length - 1)) * 100;
 
@@ -265,8 +269,8 @@ function ProgramDocs() {
         </figure>
 
         <ol className="amb-ladder" aria-label="Rangos, clientes con pago real y comisión por cliente">
-          {AMBASSADOR_TIERS.map((t, i) => {
-            const next = AMBASSADOR_TIERS[i + 1];
+          {tiers.map((t, i) => {
+            const next = tiers[i + 1];
             const range = next ? `${t.minPaid}–${next.minPaid - 1}` : `${t.minPaid}+`;
             const isCurrent = currentTier.rank === t.rank;
             const isUnlocked = simClients >= t.minPaid;
@@ -686,6 +690,7 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
 // ---------- Panel del embajador ----------
 
 function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; onChanged: () => void }) {
+  const tiers = useAmbassadorTiers();
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -704,7 +709,7 @@ function AmbassadorDashboard({ profile, onChanged }: { profile: MyAmbassador; on
   }, [loadReferrals]);
 
   const summary = useMemo(() => summarizeReferrals(referrals), [referrals]);
-  const tier = tierFor(summary.paid);
+  const tier = tierFor(summary.paid, tiers);
   const link = ambassadorLink(profile.code);
 
   const copyLink = async () => {

@@ -42,8 +42,8 @@ describe('página de embajadores', () => {
     expect(screen.getByText(/Tarjeta CUP o Transfermóvil/)).toBeTruthy();
     expect(screen.getByText('Cliente pagó (comisión aprobada)')).toBeTruthy();
     const ladder = screen.getByRole('list', { name: /Rangos/ });
-    expect(within(ladder).getByText('3.000 CUP')).toBeTruthy();
-    expect(within(ladder).getByText('5.000 CUP')).toBeTruthy();
+    expect(within(ladder).getByText('6.000 CUP')).toBeTruthy();
+    expect(within(ladder).getByText('10.000 CUP')).toBeTruthy();
     expect(EMOJI.test(container.textContent ?? '')).toBe(false);
   });
 
@@ -135,14 +135,14 @@ describe('página de embajadores', () => {
 
   it('el simulador interactivo calcula comisiones acumuladas y sube de rango', async () => {
     expect(cumulativeCommissionCup(0)).toBe(0);
-    expect(cumulativeCommissionCup(3)).toBe(9500);
-    expect(cumulativeCommissionCup(15)).toBe(60000);
+    expect(cumulativeCommissionCup(3)).toBe(19000);
+    expect(cumulativeCommissionCup(15)).toBe(120000);
 
     render(<EmbajadoresPage />);
     expect(await screen.findByText('Nivel 2 · Bronce')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Máximo Élite/i }));
     expect(screen.getByText('Nivel 5 · Máximo Élite')).toBeTruthy();
-    expect(screen.getByText('60.000 CUP')).toBeTruthy();
+    expect(screen.getByText('120.000 CUP')).toBeTruthy();
   });
 
   it('el bloque resumen de portada permite simular rangos sin emojis', () => {
@@ -151,6 +151,7 @@ describe('página de embajadores', () => {
         <EmbajadoresTeaser />
       </MemoryRouter>,
     );
+    expect(screen.getByText(/6\.000 a 10\.000 CUP/)).toBeTruthy();
     expect(screen.getByText('Nivel 2 · Bronce')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Sumar un cliente/i }));
     expect(screen.getByText(/4 clientes pagados/)).toBeTruthy();

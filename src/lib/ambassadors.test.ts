@@ -15,12 +15,19 @@ vi.mock('./supabase', () => ({
       const res = { data: sim.next.data, error: sim.next.error };
       return Object.assign(Promise.resolve(res), { abortSignal: () => Promise.resolve(res) });
     },
+    from: (table: string) => ({
+      upsert: (payload: unknown) => {
+        sim.calls.push({ fn: `upsert:${table}`, args: { payload } });
+        return Promise.resolve({ data: null, error: sim.next.error });
+      },
+    }),
   }),
 }));
 
 import {
   AMB_REF_KEY,
   AMB_REF_TTL_MS,
+  AMBASSADOR_TIERS,
   ambassadorErrorMessage,
   ambassadorLink,
   ambassadorExists,
@@ -29,6 +36,7 @@ import {
   copyCardForTransfer,
   ensureVisitorId,
   formatCardInput,
+  isAmbassadorTierList,
   isValidCard,
   isValidHolder,
   isValidPhone,
@@ -39,9 +47,11 @@ import {
   readAmbassadorRef,
   readVisitorId,
   registerAmbassador,
+  saveAmbassadorTiers,
   storeAmbassadorRef,
   summarizeReferrals,
   tierFor,
+  tiersCupRange,
   validatePayout,
   validateRegistration,
 } from './ambassadors';
@@ -66,14 +76,14 @@ beforeEach(() => {
 });
 
 describe('escala de rangos', () => {
-  it('fija los importes oficiales por rango', () => {
-    expect(tierFor(0)).toMatchObject({ rank: 1, name: 'Inicial', cup: 3000 });
-    expect(tierFor(2)).toMatchObject({ rank: 1, cup: 3000 });
-    expect(tierFor(3)).toMatchObject({ rank: 2, name: 'Bronce', cup: 3500 });
-    expect(tierFor(6)).toMatchObject({ rank: 3, name: 'Plata', cup: 4000 });
-    expect(tierFor(10)).toMatchObject({ rank: 4, name: 'Oro', cup: 4500 });
-    expect(tierFor(15)).toMatchObject({ rank: 5, name: 'Máximo Élite', cup: 5000 });
-    expect(tierFor(99).cup).toBe(5000);
+  it('fija los importes oficiales x2 por rango (6.000 a 10.000 CUP)', () => {
+    expect(tierFor(0)).toMatchObject({ rank: 1, name: 'Inicial', cup: 6000 });
+    expect(tierFor(2)).toMatchObject({ rank: 1, cup: 6000 });
+    expect(tierFor(3)).toMatchObject({ rank: 2, name: 'Bronce', cup: 7000 });
+    expect(tierFor(6)).toMatchObject({ rank: 3, name: 'Plata', cup: 8000 });
+    expect(tierFor(10)).toMatchObject({ rank: 4, name: 'Oro', cup: 9000 });
+    expect(tierFor(15)).toMatchObject({ rank: 5, name: 'Máximo Élite', cup: 10000 });
+    expect(tierFor(99).cup).toBe(10000);
   });
 
   it('calcula el progreso y lo que falta para el siguiente rango', () => {
@@ -91,12 +101,29 @@ describe('escala de rangos', () => {
   });
 
   it('la comisión de un cliente depende de los pagados previos (igual que la base)', () => {
-    expect(commissionForNextPayment(0)).toBe(3000);
-    expect(commissionForNextPayment(1)).toBe(3000);
-    expect(commissionForNextPayment(2)).toBe(3500);
-    expect(commissionForNextPayment(5)).toBe(4000);
-    expect(commissionForNextPayment(9)).toBe(4500);
-    expect(commissionForNextPayment(14)).toBe(5000);
+    expect(commissionForNextPayment(0)).toBe(6000);
+    expect(commissionForNextPayment(1)).toBe(6000);
+    expect(commissionForNextPayment(2)).toBe(7000);
+    expect(commissionForNextPayment(5)).toBe(8000);
+    expect(commissionForNextPayment(9)).toBe(9000);
+    expect(commissionForNextPayment(14)).toBe(10000);
+  });
+
+  it('acepta escalas personalizadas válidas, rechaza escalas rotas y guarda en web_site_settings', async () => {
+    const custom = AMBASSADOR_TIERS.map((t) => ({ ...t, cup: t.cup + 1000 }));
+    expect(isAmbassadorTierList(custom)).toBe(true);
+    expect(tierFor(15, custom).cup).toBe(11000);
+    expect(tiersCupRange(custom)).toEqual({ min: 7000, max: 11000 });
+
+    // Rechaza rangos extra, mínimo distinto de 0 o mínimo no ascendente
+    expect(isAmbassadorTierList([...custom, { rank: 6, name: 'Extra', minPaid: 20, cup: 12000 }])).toBe(false);
+    expect(isAmbassadorTierList(custom.map((t, i) => (i === 0 ? { ...t, minPaid: 1 } : t)))).toBe(false);
+    expect(isAmbassadorTierList(custom.map((t, i) => (i === 2 ? { ...t, minPaid: 3 } : t)))).toBe(false);
+
+    const saved = await saveAmbassadorTiers(custom);
+    expect(saved[4].cup).toBe(11000);
+    expect(sim.calls[0].fn).toBe('upsert:web_site_settings');
+    await expect(saveAmbassadorTiers(custom.map((t) => ({ ...t, cup: 100 })))).rejects.toThrow(/Revisa los 5 rangos/);
   });
 });
 

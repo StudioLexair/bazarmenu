@@ -1,7 +1,8 @@
 // Resumen interactivo del programa de embajadores en la portada.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AMBASSADOR_TIERS, tierFor } from '../lib/ambassadors';
+import { tierFor, tiersCupRange } from '../lib/ambassadors';
+import { useAmbassadorTiers } from '../data/settings';
 import { formatCup } from '../data/repo';
 import { CupMoneyIcon, RankEmblem, cumulativeCommissionCup } from './RankBadge';
 import { Reveal } from './Reveal';
@@ -13,9 +14,11 @@ const STEPS = [
 ];
 
 export function EmbajadoresTeaser() {
+  const tiers = useAmbassadorTiers();
   const [simClients, setSimClients] = useState(3);
-  const current = tierFor(simClients);
-  const totalCup = cumulativeCommissionCup(simClients);
+  const current = tierFor(simClients, tiers);
+  const totalCup = cumulativeCommissionCup(simClients, tiers);
+  const rangeCup = tiersCupRange(tiers);
 
   return (
     <section className="section section--tight" aria-labelledby="amb-teaser-title">
@@ -24,7 +27,7 @@ export function EmbajadoresTeaser() {
           <header className="section-head section-head--center">
             <p className="eyebrow">Embajadores</p>
             <h2 id="amb-teaser-title" className="section-title">Recomienda y gana por cada cliente que paga</h2>
-            <p className="lead">Comisiones de 3.000 a 5.000 CUP por referido.</p>
+            <p className="lead">Comisiones de {formatCup(rangeCup.min).replace(' CUP', '')} a {formatCup(rangeCup.max)} por referido.</p>
           </header>
         </Reveal>
         <div className="amb-teaser">
@@ -56,8 +59,8 @@ export function EmbajadoresTeaser() {
                   </tr>
                 </thead>
                 <tbody>
-                  {AMBASSADOR_TIERS.map((t, i) => {
-                    const next = AMBASSADOR_TIERS[i + 1];
+                  {tiers.map((t, i) => {
+                    const next = tiers[i + 1];
                     const range = next ? `${t.minPaid}–${next.minPaid - 1}` : `${t.minPaid}+`;
                     const isCurrent = current.rank === t.rank;
                     const isUnlocked = simClients >= t.minPaid;
