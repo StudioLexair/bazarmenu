@@ -327,16 +327,36 @@
 .resumen-services li { display: flex; }
 .resumen-service {
   width: 100%; font: inherit; color: var(--text); text-align: left; cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+  display: grid; gap: 0.85rem; align-content: start; justify-items: stretch; padding: 0.9rem;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
-.resumen-service:hover { border-color: var(--blue); transform: translateY(-2px); }
+.resumen-service:hover { border-color: var(--blue); transform: translateY(-2px); box-shadow: var(--shadow); }
 .resumen-service.is-active { border-color: var(--blue); background: var(--sky); }
-.resumen-service__img { width: 68px; height: 46px; object-fit: contain; }
+.resumen-service__art {
+  width: 100%; height: 152px; border-radius: 10px; border: 1px solid var(--border);
+  background-color: var(--surface-2);
+  background-image: radial-gradient(color-mix(in srgb, var(--blue) 14%, transparent) 1px, transparent 1px);
+  background-size: 14px 14px;
+  display: grid; place-items: center; padding: 0.65rem; overflow: hidden;
+}
+.resumen-service.is-active .resumen-service__art { background-color: var(--card); border-color: color-mix(in srgb, var(--blue) 30%, transparent); }
+.resumen-service__img {
+  width: auto; height: auto; max-width: 92%; max-height: 126px; object-fit: contain;
+  transition: transform 0.25s var(--ease-out);
+}
+.resumen-service:hover .resumen-service__img,
+.resumen-service.is-active .resumen-service__img { transform: translateY(-2px) scale(1.03); }
+.resumen-service__title { font-weight: 700; line-height: 1.35; }
 .resumen-service-detail {
   margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 1rem; animation: softReveal 0.2s ease-out;
 }
-.resumen-service-detail__main { display: flex; align-items: flex-start; gap: 0.85rem; flex: 1 1 260px; }
+.resumen-service-detail__main { display: flex; align-items: center; gap: 1rem; flex: 1 1 280px; }
+.resumen-service-detail__art {
+  flex: none; width: 112px; height: 82px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface-2); display: grid; place-items: center; padding: 0.4rem;
+}
+.resumen-service-detail__art img { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
 .resumen-service-detail__main h3, .resumen-service-detail__main p { margin: 0; }
 .resumen-service-detail__bullets {
   list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem 1.1rem;

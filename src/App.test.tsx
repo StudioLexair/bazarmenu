@@ -38,7 +38,8 @@ describe('navegación y páginas', () => {
   it('muestra el repositorio con los proyectos actuales', () => {
     renderAt('/');
     expect(screen.getByRole('heading', { name: /Pruébalo antes de elegir/ })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(6);
+    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(7);
+    expect(screen.getByRole('heading', { level: 3, name: 'PequeModas-Juguetería' })).toBeInTheDocument();
   });
 
   it('muestra los cuatro planes en la portada', () => {
@@ -205,7 +206,7 @@ describe('portafolio conectado', () => {
   it('abre el visor integrado al pulsar Ver en vivo, sin salir de la web', async () => {
     renderAt('/portafolio');
     const cards = screen.getAllByRole('button', { name: 'Ver en vivo' });
-    expect(cards.length).toBe(6);
+    expect(cards.length).toBe(7);
     fireEvent.click(cards[1]);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByTitle('Vista en vivo de CarimarShow')).toHaveAttribute('src', 'https://carimarshow.vercel.app/');

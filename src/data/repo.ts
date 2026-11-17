@@ -97,6 +97,13 @@ export const FALLBACK_PROJECTS: RepoProject[] = [
     category: 'Catálogo Avanzado', tags: ['Catálogo', 'Encargos', 'Domicilio'],
     note: 'Página oficial del proyecto, con la carta de sabores y el armado de cakes a medida.', embeddable: true, featured: false, active: true, sort_order: 6,
   },
+  {
+    id: 'fb-pequemodas', slug: 'pequemodas', title: 'PequeModas-Juguetería',
+    description: 'Tienda infantil en línea con catálogo de juguetes, ropa y accesorios en CUP y USD, variantes claras, chat en vivo y pedidos directos por WhatsApp.',
+    project_url: 'https://pequemodas.vercel.app/', image_url: '/portfolio/pequemodas-desktop.webp',
+    category: 'Catálogo Avanzado', tags: ['Catálogo', 'Chat en vivo', 'Pedidos por WhatsApp', 'PWA'],
+    note: 'Página oficial del proyecto, con variantes en CUP y USD, chat en vivo y pedidos por WhatsApp.', embeddable: true, featured: true, active: true, sort_order: 7,
+  },
 ];
 
 const PRICE = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} CUP`;

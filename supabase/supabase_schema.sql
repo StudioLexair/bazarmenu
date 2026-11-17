@@ -148,5 +148,10 @@ insert into public.web_projects
    'Repostería artesanal en La Habana con catálogo oficial de cakes: sabores, formatos de 1 a 3 pisos y encargos personalizados.',
    'https://menis-cake.vercel.app/', '/portfolio/menis-cake-desktop.webp',
    'Catálogo Avanzado', array['Catálogo', 'Encargos', 'Domicilio'],
-   'Página oficial del proyecto, con la carta de sabores y el armado de cakes a medida.', true, false, 6)
+   'Página oficial del proyecto, con la carta de sabores y el armado de cakes a medida.', true, false, 6),
+  ('pequemodas', 'PequeModas-Juguetería',
+   'Tienda infantil en línea con catálogo de juguetes, ropa y accesorios en CUP y USD, variantes claras, chat en vivo y pedidos directos por WhatsApp.',
+   'https://pequemodas.vercel.app/', '/portfolio/pequemodas-desktop.webp',
+   'Catálogo Avanzado', array['Catálogo', 'Chat en vivo', 'Pedidos por WhatsApp', 'PWA'],
+   'Página oficial del proyecto, con variantes en CUP y USD, chat en vivo y pedidos por WhatsApp.', true, true, 7)
 on conflict (slug) do nothing;

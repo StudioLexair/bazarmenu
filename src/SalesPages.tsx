@@ -155,11 +155,13 @@ export function ResumenPage() {
                     onClick={() => setActiveSvc(s.id)}
                   >
                     {STAR_IMAGES[s.id] ? (
-                      <img className="resumen-service__img" src={STAR_IMAGES[s.id]} alt="" width={72} height={48} loading="lazy" decoding="async" />
+                      <span className="resumen-service__art">
+                        <img className="resumen-service__img" src={STAR_IMAGES[s.id]} alt="" width={240} height={156} loading="lazy" decoding="async" />
+                      </span>
                     ) : (
                       <GlyphTile name={s.glyph} tone={s.tone} size={22} />
                     )}
-                    <span>{s.title}</span>
+                    <span className="resumen-service__title">{s.title}</span>
                   </button>
                 </li>
               );
@@ -167,7 +169,13 @@ export function ResumenPage() {
           </ul>
           <div className="card resumen-service-detail" role="tabpanel" key={selectedSvc.id}>
             <div className="resumen-service-detail__main">
-              <GlyphTile name={selectedSvc.glyph} tone={selectedSvc.tone} size={22} />
+              {STAR_IMAGES[selectedSvc.id] ? (
+                <span className="resumen-service-detail__art">
+                  <img src={STAR_IMAGES[selectedSvc.id]} alt="" width={140} height={96} loading="lazy" decoding="async" />
+                </span>
+              ) : (
+                <GlyphTile name={selectedSvc.glyph} tone={selectedSvc.tone} size={22} />
+              )}
               <div>
                 <h3 className="h3">{selectedSvc.title}</h3>
                 <p className="muted small">{selectedSvc.pitch}</p>
