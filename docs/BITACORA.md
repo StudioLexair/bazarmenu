@@ -331,4 +331,4 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 
 
 ## 2026-11-17 — Lexair Download en ruta propia
-El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integración modular de la web en la ruta dedicada del sitio principal sin modificar pagos, autenticación ni datos. Typecheck, pruebas y build correctos; vista previa Cloudflare y navegador comprobados. Despliegue de producción pendiente de verificar la versión remota.
+El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integración modular de la web en la ruta dedicada del sitio principal sin modificar pagos, autenticación ni datos. Typecheck, pruebas y build correctos; vista previa Cloudflare y navegador comprobados. Publicado y verificado en https://studiolexair.ddns.net/lexairdownload/; portada y ruta /avs/ comprobadas.
