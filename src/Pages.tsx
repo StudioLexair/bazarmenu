@@ -825,12 +825,29 @@ export function PrivacyPage() {
 // ---------- Estados ----------
 export function NotFoundPage() {
   return (
-    <section className="section state">
-      <div className="container center">
-        <p className="eyebrow">Error 404</p>
-        <h1>Página no encontrada</h1>
-        <p className="lead">La dirección que buscas no existe o se ha movido.</p>
-        <div className="btn-row center"><Link to="/" className="btn btn--primary">Volver al inicio</Link></div>
+    <section className="section state" aria-labelledby="not-found-title">
+      <div className="container">
+        <div className="card state-card">
+          <div className="state-card__icon is-warn" aria-hidden="true">
+            <Icon name="compass" size={28} />
+          </div>
+          <span className="state-card__pill">Error 404 · Ruta no disponible</span>
+          <h1 id="not-found-title">Página no encontrada</h1>
+          <p className="lead state-card__lead">
+            La dirección que escribiste no existe, cambió de nombre o se movió a otra sección de Studio Lexair.
+          </p>
+          <div className="state-card__tips">
+            <p>Prueba volver a la portada, explorar los planes vigentes o abrir el portal que necesitas.</p>
+          </div>
+          <div className="btn-row center state-card__actions">
+            <Link to="/" className="btn btn--primary">
+              <Icon name="arrow" size={16} /> Volver al inicio
+            </Link>
+            <Link to="/planes" className="btn btn--ghost">Ver planes</Link>
+            <Link to="/stockdesk" className="btn btn--ghost">StockDesk</Link>
+            <Link to="/contacto" className="btn btn--ghost">Contacto</Link>
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -838,21 +855,86 @@ export function NotFoundPage() {
 
 export function LoadingState() {
   return (
-    <div className="state center" role="status" aria-live="polite">
-      <div className="spinner" aria-hidden="true" />
-      <p>Cargando…</p>
-    </div>
+    <section className="section state" role="status" aria-live="polite">
+      <div className="container">
+        <div className="card state-card state-card--compact">
+          <div className="spinner" aria-hidden="true" />
+          <span className="state-card__pill">Cargando sección</span>
+          <p className="lead state-card__lead">Estamos preparando los recursos de esta vista…</p>
+        </div>
+      </div>
+    </section>
   );
 }
 
-export function ErrorState({ onRetry }: { onRetry?: () => void }) {
+export function ErrorState({
+  onRetry,
+  onHardReload,
+  kind = 'runtime',
+}: {
+  onRetry?: () => void;
+  onHardReload?: () => void;
+  kind?: 'chunk' | 'offline' | 'runtime';
+}) {
+  const isChunk = kind === 'chunk';
+  const isOffline = kind === 'offline';
+
+  const pillText = isChunk
+    ? 'Actualización de plataforma'
+    : isOffline
+      ? 'Sin conexión a internet'
+      : 'Incidencia temporal';
+
+  const title = isChunk
+    ? 'Hay una versión nueva lista'
+    : isOffline
+      ? 'No pudimos conectar con el servidor'
+      : 'Algo no salió bien';
+
+  const description = isChunk
+    ? 'Publicamos mejoras recientes en Studio Lexair y esta pestaña conservaba un archivo anterior en caché.'
+    : isOffline
+      ? 'Tu navegador perdió conexión mientras cargaba esta sección. Reconéctate para continuar.'
+      : 'No pudimos mostrar esta vista por un fallo temporal al cargar los módulos de la página.';
+
+  const guide = isChunk
+    ? 'Pulsa Actualizar y recargar para limpiar los archivos antiguos y abrir la versión vigente al instante.'
+    : isOffline
+      ? 'Comprueba tu Wi-Fi o datos móviles y vuelve a intentarlo sin perder tu ruta actual.'
+      : 'Si el problema continúa tras reintentar, recarga limpiando caché o escríbenos directo por WhatsApp.';
+
+  const iconName = isOffline ? 'wifiOff' : isChunk ? 'refresh' : 'alertCircle';
+  const reloadNow = onHardReload ?? (() => window.location.reload());
+
   return (
-    <section className="section state center" role="alert">
-      <h1>Algo no salió bien</h1>
-      <p className="lead">Ha ocurrido un error inesperado. Puedes intentarlo de nuevo.</p>
-      <div className="btn-row center">
-        <button type="button" className="btn btn--primary" onClick={onRetry ?? (() => window.location.reload())}>Reintentar</button>
-        <Link to="/" className="btn btn--ghost">Volver al inicio</Link>
+    <section className="section state" role="alert" aria-labelledby="error-state-title">
+      <div className="container">
+        <div className={`card state-card state-card--${kind}`}>
+          <div className={`state-card__icon is-${kind}`} aria-hidden="true">
+            <Icon name={iconName} size={28} />
+          </div>
+          <span className={`state-card__pill is-${kind}`}>{pillText}</span>
+          <h1 id="error-state-title">{title}</h1>
+          <p className="lead state-card__lead">{description}</p>
+          <div className="state-card__tips">
+            <Icon name="shield_check" size={16} />
+            <span>{guide}</span>
+          </div>
+          <div className="btn-row center state-card__actions">
+            <button type="button" className="btn btn--primary" onClick={reloadNow}>
+              <Icon name="refresh" size={16} /> Actualizar y recargar
+            </button>
+            {onRetry && (
+              <button type="button" className="btn btn--ghost" onClick={onRetry}>
+                Reintentar
+              </button>
+            )}
+            <Link to="/" className="btn btn--ghost">Volver al inicio</Link>
+            <a href={whatsappLink('Hola Studio Lexair, vi un error al abrir una sección de la web.')} target="_blank" rel="noopener noreferrer" className="btn btn--ghost">
+              <Icon name="whatsapp" size={16} /> Reportar por WhatsApp
+            </a>
+          </div>
+        </div>
       </div>
     </section>
   );

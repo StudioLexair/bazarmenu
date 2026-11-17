@@ -711,7 +711,7 @@ function ReviewsTab() {
     setLoading(true);
     const { data, error: err } = await sb
       .from('web_reviews')
-      .select('id, user_id, author_name, business_name, author_role, rating, comment, visible, featured, created_at, updated_at')
+      .select('id, user_id, author_name, business_name, author_role, ambassador_rank, ambassador_tier_name, verified_account, rating, comment, visible, featured, created_at, updated_at')
       .order('featured', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(100);
@@ -794,7 +794,11 @@ function ReviewsTab() {
                   <td>
                     <strong>{r.author_name}</strong>
                     {r.business_name && <div className="adm-small adm-muted">{r.business_name}</div>}
-                    <div className="adm-small adm-muted">{r.author_role} · {formatReviewDate(r.created_at)}</div>
+                    <div className="adm-small adm-muted">
+                      {r.author_role}
+                      {r.ambassador_rank && r.ambassador_rank >= 1 ? ` · Rango ${r.ambassador_rank} (${r.ambassador_tier_name || ''})` : ''}
+                      {` · ${formatReviewDate(r.created_at)}`}
+                    </div>
                   </td>
                   <td><strong>{r.rating} / 5</strong></td>
                   <td style={{ maxWidth: 360 }}>{r.comment}</td>

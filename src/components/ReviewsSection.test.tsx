@@ -33,6 +33,9 @@ const SAMPLE_REVIEWS: WebReview[] = [
     author_name: 'Airien Rojas',
     business_name: 'PequeModas',
     author_role: 'Cliente verificado',
+    verified_account: true,
+    ambassador_rank: 0,
+    ambassador_tier_name: '',
     rating: 5,
     comment: 'Nos entregaron el catálogo funcionando rápido y los clientes ya piden directo por WhatsApp.',
     visible: true,
@@ -46,6 +49,9 @@ const SAMPLE_REVIEWS: WebReview[] = [
     author_name: 'Carlos Díaz',
     business_name: '',
     author_role: 'Embajador verificado',
+    verified_account: true,
+    ambassador_rank: 4,
+    ambassador_tier_name: 'Oro',
     rating: 4,
     comment: 'Excelente atención al cliente y comisiones claras desde el primer referido.',
     visible: true,
@@ -56,9 +62,10 @@ const SAMPLE_REVIEWS: WebReview[] = [
 ];
 
 describe('summarizeReviews', () => {
-  it('calcula promedio y distribución por estrella', () => {
+  it('calcula promedio, verificadas y distribución por estrella', () => {
     const s = summarizeReviews(SAMPLE_REVIEWS);
     expect(s.count).toBe(2);
+    expect(s.verifiedCount).toBe(2);
     expect(s.average).toBe(4.5);
     expect(s.countsByStar).toEqual([0, 0, 0, 1, 1]);
   });
@@ -72,12 +79,15 @@ describe('ReviewsSection', () => {
     mockState.submitReview.mockReset();
   });
 
-  it('muestra las reseñas públicas y restringe publicar sin cuenta de StudioLexair', async () => {
+  it('muestra las reseñas públicas, cuentas verificadas, rango de embajador y restringe publicar sin cuenta', async () => {
     render(<ReviewsSection />);
     await waitFor(() => expect(screen.getByText('4.5')).toBeInTheDocument());
     expect(screen.getByText('Airien Rojas')).toBeInTheDocument();
     expect(screen.getByText('Cliente verificado')).toBeInTheDocument();
     expect(screen.getByText('Embajador verificado')).toBeInTheDocument();
+    expect(screen.getByText('Rango 4 · Oro')).toBeInTheDocument();
+    expect(screen.getByText('2 cuentas verificadas')).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Cuenta verificada')).toHaveLength(2);
 
     expect(screen.getByRole('link', { name: /Entrar como cliente/i })).toHaveAttribute('href', '/colaboradores');
     expect(screen.getByRole('link', { name: /Entrar como embajador/i })).toHaveAttribute('href', '/embajadores#acceso');
@@ -86,6 +96,7 @@ describe('ReviewsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clientes' }));
     expect(screen.getByText('Airien Rojas')).toBeInTheDocument();
     expect(screen.queryByText('Carlos Díaz')).not.toBeInTheDocument();
+    expect(screen.queryByText('Rango 4 · Oro')).not.toBeInTheDocument();
   });
 
   it('permite valorar y publicar a una cuenta activa de StudioLexair', async () => {

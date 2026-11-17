@@ -409,6 +409,11 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Aplicada `supabase/migration_stockdesk_tokens.sql` en `ywrspyrplgwxkwdboaiz` para soportar planes `esencial`/`profesional`/`negocio` (`2/6/11` equipos), emisión/activación/revocación de tokens `SDK-XXXX-XXXX-XXXX` con huella SHA-256, control desde `/admin > Clientes` y manifiesto PWA en `/stockdesk/app/`.
 - Ejecutado `verificar-prototipo.yml` (`alcance: "cliente"`, run `#44077849300`) en `StudioLexair/stockdesk-flutter` sin modificar su repositorio; publicados `stockdesk-cliente-arm64-ensayo.apk` (`41,56 MiB`) y `stockdesk-cliente-windows-x64-ensayo.zip` (`15,26 MiB`) en `StudioLexair/stockdesk-releases` (`ensayo-2026-11-17`) y enlazados en `/stockdesk#descargas-stockdesk` junto a `/stockdesk/app/` (PWA) y `https://stockdesk-cuenta-lexair.vercel.app/cuenta` (`.licencia` `ES256`/`SDL1`).
 
+### Blindaje Service Worker v3, reseñas con rango y pantallas de error (2026-11-17)
+- Resuelto el fallo de importación dinámica entre despliegues (`sw.js:119` y `TypeError: error loading dynamically imported module` en `/embajadores` y `/colaboradores`): `public/sw.js` valida `content-type` en `/assets/` y usa `no-cache` al navegar; `src/lib/lazyRetry.ts` + `src/App.tsx` limpian cachés obsoletas y recargan con control anti-bucle de 15 s.
+- Aplicada `supabase/migration_reviews_v2.sql` en `ywrspyrplgwxkwdboaiz` (`ambassador_rank`, `ambassador_tier_name`, `verified_account`, trigger `web_referrals_sync_review_rank_tg` y backfill de `Yolexis` a `Rango 1 · Inicial`), con rediseño visual de tarjetas, sello de cuenta verificada e insignias de rango en `/#resenas` y `/admin > Clientes`.
+- Rediseñadas `ErrorState`, `NotFoundPage`, `LoadingState`, `.portal-note` y `.adm-alert` para mostrar causa comprensible, pasos de recuperación, botón `Actualizar y recargar` y contraste legible en ambos temas (`public/release-notes.json` -> `2026.11.17-sw-resenas-errores`).
+
 
 
 

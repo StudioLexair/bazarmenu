@@ -95,10 +95,11 @@ export function applyUpdate() {
     window.location.reload();
   };
 
-  if (waitingWorker) {
-    waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  const targetWaiting = waitingWorker || activeReg?.waiting || null;
+  if (targetWaiting) {
+    targetWaiting.postMessage({ type: 'SKIP_WAITING' });
     // Respaldo por si controllerchange no se dispara a tiempo
-    window.setTimeout(clearAndReload, 1800);
+    window.setTimeout(clearAndReload, 1500);
     return;
   }
   activeReg?.update().catch(() => undefined);

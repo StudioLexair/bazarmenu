@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.17-stockdesk-equipos-y-config",
-  "title": "Configuración de la plataforma, descargas y tokens multi-equipo en StockDesk",
-  "description": "Reubicamos Controles en Más -> Configuración (/configuracion) y en los menús laterales, añadimos tokens SDK multi-equipo (2/6/11) dentro de StockDesk Online y publicamos las descargas de evaluación Android ARM64 y Windows x64.",
+  "version": "2026.11.17-sw-resenas-errores",
+  "title": "Estabilidad entre versiones, reseñas verificadas con rango y pantallas de estado",
+  "description": "Blindamos la carga de rutas tras cada despliegue en el Service Worker, renovamos visualmente las reseñas verificadas con rango real de embajador y rediseñamos las pantallas de error y avisos.",
   "features": [
-    "Nuevo apartado Configuración en el menú Más (/configuracion) con cambio de tema, comprobación de actualizaciones y mapa funcional de controles por sección",
-    "Controles reubicados dentro del menú lateral/ajustes de /admin, Colaboradores, Embajadores y StockDesk",
-    "StockDesk Online (/stockdesk/app/) con manifiesto PWA, gestión de equipos activos (2 / 6 / 11), emisión y revocación de tokens SDK-XXXX-XXXX-XXXX con firma SHA-256 y puente al portal nativo .licencia",
-    "Descargas por dispositivo en /stockdesk (#descargas-stockdesk) con compilaciones de evaluación Android ARM64 (.apk), Windows x64 (.zip) y acceso Web/PWA"
+    "Recuperación automática de módulos dinámicos tras actualizaciones sin mostrar pantallas rotas en /embajadores ni /colaboradores",
+    "Service Worker v3 con caché de navegación sin bloqueo y validación estricta de JavaScript y CSS en /assets/",
+    "Tarjetas de reseñas verificadas (/ #resenas) con sello de cuenta verificada, iniciales y rango actual de embajador (Inicial a Máximo Élite)",
+    "Nuevas pantallas de error, conexión y 404 con diagnóstico claro, guía paso a paso y botón Actualizar y recargar"
   ]
 }

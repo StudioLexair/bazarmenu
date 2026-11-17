@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { currentUser, onAuthChange, type PortalUser } from '../lib/collab';
 import {
+  authorInitials,
   formatReviewDate,
+  isVerifiedReview,
   loadMyReview,
   loadPublicReviews,
+  reviewAmbassadorRank,
   submitVerifiedReview,
   summarizeReviews,
   type WebReview,
@@ -169,29 +172,38 @@ export function ReviewsSection({
       <div className="container">
         <header className="section-head section-head--center">
           <span className="eyebrow-pill">
-            <Icon name="star" size={14} /> Reseñas verificadas
+            <Icon name="shield_check" size={14} /> Reseñas verificadas
           </span>
           <h2 id="resenas-title" className="section-title">
             Opiniones reales de nuestra comunidad.
           </h2>
           <p className="lead">
-            Solo las cuentas activas de clientes, colaboradores y embajadores de StudioLexair pueden dejar una valoración.
+            Solo las cuentas activas de clientes, colaboradores y embajadores de StudioLexair pueden dejar una valoración. El sistema verifica identidad y rango automáticamente.
           </p>
         </header>
 
         <div className="rev-layout">
           <div className="rev-board">
             <div className="card rev-summary">
-              <div className="rev-summary__score">
-                <strong>{summary.count > 0 ? summary.average.toFixed(1) : '—'}</strong>
-                <div>
-                  <StarRow rating={summary.count > 0 ? summary.average : 5} size={18} />
-                  <span>
-                    {summary.count > 0
-                      ? `${summary.count} ${summary.count === 1 ? 'reseña verificada' : 'reseñas verificadas'}`
-                      : 'Aún sin valoraciones publicadas'}
-                  </span>
+              <div className="rev-summary__top">
+                <div className="rev-summary__score">
+                  <strong>{summary.count > 0 ? summary.average.toFixed(1) : '—'}</strong>
+                  <div>
+                    <StarRow rating={summary.count > 0 ? summary.average : 5} size={18} />
+                    <span>
+                      {summary.count > 0
+                        ? `${summary.count} ${summary.count === 1 ? 'reseña verificada' : 'reseñas verificadas'}`
+                        : 'Aún sin valoraciones publicadas'}
+                    </span>
+                  </div>
                 </div>
+                {summary.count > 0 && (
+                  <div className="rev-summary__trust">
+                    <span className="rev-trust-pill">
+                      <Icon name="shield_check" size={14} /> {summary.verifiedCount} cuentas verificadas
+                    </span>
+                  </div>
+                )}
               </div>
 
               <ul className="rev-bars" aria-label="Distribución de estrellas">
@@ -248,15 +260,43 @@ export function ReviewsSection({
                 {filteredReviews.map((rev) => {
                   const safeUrl = rev.project_url && /^https:\/\//i.test(rev.project_url) ? rev.project_url : '';
                   const internalHref = rev.project_slug ? `/?ver=${encodeURIComponent(rev.project_slug)}#repositorio` : '';
+                  const verified = isVerifiedReview(rev);
+                  const ambRank = reviewAmbassadorRank(rev);
+                  const cardClasses = [
+                    'card',
+                    'rev-card',
+                    verified ? 'is-verified' : '',
+                    ambRank ? `is-rank-${ambRank.rank}` : '',
+                    rev.featured ? 'is-featured' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
                   return (
-                    <li key={rev.id} className="card rev-card">
+                    <li key={rev.id} className={cardClasses}>
                       <div className="rev-card__head">
-                        <StarRow rating={rev.rating} size={15} />
-                        <span className="rev-role-badge">
-                          <Icon name="checkCircle" size={13} /> {rev.author_role}
-                        </span>
+                        <div className="rev-card__stars-row">
+                          <StarRow rating={rev.rating} size={15} />
+                          {rev.featured && (
+                            <span className="rev-featured-pill">Destacada</span>
+                          )}
+                        </div>
+                        <div className="rev-badges">
+                          <span className={`rev-role-badge${verified ? ' is-verified' : ''}`}>
+                            <Icon name={verified ? 'shield_check' : 'checkCircle'} size={13} /> {rev.author_role}
+                          </span>
+                          {ambRank && (
+                            <span
+                              className={`rev-rank-badge rev-rank-badge--${ambRank.rank}`}
+                              title={`Embajador rango ${ambRank.rank} (${ambRank.name})`}
+                            >
+                              <Icon name="award" size={13} /> Rango {ambRank.rank} · {ambRank.name}
+                            </span>
+                          )}
+                        </div>
                       </div>
+
                       <p className="rev-card__comment">{rev.comment}</p>
+
                       {(safeUrl || internalHref) && (
                         <div className="rev-card__project">
                           <a
@@ -269,10 +309,23 @@ export function ReviewsSection({
                           </a>
                         </div>
                       )}
+
                       <footer className="rev-card__foot">
-                        <div>
-                          <strong>{rev.author_name}</strong>
-                          {rev.business_name && <span> · {rev.business_name}</span>}
+                        <div className="rev-author">
+                          <span className={`rev-avatar${verified ? ' is-verified' : ''}`} aria-hidden="true">
+                            {authorInitials(rev.author_name)}
+                          </span>
+                          <div className="rev-author__meta">
+                            <span className="rev-author__name">
+                              <strong>{rev.author_name}</strong>
+                              {verified && (
+                                <span className="rev-verified-check" title="Cuenta verificada por StudioLexair" aria-label="Cuenta verificada">
+                                  <Icon name="check" size={11} />
+                                </span>
+                              )}
+                            </span>
+                            {rev.business_name && <span className="rev-author__biz">{rev.business_name}</span>}
+                          </div>
                         </div>
                         <time dateTime={rev.created_at}>{formatReviewDate(rev.created_at)}</time>
                       </footer>
@@ -285,6 +338,11 @@ export function ReviewsSection({
 
           <aside className="card rev-composer" aria-labelledby="rev-form-title">
             <div className="rev-composer__head">
+              <div className="rev-composer__badge-row">
+                <span className="rev-composer__pill">
+                  <Icon name="shield_check" size={13} /> Verificación automática
+                </span>
+              </div>
               <h3 id="rev-form-title">{myReview ? 'Tu reseña publicada' : 'Deja tu valoración'}</h3>
               <p className="portal-muted">
                 {user
@@ -298,7 +356,7 @@ export function ReviewsSection({
             {authReady && !user && (
               <div className="rev-gate">
                 <p>
-                  Inicia sesión con tu cuenta de cliente, colaborador o embajador para dejar de 1 a 5 estrellas y contar cómo fue tu experiencia.
+                  Inicia sesión con tu cuenta de cliente, colaborador o embajador para dejar de 1 a 5 estrellas, mostrar tu sello verificado y, si eres embajador, tu rango actual.
                 </p>
                 <div className="rev-gate__actions">
                   <a href="/colaboradores" className="btn btn--primary btn--small">
@@ -313,6 +371,13 @@ export function ReviewsSection({
 
             {authReady && user && (
               <form className="portal-form" onSubmit={handleSubmit} noValidate>
+                <div className="rev-verify-hint">
+                  <Icon name="award" size={15} />
+                  <span>
+                    Tu sello de cuenta verificada y tu rango de embajador (si aplica) se asignan automáticamente al guardar.
+                  </span>
+                </div>
+
                 <div>
                   <span className="rev-picker-label">Tu puntuación</span>
                   <div className="rev-picker" role="radiogroup" aria-label="Puntuación en estrellas">
@@ -356,9 +421,13 @@ export function ReviewsSection({
                   />
                 </label>
 
-                <label>
-                  Tu experiencia con StudioLexair
+                <div className="rev-field">
+                  <div className="rev-label-row">
+                    <label htmlFor="rev-comment">Tu experiencia con StudioLexair</label>
+                    <small className="portal-muted" aria-live="polite">{comment.length}/500</small>
+                  </div>
                   <textarea
+                    id="rev-comment"
                     rows={3}
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
@@ -366,7 +435,7 @@ export function ReviewsSection({
                     maxLength={500}
                     required
                   />
-                </label>
+                </div>
 
                 <button type="submit" className="btn btn--primary btn--block" disabled={busy}>
                   {busy ? 'Guardando…' : myReview ? 'Actualizar valoración' : 'Publicar valoración'}
@@ -377,7 +446,8 @@ export function ReviewsSection({
                     className={`portal-note ${feedback.kind === 'ok' ? 'portal-note--ok' : 'portal-note--err'}`}
                     role={feedback.kind === 'ok' ? 'status' : 'alert'}
                   >
-                    {feedback.text}
+                    <Icon name={feedback.kind === 'ok' ? 'checkCircle' : 'alertCircle'} size={16} />{' '}
+                    <span>{feedback.text}</span>
                   </p>
                 )}
               </form>

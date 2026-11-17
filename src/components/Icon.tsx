@@ -75,6 +75,10 @@ export const PATHS: Record<string, string> = {
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   activity: 'M3 12h4l2-5 4 10 2-5h6',
   filter: 'M4 5h16l-6 7v6l-4 2v-8L4 5Z',
+  award: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM8.5 14l-1.5 7 5-3 5 3-1.5-7',
+  alertCircle: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 6v5m0 3.5h.01',
+  wifiOff: 'M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.6m4.8.6A10 10 0 0 1 19 13M12 20h.01',
+  compass: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm3.8 6.2-2.2 5.6-5.4 2.2 2.2-5.6 5.4-2.2Z',
 };
 
 export type IconName = string;
