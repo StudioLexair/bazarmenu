@@ -158,5 +158,10 @@ insert into public.web_projects
    'Tienda infantil en línea con catálogo de juguetes, ropa y accesorios en CUP y USD, variantes claras, chat en vivo y pedidos directos por WhatsApp.',
    'https://pequemodas.vercel.app/', '/portfolio/pequemodas-desktop.webp',
    'Catálogo Avanzado', array['Catálogo', 'Chat en vivo', 'Pedidos por WhatsApp', 'PWA'],
-   'Página oficial del proyecto, con variantes en CUP y USD, chat en vivo y pedidos por WhatsApp.', true, true, 7)
+   'Página oficial del proyecto, con variantes en CUP y USD, chat en vivo y pedidos por WhatsApp.', true, true, 7),
+  ('lexairdownload', 'Lexair Download',
+   'Plataforma modular para Windows en desarrollo orientada a trabajar con enlaces y descargar vídeo o audio autorizado desde fuentes compatibles.',
+   'https://studiolexair.ddns.net/lexairdownload/', '/portfolio/lexairdownload-desktop.webp',
+   'Herramienta Digital', array['Windows', 'Vídeo', 'Audio', 'En desarrollo'],
+   'Página oficial del proyecto por Studio Lexair. La aplicación para Windows y la extensión están en desarrollo.', true, true, 8)
 on conflict (slug) do nothing;

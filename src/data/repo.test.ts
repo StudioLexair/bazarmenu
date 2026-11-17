@@ -18,10 +18,10 @@ import {
 } from './repo';
 
 describe('proyectos de respaldo', () => {
-  it('conserva los ocho proyectos actuales con slugs únicos', () => {
-    expect(FALLBACK_PROJECTS.length).toBe(8);
-    expect(new Set(FALLBACK_PROJECTS.map((p) => p.slug)).size).toBe(8);
-    expect(FALLBACK_PROJECTS.map((p) => p.title)).toEqual(expect.arrayContaining(['AVS · Segundo Espacio en Android', 'Stock Desk', 'CarimarShow', 'LexiAI', 'ForgeAPK', 'Cataloga', "Meñi's Cake", 'PequeModas-Juguetería']));
+  it('conserva los nueve proyectos actuales con slugs únicos', () => {
+    expect(FALLBACK_PROJECTS.length).toBe(9);
+    expect(new Set(FALLBACK_PROJECTS.map((p) => p.slug)).size).toBe(9);
+    expect(FALLBACK_PROJECTS.map((p) => p.title)).toEqual(expect.arrayContaining(['AVS · Segundo Espacio en Android', 'Stock Desk', 'CarimarShow', 'LexiAI', 'ForgeAPK', 'Cataloga', "Meñi's Cake", 'PequeModas-Juguetería', 'Lexair Download']));
   });
 
   it('usa solo categorías válidas y enlaces https', () => {

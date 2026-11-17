@@ -111,6 +111,13 @@ export const FALLBACK_PROJECTS: RepoProject[] = [
     category: 'Catálogo Avanzado', tags: ['Catálogo', 'Chat en vivo', 'Pedidos por WhatsApp', 'PWA'],
     note: 'Página oficial del proyecto, con variantes en CUP y USD, chat en vivo y pedidos por WhatsApp.', embeddable: true, featured: true, active: true, sort_order: 7,
   },
+  {
+    id: 'fb-lexairdownload', slug: 'lexairdownload', title: 'Lexair Download',
+    description: 'Plataforma modular para Windows en desarrollo orientada a trabajar con enlaces y descargar vídeo o audio autorizado desde fuentes compatibles.',
+    project_url: 'https://studiolexair.ddns.net/lexairdownload/', image_url: '/portfolio/lexairdownload-desktop.webp',
+    category: 'Herramienta Digital', tags: ['Windows', 'Vídeo', 'Audio', 'En desarrollo'],
+    note: 'Página oficial del proyecto por Studio Lexair. La aplicación para Windows y la extensión están en desarrollo.', embeddable: true, featured: true, active: true, sort_order: 8,
+  },
 ];
 
 const PRICE = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} CUP`;
