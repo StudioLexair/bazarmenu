@@ -56,6 +56,13 @@ export const MODULES = [
 // ---------- Respaldo (datos actuales del sitio) ----------
 export const FALLBACK_PROJECTS: RepoProject[] = [
   {
+    id: 'fb-avs', slug: 'avs', title: 'AVS · Segundo Espacio en Android',
+    description: 'Aplicación para usar dos cuentas de tus apps favoritas en el mismo teléfono, separar trabajo y vida personal y proteger tus espacios privados con huella digital.',
+    project_url: 'https://studiolexair.ddns.net/avs/', image_url: '/portfolio/avs-desktop.webp',
+    category: 'Herramienta Digital', tags: ['Android', 'Dos cuentas', 'Privacidad', 'Gratis'],
+    note: 'Página oficial de AVS por Studio Lexair, con descarga directa y gratuita para Android.', embeddable: true, featured: true, active: true, sort_order: 0,
+  },
+  {
     id: 'fb-stock-desk', slug: 'stock-desk', title: 'Stock Desk',
     description: 'Inventario, ventas, caja, compras y reportes en un mismo lugar. Funciona en el equipo de tu negocio.',
     project_url: 'https://stockdesk-lexair.vercel.app/', image_url: '/portfolio/stockdesk-desktop.webp',

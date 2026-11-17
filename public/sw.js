@@ -104,6 +104,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  if (url.pathname === '/avs' || url.pathname.startsWith('/avs/') || url.pathname.startsWith('/downloads/')) {
+    return;
+  }
   if (req.mode === 'navigate') {
     event.respondWith(navigate(req));
     return;

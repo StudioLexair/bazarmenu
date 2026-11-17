@@ -38,7 +38,8 @@ describe('navegación y páginas', () => {
   it('muestra el repositorio con los proyectos actuales', () => {
     renderAt('/');
     expect(screen.getByRole('heading', { name: /Pruébalo antes de elegir/ })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(7);
+    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(8);
+    expect(screen.getByRole('heading', { level: 3, name: 'AVS · Segundo Espacio en Android' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'PequeModas-Juguetería' })).toBeInTheDocument();
   });
 
@@ -206,16 +207,16 @@ describe('portafolio conectado', () => {
   it('abre el visor integrado al pulsar Ver en vivo, sin salir de la web', async () => {
     renderAt('/portafolio');
     const cards = screen.getAllByRole('button', { name: 'Ver en vivo' });
-    expect(cards.length).toBe(7);
-    fireEvent.click(cards[1]);
+    expect(cards.length).toBe(8);
+    fireEvent.click(cards[0]);
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByTitle('Vista en vivo de CarimarShow')).toHaveAttribute('src', 'https://carimarshow.vercel.app/');
+    expect(within(dialog).getByTitle('Vista en vivo de AVS · Segundo Espacio en Android')).toHaveAttribute('src', 'https://studiolexair.ddns.net/avs/');
     expect(within(dialog).getByRole('button', { name: 'PC' })).toBeInTheDocument();
   });
 
   it('un sitio que no permite iframe muestra su captura y un enlace de respaldo', () => {
     renderAt('/portafolio');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ver en vivo' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver en vivo' })[1]);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/no permite verse dentro de otra página/)).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Abrir el sitio en una pestaña nueva' })).toHaveAttribute('target', '_blank');
@@ -224,6 +225,6 @@ describe('portafolio conectado', () => {
   it('filtra por categoría', () => {
     renderAt('/portafolio');
     fireEvent.click(screen.getByRole('button', { name: 'Herramienta Digital' }));
-    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(1);
+    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(2);
   });
 });

@@ -119,6 +119,11 @@ on conflict (code) do nothing;
 
 insert into public.web_projects
   (slug, title, description, project_url, image_url, category, tags, note, embeddable, featured, sort_order) values
+  ('avs', 'AVS · Segundo Espacio en Android',
+   'Aplicación para usar dos cuentas de tus apps favoritas en el mismo teléfono, separar trabajo y vida personal y proteger tus espacios privados con huella digital.',
+   'https://studiolexair.ddns.net/avs/', '/portfolio/avs-desktop.webp',
+   'Herramienta Digital', array['Android', 'Dos cuentas', 'Privacidad', 'Gratis'],
+   'Página oficial de AVS por Studio Lexair, con descarga directa y gratuita para Android.', true, true, 0),
   ('stock-desk', 'Stock Desk',
    'Inventario, ventas, caja, compras y reportes en un mismo lugar. Funciona en el equipo de tu negocio.',
    'https://stockdesk-lexair.vercel.app/', '/portfolio/stockdesk-desktop.webp',
