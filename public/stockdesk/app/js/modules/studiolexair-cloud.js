@@ -222,7 +222,7 @@ const StudioLexairCloud = {
     const payload = {
       user_id: session.user.id,
       business_name: String(settings.businessName || 'Mi Negocio').slice(0, 120),
-      app_version: '2.1.0',
+      app_version: '1.0.0',
       data_json: this.collectSnapshotData(),
       updated_at: new Date().toISOString(),
     };

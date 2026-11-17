@@ -6,6 +6,7 @@ import {
   CANCELLATION_NOTE, advanceFor, contractError, contractLink, contractShareUrl, defaultWarranty, isContractId,
   isValidSignature, normalizePhone, parsePhases, parseScope, shortHash,
 } from './contracts';
+import { drawComprobante } from './contractCanvas';
 
 const PNG = 'data:image/png;base64,' + 'A'.repeat(260);
 
@@ -85,5 +86,71 @@ describe('mensajes de error', () => {
 
   it('un error desconocido no muestra detalles técnicos', () => {
     expect(contractError(new Error('relation "x" does not exist'))).toMatch(/Revisa tu conexión/);
+  });
+});
+
+describe('comprobante PNG firmado', () => {
+  it('dibuja tanto la firma del cliente como la firma oficial de la marca Studio Lexair', () => {
+    const texts: string[] = [];
+    let beziers = 0;
+    const fakeCtx = {
+      fillStyle: '',
+      strokeStyle: '',
+      font: '',
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      lineWidth: 1,
+      textAlign: 'left',
+      createLinearGradient: () => ({ addColorStop: () => undefined }),
+      measureText: (t: string) => ({ width: t.length * 14 }),
+      fillRect: () => undefined,
+      fillText: (t: string) => { texts.push(t); },
+      beginPath: () => undefined,
+      closePath: () => undefined,
+      moveTo: () => undefined,
+      lineTo: () => undefined,
+      quadraticCurveTo: () => undefined,
+      bezierCurveTo: () => { beziers += 1; },
+      arc: () => undefined,
+      fill: () => undefined,
+      stroke: () => undefined,
+      save: () => undefined,
+      restore: () => undefined,
+      translate: () => undefined,
+      clip: () => undefined,
+      drawImage: () => undefined,
+    } as unknown as CanvasRenderingContext2D;
+
+    const fakeCanvas = { width: 0, height: 0, getContext: () => fakeCtx } as unknown as HTMLCanvasElement;
+    drawComprobante(
+      fakeCanvas,
+      {
+        contractNumber: 'ACU-2026-G57S',
+        clientName: 'Albert',
+        planName: 'Plan Sistema',
+        totalCup: 68500,
+        advanceCup: 34250,
+        scope: ['Sistema completo'],
+        phases: [],
+        timeline: 'Por definir',
+        warranty: 'Estándar',
+        contentHash: 'a'.repeat(64),
+        status: 'firmado',
+        signerName: 'Albert',
+        signedAt: '2026-11-17T11:55:00Z',
+        signatureHash: '142726dd6916abcdef',
+      },
+      {
+        signedAtLabel: '17 nov 2026, 6:55',
+        signatureHash: '142726dd6916abcdef',
+        signerName: 'Albert',
+      },
+    );
+
+    expect(texts).toContain('Firma del cliente');
+    expect(texts).toContain('Firma de la marca');
+    expect(texts).toContain('Yolexis · Studio Lexair');
+    expect(texts).toContain('VERIFICADO');
+    expect(beziers).toBeGreaterThanOrEqual(8);
   });
 });

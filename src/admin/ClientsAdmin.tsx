@@ -362,7 +362,7 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
         <input type="checkbox" checked={maintenance} onChange={(e) => setMaintenance(e.target.checked)} /> Mantenimiento mensual activo
       </label>
       <label className="adm-checks clients__check">
-        <input type="checkbox" checked={stockdeskEnabled} onChange={(e) => setStockdeskEnabled(e.target.checked)} /> Acceso a Stock Desk Online incluido
+        <input type="checkbox" checked={stockdeskEnabled} onChange={(e) => setStockdeskEnabled(e.target.checked)} /> Acceso a StockDesk Online incluido
       </label>
       <details className="clients__vault">
         <summary>Entrega (solo visible con pago total)</summary>

@@ -94,6 +94,8 @@ describe('sistema de anuncios multi-proyecto (ads.ts)', () => {
 
     expect(matchesProject(sampleAd({ target_mode: 'all' }), 'pequemodas')).toBe(true);
     expect(matchesProject(sampleAd({ target_mode: 'selected', target_projects: ['avs', 'pequemodas'] }), 'pequemodas')).toBe(true);
+    expect(matchesProject(sampleAd({ target_mode: 'selected', target_projects: ['stockdesk'] }), 'stockdesk')).toBe(true);
+    expect(matchesProject(sampleAd({ target_mode: 'selected', target_projects: ['stock-desk'] }), 'stockdesk')).toBe(true);
     expect(matchesProject(sampleAd({ target_mode: 'selected', target_projects: ['avs'] }), 'pequemodas')).toBe(false);
   });
 

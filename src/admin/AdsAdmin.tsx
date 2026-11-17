@@ -796,7 +796,7 @@ export function AdsAdmin({
                     <input
                       value={draft.title}
                       onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                      placeholder="Ej. Stock Desk 2.0"
+                      placeholder="Ej. StockDesk"
                       required
                     />
                   </label>

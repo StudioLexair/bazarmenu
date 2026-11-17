@@ -193,18 +193,27 @@ export function ComprobanteButton({ view, signature }: { view: ContractView; sig
     setBusy(true);
     setError(null);
     try {
-      let image: HTMLImageElement | null = null;
-      if (signature) {
-        image = new Image();
-        image.src = signature;
-        await image.decode();
-      }
+      const loadImg = async (src: string): Promise<HTMLImageElement | null> => {
+        try {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          return img;
+        } catch {
+          return null;
+        }
+      };
+      const [image, brandLogoImage] = await Promise.all([
+        signature ? loadImg(signature) : Promise.resolve(null),
+        loadImg('/brand/logo-square-256.webp'),
+      ]);
       const [{ drawComprobante }, { canvasBlob, saveBlob }] = await Promise.all([
         import('../lib/contractCanvas'),
         import('../lib/canvasCards'),
       ]);
       drawComprobante(canvas, view, {
         signatureImage: image,
+        brandLogoImage,
         signedAtLabel: dateLabel(view.signedAt),
         signatureHash: view.signatureHash,
         signerName: view.signerName,

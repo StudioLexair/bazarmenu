@@ -118,8 +118,14 @@ function pathAllowed(pathname: string, targets: unknown): boolean {
   return cleanList.some((p) => (p === '/' ? norm === '/' : norm === p || norm.startsWith(`${p}/`) || norm.startsWith(p)));
 }
 
-function recordProjectPing(project: string | null | undefined, source: string) {
+function normalizeProjectSlug(project: string | null | undefined): string {
   const clean = String(project ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (clean === 'stock-desk') return 'stockdesk';
+  return clean;
+}
+
+function recordProjectPing(project: string | null | undefined, source: string) {
+  const clean = normalizeProjectSlug(project);
   if (clean.length < 2 || clean === 'all') return;
   const src = source === 'adsjs' || source === 'ads.js' ? 'ads.js' : source === 'app' ? 'app' : 'api';
   void admin.rpc('record_ad_ping', { p_project: clean, p_source: src }).then(() => {}, () => {});
@@ -212,6 +218,12 @@ async function probeProjectUrl(url: string): Promise<{ httpStatus: number | null
   }
 }
 
+function toAbsoluteMediaUrl(url: string): string {
+  const t = url.trim();
+  if (t.startsWith('/') && !t.startsWith('//')) return `https://studiolexair.ddns.net${t}`;
+  return t;
+}
+
 async function handleVerifyProjects(): Promise<Response> {
   const [projRes, statsRes, pingRes] = await Promise.all([
     admin.from('web_projects').select('slug, title, project_url, active').eq('active', true).order('sort_order', { ascending: true }),
@@ -226,14 +238,14 @@ async function handleVerifyProjects(): Promise<Response> {
     url: 'https://studiolexair.ddns.net/',
   });
   for (const row of (projRes.data ?? []) as Array<{ slug: string; title: string; project_url: string }>) {
-    const s = String(row.slug || '').trim().toLowerCase();
+    const s = normalizeProjectSlug(row.slug);
     if (!s || targetsMap.has(s)) continue;
     targetsMap.set(s, { slug: s, title: row.title || s, url: row.project_url || '' });
   }
 
   const statsMap = new Map<string, { impressions: number; unique_users: number; clicks: number }>();
   for (const s of (statsRes.data ?? []) as Array<{ project: string; impressions: number; unique_users: number; clicks: number }>) {
-    const key = String(s.project || '').trim().toLowerCase();
+    const key = normalizeProjectSlug(s.project);
     const prev = statsMap.get(key) ?? { impressions: 0, unique_users: 0, clicks: 0 };
     statsMap.set(key, {
       impressions: prev.impressions + Number(s.impressions || 0),
@@ -244,7 +256,7 @@ async function handleVerifyProjects(): Promise<Response> {
 
   const pingMap = new Map<string, { last_seen_at: string; last_source: string; hits_count: number }>();
   for (const p of (pingRes.data ?? []) as Array<{ project: string; last_seen_at: string; last_source: string; hits_count: number }>) {
-    pingMap.set(String(p.project || '').trim().toLowerCase(), p);
+    pingMap.set(normalizeProjectSlug(p.project), p);
   }
 
   const targets = Array.from(targetsMap.values());
@@ -319,7 +331,8 @@ Deno.serve(async (req) => {
     const visitor = typeof body.visitor_id === 'string' && body.visitor_id.trim().length >= 4
       ? body.visitor_id.trim().slice(0, 120)
       : ipHash;
-    const project = typeof body.project === 'string' ? body.project.trim().slice(0, 60) : null;
+    const rawProject = typeof body.project === 'string' ? body.project.trim().slice(0, 60) : null;
+    const project = rawProject ? (normalizeProjectSlug(rawProject) || rawProject) : null;
     const src = typeof body.source === 'string' ? body.source.trim().toLowerCase() : 'api';
 
     const { error } = await admin.rpc('record_ad_event', {
@@ -341,7 +354,7 @@ Deno.serve(async (req) => {
     return await handleVerifyProjects();
   }
 
-  const project = (url.searchParams.get('project') ?? 'studiolexair').trim().toLowerCase() || 'studiolexair';
+  const project = normalizeProjectSlug(url.searchParams.get('project') ?? 'studiolexair') || 'studiolexair';
   const visitorParam = (url.searchParams.get('visitor') ?? '').trim().slice(0, 120);
   const path = url.searchParams.get('path') ?? '/';
   const previewId = (url.searchParams.get('preview') ?? '').trim();
@@ -359,7 +372,13 @@ Deno.serve(async (req) => {
     const { data: prevRows } = await admin.from('web_ads').select('*').eq('id', previewId).limit(1);
     const prevAd = prevRows?.[0] ?? null;
     if (prevAd && isSafeUrl(prevAd.media_url) && isSafeUrl(prevAd.target_url)) {
-      const qaAd = { ...prevAd, delay_seconds: 0, active: true };
+      const qaAd = {
+        ...prevAd,
+        media_url: toAbsoluteMediaUrl(prevAd.media_url),
+        poster_url: prevAd.poster_url && isSafeUrl(prevAd.poster_url) ? toAbsoluteMediaUrl(prevAd.poster_url) : prevAd.poster_url,
+        delay_seconds: 0,
+        active: true,
+      };
       return json({
         ok: true,
         project,
@@ -418,7 +437,7 @@ Deno.serve(async (req) => {
 
     const matchingReach = reachRows.filter((r) => {
       if (r.ad_id !== ad.id) return false;
-      if (!dedupeCross && r.last_project && r.last_project.toLowerCase() !== project) return false;
+      if (!dedupeCross && r.last_project && normalizeProjectSlug(r.last_project) !== project) return false;
       return true;
     });
 
@@ -449,7 +468,11 @@ Deno.serve(async (req) => {
     const idx = fnv1aHash(`${seed}|${grp}`) % variants.length;
     abPicked.push(variants[idx]);
   }
-  eligible = abPicked;
+  eligible = abPicked.map((ad) => ({
+    ...ad,
+    media_url: toAbsoluteMediaUrl(ad.media_url),
+    poster_url: ad.poster_url && isSafeUrl(ad.poster_url) ? toAbsoluteMediaUrl(ad.poster_url) : ad.poster_url,
+  }));
 
   const floating = eligible.find((a) => a.placement !== 'inline') ?? null;
   const inline = eligible.find((a) => a.placement === 'inline') ?? null;

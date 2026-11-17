@@ -385,6 +385,12 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Integrada la app completa de `StudioLexair/Stock-Desk-2/app/` en `public/stockdesk/app/` con verificación obligatoria de colaborador/admin (sin acceso gratuito online), respaldo en nube y conexión a `/admin > Anuncios` (`stock-desk` / `stockdesk`).
 - Añadida la vista `/stockdesk` (`StockDeskPage.tsx`), enlace en `/colaboradores/panel`, interruptor por cliente en `/admin > Clientes`, reglas CSP en `public/_headers`, exclusión PWA en `public/sw.js` y preservación intacta de `/avs/` 1.5.0 (`9a1696d6`) durante el despliegue.
 
+### Unificación StockDesk v1, firma dual en comprobantes y retiro de landing antigua (2026-11-17)
+- Implementada firma caligráfica vectorial de Studio Lexair (`Yolexis · Studio Lexair`) + logotipo en cabecera y sello no solapado en `comprobante-*.png` (`src/lib/contractCanvas.ts`, `src/components/SignContract.tsx`).
+- Migrado el contenido comercial de `stockdesk-lexair.vercel.app` (planes en CUP *Esencial/Profesional/Negocio*, FAQs, flujo offline en desarrollo y formulario de consulta) a `/stockdesk` bajo el nombre unificado **StockDesk** (`slug: 'stockdesk'`), eliminando referencias a `Stock Desk 2`.
+- Aplicada `supabase/migration_stockdesk_v1_unify.sql` (deduplicación segura de reintentos en `record_ad_event` + normalización `stockdesk` preservando campañas/métricas), desplegada `ads-feed` (`no-store` + resolución HTTPS de medios + normalización `stockdesk`), añadidas cabeceras CORS en `/portfolio/*` y `/brand/*` + `X-Frame-Options: DENY` en `/stockdesk/app/*`, preservado `/avs/` `1.5.0` en Cloudflare Pages y eliminado `stockdesk-lexair` (`prj_h2M74YtRJEUPiswxqFFHzTpRTYkt`) en Vercel.
+
+
 
 
 

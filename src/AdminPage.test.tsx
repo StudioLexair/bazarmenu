@@ -304,7 +304,7 @@ describe('panel /admin', () => {
     fireEvent.click(screen.getByRole('button', { name: /Nuevo anuncio/i }));
     expect(await screen.findByRole('heading', { name: 'Nuevo anuncio' })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText('Ej. Stock Desk 2.0'), {
+    fireEvent.change(screen.getByPlaceholderText('Ej. StockDesk'), {
       target: { value: 'Promo PequeModas Navidad' },
     });
     fireEvent.change(screen.getByPlaceholderText('https://... o /planes'), {
@@ -375,9 +375,9 @@ describe('panel /admin', () => {
               detail: 'Código detectado (script en HTML), sin visitas aún',
             },
             {
-              slug: 'stock-desk',
-              title: 'Stock Desk',
-              url: 'https://stockdesk-lexair.vercel.app/',
+              slug: 'stockdesk',
+              title: 'StockDesk',
+              url: 'https://studiolexair.ddns.net/stockdesk',
               http_status: 200,
               code_detected: false,
               code_method: 'none',
@@ -412,7 +412,7 @@ describe('panel /admin', () => {
     expect(screen.getByText('Código en HTML + 1 pers.')).toBeInTheDocument();
     expect(screen.getByText("Meñi's Cake")).toBeInTheDocument();
     expect(screen.getByText('Código listo')).toBeInTheDocument();
-    expect(screen.getByText('Stock Desk')).toBeInTheDocument();
+    expect(screen.getByText('StockDesk')).toBeInTheDocument();
     expect(screen.getByText('Sin script/API detectado en portada ni pings aún')).toBeInTheDocument();
     expect(screen.getAllByText('Sin detectar').length).toBeGreaterThanOrEqual(1);
     expect(fetchSpy).toHaveBeenCalledWith(
@@ -444,6 +444,6 @@ describe('panel /admin', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sí, preparar anuncio ahora' }));
 
     expect(await screen.findByRole('heading', { name: 'Nuevo anuncio' })).toBeInTheDocument();
-    expect((screen.getByPlaceholderText('Ej. Stock Desk 2.0') as HTMLInputElement).value).toBe('Café Central');
+    expect((screen.getByPlaceholderText('Ej. StockDesk') as HTMLInputElement).value).toBe('Café Central');
   });
 });

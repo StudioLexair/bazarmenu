@@ -223,12 +223,12 @@ describe('portafolio conectado', () => {
     expect(within(dialog).getByTitle('Vista en vivo de Lexair Download')).toHaveAttribute('src', 'https://studiolexair.ddns.net/lexairdownload/');
   });
 
-  it('abre Stock Desk 2 dentro del visor integrado del portafolio', () => {
+  it('abre StockDesk dentro del visor integrado del portafolio', () => {
     renderAt('/portafolio');
     const cards = screen.getAllByRole('button', { name: 'Ver en vivo' });
     fireEvent.click(cards[1]);
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByTitle('Vista en vivo de Stock Desk 2')).toHaveAttribute('src', 'https://studiolexair.ddns.net/stockdesk');
+    expect(within(dialog).getByTitle('Vista en vivo de StockDesk')).toHaveAttribute('src', 'https://studiolexair.ddns.net/stockdesk');
   });
 
   it('un sitio que no permite iframe muestra su captura y un enlace de respaldo', () => {

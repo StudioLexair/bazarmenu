@@ -37,13 +37,13 @@
     var path = (window.location.pathname || '/').toLowerCase();
     if (host.indexOf('pequemodas') !== -1) return 'pequemodas';
     if (host.indexOf('cataloga') !== -1) return 'cataloga';
-    if (host.indexOf('stockdesk') !== -1) return 'stock-desk';
+    if (host.indexOf('stockdesk') !== -1) return 'stockdesk';
     if (host.indexOf('carimarshow') !== -1) return 'carimarshow';
     if (host.indexOf('lexiai') !== -1) return 'lexiai';
     if (host.indexOf('forgeapk') !== -1) return 'forgeapk';
     if (host.indexOf('menis-cake') !== -1) return 'menis-cake';
     if (path.indexOf('/avs') === 0) return 'avs';
-    if (path.indexOf('/stockdesk') === 0) return 'stock-desk';
+    if (path.indexOf('/stockdesk') === 0) return 'stockdesk';
     if (path.indexOf('/lexairdownload') === 0) return 'lexairdownload';
     return 'studiolexair';
   }

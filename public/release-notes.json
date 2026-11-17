@@ -1,10 +1,10 @@
 {
-  "version": "2026.11.17-stockdesk",
-  "title": "Stock Desk 2 integrado en Studio Lexair",
-  "description": "Incorporamos Stock Desk 2 en /stockdesk con acceso en línea exclusivo para clientes y colaboradores verificados, respaldo en la nube y vista previa en el repositorio.",
+  "version": "2026.11.17-stockdesk-v1",
+  "title": "StockDesk comercial y firmas verificadas",
+  "description": "Integramos la página comercial completa de StockDesk en /stockdesk, unificamos el catálogo sin versiones duplicadas y añadimos la firma de Studio Lexair en los comprobantes descargables.",
   "features": [
-    "Stock Desk 2 (/stockdesk) con inventario, punto de venta, finanzas y respaldo en la nube",
-    "Acceso online exclusivo validado para compradores y colaboradores con código LEX",
-    "Vista en vivo desde el repositorio y sistema de anuncios conectado"
+    "StockDesk (/stockdesk) con planes en CUP, flujo operativo y acceso online para colaboradores",
+    "Comprobantes de contrato PNG con firma de Studio Lexair y firma del cliente",
+    "Compatibilidad CORS completa para medios y anuncios en clientes Flutter"
   ]
 }

@@ -539,7 +539,7 @@ function CollaboratorProjectWorkspace({
               </button>
               {project.stockdesk_enabled !== false && (
                 <a className="btn btn--ghost btn--small" href="/stockdesk/app/">
-                  <Icon name="rocket" size={15} /> Abrir Stock Desk Online
+                  <Icon name="rocket" size={15} /> Abrir StockDesk Online
                 </a>
               )}
               <button className="btn btn--ghost btn--small" type="button" onClick={() => onNavigate('qr')}>
