@@ -1,50 +1,41 @@
 import { useCallback, useEffect, useState } from 'react';
 
-const SPLASH_KEY = 'lexair_splash_seen';
+export const LOADER_MIN_MS = 4000;
+const LOADER_MAX_MS = 4600;
 
-function shouldSkipByDefault(): boolean {
+const LOADER_STEPS = [
+  'Iniciando Studio Lexair…',
+  'Cargando proyectos y catálogo en vivo…',
+  'Preparando tu experiencia…',
+];
+
+function shouldSkipInEnv(): boolean {
   if (typeof window === 'undefined') return true;
-  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return true;
-  const path = window.location.pathname;
-  if (path.startsWith('/admin') || path.startsWith('/editor') || path.endsWith('/panel')) return true;
-  try {
-    return window.sessionStorage.getItem(SPLASH_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 }
 
 export function PageLoader({ forceShow = false }: { forceShow?: boolean } = {}) {
-  const [visible, setVisible] = useState<boolean>(() => (forceShow ? true : !shouldSkipByDefault()));
+  const [visible, setVisible] = useState<boolean>(() => (forceShow ? true : !shouldSkipInEnv()));
   const [leaving, setLeaving] = useState(false);
+  const [stepIdx, setStepIdx] = useState(0);
 
   const dismiss = useCallback(() => {
-    try {
-      window.sessionStorage.setItem(SPLASH_KEY, '1');
-    } catch {
-      /* almacenamiento no disponible */
-    }
     setLeaving(true);
   }, []);
 
   useEffect(() => {
     if (!visible) return;
-    try {
-      window.sessionStorage.setItem(SPLASH_KEY, '1');
-    } catch {
-      /* almacenamiento no disponible */
-    }
+    setStepIdx(0);
+    const s1 = window.setTimeout(() => setStepIdx(1), 1350);
+    const s2 = window.setTimeout(() => setStepIdx(2), 2700);
 
-    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const minWait = reduced ? 160 : 680;
-    const maxWait = reduced ? 320 : 1350;
     const started = Date.now();
     let leaveTimer: number | undefined;
     let maxTimer: number | undefined;
 
     const triggerDismiss = () => {
       const elapsed = Date.now() - started;
-      const wait = Math.max(0, minWait - elapsed);
+      const wait = Math.max(0, LOADER_MIN_MS - elapsed);
       window.clearTimeout(leaveTimer);
       leaveTimer = window.setTimeout(dismiss, wait);
     };
@@ -53,10 +44,12 @@ export function PageLoader({ forceShow = false }: { forceShow?: boolean } = {}) 
       triggerDismiss();
     } else {
       window.addEventListener('load', triggerDismiss, { once: true });
-      maxTimer = window.setTimeout(dismiss, maxWait);
+      maxTimer = window.setTimeout(dismiss, LOADER_MAX_MS);
     }
 
     return () => {
+      window.clearTimeout(s1);
+      window.clearTimeout(s2);
       window.removeEventListener('load', triggerDismiss);
       window.clearTimeout(leaveTimer);
       window.clearTimeout(maxTimer);
@@ -80,9 +73,13 @@ export function PageLoader({ forceShow = false }: { forceShow?: boolean } = {}) 
     >
       <div className="page-loader__card">
         <div className="page-loader__emblem" aria-hidden="true">
+          <span className="page-loader__glow" />
           <svg className="page-loader__ring" viewBox="0 0 96 96">
             <circle className="page-loader__track" cx="48" cy="48" r="42" />
             <circle className="page-loader__arc" cx="48" cy="48" r="42" />
+          </svg>
+          <svg className="page-loader__ring page-loader__ring--inner" viewBox="0 0 96 96">
+            <circle className="page-loader__orbit" cx="48" cy="48" r="34" />
           </svg>
           <img
             src="/brand/logo-square-256.webp"
@@ -96,7 +93,7 @@ export function PageLoader({ forceShow = false }: { forceShow?: boolean } = {}) 
 
         <div className="page-loader__copy">
           <strong className="page-loader__brand">Studio Lexair</strong>
-          <span className="page-loader__sub">Preparando experiencia web…</span>
+          <span className="page-loader__sub">{LOADER_STEPS[stepIdx]}</span>
         </div>
 
         <div className="page-loader__bar" aria-hidden="true">

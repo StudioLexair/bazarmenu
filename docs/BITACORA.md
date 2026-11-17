@@ -372,6 +372,11 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Añadido `<ReviewsSection />` en `LandingPage.tsx` (`/#resenas`), franja en vivo `TrustStrip`, sección de garantías `#garantias`, acceso `Dejar reseña` desde `/colaboradores/panel` y `/embajadores/panel`, y pestaña de moderación `Reseñas` en `/admin > Clientes`.
 - Incorporada pantalla de carga animada `<PageLoader />` (una vez por pestaña en portada/públicas), precarga `fetchPriority="high"` de `hero-editorial.webp`, filtros y buscador en `/catalogo/plantilla`, llamada bajo `Repository` y demostraciones enriquecidas en las 12 plantillas (`productFilters`, badges `oferta`/`nuevo`, precio tachado, ventajas y horario).
 
+### Modal de actualización dinámico y pantalla de carga de 4 s en cada recarga (2026-11-17)
+- Añadido `/release-notes.json` (`no-store`) y lectura en tiempo real desde `PwaStatus.tsx` para renovar automáticamente los textos del cartel de actualización sin repetir mensajes antiguos de versiones anteriores.
+- Ajustado `<PageLoader />` para mostrarse en cada carga o recarga del sitio durante un mínimo de 4 segundos con doble anillo giratorio, halo y progreso por etapas.
+
+
 
 
 

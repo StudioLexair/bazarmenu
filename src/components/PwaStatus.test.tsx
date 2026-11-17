@@ -1,6 +1,6 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pwaMocks = vi.hoisted(() => {
   let updateListener: (() => void) | undefined;
@@ -24,7 +24,7 @@ vi.mock('../pwa', () => ({
   applyUpdate: pwaMocks.applyUpdate,
 }));
 
-import { PwaStatus } from './PwaStatus';
+import { DEFAULT_RELEASE_NOTES, PwaStatus } from './PwaStatus';
 
 describe('PwaStatus', () => {
   beforeEach(() => {
@@ -34,17 +34,33 @@ describe('PwaStatus', () => {
     pwaMocks.clearUpdate();
   });
 
-  it('muestra un modal centrado con imagen y novedades cuando hay una versión lista', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('muestra las novedades actuales (sin los textos antiguos de embajadores) y consulta release-notes.json', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          title: 'Studio Lexair tiene novedades',
+          description: 'Nueva versión con mejoras reales de catálogo y reseñas.',
+          features: ['Reseñas verificadas en vivo', 'Pantalla de carga de 4 s', 'Catálogo optimizado'],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
     render(<PwaStatus />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(DEFAULT_RELEASE_NOTES.features).not.toContain('Embajadores interactivos');
 
     act(() => pwaMocks.notifyUpdate());
 
     const dialog = screen.getByRole('dialog', { name: 'Studio Lexair tiene novedades' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(dialog.querySelector('img')).toHaveAttribute('src', '/brand/update-modal.webp');
-    expect(screen.getByText('Embajadores interactivos')).toBeInTheDocument();
-    expect(screen.getByText('Proceso más claro')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Reseñas verificadas en vivo')).toBeInTheDocument());
+    expect(screen.queryByText('Embajadores interactivos')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Actualizar ahora/i })).toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cerrar aviso de actualización' }));
   });

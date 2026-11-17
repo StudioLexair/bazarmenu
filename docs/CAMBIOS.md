@@ -486,6 +486,14 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Enriquecidas las 12 plantillas de `templateDoc()` con filtros interactivos de producto (`productFilters: true`), cinta promocional, insignias `oferta` / `nuevo`, precio anterior tachado, lista de beneficios y bloque de horario de atención, además de filtro por rubro y buscador en `/catalogo/plantilla` y llamada directa bajo `Repository`.
 - **Verificación:** migración aplicada en Supabase (`201`), comprobado bloqueo anónimo en `submit_verified_review` (`401`), `npx tsc --noEmit`, `npx vitest run` (incluyendo `PageLoader.test.tsx`, `ReviewsSection.test.tsx` y `templates.test.ts`) y `npm run build`.
 
+## 2026-11-17 · Novedades dinámicas del modal PWA y pantalla de carga de 4 s en cada recarga · agente: Arena
+- **Modal de actualización dinámico (`public/release-notes.json`, `src/components/PwaStatus.tsx`, `public/sw.js`, `public/_headers`):**
+  - Reemplazadas las viñetas estáticas antiguas (`Portada más visual`, `Embajadores interactivos`, `Proceso más claro`) por `DEFAULT_RELEASE_NOTES` actualizado y carga en vivo desde `/release-notes.json` (`Cache-Control: no-store`, sin caché en `sw.js`) para mostrar las novedades reales de la versión entrante antes de pulsar **Actualizar ahora**.
+- **Pantalla de carga en cada recarga con duración mínima de 4 segundos (`src/components/PageLoader.tsx`, `src/styles.css`):**
+  - Eliminado el bloqueo por pestaña en `sessionStorage` para que la pantalla animada aparezca en cada carga o recarga con un mínimo garantizado de `4000 ms`, doble anillo giratorio, halo pulsante, pasos progresivos y barra de avance de `4 s`.
+- **Verificación:** `npx tsc --noEmit`, `npx vitest run` (`PageLoader.test.tsx` y `PwaStatus.test.tsx`) y `npm run build`.
+
+
 
 
 

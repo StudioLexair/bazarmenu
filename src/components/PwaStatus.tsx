@@ -2,6 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import { registerServiceWorker, subscribeUpdate, applyUpdate, type InstallPromptEvent } from '../pwa';
 import { Icon } from './Icon';
 
+interface ReleaseNotes {
+  title: string;
+  description: string;
+  features: string[];
+}
+
+export const DEFAULT_RELEASE_NOTES: ReleaseNotes = {
+  title: 'Studio Lexair tiene novedades',
+  description: 'Actualizamos la plataforma con reseñas reales, carga animada y mejoras en velocidad y catálogo.',
+  features: [
+    'Reseñas verificadas con estrellas en portada',
+    'Paneles dedicados para clientes y embajadores',
+    'Catálogo mejorado y pantalla de carga',
+  ],
+};
+
 // Muestra el botón de instalación si el navegador lo permite, el estado de conexión
 // y una ventana accesible cuando hay una versión nueva lista para aplicar.
 export function PwaStatus() {
@@ -9,6 +25,7 @@ export function PwaStatus() {
   const [installed, setInstalled] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [releaseNotes, setReleaseNotes] = useState<ReleaseNotes>(DEFAULT_RELEASE_NOTES);
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const dialogRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -40,6 +57,27 @@ export function PwaStatus() {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  useEffect(() => {
+    if (!updateReady) return;
+    const ac = new AbortController();
+    void fetch(`/release-notes.json?t=${Date.now()}`, { cache: 'no-store', signal: ac.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((raw: unknown) => {
+        if (!raw || typeof raw !== 'object' || ac.signal.aborted) return;
+        const data = raw as Partial<ReleaseNotes>;
+        const features = Array.isArray(data.features)
+          ? data.features.filter((f): f is string => typeof f === 'string' && f.trim().length > 0).slice(0, 4)
+          : [];
+        if (typeof data.title === 'string' && data.title.trim() && typeof data.description === 'string' && data.description.trim() && features.length > 0) {
+          setReleaseNotes({ title: data.title.trim(), description: data.description.trim(), features });
+        }
+      })
+      .catch(() => {
+        /* mantiene DEFAULT_RELEASE_NOTES si no hay red */
+      });
+    return () => ac.abort();
+  }, [updateReady]);
 
   useEffect(() => {
     if (!updateReady) return;
@@ -86,7 +124,7 @@ export function PwaStatus() {
       document.body.style.overflow = previousOverflow;
       if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [updateReady]);
+  }, [updateReady, updating]);
 
   const install = async () => {
     if (!installEvent) return;
@@ -150,15 +188,15 @@ export function PwaStatus() {
 
             <div className="pwa-update__body">
               <div className="pwa-update__eyebrow"><span aria-hidden="true" /> Actualización disponible</div>
-              <h2 id="pwa-update-title" className="pwa-update__title">Studio Lexair tiene novedades</h2>
+              <h2 id="pwa-update-title" className="pwa-update__title">{releaseNotes.title}</h2>
               <p id="pwa-update-description" className="pwa-update__description">
-                Renovamos la experiencia para que explores nuestros servicios con más claridad y menos pasos.
+                {releaseNotes.description}
               </p>
 
               <ul className="pwa-update__features" aria-label="Novedades de esta versión">
-                <li><span><Icon name="check" size={13} /></span>Portada más visual</li>
-                <li><span><Icon name="check" size={13} /></span>Embajadores interactivos</li>
-                <li><span><Icon name="check" size={13} /></span>Proceso más claro</li>
+                {releaseNotes.features.map((feat) => (
+                  <li key={feat}><span><Icon name="check" size={13} /></span>{feat}</li>
+                ))}
               </ul>
 
               <div className="pwa-update__actions">
