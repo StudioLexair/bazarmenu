@@ -1,10 +1,10 @@
 {
-  "version": "2026.11.17-stockdesk-ui-v2",
-  "title": "StockDesk directo, acceso 3 meses y controles estilizados",
-  "description": "Convertimos /stockdesk en la página directa del producto con prueba web de 3 meses para colaboradores y corregimos los selectores y botones sin estilo en toda la plataforma y /admin.",
+  "version": "2026.11.17-controles-y-contraste",
+  "title": "Contraste en botones activos y mapa funcional de controles",
+  "description": "Corregimos el contraste blanco sobre blanco en botones y pestañas presionadas de toda la web y añadimos un mapa funcional de controles personalizables en herramientas, /admin y paneles.",
   "features": [
-    "Página dedicada /stockdesk sin previsualizador de captura ni marco genérico",
-    "Límite de 3 meses (90 días) gratis en StockDesk Online para colaboradores verificados",
-    "Botones, selectores, insignias y rejillas estilizados en /stockdesk, /admin y toda la web"
+    "Botones y pestañas activas/presionadas siempre visibles y legibles en herramientas, filtros y paneles",
+    "Mapa funcional de controles (Alt+M / Alt+T) para ejecutar y personalizar atajos en herramientas, /admin, colaboradores, embajadores y StockDesk",
+    "Indicadores rápidos de teclado en escritorio con guardado local y protección automática al escribir"
   ]
 }

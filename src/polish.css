@@ -15,7 +15,27 @@
 .bot__actions, .plan-tools, .bot__chips { gap: 12px; }
 
 .tool-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 1.25rem; }
-.tool-tabs .seg__btn { border: 1px solid var(--border); background: var(--card); }
+.tool-tabs .seg__btn {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+.tool-tabs .seg__btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--sky);
+}
+.tool-tabs .seg__btn.is-on,
+.tool-tabs .seg__btn.is-on:hover,
+.tool-tabs .seg__btn.is-on:active,
+.tool-tabs .seg__btn[aria-selected="true"],
+.tool-tabs .seg__btn[aria-selected="true"]:active,
+.tool-tabs .seg__btn[aria-pressed="true"],
+.tool-tabs .seg__btn[aria-pressed="true"]:active {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+}
 
 /* Bloque del simulador sin neón morado */
 .bot-showcase {

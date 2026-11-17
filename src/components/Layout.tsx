@@ -5,6 +5,8 @@ import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { Icon } from './Icon';
 import { SiteAds } from './SiteAds';
 import { CommandPalette, type CommandItem } from './CommandPalette';
+import { ControlMapButton, ControlMapModal } from './ControlMapModal';
+import { useControlBindings, type BoundControl } from '../lib/controlMap';
 
 // Enlaces principales; Preguntas, Colaboradores y Embajadores van en «Más».
 const NAV_ITEMS = [
@@ -122,6 +124,7 @@ function BackBar() {
 export function Layout() {
   const [open, setOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [ctrlOpen, setCtrlOpen] = useState(false);
   const { pathname } = useLocation();
   const nav = useNavigate();
 
@@ -136,7 +139,22 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const globalControls: BoundControl[] = useControlBindings(
+    [
+      { id: 'global.map', scope: 'global', group: 'Controles generales', label: 'Abrir mapa funcional de controles', description: 'Muestra y personaliza todos los atajos de la plataforma.', defaultKey: 'Alt+M', onRun: () => setCtrlOpen((v) => !v) },
+      { id: 'global.search', scope: 'global', group: 'Controles generales', label: 'Abrir buscador rápido', description: 'Busca secciones, rubros, demos o herramientas al instante.', defaultKey: 'Alt+K', onRun: () => setCmdOpen((v) => !v) },
+      { id: 'global.planes', scope: 'global', group: 'Navegación', label: 'Ir a Planes y Herramientas', description: 'Abre precios CUP, comparativa, simulador y calculadora.', defaultKey: 'Alt+P', onRun: () => nav('/planes') },
+      { id: 'global.repo', scope: 'global', group: 'Navegación', label: 'Ir al Repositorio en vivo', description: 'Abre las demos y proyectos en vivo de Studio Lexair.', defaultKey: 'Alt+R', onRun: () => nav('/#repositorio') },
+      { id: 'global.stockdesk', scope: 'global', group: 'Herramientas', label: 'Abrir producto StockDesk', description: 'Inventario, ventas, planes CUP y acceso 3 meses colaboradores.', defaultKey: 'Alt+S', onRun: () => nav('/stockdesk') },
+      { id: 'global.colab', scope: 'global', group: 'Portales', label: 'Ir a Portal de Colaboradores', description: 'Seguimiento de proyecto, analíticas y código LEX.', defaultKey: 'Alt+C', onRun: () => nav('/colaboradores') },
+      { id: 'global.emb', scope: 'global', group: 'Portales', label: 'Ir a Programa de Embajadores', description: 'Comisiones, enlaces /r/ y kit 9:16.', defaultKey: 'Alt+E', onRun: () => nav('/embajadores') },
+      { id: 'global.wa', scope: 'global', group: 'Contacto', label: 'Escribir por WhatsApp', description: 'Abre conversación directa con Studio Lexair.', defaultKey: 'Alt+W', onRun: () => window.open(whatsappLink('Hola, vengo desde el mapa de controles de StudioLexair.'), '_blank', 'noopener,noreferrer') },
+    ],
+    { paused: cmdOpen || ctrlOpen },
+  );
+
   const cmdItems: CommandItem[] = [
+    { id: 'ctrl-map', group: 'Controles', label: 'Abrir mapa funcional de controles', hint: 'Alt+M', keywords: 'atajos teclas mapeo controles', onSelect: () => setCtrlOpen(true) },
     { id: 'home', group: 'Inicio', label: 'Portada Studio Lexair', keywords: 'inicio precios reseñas', onSelect: () => nav('/') },
     { id: 'planes', group: 'Precios', label: 'Ver planes y comparativa', hint: '36.000 – 68.500 CUP', keywords: 'planes precios cuotas', onSelect: () => nav('/planes') },
     { id: 'plantillas', group: 'Demos', label: '12 plantillas interactivas', hint: 'Probar gratis', keywords: 'catalogo tienda demo', onSelect: () => { window.location.assign('/catalogo/plantilla'); } },
@@ -239,6 +257,10 @@ export function Layout() {
               <Icon name="search" size={15} />
               <span className="cmdk-trigger__kbd">Ctrl+K</span>
             </button>
+            <ControlMapButton
+              onClick={() => setCtrlOpen(true)}
+              shortcut={globalControls.find((c) => c.id === 'global.map')?.keyCombo || 'Alt+M'}
+            />
             <a className="btn btn--whatsapp btn--small site-nav__cta" href={whatsappLink()} target="_blank" rel="noopener noreferrer">
               WhatsApp
             </a>
@@ -246,6 +268,7 @@ export function Layout() {
         </div>
       </header>
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={cmdItems} />
+      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="Web y Herramientas" controls={globalControls} />
 
       <button
         type="button"

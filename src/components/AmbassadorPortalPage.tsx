@@ -19,6 +19,9 @@ import { formatCup } from '../data/repo';
 import { drawAmbassadorStory, STORY_THEMES, type StoryThemeId } from '../lib/ambassadorKit';
 import { CupMoneyIcon, RankEmblem } from './RankBadge';
 import { Icon } from './Icon';
+import { CommandPalette, type CommandItem } from './CommandPalette';
+import { ControlMapButton, ControlMapModal } from './ControlMapModal';
+import { useControlBindings } from '../lib/controlMap';
 import {
   AddReferralForm,
   AmbassadorAccess,
@@ -71,6 +74,8 @@ export function AmbassadorPortalPage() {
   const [copiedTemplateId, setCopiedTemplateId] = useState<string | null>(null);
   const [copiedPitch, setCopiedPitch] = useState(false);
   const [storyTheme, setStoryTheme] = useState<StoryThemeId>('negocios');
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [ctrlOpen, setCtrlOpen] = useState(false);
   const storyCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const tiers = useAmbassadorTiers();
@@ -104,11 +109,16 @@ export function AmbassadorPortalPage() {
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k' && Boolean(user && profile)) {
+        ev.preventDefault();
+        setCmdOpen((v) => !v);
+        return;
+      }
       if (ev.key === 'Escape' && !isDesktopViewport()) setSidebarOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [user, profile]);
 
   useEffect(() => {
     let alive = true;
@@ -236,6 +246,35 @@ export function AmbassadorPortalPage() {
     }, 'image/png');
   };
 
+  const ambControls = useControlBindings(
+    [
+      { id: 'amb.map', scope: 'embajador', group: 'Controles del panel', label: 'Abrir mapa funcional de controles', description: 'Ejecuta o personaliza los atajos de tu panel de embajador.', defaultKey: 'Alt+M', onRun: () => setCtrlOpen((v) => !v) },
+      { id: 'amb.search', scope: 'embajador', group: 'Controles del panel', label: 'Buscador rápido de secciones', description: 'Salta a cualquier módulo o acción del panel.', defaultKey: 'Alt+K', onRun: () => setCmdOpen((v) => !v) },
+      { id: 'amb.sidebar', scope: 'embajador', group: 'Acciones rápidas', label: 'Expandir / contraer menú lateral', description: 'Alterna el estado del menú izquierdo.', defaultKey: 'Alt+B', onRun: () => { setSidebarHovered(false); setSidebarOpen((v) => !v); } },
+      { id: 'amb.copy_link', scope: 'embajador', group: 'Acciones rápidas', label: 'Copiar enlace de referido', description: 'Copia tu enlace personal listo para compartir.', defaultKey: 'Alt+C', onRun: () => { void copyLink(); } },
+      { id: 'amb.copy_pitch', scope: 'embajador', group: 'Acciones rápidas', label: 'Copiar mensaje recomendado', description: 'Copia el texto persuasivo con tu enlace personal.', defaultKey: 'Alt+P', onRun: () => { void copyPitch(); } },
+      { id: 'amb.refresh', scope: 'embajador', group: 'Acciones rápidas', label: 'Actualizar referidos y saldo', description: 'Recarga el listado de clientes y el rango actual.', defaultKey: 'Alt+R', onRun: () => { void reloadProfile(); void loadReferrals(); } },
+      { id: 'amb.tab.resumen', scope: 'embajador', group: 'Secciones de embajador', label: 'Ir a Resumen', description: 'Progreso mensual, enlace, rango y tabla de líderes.', defaultKey: 'Alt+1', onRun: () => navigateTab('resumen') },
+      { id: 'amb.tab.kit', scope: 'embajador', group: 'Secciones de embajador', label: 'Ir a Kit promocional', description: 'Plantillas de WhatsApp, tarjeta social e historia PNG.', defaultKey: 'Alt+2', onRun: () => navigateTab('kit') },
+      { id: 'amb.tab.referidos', scope: 'embajador', group: 'Secciones de embajador', label: 'Ir a Mis clientes referidos', description: 'Registra referidos y revisa comisiones pagadas.', defaultKey: 'Alt+3', onRun: () => navigateTab('referidos') },
+      { id: 'amb.tab.rangos', scope: 'embajador', group: 'Secciones de embajador', label: 'Ir a Rangos y simulador', description: 'Los 5 niveles de embajador y calculadora de ingresos.', defaultKey: 'Alt+4', onRun: () => navigateTab('rangos') },
+      { id: 'amb.tab.cobro', scope: 'embajador', group: 'Secciones de embajador', label: 'Ir a Datos de cobro', description: 'Tarjeta CUP, Transfermóvil y teléfono de confirmación.', defaultKey: 'Alt+5', onRun: () => navigateTab('cobro') },
+    ],
+    { enabled: Boolean(user && profile), paused: cmdOpen || ctrlOpen },
+  );
+
+  const ambCommands: CommandItem[] = [
+    { id: 'amb-cmd-map', group: 'Controles', label: 'Abrir mapa funcional de controles', hint: 'Alt+M', keywords: 'atajos teclas', onSelect: () => setCtrlOpen(true) },
+    { id: 'amb-cmd-resumen', group: 'Secciones', label: 'Resumen', hint: 'Alt+1', onSelect: () => navigateTab('resumen') },
+    { id: 'amb-cmd-kit', group: 'Secciones', label: 'Kit promocional', hint: 'Alt+2', onSelect: () => navigateTab('kit') },
+    { id: 'amb-cmd-referidos', group: 'Secciones', label: 'Mis clientes referidos', hint: 'Alt+3', onSelect: () => navigateTab('referidos') },
+    { id: 'amb-cmd-rangos', group: 'Secciones', label: 'Rangos y simulador', hint: 'Alt+4', onSelect: () => navigateTab('rangos') },
+    { id: 'amb-cmd-cobro', group: 'Secciones', label: 'Datos de cobro', hint: 'Alt+5', onSelect: () => navigateTab('cobro') },
+    { id: 'amb-cmd-copy', group: 'Acciones', label: 'Copiar enlace de referido', hint: 'Alt+C', onSelect: () => { void copyLink(); } },
+    { id: 'amb-cmd-pitch', group: 'Acciones', label: 'Copiar mensaje recomendado', hint: 'Alt+P', onSelect: () => { void copyPitch(); } },
+    { id: 'amb-cmd-refresh', group: 'Acciones', label: 'Actualizar referidos y perfil', hint: 'Alt+R', onSelect: () => { void reloadProfile(); void loadReferrals(); } },
+  ];
+
   if (!ready || waitingProfile) {
     return (
       <PortalGateShell email={user?.email}>
@@ -326,6 +365,19 @@ export function AmbassadorPortalPage() {
         </div>
 
         <div className="adm-session">
+          <button
+            type="button"
+            className="btn btn--ghost btn--small cmdk-trigger"
+            onClick={() => setCmdOpen(true)}
+            aria-label="Buscador del panel (Ctrl+K)"
+            title="Buscar sección (Ctrl+K)"
+          >
+            <Icon name="search" size={14} /> <span className="cmdk-trigger__kbd">Ctrl+K</span>
+          </button>
+          <ControlMapButton
+            onClick={() => setCtrlOpen(true)}
+            shortcut={ambControls.find((c) => c.id === 'amb.map')?.keyCombo || 'Alt+M'}
+          />
           <a href="/embajadores#guia-programa" className="btn btn--ghost btn--small adm-web-link">
             <Icon name="doc" size={14} /> Reglas
           </a>
@@ -670,6 +722,13 @@ export function AmbassadorPortalPage() {
           )}
         </main>
       </div>
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        items={ambCommands}
+        placeholder="Ir a sección o acción del panel…"
+      />
+      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="Panel Embajador" controls={ambControls} />
     </div>
   );
 }

@@ -22,6 +22,8 @@ import { formatCup, type RepoPlan } from './data/repo';
 import { usePlans } from './data/useRepoData';
 import { liveInstallmentsFor } from './lib/livePdf';
 import { LandingPage } from './LandingPage';
+import { ControlMapButton, ControlMapModal } from './components/ControlMapModal';
+import { useControlBindings } from './lib/controlMap';
 
 export function Hero({ eyebrow, title, highlight, children }: { eyebrow?: string; title: string; highlight?: string; children?: ReactNode }) {
   return (
@@ -300,6 +302,21 @@ export function PlansPage() {
   const rate = rateFor(currency, rates);
   const [option, setOption] = useState<PaymentOption>(DEFAULT_OPTION);
   const [activeTool, setActiveTool] = useState<(typeof PLAN_TOOL_TABS)[number]['id']>('diag');
+  const [toolMapOpen, setToolMapOpen] = useState(false);
+
+  const toolControls = useControlBindings(
+    [
+      { id: 'tool.diag', scope: 'herramientas', group: 'Herramientas de /planes', label: 'Diagnóstico en 3 pasos', description: 'Cambia a la herramienta de diagnóstico rápido.', defaultKey: 'Alt+1', onRun: () => setActiveTool('diag') },
+      { id: 'tool.espejo', scope: 'herramientas', group: 'Herramientas de /planes', label: 'Simulador en vivo', description: 'Prueba la consola del dueño frente a la tienda del cliente.', defaultKey: 'Alt+2', onRun: () => setActiveTool('espejo') },
+      { id: 'tool.calc', scope: 'herramientas', group: 'Herramientas de /planes', label: 'Calculadora de retorno', description: 'Estima ventas y recuperación según tus consultas.', defaultKey: 'Alt+3', onRun: () => setActiveTool('calc') },
+      { id: 'tool.vista', scope: 'herramientas', group: 'Herramientas de /planes', label: 'Vista con tu nombre', description: 'Previsualiza la web personalizada con el nombre de tu negocio.', defaultKey: 'Alt+4', onRun: () => setActiveTool('vista') },
+      { id: 'tool.quote', scope: 'herramientas', group: 'Acciones en /planes', label: 'Ir a Cotización oficial', description: 'Salta directo al generador de folio de cotización.', defaultKey: 'Alt+Q', onRun: () => document.getElementById('cotizar')?.scrollIntoView({ behavior: 'smooth' }) },
+      { id: 'tool.map', scope: 'herramientas', group: 'Acciones en /planes', label: 'Abrir mapa de herramientas', description: 'Muestra y permite cambiar los atajos de herramientas.', defaultKey: 'Alt+T', onRun: () => setToolMapOpen((v) => !v) },
+    ],
+    { paused: toolMapOpen },
+  );
+
+  const keyFor = (id: string) => toolControls.find((c) => c.id === id)?.keyCombo ?? '';
 
   return (
     <>
@@ -338,30 +355,38 @@ export function PlansPage() {
         <div className="container">
           <header className="section-head section-head--center">
             <span className="eyebrow-pill">Herramientas</span>
-            <h2 className="section-title section-title--sm">Calcula o prueba antes de decidir</h2>
+            <h2 id="comparativa-herramientas" className="section-title section-title--sm">Calcula o prueba antes de decidir</h2>
+            <div style={{ marginTop: '0.25rem' }}>
+              <ControlMapButton onClick={() => setToolMapOpen(true)} shortcut={keyFor('tool.map') || 'Alt+T'} label="Mapear herramientas" />
+            </div>
           </header>
           <div className="tool-tabs" role="tablist" aria-label="Herramientas interactivas">
-            {PLAN_TOOL_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={activeTool === t.id}
-                className={`seg__btn${activeTool === t.id ? ' is-on' : ''}`}
-                onClick={() => setActiveTool(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
+            {PLAN_TOOL_TABS.map((t) => {
+              const hk = keyFor(`tool.${t.id}`);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTool === t.id}
+                  className={`seg__btn${activeTool === t.id ? ' is-on' : ''}`}
+                  onClick={() => setActiveTool(t.id)}
+                >
+                  <span>{t.label}</span>
+                  {hk && <kbd className="kbd-hint kbd-hint--desktop" aria-hidden="true">{hk}</kbd>}
+                </button>
+              );
+            })}
           </div>
           {activeTool === 'diag' && <DiagnosticoTres />}
           {activeTool === 'espejo' && <DobleEspejo />}
           {activeTool === 'calc' && <CalculadoraRetorno />}
           {activeTool === 'vista' && <PersonalizadorNegocio />}
+          <ControlMapModal open={toolMapOpen} onClose={() => setToolMapOpen(false)} scopeTitle="Herramientas" controls={toolControls} />
         </div>
       </section>
 
-      <section className="section section--alt" aria-label="Cotización oficial con folio">
+      <section id="cotizar" className="section section--alt" aria-label="Cotización oficial con folio">
         <div className="container">
           <QuotesSection plans={plans} />
         </div>

@@ -5,6 +5,8 @@ import { authMessage, claimCode, currentUser, normalizeInviteCode, onAuthChange,
 import { fetchStockDeskAccess, fetchStockDeskSnapshotMeta, type StockDeskAccessStatus, type StockDeskSnapshotMeta } from '../lib/stockdesk';
 import { getSupabase } from '../lib/supabase';
 import { Icon } from './Icon';
+import { ControlMapButton, ControlMapModal } from './ControlMapModal';
+import { useControlBindings } from '../lib/controlMap';
 import { SiteAds } from './SiteAds';
 
 interface CommercialPlan {
@@ -167,6 +169,7 @@ const STOCKDESK_FAQS = [
 export function StockDeskPage() {
   const [moduleTab, setModuleTab] = useState<ModuleTab>('inventario');
   const [billingMode, setBillingMode] = useState<'mensual' | 'vitalicia'>('vitalicia');
+  const [ctrlOpen, setCtrlOpen] = useState(false);
   const [user, setUser] = useState<PortalUser | null>(null);
   const [access, setAccess] = useState<StockDeskAccessStatus | null>(null);
   const [snapshot, setSnapshot] = useState<StockDeskSnapshotMeta | null>(null);
@@ -277,6 +280,20 @@ export function StockDeskPage() {
 
   const activePreview = MODULE_PREVIEW[moduleTab];
 
+  const stockDeskControls = useControlBindings(
+    [
+      { id: 'sd.map', scope: 'stockdesk', group: 'Controles StockDesk', label: 'Abrir mapa funcional de controles', description: 'Ejecuta o personaliza atajos dentro de StockDesk.', defaultKey: 'Alt+M', onRun: () => setCtrlOpen((v) => !v) },
+      { id: 'sd.mod.inventario', scope: 'stockdesk', group: 'Módulos StockDesk', label: 'Mostrar módulo Inventario', description: 'Kardex, existencias y catálogo multi-moneda.', defaultKey: 'Alt+1', onRun: () => setModuleTab('inventario') },
+      { id: 'sd.mod.ventas', scope: 'stockdesk', group: 'Módulos StockDesk', label: 'Mostrar módulo Ventas', description: 'Caja del turno, cajeros y control por rol.', defaultKey: 'Alt+2', onRun: () => setModuleTab('ventas') },
+      { id: 'sd.mod.reportes', scope: 'stockdesk', group: 'Módulos StockDesk', label: 'Mostrar módulo Reportes', description: 'Balance diario, proveedores y cierre de caja.', defaultKey: 'Alt+3', onRun: () => setModuleTab('reportes') },
+      { id: 'sd.billing', scope: 'stockdesk', group: 'Planes y acceso', label: 'Alternar planes Mensual / Vitalicia', description: 'Cambia la modalidad mostrada en la tabla de planes CUP.', defaultKey: 'Alt+T', onRun: () => setBillingMode((m) => (m === 'vitalicia' ? 'mensual' : 'vitalicia')) },
+      { id: 'sd.plans', scope: 'stockdesk', group: 'Planes y acceso', label: 'Ir a Planes en preparación', description: 'Desplaza hacia Esencial, Profesional y Negocio.', defaultKey: 'Alt+P', onRun: () => document.getElementById('planes-stockdesk')?.scrollIntoView({ behavior: 'smooth' }) },
+      { id: 'sd.access', scope: 'stockdesk', group: 'Planes y acceso', label: 'Ir a Acceso 3 meses gratis', description: 'Abre el bloque de activación para colaboradores LEX.', defaultKey: 'Alt+A', onRun: () => document.getElementById('acceso-stockdesk')?.scrollIntoView({ behavior: 'smooth' }) },
+      { id: 'sd.inquiry', scope: 'stockdesk', group: 'Planes y acceso', label: 'Ir a Consulta de disponibilidad', description: 'Prepara mensaje de consulta por WhatsApp o correo.', defaultKey: 'Alt+Q', onRun: () => document.getElementById('consulta-stockdesk')?.scrollIntoView({ behavior: 'smooth' }) },
+    ],
+    { enabled: true, paused: ctrlOpen },
+  );
+
   return (
     <div className="sd-shell">
       <header className="sd-header">
@@ -296,6 +313,10 @@ export function StockDeskPage() {
             <a href="#acceso-stockdesk">3 meses gratis</a>
             <a href="#preguntas-stockdesk">Preguntas</a>
             <a href="#consulta-stockdesk">Contacto</a>
+            <ControlMapButton
+              onClick={() => setCtrlOpen(true)}
+              shortcut={stockDeskControls.find((c) => c.id === 'sd.map')?.keyCombo || 'Alt+M'}
+            />
             <Link to="/" className="btn btn--ghost btn--small">Studio Lexair</Link>
             <a href="#acceso-stockdesk" className="btn btn--primary btn--small">Entrar</a>
           </nav>
@@ -322,18 +343,22 @@ export function StockDeskPage() {
                     <span className="badge">Planes mensuales y vitalicios en CUP</span>
                   </div>
                   <div className="sd-showcase__tabs" role="tablist" aria-label="Módulos de StockDesk">
-                    {(['inventario', 'ventas', 'reportes'] as const).map((tabKey) => (
-                      <button
-                        key={tabKey}
-                        type="button"
-                        role="tab"
-                        aria-selected={moduleTab === tabKey}
-                        className={`sd-showcase__tab${moduleTab === tabKey ? ' is-on' : ''}`}
-                        onClick={() => setModuleTab(tabKey)}
-                      >
-                        {MODULE_PREVIEW[tabKey].label}
-                      </button>
-                    ))}
+                    {(['inventario', 'ventas', 'reportes'] as const).map((tabKey) => {
+                      const shortcut = stockDeskControls.find((c) => c.id === `sd.mod.${tabKey}`)?.keyCombo;
+                      return (
+                        <button
+                          key={tabKey}
+                          type="button"
+                          role="tab"
+                          aria-selected={moduleTab === tabKey}
+                          className={`sd-showcase__tab${moduleTab === tabKey ? ' is-on' : ''}`}
+                          onClick={() => setModuleTab(tabKey)}
+                        >
+                          <span>{MODULE_PREVIEW[tabKey].label}</span>
+                          {shortcut && <kbd className="kbd-hint kbd-hint--desktop" aria-hidden="true">{shortcut}</kbd>}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -703,6 +728,7 @@ export function StockDeskPage() {
           </div>
         </div>
       </footer>
+      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="StockDesk" controls={stockDeskControls} />
     </div>
   );
 }

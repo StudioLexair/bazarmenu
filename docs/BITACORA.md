@@ -400,6 +400,10 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Aplicada `supabase/migration_stockdesk_collaborator_90d.sql` en `ywrspyrplgwxkwdboaiz` (`stockdesk_expires_at`, 90 días gratis para colaboradores desde la activación, `has_stockdesk_access()`, `stockdesk_access_status()`, gestión en `/admin > Clientes` y control en `/stockdesk/app/`), dejando documentado que las claves de firma y base de datos propia de StockDesk viven aisladas en `stockdesk-app-lexair` / `stockdesk-consola-lexair`.
 - Corregidos estilos faltantes en toda la plataforma (`src/styles.css` + `src/admin/AdsAdmin.tsx` + `src/components/StockDeskPage.tsx`): `.field select`, `<select>`, `.badge`, `.tag`, `.grid-2`/`.grid-3`/`.grid--2`/`.grid--3`, `.btn-primary`/`.btn-outline`/`.btn-sm`, `.adm-tabs`, `.adm-tab`, `.adm-alert`, `.adm-form-stack`, `.adm-empty` y `.adm-card__head`.
 
+### Contraste en botones presionados y sistema de mapeo funcional de controles (2026-11-17)
+- Corregida la regla `.tool-tabs .seg__btn` en `src/polish.css` (y reforzados `.seg__btn`, `.espejo__pick .seg__btn`, `.repo-filter`, `.btn--*`, `.adm-nav__item`, `.adm-tab` y `.sd-showcase__tab`) para eliminar el estado blanco sobre blanco en botones activos/presionados y conservar contraste alto en hover, active y selección.
+- Creado el sistema de mapeo funcional de controles (`src/lib/controlMap.ts` + `src/components/ControlMapModal.tsx`) integrado en la web pública (`Layout.tsx`), herramientas (`/planes`), `/admin`, `/colaboradores/panel`, `/embajadores/panel` y `/stockdesk`, con ejecución directa, atajos personalizables, protección contra colisiones/teclas reservadas y actualización en `public/release-notes.json` (`2026.11.17-controles-y-contraste`).
+
 
 
 

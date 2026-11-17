@@ -550,6 +550,15 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Normalizados los botones de `src/admin/AdsAdmin.tsx` a `btn--primary`, `btn--ghost` y `btn--small`.
 - **Verificación:** migración SQL aplicada y comprobada en vivo, `npx tsc --noEmit`, `npx vitest run`, `npm run build` (`vite build` + `lexairdownload`), despliegue en Cloudflare Pages preservando `/avs/` `1.5.0` y comprobación HTTP en producción.
 
+## 2026-11-17 · Contraste en botones presionados y mapa funcional de controles · agente: Arena
+- **Corrección de contraste en botones/pestañas presionadas y activas (`src/polish.css`, `src/portal.css`, `src/styles.css`):**
+  - Resuelta la colisión en la que `.tool-tabs .seg__btn` (`polish.css`) sobrescribía `background: var(--card)` sobre `.seg__btn.is-on` (`portal.css`) manteniendo `color: #ffffff`, dejando en blanco el botón presionado/activo (`image-49.png`).
+  - Añadidas reglas explícitas con estados `:hover`, `:active`, `.is-on`, `[aria-selected="true"]` y `[aria-pressed="true"]` en `.tool-tabs .seg__btn`, `.seg__btn`, `.espejo__pick .seg__btn`, `.repo-filter`, `.btn--*`, `.adm-nav__item.is-active`, `.adm-tab.is-on` y `.sd-showcase__tab.is-on`.
+- **Sistema de mapeo funcional de controles (`src/lib/controlMap.ts`, `src/components/ControlMapModal.tsx`, `src/components/Layout.tsx`, `src/Pages.tsx`, `src/AdminPage.tsx`, `src/components/portal/CollaboratorPortalPage.tsx`, `src/components/AmbassadorPortalPage.tsx`, `src/components/StockDeskPage.tsx`):**
+  - Implementado motor de mapeo persistente en `localStorage` (`studiolexair_control_map_v1`) con resolución automática de colisiones, lectura por código físico (`Digit*`/`Key*` para combinaciones `Alt+*`), bloqueo automático de atajos reservados (`F12`, `Ctrl+C/V/X/A/S/U/R/W/T/N/P`, `Ctrl+Shift+I/J/C`) y suspensión automática al escribir en formularios o dentro de modales.
+  - Añadidos botón y modal **Mapa funcional de controles** (`ControlMapButton` + `ControlMapModal`) con ejecución directa por clic, filtrado, captura interactiva de teclas y restablecimiento individual o total en la web global (`Alt+M`), herramientas de `/planes` (`Alt+T`, `Alt+1..4`, `Alt+Q`), `/admin` (`Alt+M`, `Alt+1..0`, `Alt+R`, `Alt+B`, `Alt+W`), Portal Colaborador (`Alt+M`, `Alt+1..6`, `Alt+S`, `Alt+R`, `Alt+B`), Panel Embajador (`Alt+M`, `Alt+1..5`, `Alt+C`, `Alt+P`, `Alt+R`, `Alt+B`) y `/stockdesk` (`Alt+M`, `Alt+1..3`, `Alt+T`, `Alt+P`, `Alt+A`, `Alt+Q`), además de buscador `Ctrl+K` en portales y badges `<kbd aria-hidden="true">` en escritorio.
+- **Verificación:** `npx tsc --noEmit`, `npx vitest run` (`src/lib/controlMap.test.ts` + `src/components/ControlMapModal.test.tsx`), `npm run build` (`vite build` + `lexairdownload`), despliegue en Cloudflare Pages preservando `/avs/` `1.5.0` y comprobación HTTP en producción.
+
 
 
 

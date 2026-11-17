@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { formatCup } from '../../data/repo';
 import { repoProjectFromSummary, useAnalytics, useCollabProjects, useRequests } from '../../data/useCollab';
 import {
@@ -17,6 +17,9 @@ import { downloadMonthlyReport } from '../../lib/reportCard';
 import { PanelSkeleton } from '../Skeleton';
 import { CODE_MAX_FAILS, CODE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../../lib/guard';
 import { Icon } from '../Icon';
+import { CommandPalette, type CommandItem } from '../CommandPalette';
+import { ControlMapButton, ControlMapModal } from '../ControlMapModal';
+import { useControlBindings } from '../../lib/controlMap';
 import { RepoViewer } from '../RepoViewer';
 import { AccessPanel } from './Access';
 import { DeviceRing, PhaseTimeline, RevisionPips, TrendChart } from './Charts';
@@ -114,6 +117,8 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
   const [hoverPc, setHoverPc] = useState<boolean>(() => isHoverPcDevice());
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => !isHoverPcDevice() && isDesktopViewport());
   const [sidebarHovered, setSidebarHovered] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [ctrlOpen, setCtrlOpen] = useState(false);
 
   useEffect(() => {
     const syncDevice = () => {
@@ -132,6 +137,11 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault();
+        setCmdOpen((v) => !v);
+        return;
+      }
       if (ev.key === 'Escape' && !isDesktopViewport()) setSidebarOpen(false);
     };
     window.addEventListener('keydown', onKey);
@@ -191,11 +201,40 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
     .filter(Boolean)
     .join(' ');
 
-  const navigateTab = (next: CollabPortalTab) => {
+  const navigateTab = useCallback((next: CollabPortalTab) => {
     setTab(next);
     setSidebarHovered(false);
     if (!isDesktopViewport()) setSidebarOpen(false);
-  };
+  }, []);
+
+  const collabControls = useControlBindings(
+    [
+      { id: 'col.map', scope: 'colaborador', group: 'Controles del panel', label: 'Abrir mapa funcional de controles', description: 'Ejecuta o personaliza atajos de tu portal de colaborador.', defaultKey: 'Alt+M', onRun: () => setCtrlOpen((v) => !v) },
+      { id: 'col.search', scope: 'colaborador', group: 'Controles del panel', label: 'Buscador rápido de secciones', description: 'Abre el buscador de acciones y secciones del panel.', defaultKey: 'Alt+K', onRun: () => setCmdOpen((v) => !v) },
+      { id: 'col.sidebar', scope: 'colaborador', group: 'Acciones rápidas', label: 'Expandir / contraer menú lateral', description: 'Alterna la barra lateral de navegación.', defaultKey: 'Alt+B', onRun: () => { setSidebarHovered(false); setSidebarOpen((v) => !v); } },
+      { id: 'col.refresh', scope: 'colaborador', group: 'Acciones rápidas', label: 'Recargar datos del proyecto', description: 'Actualiza analíticas, pagos y solicitudes en vivo.', defaultKey: 'Alt+R', onRun: () => reload() },
+      { id: 'col.stockdesk', scope: 'colaborador', group: 'Acciones rápidas', label: 'Abrir StockDesk (3 meses gratis)', description: 'Accede a StockDesk y tu prueba gratuita de 90 días.', defaultKey: 'Alt+S', onRun: () => { window.location.assign('/stockdesk#acceso-stockdesk'); } },
+      { id: 'col.tab.resumen', scope: 'colaborador', group: 'Secciones de colaborador', label: 'Ir a Resumen', description: 'KPIs rápidos, progreso y estado del pago.', defaultKey: 'Alt+1', onRun: () => navigateTab('resumen') },
+      { id: 'col.tab.analiticas', scope: 'colaborador', group: 'Secciones de colaborador', label: 'Ir a Analíticas', description: 'Visitas diarias, dispositivos y reporte descargable.', defaultKey: 'Alt+2', onRun: () => navigateTab('analiticas') },
+      { id: 'col.tab.qr', scope: 'colaborador', group: 'Secciones de colaborador', label: 'Ir a Kit QR', description: 'Descarga QR listo para imprimir o compartir.', defaultKey: 'Alt+3', onRun: () => navigateTab('qr') },
+      { id: 'col.tab.entrega', scope: 'colaborador', group: 'Secciones de colaborador', label: 'Ir a Estado y entrega', description: 'Fases aprobadas, recibos y APK/archivo final.', defaultKey: 'Alt+4', onRun: () => navigateTab('entrega') },
+      { id: 'col.tab.soporte', scope: 'colaborador', group: 'Secciones de colaborador', label: 'Ir a Ajustes y soporte', description: 'Solicita cambios y consulta tus ajustes restantes.', defaultKey: 'Alt+5', onRun: () => navigateTab('soporte') },
+      { id: 'col.tab.vincular', scope: 'colaborador', group: 'Secciones de colaborador', label: 'Ir a Vincular proyecto', description: 'Registra un código privado LEX-XXXX-XXXX.', defaultKey: 'Alt+6', onRun: () => navigateTab('vincular') },
+    ],
+    { enabled: true, paused: cmdOpen || ctrlOpen },
+  );
+
+  const collabCommands: CommandItem[] = [
+    { id: 'col-cmd-map', group: 'Controles', label: 'Abrir mapa funcional de controles', hint: 'Alt+M', keywords: 'atajos teclas', onSelect: () => setCtrlOpen(true) },
+    { id: 'col-cmd-resumen', group: 'Secciones', label: 'Resumen', hint: 'Alt+1', onSelect: () => navigateTab('resumen') },
+    { id: 'col-cmd-analiticas', group: 'Secciones', label: 'Analíticas', hint: 'Alt+2', onSelect: () => navigateTab('analiticas') },
+    { id: 'col-cmd-qr', group: 'Secciones', label: 'Kit QR', hint: 'Alt+3', onSelect: () => navigateTab('qr') },
+    { id: 'col-cmd-entrega', group: 'Secciones', label: 'Estado y entrega', hint: 'Alt+4', onSelect: () => navigateTab('entrega') },
+    { id: 'col-cmd-soporte', group: 'Secciones', label: 'Ajustes y soporte', hint: 'Alt+5', onSelect: () => navigateTab('soporte') },
+    { id: 'col-cmd-vincular', group: 'Secciones', label: 'Vincular código LEX', hint: 'Alt+6', onSelect: () => navigateTab('vincular') },
+    { id: 'col-cmd-refresh', group: 'Acciones', label: 'Recargar proyecto en vivo', hint: 'Alt+R', onSelect: () => reload() },
+    { id: 'col-cmd-stockdesk', group: 'Acciones', label: 'Ir a StockDesk (90 días gratis)', hint: 'Alt+S', onSelect: () => window.location.assign('/stockdesk#acceso-stockdesk') },
+  ];
 
   const remainingRevisions = project ? Math.max(0, project.revisions.total - project.revisions.used) : 0;
 
@@ -244,6 +283,19 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
               </select>
             </label>
           )}
+          <button
+            type="button"
+            className="btn btn--ghost btn--small cmdk-trigger"
+            onClick={() => setCmdOpen(true)}
+            aria-label="Buscador del portal (Ctrl+K)"
+            title="Buscar sección (Ctrl+K)"
+          >
+            <Icon name="search" size={14} /> <span className="cmdk-trigger__kbd">Ctrl+K</span>
+          </button>
+          <ControlMapButton
+            onClick={() => setCtrlOpen(true)}
+            shortcut={collabControls.find((c) => c.id === 'col.map')?.keyCombo || 'Alt+M'}
+          />
           <a href="/colaboradores#como-empezar" className="btn btn--ghost btn--small adm-web-link">
             <Icon name="doc" size={14} /> Guía
           </a>
@@ -443,6 +495,13 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
           </div>
         </main>
       </div>
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        items={collabCommands}
+        placeholder="Ir a sección o acción del portal…"
+      />
+      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="Portal Colaborador" controls={collabControls} />
     </div>
   );
 }

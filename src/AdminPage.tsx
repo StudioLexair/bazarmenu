@@ -9,6 +9,8 @@ import { InfraAdmin } from './admin/InfraAdmin';
 import { AdsAdmin, type AdPrefill } from './admin/AdsAdmin';
 import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
 import { CommandPalette, type CommandItem } from './components/CommandPalette';
+import { ControlMapButton, ControlMapModal } from './components/ControlMapModal';
+import { useControlBindings } from './lib/controlMap';
 import { PanelSkeleton } from './components/Skeleton';
 import { exportCsv as downloadTableCsv, exportJson } from './lib/exportData';
 import { RepoViewer } from './components/RepoViewer';
@@ -206,6 +208,7 @@ export function AdminPage() {
   const [counts, setCounts] = useState<AdminCounts>(EMPTY_COUNTS);
   const [countsLoading, setCountsLoading] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [ctrlOpen, setCtrlOpen] = useState(false);
   const [liveAlert, setLiveAlert] = useState<{ text: string; targetTab: AdminTab } | null>(null);
 
   useEffect(() => {
@@ -374,6 +377,38 @@ export function AdminPage() {
     };
   }, [sb, session, refreshCounts]);
 
+  const navigate = useCallback((nextTab: AdminTab, subOption?: string) => {
+    setTab(nextTab);
+    if (nextTab === 'embajadores') {
+      setAmbView(subOption === 'rangos' ? 'rangos' : 'gestion');
+    }
+    if (nextTab === 'clientes' && (subOption === 'vinculos' || subOption === 'tickets' || subOption === 'propuestas')) {
+      setClientsSubTab(subOption);
+    }
+    if (!isDesktopViewport()) setSidebarOpen(false);
+  }, []);
+
+  const adminControls = useControlBindings(
+    [
+      { id: 'adm.map', scope: 'admin', group: 'Controles /admin', label: 'Abrir mapa funcional de controles', description: 'Ejecuta o personaliza cualquier atajo del panel.', defaultKey: 'Alt+M', onRun: () => setCtrlOpen((v) => !v) },
+      { id: 'adm.search', scope: 'admin', group: 'Controles /admin', label: 'Buscador rápido de secciones', description: 'Salta a cualquier módulo escribiendo su nombre.', defaultKey: 'Alt+K', onRun: () => setCmdOpen((v) => !v) },
+      { id: 'adm.refresh', scope: 'admin', group: 'Acciones rápidas', label: 'Recargar contadores en vivo', description: 'Actualiza proyectos, prospectos, contratos y clientes.', defaultKey: 'Alt+R', onRun: () => void refreshCounts() },
+      { id: 'adm.sidebar', scope: 'admin', group: 'Acciones rápidas', label: 'Expandir / contraer menú lateral', description: 'Alterna el estado del menú izquierdo del panel.', defaultKey: 'Alt+B', onRun: () => { setSidebarOpen((v) => !v); setSidebarHovered(false); } },
+      { id: 'adm.web', scope: 'admin', group: 'Acciones rápidas', label: 'Abrir web pública', description: 'Abre Studio Lexair en una nueva pestaña.', defaultKey: 'Alt+W', onRun: () => window.open('/', '_blank', 'noopener,noreferrer') },
+      { id: 'adm.tab.resumen', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Resumen', description: 'Métricas generales y actividad del panel.', defaultKey: 'Alt+1', onRun: () => navigate('resumen') },
+      { id: 'adm.tab.publicar', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Publicar proyecto', description: 'Formulario para subir un nuevo sitio al repositorio.', defaultKey: 'Alt+2', onRun: () => navigate('publicar') },
+      { id: 'adm.tab.proyectos', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Proyectos', description: 'Editar o destacar proyectos publicados.', defaultKey: 'Alt+3', onRun: () => navigate('proyectos') },
+      { id: 'adm.tab.anuncios', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Anuncios', description: 'Gestionar campañas, audiencias A/B y SDK externo.', defaultKey: 'Alt+4', onRun: () => navigate('anuncios') },
+      { id: 'adm.tab.embajadores', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Embajadores', description: 'Rangos, referidos y transferencias pendientes.', defaultKey: 'Alt+5', onRun: () => navigate('embajadores') },
+      { id: 'adm.tab.clientes', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Clientes y StockDesk', description: 'Vínculos LEX, fechas StockDesk, tickets, propuestas y reseñas.', defaultKey: 'Alt+6', onRun: () => navigate('clientes') },
+      { id: 'adm.tab.contratos', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Contratos', description: 'Generar y revisar contratos con firma dual.', defaultKey: 'Alt+7', onRun: () => navigate('contratos') },
+      { id: 'adm.tab.planes', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Planes y tasas', description: 'Tasas USD/MLC y precios en CUP.', defaultKey: 'Alt+8', onRun: () => navigate('planes') },
+      { id: 'adm.tab.prospectos', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Prospectos y cotizaciones', description: 'Solicitudes desde WhatsApp, configurador y folios.', defaultKey: 'Alt+9', onRun: () => navigate('prospectos') },
+      { id: 'adm.tab.estado', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Estado e Infraestructura', description: 'Salud en vivo y límites de Supabase / Cloudflare.', defaultKey: 'Alt+0', onRun: () => navigate('estado') },
+    ],
+    { enabled: Boolean(session), paused: cmdOpen || ctrlOpen },
+  );
+
   if (!sb) {
     return (
       <AuthShell>
@@ -408,21 +443,18 @@ export function AdminPage() {
     );
   }
 
-  const navigate = (nextTab: AdminTab, subOption?: string) => {
-    setTab(nextTab);
-    if (nextTab === 'embajadores') {
-      setAmbView(subOption === 'rangos' ? 'rangos' : 'gestion');
-    }
-    if (nextTab === 'clientes' && (subOption === 'vinculos' || subOption === 'tickets' || subOption === 'propuestas')) {
-      setClientsSubTab(subOption);
-    }
-    if (!isDesktopViewport()) setSidebarOpen(false);
-  };
-
   const effectiveSidebarOpen = sidebarOpen || (hoverPc && sidebarHovered);
   const hoverFloating = hoverPc && sidebarHovered && !sidebarOpen;
 
   const adminCommands: CommandItem[] = [
+    {
+      id: 'adm-cmd-ctrlmap',
+      group: 'Controles',
+      label: 'Abrir mapa funcional de controles',
+      hint: 'Alt+M',
+      keywords: 'atajos teclas mapeo personalizar',
+      onSelect: () => setCtrlOpen(true),
+    },
     ...NAV_GROUPS.flatMap((g) =>
       g.items.map((it) => ({
         id: `adm-${it.id}`,
@@ -495,6 +527,10 @@ export function AdminPage() {
           >
             <Icon name="search" size={14} /> <span className="cmdk-trigger__kbd">Ctrl+K</span>
           </button>
+          <ControlMapButton
+            onClick={() => setCtrlOpen(true)}
+            shortcut={adminControls.find((c) => c.id === 'adm.map')?.keyCombo || 'Alt+M'}
+          />
           <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small adm-web-link">
             <Icon name="external" size={14} /> Ver web
           </a>
@@ -656,6 +692,7 @@ export function AdminPage() {
           {tab === 'estado' && <SiteStatus />}
         </main>
       </div>
+      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="Panel Admin" controls={adminControls} />
     </div>
   );
 }
