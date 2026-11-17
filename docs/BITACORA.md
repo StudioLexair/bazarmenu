@@ -367,5 +367,11 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Integrado el dashboard independiente `/colaboradores/panel` (sin cabecera/pie públicos y `noindex`, con la misma barra lateral adaptable que `/admin` y `/embajadores/panel`: `Resumen`, `Analíticas`, `Kit QR`, `Estado y entrega`, `Ajustes y mejoras` y `Vincular proyecto`).
 - Al iniciar sesión o entrar a `/colaboradores` con sesión activa, redirige automáticamente a `/colaboradores/panel`, manteniendo `/colaboradores#como-empezar` accesible con puente directo cuando el usuario consulta la guía.
 
+### Pantalla de carga editorial, reseñas verificadas en portada y mejoras de confianza/catálogo (2026-11-17)
+- Aplicada `supabase/migration_reviews.sql` en producción (`web_reviews` + RPC `submit_verified_review` exclusiva para usuarios autenticados de StudioLexair, con rol verificado automáticamente en base de datos).
+- Añadido `<ReviewsSection />` en `LandingPage.tsx` (`/#resenas`), franja en vivo `TrustStrip`, sección de garantías `#garantias`, acceso `Dejar reseña` desde `/colaboradores/panel` y `/embajadores/panel`, y pestaña de moderación `Reseñas` en `/admin > Clientes`.
+- Incorporada pantalla de carga animada `<PageLoader />` (una vez por pestaña en portada/públicas), precarga `fetchPriority="high"` de `hero-editorial.webp`, filtros y buscador en `/catalogo/plantilla`, llamada bajo `Repository` y demostraciones enriquecidas en las 12 plantillas (`productFilters`, badges `oferta`/`nuevo`, precio tachado, ventajas y horario).
+
+
 
 

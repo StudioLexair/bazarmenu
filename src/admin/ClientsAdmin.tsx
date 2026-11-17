@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { BRAND } from '../content';
 import { logAdminAction } from '../lib/audit';
 import { PHASE_NAMES, pixelSnippet } from '../lib/collab';
+import { formatReviewDate, type WebReview } from '../lib/reviews';
 import { getSupabase } from '../lib/supabase';
 import { PROJECT_CATEGORIES } from '../data/repo';
 
-type SubTab = 'vinculos' | 'tickets' | 'propuestas';
+type SubTab = 'vinculos' | 'tickets' | 'propuestas' | 'resenas';
 
 export interface ProposalPrefill {
   businessName: string;
@@ -79,6 +80,7 @@ export function ClientsAdmin({
           ['vinculos', 'Vínculos y códigos'],
           ['tickets', 'Tickets'],
           ['propuestas', 'Propuestas'],
+          ['resenas', 'Reseñas'],
         ] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'seg__btn is-on' : 'seg__btn'} onClick={() => setTab(id)}>
             {label}
@@ -88,6 +90,7 @@ export function ClientsAdmin({
       {tab === 'vinculos' && <LinksTab />}
       {tab === 'tickets' && <TicketsTab />}
       {tab === 'propuestas' && <ProposalsTab prefill={prefillProposal} onConsumed={onPrefillConsumed} />}
+      {tab === 'resenas' && <ReviewsTab />}
     </section>
   );
 }
@@ -589,6 +592,155 @@ function ProposalsTab({ prefill, onConsumed }: { prefill?: ProposalPrefill | nul
                     <div className="adm-row-actions">
                       <button className="btn btn--ghost btn--small" type="button" onClick={() => void copy(`prop-${r.id}`, `${BRAND.siteUrl}/para/${r.slug}`)}>{label(`prop-${r.id}`, 'Copiar enlace')}</button>
                       <button className="btn btn--ghost btn--small" type="button" onClick={() => void remove(r.id)}>Eliminar</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Reseñas verificadas ----------
+
+function ReviewsTab() {
+  const sb = getSupabase();
+  const [rows, setRows] = useState<WebReview[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!sb) return;
+    setLoading(true);
+    const { data, error: err } = await sb
+      .from('web_reviews')
+      .select('id, user_id, author_name, business_name, author_role, rating, comment, visible, featured, created_at, updated_at')
+      .order('featured', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (err) setError('No pudimos cargar las reseñas.');
+    else {
+      setError(null);
+      setRows((data ?? []) as WebReview[]);
+    }
+    setLoading(false);
+  }, [sb]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const toggle = async (row: WebReview, field: 'visible' | 'featured') => {
+    if (!sb) return;
+    setBusyId(row.id);
+    const next = !row[field];
+    const { error: err } = await sb.from('web_reviews').update({ [field]: next }).eq('id', row.id);
+    setBusyId(null);
+    if (err) setError(err.message);
+    else {
+      void logAdminAction('resenas', `${field}:${next ? 'on' : 'off'}`, `${row.author_name} (${row.rating}★)`);
+      setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, [field]: next } : r)));
+    }
+  };
+
+  const remove = async (row: WebReview) => {
+    if (!sb || !window.confirm(`¿Eliminar la reseña de ${row.author_name}?`)) return;
+    setBusyId(row.id);
+    const { error: err } = await sb.from('web_reviews').delete().eq('id', row.id);
+    setBusyId(null);
+    if (err) setError(err.message);
+    else {
+      void logAdminAction('resenas', 'eliminar', `${row.author_name} (${row.rating}★)`);
+      setRows((prev) => prev.filter((r) => r.id !== row.id));
+    }
+  };
+
+  return (
+    <div className="clients">
+      <div className="adm-section-head">
+        <div>
+          <h3>Reseñas de cuentas verificadas</h3>
+          <p className="adm-small adm-muted">
+            Las reseñas publicadas por clientes y embajadores aparecen en la portada. Aquí puedes ocultarlas, destacarlas o eliminarlas.
+          </p>
+        </div>
+        <button className="btn btn--ghost btn--small" type="button" onClick={() => void load()}>
+          Actualizar
+        </button>
+      </div>
+
+      {error && <p className="adm-small adm-err" role="alert">{error}</p>}
+      {loading && rows.length === 0 && <p className="adm-muted">Cargando reseñas…</p>}
+
+      {!loading && rows.length === 0 && !error && (
+        <div className="adm-empty-box">
+          <strong>Todavía no hay reseñas de usuarios registrados.</strong>
+          <p className="adm-small adm-muted">Cuando un cliente o embajador envíe su valoración en /#resenas aparecerá aquí.</p>
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
+              <tr>
+                <th>Autor</th>
+                <th>Valoración</th>
+                <th>Comentario</th>
+                <th>Estado</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <strong>{r.author_name}</strong>
+                    {r.business_name && <div className="adm-small adm-muted">{r.business_name}</div>}
+                    <div className="adm-small adm-muted">{r.author_role} · {formatReviewDate(r.created_at)}</div>
+                  </td>
+                  <td><strong>{r.rating} / 5</strong></td>
+                  <td style={{ maxWidth: 360 }}>{r.comment}</td>
+                  <td>
+                    <span className={`adm-status-pill ${r.visible ? 'is-ok' : 'is-muted'}`}>
+                      {r.visible ? 'Visible' : 'Oculta'}
+                    </span>
+                    {r.featured && (
+                      <span className="adm-status-pill is-ready" style={{ marginLeft: 6 }}>
+                        Destacada
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    <div className="adm-row-actions">
+                      <button
+                        className="btn btn--ghost btn--small"
+                        type="button"
+                        disabled={busyId === r.id}
+                        onClick={() => void toggle(r, 'visible')}
+                      >
+                        {r.visible ? 'Ocultar' : 'Mostrar'}
+                      </button>
+                      <button
+                        className="btn btn--ghost btn--small"
+                        type="button"
+                        disabled={busyId === r.id}
+                        onClick={() => void toggle(r, 'featured')}
+                      >
+                        {r.featured ? 'Quitar destaque' : 'Destacar'}
+                      </button>
+                      <button
+                        className="btn btn--ghost btn--small"
+                        type="button"
+                        disabled={busyId === r.id}
+                        onClick={() => void remove(r)}
+                      >
+                        Eliminar
+                      </button>
                     </div>
                   </td>
                 </tr>

@@ -487,6 +487,9 @@ function CollaboratorProjectWorkspace({
               <button className="btn btn--ghost btn--small" type="button" onClick={() => onNavigate('soporte')}>
                 <Icon name="sliders" size={15} /> Solicitar ajuste
               </button>
+              <a className="btn btn--ghost btn--small" href="/#resenas">
+                <Icon name="star" size={15} /> Dejar reseña
+              </a>
             </div>
           </div>
 

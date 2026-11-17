@@ -10,6 +10,8 @@ describe('plantillas permanentes', () => {
    expect(a.pages.map(p=>p.id)).toEqual(b.pages.map(p=>p.id));
    expect(a.pages.flatMap(p=>p.objects.map(o=>o.id))).toEqual(b.pages.flatMap(p=>p.objects.map(o=>o.id)));
    expect(a.pages[0].objects.filter(o=>o.type==='producto')).toHaveLength(3);
+   expect(a.pages[0].productFilters).toBe(true);
+   expect(a.pages[0].objects.some(o=>o.type==='horario')).toBe(true);
    expect(a.whatsapp).toBe('');
   }
   expect(templateDoc('no-existe')).toBeNull();

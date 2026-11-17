@@ -472,5 +472,20 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Al iniciar sesión desde `/colaboradores` o entrar con sesión activa (excepto si se consulta explícitamente `/colaboradores#como-empezar`, donde aparece un acceso directo limpio), abre automáticamente `/colaboradores/panel` conservando el canje automático del código `LEX-`.
 - **Verificación:** `npx tsc --noEmit`, `npx vitest run` (añadido `src/components/portal/CollaboratorPortalPage.test.tsx`) y `npm run build`.
 
+## 2026-11-17 · Pantalla de carga editorial, reseñas verificadas, confianza y catálogo mejorado · agente: Arena
+- **Reseñas y estrellas verificadas por cuenta (`supabase/migration_reviews.sql`, `src/lib/reviews.ts`, `src/components/ReviewsSection.tsx`, `src/admin/ClientsAdmin.tsx`):**
+  - Creada la tabla `public.web_reviews` y la función segura `public.submit_verified_review(p_rating, p_author_name, p_business_name, p_comment)` (`SECURITY DEFINER`) restringida a cuentas autenticadas de StudioLexair, derivando en servidor el rol verificado (`Cliente verificado`, `Embajador verificado`, `Cliente y Embajador` o `Miembro StudioLexair`) desde `web_collaborator_links` y `web_ambassadors`.
+  - Integrado `<ReviewsSection />` en la portada (`LandingPage.tsx#resenas`) con promedio real, desglose por estrellas (5 a 1), filtro por rol, estado vacío honesto y compositor autenticado (o botones directos a `/colaboradores` y `/embajadores#acceso` si no hay sesión).
+  - Añadida la pestaña `Reseñas` en `/admin > Clientes` (`ClientsAdmin.tsx`) para mostrar/ocultar, destacar o eliminar reseñas con registro en auditoría.
+  - Añadido acceso directo `Dejar reseña` (`/#resenas`) en `/colaboradores/panel` y `/embajadores/panel`.
+- **Pantalla de carga animada y velocidad (`src/components/PageLoader.tsx`, `index.html`, `src/styles.css`):**
+  - Añadida pantalla de carga editorial animada (una vez por sesión en páginas públicas, omitida en paneles privados, respetando `prefers-reduced-motion`, con botón `Saltar` y límite máximo no bloqueante).
+  - Añadido `<link rel="preload" as="image" type="image/webp" href="/brand/hero-editorial.webp" />` y `fetchPriority="high"` en la imagen principal del hero.
+- **Confianza, cierre de ventas y catálogo interactivo (`src/LandingPage.tsx`, `src/components/Repository.tsx`, `src/editor/templates.ts`, `src/components/TemplatesPage.tsx`, `src/components/templates.css`):**
+  - Añadida la franja en vivo `TrustStrip` (proyectos activos, calificación real verificada, contrato/entrega por fases y acceso a las 12 plantillas) y la sección `TrustGuarantees` (`#garantias`) antes del configurador.
+  - Enriquecidas las 12 plantillas de `templateDoc()` con filtros interactivos de producto (`productFilters: true`), cinta promocional, insignias `oferta` / `nuevo`, precio anterior tachado, lista de beneficios y bloque de horario de atención, además de filtro por rubro y buscador en `/catalogo/plantilla` y llamada directa bajo `Repository`.
+- **Verificación:** migración aplicada en Supabase (`201`), comprobado bloqueo anónimo en `submit_verified_review` (`401`), `npx tsc --noEmit`, `npx vitest run` (incluyendo `PageLoader.test.tsx`, `ReviewsSection.test.tsx` y `templates.test.ts`) y `npm run build`.
+
+
 
 

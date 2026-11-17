@@ -176,6 +176,23 @@ export function Repository({ compact = false, showHeader = true }: { compact?: b
             </li>
           ))}
         </ul>
+
+        {!compact && (
+          <div className="repo-studio-callout">
+            <div>
+              <strong>¿Quieres probar tu propia tienda ahora mismo?</strong>
+              <p>Explora 12 plantillas listas por sector o diseña un catálogo interactivo con tu marca y precios.</p>
+            </div>
+            <div className="repo-studio-callout__actions">
+              <a href="/catalogo/plantilla" className="btn btn--primary btn--small">
+                <Icon name="layout" size={15} /> Ver 12 plantillas
+              </a>
+              <a href="/editor" className="btn btn--ghost btn--small">
+                <Icon name="edit" size={15} /> Probar editor gratis
+              </a>
+            </div>
+          </div>
+        )}
       </div>
 
       {open && <RepoViewer project={open} onClose={close} />}

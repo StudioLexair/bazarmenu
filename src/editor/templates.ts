@@ -1,5 +1,5 @@
 // Plantillas de demostración locales: identificadores y rutas estables, sin cuentas ni datos de clientes.
-import { DOC_VERSION, makeObject, type CatalogDoc, type CatalogObj, type Page, type ProductoObj, type TextoObj, type ImagenObj, type CuadriculaObj, type DetalleObj, type FaqListObj, type CarritoObj } from './catalogModel';
+import { DOC_VERSION, makeObject, type BloqueObj, type CatalogDoc, type CatalogObj, type Page, type ProductoObj, type TextoObj, type ImagenObj, type CuadriculaObj, type DetalleObj, type FaqListObj, type HorarioObj, type CarritoObj } from './catalogModel';
 
 type Template = { slug: string; category: string; name: string; headline: string; description: string; image: string; accent: string; background: string; products: [string, number, string][] };
 export const TEMPLATES: Template[] = [
@@ -23,17 +23,36 @@ export function templateDoc(slug: string): CatalogDoc | null {
  const t = findTemplate(slug); if (!t) return null;
  const obj = <T extends CatalogObj>(type: T['type'], id: string, patch: Partial<T>): T => ({ ...makeObject(type), id, ...patch } as T);
  const homeId='inicio', detailId='detalle'; const image=`/plantillas/${t.image}.jpg`;
- const brand=obj<TextoObj>('texto','marca',{x:70,y:24,w:630,h:55,text:t.name,font:'sans',size:25,color:t.accent});
- const title=obj<TextoObj>('texto','titulo',{x:70,y:100,w:630,h:200,text:t.headline,font:'serif',size:52,color:'#20201e'});
- const intro=obj<TextoObj>('texto','intro',{x:70,y:315,w:580,h:90,text:t.description,size:27,bold:false,color:'#585750'});
- const hero=obj<ImagenObj>('imagen','portada',{x:760,y:60,w:370,h:330,src:image,fit:'cover',radius:24});
- const section=obj<TextoObj>('texto','coleccion',{x:70,y:440,w:950,h:70,text:'Descubre la colección',font:'serif',size:44,color:'#20201e'});
- const products=t.products.map(([name,price,note],i)=>obj<ProductoObj>('producto',`producto-${i+1}`,{x:70+i*350,y:550,w:320,h:440,name,price,currency:'CUP',note:`${note} Imagen ilustrativa.`,image,accent:t.accent,bg:'#ffffff',color:'#20201e',category:t.category}));
- const grid=obj<CuadriculaObj>('cuadricula','cuadricula',{x:70,y:550,w:1060,h:520,columns:3});
- const faq=obj<FaqListObj>('faq_lista','preguntas',{x:70,y:1120,w:1060,h:290,title:'Antes de elegir',bg:'#ffffff',color:'#20201e',accent:t.accent,items:[{question:'¿Cómo personalizo esta plantilla?',answer:'Abre Usar esta plantilla y cambia los textos, imágenes, precios y datos por los de tu negocio.'},{question:'¿Son reales estos productos y precios?',answer:'No. Este catálogo es una demostración; las imágenes y los precios son ilustrativos.'}]});
- const cart=obj<CarritoObj>('carrito','carrito',{x:1040,y:1330,bg:t.accent});
+ const marquee=obj<BloqueObj>('bloque','cinta',{kind:'marquesina',x:70,y:16,w:1060,h:44,titulo:`${t.category} · Pedidos directos por WhatsApp · Ejemplo editable`,texto:'',bg:t.accent,color:'#ffffff',accent:t.accent});
+ const brand=obj<TextoObj>('texto','marca',{x:70,y:76,w:630,h:55,text:t.name,font:'sans',size:25,color:t.accent});
+ const title=obj<TextoObj>('texto','titulo',{x:70,y:146,w:630,h:195,text:t.headline,font:'serif',size:52,color:'#20201e'});
+ const intro=obj<TextoObj>('texto','intro',{x:70,y:355,w:580,h:85,text:t.description,size:26,bold:false,color:'#585750'});
+ const hero=obj<ImagenObj>('imagen','portada',{x:760,y:86,w:370,h:340,src:image,fit:'cover',radius:24});
+ const section=obj<TextoObj>('texto','coleccion',{x:70,y:470,w:950,h:65,text:'Descubre la colección',font:'serif',size:44,color:'#20201e'});
+ const products=t.products.map(([name,price,note],i)=>obj<ProductoObj>('producto',`producto-${i+1}`,{
+   x:70+i*350,
+   y:565,
+   w:320,
+   h:455,
+   name,
+   price,
+   previousPrice: i === 1 ? Math.round(price * 1.18) : undefined,
+   badge: i === 1 ? 'oferta' : i === 2 ? 'nuevo' : undefined,
+   currency:'CUP',
+   note:`${note} Imagen ilustrativa.`,
+   image,
+   accent:t.accent,
+   bg:'#ffffff',
+   color:'#20201e',
+   category:t.category,
+ }));
+ const grid=obj<CuadriculaObj>('cuadricula','cuadricula',{x:70,y:565,w:1060,h:535,columns:3});
+ const perks=obj<BloqueObj>('bloque','ventajas',{kind:'beneficios',x:70,y:1135,w:515,h:300,titulo:'Por qué elegirnos',texto:'Catálogo interactivo en cualquier móvil\nPedidos claros con carrito directo\nPersonalizable con tu marca y precios',bg:'#ffffff',color:'#20201e',accent:t.accent});
+ const schedule=obj<HorarioObj>('horario','horario',{x:615,y:1135,w:515,h:300,title:'Horario de atención',timeZone:'America/Havana',bg:'#ffffff',color:'#20201e',accent:t.accent});
+ const faq=obj<FaqListObj>('faq_lista','preguntas',{x:70,y:1470,w:1060,h:280,title:'Antes de elegir',bg:'#ffffff',color:'#20201e',accent:t.accent,items:[{question:'¿Cómo personalizo esta plantilla?',answer:'Abre Usar esta plantilla y cambia los textos, imágenes, precios y datos por los de tu negocio.'},{question:'¿Son reales estos productos y precios?',answer:'No. Este catálogo es una demostración; las imágenes y los precios son ilustrativos.'}]});
+ const cart=obj<CarritoObj>('carrito','carrito',{x:1040,y:1670,bg:t.accent});
  const detail=obj<DetalleObj>('detalle','ficha',{accent:t.accent});
- const home:Page={id:homeId,name:'Inicio',slug:'inicio',bg:t.background,height:1460,transition:'fundido',objects:[brand,title,intro,hero,section,grid,...products,faq,cart]};
+ const home:Page={id:homeId,name:'Inicio',slug:'inicio',bg:t.background,height:1810,transition:'fundido',productFilters:true,objects:[marquee,brand,title,intro,hero,section,grid,...products,perks,schedule,faq,cart]};
  const detailPage:Page={id:detailId,name:'Ficha de producto',slug:'ficha',bg:'#ffffff',height:900,transition:'fundido',objects:[detail,{...cart,id:'carrito-ficha',y:780}]};
  return {v:DOC_VERSION,name:t.name,whatsapp:'',homeId,pages:[home,detailPage]};
 }

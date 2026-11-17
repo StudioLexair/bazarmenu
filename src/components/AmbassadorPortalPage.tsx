@@ -441,6 +441,9 @@ export function AmbassadorPortalPage() {
                   <button type="button" className="btn btn--ghost btn--small" onClick={() => navigateTab('referidos')}>
                     <Icon name="plus" size={15} /> Registrar cliente
                   </button>
+                  <a href="/#resenas" className="btn btn--ghost btn--small">
+                    <Icon name="star" size={15} /> Dejar reseña
+                  </a>
                 </div>
               </div>
 
