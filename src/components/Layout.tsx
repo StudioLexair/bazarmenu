@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { Icon } from './Icon';
 import { PwaStatus } from './PwaStatus';
+import { SiteAds } from './SiteAds';
 
 // Enlaces principales; Preguntas, Colaboradores y Embajadores van en «Más».
 const NAV_ITEMS = [
@@ -227,10 +228,12 @@ export function Layout() {
       </a>
 
       <PwaStatus />
+      <SiteAds projectSlug="studiolexair" slot="floating" />
 
       {pathname !== '/' && <BackBar />}
       <main id="contenido" tabIndex={-1}>
         <Outlet />
+        <SiteAds projectSlug="studiolexair" slot="inline" />
       </main>
 
       <footer className="site-footer">

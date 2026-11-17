@@ -339,3 +339,8 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Añadido `Deshacer` (hasta 30 pasos) y `Descartar` en `Embajadores > Rangos y comisiones` conservando exactamente los 5 rangos oficiales.
 - Barra lateral inteligente: en PC con ratón arranca colapsada solo con iconos y se despliega al pasar el cursor (sin desplazar las tablas; hamburguesa para fijar/soltar); en Android y pantallas táctiles mantiene el botón hamburguesa.
 - Desplegada la Edge Function `admin-infra-metrics` (autenticada por JWT + rol `ADMIN` con secreto `INFRA_SB_PAT`) y nueva sección `Bases y límites` con tablas de Supabase, los 10 shards Cloudflare D1, inspección de detalle por tabla/base, consumo de disco/peticiones/ancho de banda y límites reales del plan Free de ambas plataformas.
+
+### Sistema centralizado de anuncios multi-proyecto (`web_ads` + `ads.js` + `/admin > Anuncios`, 2026-11-17)
+- Aplicada `supabase/migration_web_ads.sql` en producción: tabla `public.web_ads`, RPC segura `record_ad_event` y bucket público `ads-media` (15 MB máx.).
+- Implementado módulo `/admin > Anuncios` (`src/admin/AdsAdmin.tsx`) con subida a Storage o URL externa, soporte de imagen/GIF/vídeo, vista previa en vivo, carga rápida de proyectos, selector por proyecto (`Todos` o específicos), ajustes anti-molestia por anuncio y generador de snippet de 1 línea (`https://studiolexair.ddns.net/ads.js`).
+- Integrado renderizador no intrusivo `<SiteAds />` en StudioLexair principal y `<script src="/ads.js" ...>` en `/avs/` y `/lexairdownload/`, con `Cross-Origin-Resource-Policy: cross-origin` para `/ads.js` y `media-src` en `public/_headers`.

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 const sim = vi.hoisted(() => ({
   user: null as null | { id: string; email: string },
   upserts: [] as Array<{ table: string; payload: unknown }>,
+  inserts: [] as Array<{ table: string; payload: unknown }>,
   tiersSetting: null as unknown,
   hoverPc: false,
 }));
@@ -34,6 +35,12 @@ function makeQuery(table: string) {
       sim.upserts.push({ table, payload });
       return Promise.resolve({ data: null, error: null });
     },
+    insert: (payload: unknown) => {
+      sim.inserts.push({ table, payload });
+      return Promise.resolve({ data: null, error: null });
+    },
+    update: () => q,
+    delete: () => q,
     then: (onFulfilled: (val: unknown) => unknown) => Promise.resolve(resolveRows()).then(onFulfilled),
   };
   return q;
@@ -61,6 +68,7 @@ const originalMatchMedia = window.matchMedia;
 beforeEach(() => {
   sim.user = null;
   sim.upserts.length = 0;
+  sim.inserts.length = 0;
   sim.tiersSetting = null;
   sim.hoverPc = false;
   localStorage.clear();
@@ -274,5 +282,44 @@ describe('panel /admin', () => {
       'https://example.supabase.co/functions/v1/admin-infra-metrics',
       expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer adm-jwt' }) }),
     );
+  });
+
+  it('permite crear un anuncio con formato, selector de proyectos y script externo desde /admin > Anuncios', async () => {
+    sim.user = { id: 'adm-1', email: 'yolexis@studiolexair.cu' };
+    render(
+      <MemoryRouter>
+        <AdminPage />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('heading', { name: 'Centro de control StudioLexair' });
+    fireEvent.click(screen.getByRole('button', { name: 'Anuncios' }));
+
+    expect(await screen.findByRole('heading', { name: 'Nuevo anuncio multi-proyecto' })).toBeInTheDocument();
+    expect(screen.getByText(/https:\/\/studiolexair\.ddns\.net\/ads\.js/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('Ej. Descarga AVS gratis en Android'), {
+      target: { value: 'Promo PequeModas Navidad' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('https://studiolexair.ddns.net/avs/'), {
+      target: { value: 'https://pequemodas.vercel.app/' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('https://.../archivo.webp o .gif o .mp4'), {
+      target: { value: 'https://studiolexair.ddns.net/portfolio/pequemodas-desktop.webp' },
+    });
+    fireEvent.click(screen.getByLabelText('Solo en proyectos seleccionados'));
+    fireEvent.change(screen.getByLabelText('Formato visual'), { target: { value: 'banner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar anuncio' }));
+
+    expect(await screen.findByText(/Anuncio creado y publicado/)).toBeInTheDocument();
+    expect(sim.inserts.some((i) => i.table === 'web_ads')).toBe(true);
+    const created = sim.inserts.find((i) => i.table === 'web_ads')?.payload as {
+      title: string;
+      placement: string;
+      target_mode: string;
+    };
+    expect(created.title).toBe('Promo PequeModas Navidad');
+    expect(created.placement).toBe('banner');
+    expect(created.target_mode).toBe('selected');
   });
 });

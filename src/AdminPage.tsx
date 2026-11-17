@@ -6,6 +6,7 @@ import { AmbassadorsAdmin } from './admin/AmbassadorsAdmin';
 import { RateEditor } from './admin/RateEditor';
 import { ContractsAdmin } from './admin/ContractsAdmin';
 import { InfraAdmin } from './admin/InfraAdmin';
+import { AdsAdmin } from './admin/AdsAdmin';
 import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
 import { RepoViewer } from './components/RepoViewer';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
@@ -82,6 +83,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
         icon: 'grid',
         badge: (c) => (c.projectsTotal > 0 ? `${c.projectsActive}/${c.projectsTotal}` : null),
       },
+      { id: 'anuncios', label: 'Anuncios', icon: 'megaphone' },
       {
         id: 'planes',
         label: 'Planes y tasas',
@@ -134,6 +136,7 @@ const TAB_LABELS: Record<AdminTab, string> = {
   resumen: 'Resumen ejecutivo',
   publicar: 'Publicar proyecto',
   proyectos: 'Proyectos publicados',
+  anuncios: 'Anuncios multi-proyecto',
   planes: 'Planes y tasas',
   prospectos: 'Prospectos y folios',
   clientes: 'Clientes y enlaces',
@@ -493,6 +496,7 @@ export function AdminPage() {
           )}
           {tab === 'publicar' && <PublishForm onPublished={() => void refreshCounts()} />}
           {tab === 'proyectos' && <ProjectsList onChanged={() => void refreshCounts()} />}
+          {tab === 'anuncios' && <AdsAdmin onChanged={() => void refreshCounts()} />}
           {tab === 'planes' && <PlansEditor onChanged={() => void refreshCounts()} />}
           {tab === 'prospectos' && <LeadsList onChanged={() => void refreshCounts()} />}
           {tab === 'clientes' && <ClientsAdmin />}

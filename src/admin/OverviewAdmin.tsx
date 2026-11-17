@@ -12,6 +12,7 @@ export type AdminTab =
   | 'resumen'
   | 'publicar'
   | 'proyectos'
+  | 'anuncios'
   | 'planes'
   | 'prospectos'
   | 'clientes'
@@ -225,6 +226,9 @@ export function OverviewAdmin({ counts, loading, onNavigate, onRefresh }: Overvi
             })}
           </ul>
           <div className="adm-quick-links">
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('anuncios')}>
+              <Icon name="megaphone" size={15} /> Crear anuncio
+            </button>
             <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('planes')}>
               <Icon name="cart" size={15} /> Editar planes y tasas
             </button>
