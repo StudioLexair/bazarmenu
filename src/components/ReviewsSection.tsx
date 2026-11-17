@@ -9,6 +9,7 @@ import {
   type WebReview,
 } from '../lib/reviews';
 import { Icon } from './Icon';
+import { CardGridSkeleton } from './Skeleton';
 
 type RoleFilter = 'all' | 'client' | 'ambassador';
 
@@ -47,6 +48,7 @@ export function ReviewsSection({
   onReviewsChanged?: (next: WebReview[]) => void;
 } = {}) {
   const [internalReviews, setInternalReviews] = useState<WebReview[]>([]);
+  const [loadingReviews, setLoadingReviews] = useState(!externalReviews);
   const reviews = externalReviews ?? internalReviews;
 
   const [user, setUser] = useState<PortalUser | null>(null);
@@ -68,10 +70,17 @@ export function ReviewsSection({
   }, [externalReviews, onReviewsChanged]);
 
   useEffect(() => {
-    if (externalReviews) return;
+    if (externalReviews) {
+      setLoadingReviews(false);
+      return;
+    }
     const ac = new AbortController();
+    setLoadingReviews(true);
     void loadPublicReviews(ac.signal).then((list) => {
-      if (!ac.signal.aborted) setInternalReviews(list);
+      if (!ac.signal.aborted) {
+        setInternalReviews(list);
+        setLoadingReviews(false);
+      }
     });
     return () => ac.abort();
   }, [externalReviews]);
@@ -216,7 +225,9 @@ export function ReviewsSection({
               )}
             </div>
 
-            {filteredReviews.length === 0 ? (
+            {loadingReviews ? (
+              <CardGridSkeleton cards={2} />
+            ) : filteredReviews.length === 0 ? (
               <div className="card rev-empty">
                 <Icon name="shield_check" size={24} />
                 <div>
@@ -234,24 +245,40 @@ export function ReviewsSection({
               </div>
             ) : (
               <ul className="rev-grid">
-                {filteredReviews.map((rev) => (
-                  <li key={rev.id} className="card rev-card">
-                    <div className="rev-card__head">
-                      <StarRow rating={rev.rating} size={15} />
-                      <span className="rev-role-badge">
-                        <Icon name="checkCircle" size={13} /> {rev.author_role}
-                      </span>
-                    </div>
-                    <p className="rev-card__comment">{rev.comment}</p>
-                    <footer className="rev-card__foot">
-                      <div>
-                        <strong>{rev.author_name}</strong>
-                        {rev.business_name && <span> · {rev.business_name}</span>}
+                {filteredReviews.map((rev) => {
+                  const safeUrl = rev.project_url && /^https:\/\//i.test(rev.project_url) ? rev.project_url : '';
+                  const internalHref = rev.project_slug ? `/?ver=${encodeURIComponent(rev.project_slug)}#repositorio` : '';
+                  return (
+                    <li key={rev.id} className="card rev-card">
+                      <div className="rev-card__head">
+                        <StarRow rating={rev.rating} size={15} />
+                        <span className="rev-role-badge">
+                          <Icon name="checkCircle" size={13} /> {rev.author_role}
+                        </span>
                       </div>
-                      <time dateTime={rev.created_at}>{formatReviewDate(rev.created_at)}</time>
-                    </footer>
-                  </li>
-                ))}
+                      <p className="rev-card__comment">{rev.comment}</p>
+                      {(safeUrl || internalHref) && (
+                        <div className="rev-card__project">
+                          <a
+                            href={safeUrl || internalHref}
+                            target={safeUrl ? '_blank' : undefined}
+                            rel={safeUrl ? 'noopener noreferrer' : undefined}
+                            className="rev-project-link"
+                          >
+                            Ver web de este cliente <Icon name="external" size={13} />
+                          </a>
+                        </div>
+                      )}
+                      <footer className="rev-card__foot">
+                        <div>
+                          <strong>{rev.author_name}</strong>
+                          {rev.business_name && <span> · {rev.business_name}</span>}
+                        </div>
+                        <time dateTime={rev.created_at}>{formatReviewDate(rev.created_at)}</time>
+                      </footer>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

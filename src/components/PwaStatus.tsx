@@ -10,11 +10,11 @@ interface ReleaseNotes {
 
 export const DEFAULT_RELEASE_NOTES: ReleaseNotes = {
   title: 'Studio Lexair tiene novedades',
-  description: 'Actualizamos la plataforma con reseñas reales, carga animada y mejoras en velocidad y catálogo.',
+  description: 'Sumamos simulador de retorno en portada, búsqueda rápida Ctrl+K, rutas por rubro y mejoras en portales y anuncios.',
   features: [
-    'Reseñas verificadas con estrellas en portada',
-    'Paneles dedicados para clientes y embajadores',
-    'Catálogo mejorado y pantalla de carga',
+    'Calculadora de retorno y cambio de moneda directo en portada',
+    'Buscador rápido (Ctrl+K), páginas por rubro y vistas con esqueletos',
+    'Portales v2 para colaboradores, embajadores y alertas en tiempo real',
   ],
 };
 

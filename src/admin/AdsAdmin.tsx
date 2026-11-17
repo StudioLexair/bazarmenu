@@ -61,6 +61,7 @@ interface AdDraft {
   variant_label: string;
   target_devices: string[];
   target_langs: string[];
+  target_paths_text: string;
   muted: boolean;
   exclude_paths_text: string;
   priority: number;
@@ -94,6 +95,7 @@ const EMPTY_DRAFT: AdDraft = {
   variant_label: 'A',
   target_devices: ['all'],
   target_langs: ['all'],
+  target_paths_text: '',
   muted: true,
   exclude_paths_text: DEFAULT_EXCLUDE_PATHS.join(', '),
   priority: 10,
@@ -188,6 +190,7 @@ function adToDraft(ad: WebAd): AdDraft {
     variant_label: ad.variant_label ?? 'A',
     target_devices: ad.target_devices?.length ? ad.target_devices : ['all'],
     target_langs: ad.target_langs?.length ? ad.target_langs : ['all'],
+    target_paths_text: (ad.target_paths ?? []).join(', '),
     muted: ad.muted,
     exclude_paths_text: (ad.exclude_paths?.length ? ad.exclude_paths : DEFAULT_EXCLUDE_PATHS).join(', '),
     priority: ad.priority,
@@ -608,6 +611,10 @@ export function AdsAdmin({
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    const targetPaths = draft.target_paths_text
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
 
     const payload = {
       title: draft.title.trim(),
@@ -633,6 +640,7 @@ export function AdsAdmin({
       variant_label: draft.variant_label.trim() || 'A',
       target_devices: draft.target_devices.length ? draft.target_devices : ['all'],
       target_langs: draft.target_langs.length ? draft.target_langs : ['all'],
+      target_paths: targetPaths,
       muted: draft.muted,
       exclude_paths: excludePaths.length ? excludePaths : DEFAULT_EXCLUDE_PATHS,
       priority: Number(draft.priority) || 0,
@@ -1122,6 +1130,14 @@ export function AdsAdmin({
                     );
                   })}
                 </div>
+                <label className="field" style={{ marginTop: 8 }}>
+                  <span>Solo mostrar en estas rutas (opcional, separadas por coma)</span>
+                  <input
+                    value={draft.target_paths_text}
+                    placeholder="Ej.: /planes, /servicios, /webs-para (vacío = cualquier página)"
+                    onChange={(e) => setDraft({ ...draft, target_paths_text: e.target.value })}
+                  />
+                </label>
               </fieldset>
 
               <div className="adm-actions">
@@ -1268,8 +1284,8 @@ export function AdsAdmin({
           )}
           {abGroups.length > 0 && (
             <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line, #e5e7eb)' }}>
-              <h4 style={{ margin: '0 0 8px' }}>Comparativa automática A/B</h4>
-              <div style={{ display: 'grid', gap: 8 }}>
+              <h4 style={{ margin: '0 0 8px' }}>Comparativa visual A/B (CTR único)</h4>
+              <div className="ab-bars-grid">
                 {abGroups.map(([group, items]) => {
                   const scored = items
                     .map((item) => {
@@ -1280,14 +1296,28 @@ export function AdsAdmin({
                     })
                     .sort((a, b) => b.rate - a.rate);
                   const best = scored[0];
+                  const maxRate = Math.max(...scored.map((s) => s.rate), 1);
                   return (
-                    <div key={group} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: '0.86rem' }}>
-                      <strong>{group}:</strong>
-                      {scored.map((s) => (
-                        <span key={s.item.id} className={`tag${s.item.id === best.item.id && s.base > 0 ? ' is-on' : ''}`}>
-                          {s.item.variant_label || 'A'} ({s.item.title}): {s.clicks}/{s.base} ({s.rate.toFixed(1)}%)
-                        </span>
-                      ))}
+                    <div key={group} className="ab-group-card">
+                      <strong>{group}</strong>
+                      {scored.map((s) => {
+                        const isWinner = s.item.id === best.item.id && s.base > 0;
+                        const barWidth = Math.max(4, Math.round((s.rate / maxRate) * 100));
+                        return (
+                          <div key={s.item.id} className={`ab-bar-row${isWinner ? ' is-winner' : ''}`}>
+                            <div className="ab-bar-row__meta">
+                              <span>
+                                <strong>{s.item.variant_label || 'A'}</strong> · {s.item.title}
+                                {isWinner && <em className="ab-win-pill">Ganadora</em>}
+                              </span>
+                              <span>{s.clicks}/{s.base} ({s.rate.toFixed(1)}%)</span>
+                            </div>
+                            <div className="ab-bar-track" aria-hidden="true">
+                              <span style={{ width: `${s.base > 0 ? barWidth : 0}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   );
                 })}

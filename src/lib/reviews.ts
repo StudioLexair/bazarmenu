@@ -9,6 +9,8 @@ export interface WebReview {
   author_name: string;
   business_name: string;
   author_role: ReviewRole;
+  project_slug?: string;
+  project_url?: string;
   rating: number;
   comment: string;
   visible: boolean;
@@ -50,7 +52,7 @@ export async function loadPublicReviews(signal?: AbortSignal): Promise<WebReview
   if (!sb) return [];
   let q = sb
     .from('web_reviews')
-    .select('id, user_id, author_name, business_name, author_role, rating, comment, visible, featured, created_at, updated_at')
+    .select('id, user_id, author_name, business_name, author_role, project_slug, project_url, rating, comment, visible, featured, created_at, updated_at')
     .eq('visible', true)
     .order('featured', { ascending: false })
     .order('created_at', { ascending: false })
@@ -66,7 +68,7 @@ export async function loadMyReview(userId: string): Promise<WebReview | null> {
   if (!sb || !userId) return null;
   const { data, error } = await sb
     .from('web_reviews')
-    .select('id, user_id, author_name, business_name, author_role, rating, comment, visible, featured, created_at, updated_at')
+    .select('id, user_id, author_name, business_name, author_role, project_slug, project_url, rating, comment, visible, featured, created_at, updated_at')
     .eq('user_id', userId)
     .maybeSingle();
   if (error || !data) return null;

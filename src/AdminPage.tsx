@@ -8,6 +8,9 @@ import { ContractsAdmin, type ContractPrefill } from './admin/ContractsAdmin';
 import { InfraAdmin } from './admin/InfraAdmin';
 import { AdsAdmin, type AdPrefill } from './admin/AdsAdmin';
 import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
+import { CommandPalette, type CommandItem } from './components/CommandPalette';
+import { PanelSkeleton } from './components/Skeleton';
+import { exportCsv as downloadTableCsv, exportJson } from './lib/exportData';
 import { RepoViewer } from './components/RepoViewer';
 import { logAdminAction } from './lib/audit';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
@@ -202,6 +205,8 @@ export function AdminPage() {
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [counts, setCounts] = useState<AdminCounts>(EMPTY_COUNTS);
   const [countsLoading, setCountsLoading] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [liveAlert, setLiveAlert] = useState<{ text: string; targetTab: AdminTab } | null>(null);
 
   useEffect(() => {
     const syncDevice = () => {
@@ -336,6 +341,39 @@ export function AdminPage() {
     return () => sub.subscription.unsubscribe();
   }, [sb, verify]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!sb || !session || typeof sb.channel !== 'function') return;
+    const ch = sb
+      .channel('adm-live-events')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'web_leads' }, () => {
+        setLiveAlert({ text: 'Nuevo prospecto registrado en vivo.', targetTab: 'prospectos' });
+        void refreshCounts();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'web_quotes' }, () => {
+        setLiveAlert({ text: 'Nueva cotización generada en vivo.', targetTab: 'prospectos' });
+        void refreshCounts();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'web_client_requests' }, () => {
+        setLiveAlert({ text: 'Nuevo ticket o ajuste de cliente recibido.', targetTab: 'clientes' });
+        void refreshCounts();
+      })
+      .subscribe();
+    return () => {
+      if (typeof sb.removeChannel === 'function') void sb.removeChannel(ch);
+    };
+  }, [sb, session, refreshCounts]);
+
   if (!sb) {
     return (
       <AuthShell>
@@ -350,7 +388,7 @@ export function AdminPage() {
   if (checking) {
     return (
       <AuthShell>
-        <p className="adm-muted">Verificando acceso...</p>
+        <PanelSkeleton rows={4} />
       </AuthShell>
     );
   }
@@ -384,10 +422,40 @@ export function AdminPage() {
   const effectiveSidebarOpen = sidebarOpen || (hoverPc && sidebarHovered);
   const hoverFloating = hoverPc && sidebarHovered && !sidebarOpen;
 
+  const adminCommands: CommandItem[] = [
+    ...NAV_GROUPS.flatMap((g) =>
+      g.items.map((it) => ({
+        id: `adm-${it.id}`,
+        group: g.title,
+        label: it.label,
+        hint: it.badge?.(counts) ?? undefined,
+        onSelect: () => navigate(it.id),
+      })),
+    ),
+    {
+      id: 'adm-cmd-clients-resenas',
+      group: 'Clientes',
+      label: 'Moderar reseñas verificadas',
+      onSelect: () => { setTab('clientes'); setClientsSubTab('vinculos'); },
+    },
+    {
+      id: 'adm-cmd-refresh',
+      group: 'Sistema',
+      label: 'Recargar contadores en vivo',
+      onSelect: () => void refreshCounts(),
+    },
+  ];
+
   return (
     <div
       className={`adm adm-shell${effectiveSidebarOpen ? ' is-sidebar-open' : ' is-sidebar-collapsed'}${hoverPc ? ' is-hover-pc' : ''}${hoverFloating ? ' is-hover-floating' : ''}`}
     >
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        items={adminCommands}
+        placeholder="Saltar a sección del panel (Ctrl+K)…"
+      />
       <header className="adm-top">
         <div className="adm-top__left">
           <button
@@ -418,6 +486,15 @@ export function AdminPage() {
         </div>
 
         <div className="adm-session">
+          <button
+            type="button"
+            className="btn btn--ghost btn--small cmdk-trigger"
+            onClick={() => setCmdOpen(true)}
+            aria-label="Buscador del panel (Ctrl+K)"
+            title="Buscar sección (Ctrl+K)"
+          >
+            <Icon name="search" size={14} /> <span className="cmdk-trigger__kbd">Ctrl+K</span>
+          </button>
           <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small adm-web-link">
             <Icon name="external" size={14} /> Ver web
           </a>
@@ -427,6 +504,26 @@ export function AdminPage() {
           </button>
         </div>
       </header>
+      {liveAlert && (
+        <div className="adm-live-banner" role="status">
+          <span>{liveAlert.text}</span>
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn btn--primary btn--small"
+              onClick={() => {
+                navigate(liveAlert.targetTab);
+                setLiveAlert(null);
+              }}
+            >
+              Ver ahora
+            </button>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setLiveAlert(null)}>
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="adm-layout">
         {effectiveSidebarOpen && (
@@ -918,7 +1015,27 @@ function ProjectsList({ onChanged }: { onChanged?: () => void }) {
           <h2>Proyectos publicados</h2>
           <p className="adm-small adm-muted">Edita textos, orden o visibilidad de cualquier demo del portafolio.</p>
         </div>
-        <span className="adm-pill-live">{rows.filter((r) => r.active).length} activos de {rows.length}</span>
+        <div className="btn-row">
+          <span className="adm-pill-live">{rows.filter((r) => r.active).length} activos de {rows.length}</span>
+          {rows.length > 0 && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--small"
+              onClick={() => downloadTableCsv(`proyectos-studiolexair-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((r) => ({
+                orden: r.sort_order,
+                titulo: r.title,
+                slug: r.slug,
+                categoria: r.category,
+                url: r.project_url,
+                activo: r.active,
+                destacado: r.featured,
+                referidos: referrals[r.slug] ?? 0,
+              })))}
+            >
+              <Icon name="download" size={14} /> CSV
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="adm-toolbar">
@@ -1194,9 +1311,18 @@ function LeadsList({
           <p className="adm-small adm-muted">Filtra por estado o exporta el listado completo en CSV.</p>
         </div>
         {filtered.length > 0 && (
-          <button type="button" className="btn btn--ghost btn--small" onClick={exportCsv}>
-            <Icon name="download" size={15} /> Exportar CSV
-          </button>
+          <div className="btn-row">
+            <button type="button" className="btn btn--ghost btn--small" onClick={exportCsv}>
+              <Icon name="download" size={15} /> Exportar CSV
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--small"
+              onClick={() => exportJson(`prospectos-studiolexair-${new Date().toISOString().slice(0, 10)}.json`, filtered)}
+            >
+              <Icon name="download" size={15} /> JSON
+            </button>
+          </div>
         )}
       </div>
 

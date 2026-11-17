@@ -6,6 +6,7 @@ import { ContactForm } from './components/ContactForm';
 import { GlyphTile, PhaseArt, type GlyphTone } from './components/Art';
 import { Icon } from './components/Icon';
 import { CarePlan, PlanCards, PlanCompare, PlanToolbar } from './components/Plans';
+import { PlansIdleNudge } from './components/PlansIdleNudge';
 import { CalculadoraRetorno, DiagnosticoTres, DobleEspejo, PersonalizadorNegocio } from './components/SalesTools';
 import { QuotesSection } from './components/Quotes';
 import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from './data/pricing';
@@ -365,6 +366,7 @@ export function PlansPage() {
           <QuotesSection plans={plans} />
         </div>
       </section>
+      <PlansIdleNudge />
       <CtaBanner />
     </>
   );

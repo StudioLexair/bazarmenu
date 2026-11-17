@@ -10,6 +10,7 @@ import { RepoViewer } from './components/RepoViewer';
 import { PlanCard } from './components/Plans';
 import type { RepoPlan } from './data/repo';
 import { Icon } from './components/Icon';
+import { PanelSkeleton } from './components/Skeleton';
 import type { ProposalData } from './lib/collab';
 
 /** Propuesta personalizada /para/:slug. Pensada para compartir por WhatsApp; sin indexar. */
@@ -24,7 +25,7 @@ export function ProposalPage() {
   }, [data]);
 
   if (status === 'loading' && !data) {
-    return <main className="section"><div className="container"><p className="portal-muted">Cargando tu propuesta…</p></div></main>;
+    return <main className="section"><div className="container"><PanelSkeleton rows={5} /></div></main>;
   }
   if (!data) {
     return (
@@ -59,6 +60,10 @@ function ProposalView({ data, onOpenDemo, viewerOpen, onClose }: { data: Proposa
     : null;
   const message = `Hola Yolexis, soy ${data.business_name}. Me interesa la propuesta que recibí${plan ? ` (${plan.name}, ${formatCup(plan.price_cup)} CUP)` : ''}.`;
 
+  const validText = data.valid_until
+    ? `Válida hasta el ${new Date(data.valid_until).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`
+    : null;
+
   return (
     <main className="proposal">
       <section className="page-hero">
@@ -66,7 +71,36 @@ function ProposalView({ data, onOpenDemo, viewerOpen, onClose }: { data: Proposa
           <p className="eyebrow">Propuesta para {data.business_category || 'tu negocio'}</p>
           <h1>Hola, <span className="accent">{data.business_name}</span></h1>
           {data.custom_message && <p className="lead">{data.custom_message}</p>}
-          {data.discount_badge && <p className="pbadge pbadge--offer">{data.discount_badge}</p>}
+          <div className="proposal-badges">
+            {data.discount_badge && <span className="pbadge pbadge--offer">{data.discount_badge}</span>}
+            {validText && <span className="pbadge">{validText}</span>}
+            {typeof data.weekly_slots === 'number' && data.weekly_slots > 0 && (
+              <span className="pbadge">{data.weekly_slots} {data.weekly_slots === 1 ? 'cupo disponible' : 'cupos disponibles'} esta semana</span>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="section section--tight">
+        <div className="container proposal-contrast">
+          <article className="card proposal-contrast__col">
+            <span className="eyebrow-pill">Sin web ni sistema</span>
+            <h2>Cómo vendes hoy</h2>
+            <ul className="check-list">
+              <li>Responder precios y enviar fotos una por una cada día.</li>
+              <li>Clientes que preguntan de noche y compran en otro lado.</li>
+              <li>Sin enlace único para compartir en estados ni redes.</li>
+            </ul>
+          </article>
+          <article className="card proposal-contrast__col is-after">
+            <span className="eyebrow-pill">Con Studio Lexair</span>
+            <h2>Tu negocio listo para cerrar</h2>
+            <ul className="check-list">
+              <li><Icon name="check" size={16} /> Catálogo visual rápido que envía pedidos ordenados a WhatsApp.</li>
+              <li><Icon name="check" size={16} /> Panel privado con visitas, QR propio y soporte continuo.</li>
+              <li><Icon name="check" size={16} /> Entrega por fases con tu visto bueno antes del pago final.</li>
+            </ul>
+          </article>
         </div>
       </section>
 

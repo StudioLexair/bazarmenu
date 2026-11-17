@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { BRAND } from '../content';
 import { logAdminAction } from '../lib/audit';
 import { PHASE_NAMES, pixelSnippet } from '../lib/collab';
+import { exportCsv } from '../lib/exportData';
 import { formatReviewDate, type WebReview } from '../lib/reviews';
 import { getSupabase } from '../lib/supabase';
+import { PanelSkeleton } from '../components/Skeleton';
 import { PROJECT_CATEGORIES } from '../data/repo';
 
 type SubTab = 'vinculos' | 'tickets' | 'propuestas' | 'resenas';
@@ -154,8 +156,31 @@ function LinksTab() {
   return (
     <div className="clients">
       <NewLinkForm projects={projects} onCreated={load} />
+      {rows.length > 0 && (
+        <div className="adm-section-head">
+          <span className="adm-small adm-muted">{rows.length} {rows.length === 1 ? 'cliente vinculado' : 'clientes vinculados'}</span>
+          <button
+            type="button"
+            className="btn btn--ghost btn--small"
+            onClick={() => exportCsv(`clientes-studiolexair-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((r) => ({
+              codigo: r.invite_code,
+              negocio: r.business_name,
+              proyecto: r.web_projects?.title ?? '',
+              plan: r.current_plan_slug,
+              fase: r.project_phase,
+              estado_pago: r.payment_status,
+              pagado_cup: r.amount_paid_cup,
+              total_cup: r.amount_total_cup,
+              visitas: r.views_count,
+              clics_wa: r.whatsapp_clicks_count,
+            })))}
+          >
+            Exportar clientes (CSV)
+          </button>
+        </div>
+      )}
       {error && <p className="adm-small adm-err" role="alert">{error}</p>}
-      {loading && rows.length === 0 && <p className="adm-muted">Cargando vínculos…</p>}
+      {loading && rows.length === 0 && <PanelSkeleton rows={3} />}
       {!loading && rows.length === 0 && !error && <p className="adm-muted">Aún no hay vínculos. Crea el primero con el formulario de arriba.</p>}
       <div className="clients__list">
         {rows.map((r) => (
@@ -464,6 +489,8 @@ function ProposalsTab({ prefill, onConsumed }: { prefill?: ProposalPrefill | nul
   const [plan, setPlan] = useState('avanzada');
   const [demo, setDemo] = useState('');
   const [badge, setBadge] = useState('');
+  const [validUntil, setValidUntil] = useState('');
+  const [weeklySlots, setWeeklySlots] = useState('2');
   const [busy, setBusy] = useState(false);
   const [ok, setOk] = useState<string | null>(null);
 
@@ -517,6 +544,8 @@ function ProposalsTab({ prefill, onConsumed }: { prefill?: ProposalPrefill | nul
       recommended_plan_slug: plan,
       demo_project_slug: demo || null,
       discount_badge: badge.trim() || null,
+      valid_until: validUntil ? new Date(`${validUntil}T23:59:59Z`).toISOString() : null,
+      weekly_slots: weeklySlots ? Math.max(1, Math.min(20, Number(weeklySlots) || 2)) : null,
     });
     setBusy(false);
     if (err) return setError(err.code === '23505' ? 'Ya existe una propuesta con ese enlace.' : err.message);
@@ -564,6 +593,8 @@ function ProposalsTab({ prefill, onConsumed }: { prefill?: ProposalPrefill | nul
             </select>
           </label>
           <label className="field"><span>Distintivo (opcional)</span><input value={badge} maxLength={40} onChange={(e) => setBadge(e.target.value)} placeholder="Ej.: 10 % de descuento" /></label>
+          <label className="field"><span>Válida hasta (opcional)</span><input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} /></label>
+          <label className="field"><span>Cupos semanales</span><input type="number" min={1} max={20} value={weeklySlots} onChange={(e) => setWeeklySlots(e.target.value)} /></label>
         </div>
         <label className="field"><span>Mensaje personal</span><textarea rows={3} maxLength={400} placeholder="Escribe una nota breve para el cliente..." value={message} onChange={(e) => setMessage(e.target.value)} /></label>
         <div className="adm-actions">

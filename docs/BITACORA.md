@@ -376,6 +376,11 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Añadido `/release-notes.json` (`no-store`) y lectura en tiempo real desde `PwaStatus.tsx` para renovar automáticamente los textos del cartel de actualización sin repetir mensajes antiguos de versiones anteriores.
 - Ajustado `<PageLoader />` para mostrarse en cada carga o recarga del sitio durante un mínimo de 4 segundos con doble anillo giratorio, halo y progreso por etapas.
 
+### Plataforma v3: UX/CRO, SEO por rubro, portales v2 y operación en tiempo real (2026-11-17)
+- Aplicada `supabase/migration_platform_v3.sql`, actualizados `ads-feed` (`target_paths`) y `telegram-agent` (registro de latencia e historial diario en `web_health_checks`), y añadida la función `functions/r/[code].ts` para enlaces sociales de embajadores (`/r/EMB-XXXXXX`).
+- Integrados `RoiCalculator` y `CurrencySwitch` en `#precios`, chips de rubro en portada, rutas `/webs-para/:rubro`, JSON-LD estructurado, buscador rápido `Ctrl+K`, esqueletos de carga, tooltips en comparativa, barra móvil inferior, configurador guiado en 3 pasos, `/para/:slug` mejorado, informe PNG mensual y aprobación de fases en colaboradores, Top 3 + guiones de embajadores, barras CTR A/B en anuncios y alertas Realtime + exportaciones CSV/JSON en `/admin`.
+
+
 
 
 

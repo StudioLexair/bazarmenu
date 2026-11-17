@@ -16,6 +16,7 @@ const ProposalPage = lazy(() => import('./ProposalPage').then((m) => ({ default:
 const EmbajadoresPage = lazy(() => import('./components/Embajadores').then((m) => ({ default: m.EmbajadoresPage })));
 const AmbassadorPortalPage = lazy(() => import('./components/AmbassadorPortalPage').then((m) => ({ default: m.AmbassadorPortalPage })));
 const SignContractPage = lazy(() => import('./components/SignContract').then((m) => ({ default: m.SignContractPage })));
+const SectorLandingPage = lazy(() => import('./components/SectorLandingPage').then((m) => ({ default: m.SectorLandingPage })));
 import {
   ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
   PlansPage, PortfolioPage, PrivacyPage, ProcessPage, ServicesPage,
@@ -77,6 +78,7 @@ export function AppRoutes() {
           <Route path="colaboradores" element={<ColaboradoresPage />} />
           <Route path="embajadores" element={<EmbajadoresPage />} />
           <Route path="para/:slug" element={<ProposalPage />} />
+          <Route path="webs-para/:rubro" element={<SectorLandingPage />} />
           <Route path="contrato/:id" element={<SignContractPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

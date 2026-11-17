@@ -104,6 +104,14 @@ function pathExcluded(pathname: string, excludes: string[] | null): boolean {
   });
 }
 
+function pathAllowed(pathname: string, targets: unknown): boolean {
+  if (!Array.isArray(targets) || targets.length === 0) return true;
+  const cleanList = targets.map((p) => String(p || '').trim().toLowerCase()).filter(Boolean);
+  if (cleanList.length === 0) return true;
+  const norm = (pathname || '/').toLowerCase();
+  return cleanList.some((p) => (p === '/' ? norm === '/' : norm === p || norm.startsWith(`${p}/`) || norm.startsWith(p)));
+}
+
 function recordProjectPing(project: string | null | undefined, source: string) {
   const clean = String(project ?? '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
   if (clean.length < 2 || clean === 'all') return;
@@ -377,6 +385,7 @@ Deno.serve(async (req) => {
     }
     if (!matchesDevice(ad.target_devices, device)) return false;
     if (!matchesLang(ad.target_langs, lang)) return false;
+    if (!pathAllowed(path, ad.target_paths)) return false;
     if (pathExcluded(path, ad.exclude_paths)) return false;
     return true;
   });

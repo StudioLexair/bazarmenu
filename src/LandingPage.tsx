@@ -1,7 +1,10 @@
 import { ComparisonVisual } from './components/Art';
 import { CarePlan, PayModeSwitch, PlanCards } from './components/Plans';
+import { CurrencySwitch } from './components/CurrencyConverter';
+import { RoiCalculator } from './components/RoiCalculator';
 import { DEFAULT_OPTION, type PaymentOption } from './data/pricing';
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BentoOneplace } from './components/BentoOneplace';
 import { EmbajadoresTeaser } from './components/EmbajadoresTeaser';
 import { Configurator } from './components/Configurator';
@@ -19,6 +22,8 @@ import {
   LANDING_TITLE,
 } from './landing';
 import { usePlans, useProjects } from './data/useRepoData';
+import { useRates } from './data/settings';
+import { rateFor, type Currency } from './lib/currency';
 import { loadPublicReviews, summarizeReviews, type ReviewSummary, type WebReview } from './lib/reviews';
 
 const GUARANTEES = [
@@ -44,7 +49,25 @@ const GUARANTEES = [
   },
 ] as const;
 
+const HERO_RUBROS = [
+  { id: 'tiendas-de-ropa', label: 'Tienda / Calzado', hint: 'Catálogo con tallas, carrito y pedido directo a tu WhatsApp.' },
+  { id: 'restaurantes-y-reposteria', label: 'Restaurante / Dulcería', hint: 'Menú digital visual con combos, horarios y QR para mesas.' },
+  { id: 'servicios-y-reservas', label: 'Servicios / Turnos', hint: 'Lista clara de servicios, reseñas y atención automática 24/7.' },
+  { id: 'ferreteria-y-hogar', label: 'Ferretería / Hogar', hint: 'Buscador instantáneo de artículos y consulta rápida de stock.' },
+  { id: 'inventarios-pwa', label: 'Inventario / Sistema', hint: 'App instalable (PWA) para controlar stock, ventas y turnos.' },
+] as const;
+
 function Hero() {
+  const [selectedRubro, setSelectedRubro] = useState<string>(() => {
+    try {
+      const r = new URLSearchParams(window.location.search).get('rubro')?.toLowerCase() ?? '';
+      return HERO_RUBROS.find((x) => x.id.includes(r) && r.length > 2)?.id ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const activeRubro = HERO_RUBROS.find((x) => x.id === selectedRubro);
+
   return (
     <section className="hero" aria-labelledby="landing-title">
       <div className="container hero__grid">
@@ -53,7 +76,25 @@ function Hero() {
           <h1 id="landing-title" className="hero__title">
             {LANDING_TITLE}
           </h1>
-          <p className="hero__lead">{LANDING_SUBTITLE}</p>
+          <p className="hero__lead">{activeRubro ? activeRubro.hint : LANDING_SUBTITLE}</p>
+          <div className="hero__rubro-chips" role="group" aria-label="Elige tu tipo de negocio">
+            {HERO_RUBROS.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                className={`hero-chip${selectedRubro === r.id ? ' is-on' : ''}`}
+                aria-pressed={selectedRubro === r.id}
+                onClick={() => setSelectedRubro((cur) => (cur === r.id ? '' : r.id))}
+              >
+                {r.label}
+              </button>
+            ))}
+            {activeRubro && (
+              <Link to={`/webs-para/${activeRubro.id}`} className="hero-chip hero-chip--go">
+                Ver solución <Icon name="arrow" size={12} />
+              </Link>
+            )}
+          </div>
           <div className="hero__ctas">
             <a className="btn btn--primary btn--lg" href="#precios">
               Ver Planes y Precios
@@ -182,6 +223,9 @@ function Rubros() {
 
 function Plans() {
   const plans = usePlans();
+  const rates = useRates();
+  const [currency, setCurrency] = useState<Currency>('CUP');
+  const rate = rateFor(currency, rates);
   const [option, setOption] = useState<PaymentOption>(DEFAULT_OPTION);
   return (
     <section id="precios" className="section" aria-labelledby="precios-title">
@@ -192,8 +236,19 @@ function Plans() {
             Planes claros en CUP
           </h2>
         </header>
-        <PayModeSwitch option={option} onOptionChange={setOption} />
-        <PlanCards plans={plans} option={option} />
+        <div className="home-plan-bar">
+          <PayModeSwitch option={option} onOptionChange={setOption} />
+          <CurrencySwitch value={currency} onChange={setCurrency} mlcAvailable={rates.mlc !== null} />
+        </div>
+        {currency !== 'CUP' && rate !== undefined && (
+          <p className="plan-tools__note" style={{ textAlign: 'center', marginBottom: 14 }}>
+            Tasa de referencia: {rate} CUP por {currency}. El precio oficial se mantiene en CUP.
+          </p>
+        )}
+        <PlanCards plans={plans} currency={currency} rate={rate} option={option} />
+        <div className="mt">
+          <RoiCalculator />
+        </div>
         <div className="mt">
           <CarePlan />
         </div>
@@ -261,6 +316,35 @@ export function LandingPage() {
   }, []);
 
   const summary = useMemo(() => summarizeReviews(reviews), [reviews]);
+
+  useEffect(() => {
+    const id = 'lexair-aggregate-rating';
+    const existing = document.getElementById(id);
+    if (summary.count === 0) {
+      existing?.remove();
+      return;
+    }
+    const script = (existing as HTMLScriptElement | null) ?? document.createElement('script');
+    script.id = id;
+    script.type = 'application/ld+json';
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'ProfessionalService',
+      name: 'Studio Lexair',
+      url: 'https://studiolexair.ddns.net/',
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: Number(summary.average.toFixed(1)),
+        reviewCount: summary.count,
+        bestRating: 5,
+        worstRating: 1,
+      },
+    });
+    if (!existing) document.head.appendChild(script);
+    return () => {
+      document.getElementById(id)?.remove();
+    };
+  }, [summary.average, summary.count]);
 
   return (
     <>

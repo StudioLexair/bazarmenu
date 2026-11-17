@@ -5,12 +5,14 @@ import { submitLead, validateLead } from '../lib/leads';
 import { RATE_MAX_SENDS, RATE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../lib/guard';
 import { Honeypot } from './Honeypot';
 
-// Configurador de apps a medida: el cliente elige módulos, escribe su idea y se abre WhatsApp con la solicitud lista.
+// Configurador de apps a medida en 3 pasos guiados (con vista accesible de módulos, contacto y confirmación).
 export function Configurator() {
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [picked, setPicked] = useState<string[]>([]);
   const [phone, setPhone] = useState('');
   const [idea, setIdea] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [sentOk, setSentOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [hp, setHp] = useState('');
   const startedAt = useRef(Date.now());
@@ -42,6 +44,8 @@ export function Configurator() {
     setBusy(true);
     await submitLead({ source: 'configurador', phone, modules: picked, message: idea, hp, startedAt: startedAt.current });
     setBusy(false);
+    setSentOk(true);
+    setStep(3);
   };
 
   return (
@@ -52,12 +56,26 @@ export function Configurator() {
           <h2 id="config-title" className="section-title">
             Una aplicación grande, hecha a tu medida.
           </h2>
-          <p className="lead">Elige módulos y envíanos tu idea por WhatsApp.</p>
+          <p className="lead">Elige módulos y envíanos tu idea por WhatsApp en 3 pasos.</p>
         </header>
+
+        <ol className="config-steps" aria-label="Progreso del configurador">
+          {[
+            { n: 1 as const, label: '1. Módulos' },
+            { n: 2 as const, label: '2. Contacto e idea' },
+            { n: 3 as const, label: '3. Confirmación' },
+          ].map((s) => (
+            <li key={s.n} className={step === s.n ? 'is-on' : step > s.n ? 'is-done' : ''}>
+              <button type="button" onClick={() => setStep(s.n)} aria-current={step === s.n ? 'step' : undefined}>
+                {s.label}
+              </button>
+            </li>
+          ))}
+        </ol>
 
         <form className="config__form" onSubmit={submit} noValidate>
           <Honeypot value={hp} onChange={setHp} />
-          <fieldset className="config__modules">
+          <fieldset className={`config__modules${step === 2 ? ' is-compact' : ''}`}>
             <legend className="visually-hidden">Módulos</legend>
             {MODULES.map((m) => {
               const on = picked.includes(m.label);
@@ -67,7 +85,10 @@ export function Configurator() {
                   type="button"
                   className={`module${on ? ' module--on' : ''}`}
                   aria-pressed={on}
-                  onClick={() => toggle(m.label)}
+                  onClick={() => {
+                    toggle(m.label);
+                    if (step === 1) setStep(2);
+                  }}
                 >
                   <span className="module__icon">
                     <Icon name={m.icon} size={22} />
@@ -82,17 +103,49 @@ export function Configurator() {
           <div className="config__fields">
             <label className="field">
               <span>Tu número de WhatsApp</span>
-              <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+53 ..." value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={25} />
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="+53 ..."
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setSentOk(false);
+                }}
+                maxLength={25}
+              />
             </label>
             <label className="field field--wide">
               <span>Cuéntanos tu idea</span>
-              <textarea rows={3} placeholder="Qué vendes, qué quieres automatizar..." value={idea} onChange={(e) => setIdea(e.target.value)} maxLength={1000} />
+              <textarea
+                rows={3}
+                placeholder="Qué vendes, qué quieres automatizar..."
+                value={idea}
+                onChange={(e) => {
+                  setIdea(e.target.value);
+                  setSentOk(false);
+                }}
+                maxLength={1000}
+              />
             </label>
           </div>
+
+          {picked.length > 0 && (
+            <p className="config__summary" aria-live="polite">
+              <Icon name="checkCircle" size={15} /> {picked.length} {picked.length === 1 ? 'módulo seleccionado' : 'módulos seleccionados'}: {picked.join(' · ')}
+            </p>
+          )}
 
           {error && (
             <p className="config__error" role="alert">
               {error}
+            </p>
+          )}
+
+          {sentOk && (
+            <p className="portal-note portal-note--ok" role="status">
+              Solicitud registrada. Ya abrimos WhatsApp con tus módulos e idea.
             </p>
           )}
 

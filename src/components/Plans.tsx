@@ -158,8 +158,17 @@ export function PlanToolbar({
   );
 }
 
+const FEATURE_TIPS: Record<string, string> = {
+  'Catálogo dinámico y pedidos': 'Tus clientes eligen productos, cantidades y te envían el pedido armado por WhatsApp.',
+  'Asistente con IA 24/7': 'Responde dudas, precios y disponibilidad automáticamente incluso de madrugada.',
+  'Panel privado de administración': 'Actualizas textos, precios y solicitudes desde una vista privada con tu clave.',
+  'Base de datos propia en vivo': 'Controlas inventario, cuentas de equipo o pedidos en tiempo real con respaldo automático.',
+  'Instalable como PWA y rápida con conexión lenta': 'Se guarda en la pantalla del teléfono o PC como aplicación sin pasar por tiendas.',
+};
+
 // Comparativa visual: checks SVG, signo de suma para lo que se puede añadir y guion para lo que no incluye.
 export function PlanCompare({ plans, option = DEFAULT_OPTION }: { plans: RepoPlan[]; option?: PaymentOption }) {
+  const [openTip, setOpenTip] = useState<string | null>(null);
   return (
     <div className="pc-wrap" tabIndex={0} role="region" aria-labelledby="pc-title">
       <table className="pc-table">
@@ -180,16 +189,37 @@ export function PlanCompare({ plans, option = DEFAULT_OPTION }: { plans: RepoPla
           </tr>
         </thead>
         <tbody>
-          {PLAN_FEATURES.map((row) => (
-            <tr key={row.label}>
-              <th scope="row">{row.label}</th>
-              {plans.map((p) => (
-                <td key={p.code}>
-                  <StateIcon state={row.states[p.code as PlanCode]} />
-                </td>
-              ))}
-            </tr>
-          ))}
+          {PLAN_FEATURES.map((row) => {
+            const tip = FEATURE_TIPS[row.label];
+            const tipShown = tip && openTip === row.label;
+            return (
+              <tr key={row.label}>
+                <th scope="row">
+                  <span className="pc-feature-cell">
+                    <span>{row.label}</span>
+                    {tip && (
+                      <button
+                        type="button"
+                        className="pc-tip-btn"
+                        aria-label={`Qué significa ${row.label}`}
+                        aria-expanded={Boolean(tipShown)}
+                        title={tip}
+                        onClick={() => setOpenTip((cur) => (cur === row.label ? null : row.label))}
+                      >
+                        ?
+                      </button>
+                    )}
+                  </span>
+                  {tipShown && <span className="pc-tip-pop" role="note">{tip}</span>}
+                </th>
+                {plans.map((p) => (
+                  <td key={p.code}>
+                    <StateIcon state={row.states[p.code as PlanCode]} />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <ul className="pc-legend" aria-label="Leyenda">

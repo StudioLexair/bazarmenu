@@ -493,6 +493,19 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Eliminado el bloqueo por pestaña en `sessionStorage` para que la pantalla animada aparezca en cada carga o recarga con un mínimo garantizado de `4000 ms`, doble anillo giratorio, halo pulsante, pasos progresivos y barra de avance de `4 s`.
 - **Verificación:** `npx tsc --noEmit`, `npx vitest run` (`PageLoader.test.tsx` y `PwaStatus.test.tsx`) y `npm run build`.
 
+## 2026-11-17 · Integración integral Platform v3 (UX/CRO/SEO/Realtime/Ecosistema v2) · agente: Arena
+- **Migración SQL y Edge Functions (`supabase/migration_platform_v3.sql`, `supabase/functions/ads-feed/index.ts`, `supabase/functions/telegram-agent/index.ts`, `functions/r/[code].ts`):**
+  - Corregido `submit_verified_review` para consultar `web_collaborator_links.owner_user_id` y guardar automáticamente `project_slug` y `project_url`.
+  - Añadidas columnas de aprobación por fase (`client_approved_phase`, `client_approved_at`) y RPC `approve_collaborator_phase(uuid, smallint)`, leaderboard anónimo `top_ambassadors_month()`, `web_ads.target_paths` con filtrado por ruta en `ads-feed`, vigencia/cupos (`valid_until`, `weekly_slots`) en `open_custom_proposal`, tabla `web_health_checks` alimentada por `runHealthCheck()`, y función `functions/r/[code].ts` para vista previa Open Graph de embajadores y redirección a `/?emb=...#precios`.
+- **Portada, UX, CRO y SEO (`src/LandingPage.tsx`, `src/components/Layout.tsx`, `src/components/Plans.tsx`, `src/components/Configurator.tsx`, `src/components/ReviewsSection.tsx`, `src/components/RoiCalculator.tsx`, `src/components/CommandPalette.tsx`, `src/components/SectorLandingPage.tsx`, `src/components/PlansIdleNudge.tsx`, `src/ProposalPage.tsx`, `index.html`, `src/App.tsx`):**
+  - Añadidos chips de rubro en Hero, cambio de moneda CUP/USD/MLC y `RoiCalculator` en `#precios`, tooltips contextuales `?` en `PlanCompare`, configurador guiado en 3 pasos, barra móvil inferior fija, buscador global `Ctrl+K` (`CommandPalette`), enlaces `Ver web de este cliente` en reseñas verificadas, esqueletos de carga (`Skeleton.tsx`), rutas SEO `/webs-para/:rubro`, JSON-LD `ProfessionalService` + `OfferCatalog` + `AggregateRating`, aviso discreto en `/planes` (`PlansIdleNudge`) y comparativa de valor + vigencia en `/para/:slug`.
+- **Portales v2, Ads v2 y Operación `/admin` (`src/components/portal/CollaboratorPortalPage.tsx`, `src/components/AmbassadorPortalPage.tsx`, `src/admin/AdsAdmin.tsx`, `src/admin/ClientsAdmin.tsx`, `src/AdminPage.tsx`, `src/components/SiteStatus.tsx`, `src/lib/{exportData,reportCard,health}.ts`):**
+  - Colaboradores v2: aprobación interactiva de fase, informe mensual descargable en PNG (`downloadMonthlyReport`), tarjeta de recomendación a embajadores y escucha Realtime.
+  - Embajadores v2: Top 3 anónimo, enlace corto `/r/EMB-XXXXXX` y 3 textos listos para WhatsApp/Instagram.
+  - Operación y Ads v2: alertas en tiempo real en `/admin`, buscador `Ctrl+K` interno, exportaciones CSV/JSON protegidas contra inyección de fórmulas, segmentación por `target_paths`, barras visuales de CTR A/B e historial de disponibilidad y latencia de 30 revisiones en `SiteStatus`.
+- **Verificación:** `migration_platform_v3.sql` aplicada (`HTTP 201`), pruebas SQL transaccionales con `ROLLBACK`, deploy de `ads-feed` y `telegram-agent`, `npx tsc --noEmit`, `npx vitest run` (`46/46` archivos, `418/418` pruebas) y `npm run build`.
+
+
 
 
 

@@ -2,14 +2,19 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { formatCup } from '../../data/repo';
 import { repoProjectFromSummary, useAnalytics, useCollabProjects, useRequests } from '../../data/useCollab';
 import {
+  approveCollabPhase,
   claimCode,
   currentUser,
   onAuthChange,
+  PHASE_NAMES,
   signOut,
   takePendingClaim,
   type CollabProject,
   type PortalUser,
 } from '../../lib/collab';
+import { getSupabase } from '../../lib/supabase';
+import { downloadMonthlyReport } from '../../lib/reportCard';
+import { PanelSkeleton } from '../Skeleton';
 import { CODE_MAX_FAILS, CODE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../../lib/guard';
 import { Icon } from '../Icon';
 import { RepoViewer } from '../RepoViewer';
@@ -80,7 +85,7 @@ export function CollaboratorPortalPage() {
   if (!ready) {
     return (
       <CollabGateShell>
-        <p className="adm-muted">Cargando tu panel de colaborador…</p>
+        <PanelSkeleton rows={4} />
       </CollabGateShell>
     );
   }
@@ -159,6 +164,19 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
     // Solo al montar: el código pendiente se consume una sola vez.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb || typeof sb.channel !== 'function') return;
+    const ch = sb
+      .channel(`collab-live-${user.id}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'web_collaborator_links' }, () => reload())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'web_client_requests' }, () => reload())
+      .subscribe();
+    return () => {
+      if (typeof sb.removeChannel === 'function') void sb.removeChannel(ch);
+    };
+  }, [user.id, reload]);
 
   const project: CollabProject | undefined = projects[Math.min(active, Math.max(projects.length - 1, 0))];
   const loading = status === 'loading' && projects.length === 0;
@@ -365,7 +383,7 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
               </p>
             )}
 
-            {loading && <p className="adm-muted">Cargando tu proyecto…</p>}
+            {loading && <PanelSkeleton rows={4} />}
 
             {!loading && projects.length === 0 && status !== 'error' && (
               <section className="card portal-card portal-empty">
@@ -384,6 +402,7 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
                 user={user}
                 tab={tab}
                 onNavigate={navigateTab}
+                onReload={reload}
               />
             )}
 
@@ -433,14 +452,20 @@ function CollaboratorProjectWorkspace({
   user,
   tab,
   onNavigate,
+  onReload,
 }: {
   project: CollabProject;
   user: PortalUser;
   tab: Exclude<CollabPortalTab, 'vincular'>;
   onNavigate: (next: CollabPortalTab) => void;
+  onReload: () => void;
 }) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [phaseBusy, setPhaseBusy] = useState(false);
+  const [phaseMsg, setPhaseMsg] = useState<string | null>(null);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [approvedPhase, setApprovedPhase] = useState<number>(project.client_approved_phase ?? 0);
   const analytics = useAnalytics(project.link_id, 14);
   const requests = useRequests(user.id);
   const data = analytics.data;
@@ -453,6 +478,37 @@ function CollaboratorProjectWorkspace({
   const paid = paidPercent(project.payment.paid_cup, project.payment.total_cup);
   const repoProject = repoProjectFromSummary(project.project);
   const remainingRevisions = Math.max(0, project.revisions.total - project.revisions.used);
+
+  const exportReport = async () => {
+    setReportBusy(true);
+    const monthLabel = new Date().toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    await downloadMonthlyReport({
+      businessName: project.business_name,
+      projectTitle: project.project.title,
+      planName: project.plan.name,
+      views,
+      whatsappClicks: waClicks,
+      mobilePct: mobileShare,
+      phaseLabel: PHASE_NAMES[project.phase - 1] ?? project.phase_name,
+      monthLabel,
+    });
+    setReportBusy(false);
+  };
+
+  const confirmPhase = async () => {
+    setPhaseBusy(true);
+    setPhaseMsg(null);
+    try {
+      await approveCollabPhase(project.link_id, project.phase);
+      setApprovedPhase(project.phase);
+      setPhaseMsg(`Visto bueno confirmado para la fase ${project.phase} (${PHASE_NAMES[project.phase - 1] ?? project.phase_name}).`);
+      onReload();
+    } catch (err) {
+      setPhaseMsg(err instanceof Error ? err.message : 'No pudimos registrar la aprobación.');
+    } finally {
+      setPhaseBusy(false);
+    }
+  };
 
   const copyProjectUrl = async () => {
     if (!project.project.project_url) return;
@@ -570,6 +626,15 @@ function CollaboratorProjectWorkspace({
               </p>
             </section>
           </div>
+          <section className="card portal-card collab-refer-card">
+            <div>
+              <h2>¿Conoces otro negocio que necesite su web?</h2>
+              <p className="portal-muted">Recomienda StudioLexair como embajador y gana entre 6.000 y 10.000 CUP por cada cliente confirmado.</p>
+            </div>
+            <a href="/embajadores" className="btn btn--primary btn--small">
+              Ver programa de embajadores <Icon name="arrow" size={14} />
+            </a>
+          </section>
         </>
       )}
 
@@ -597,7 +662,12 @@ function CollaboratorProjectWorkspace({
           <section className="card portal-card" aria-labelledby={`an-${project.link_id}`}>
             <div className="portal-card__head">
               <h1 id={`an-${project.link_id}`}>Analíticas de los últimos 14 días</h1>
-              {analytics.status === 'cached' && <span className="pbadge">Guardado</span>}
+              <div className="btn-row">
+                {analytics.status === 'cached' && <span className="pbadge">Guardado</span>}
+                <button type="button" className="btn btn--ghost btn--small" onClick={() => void exportReport()} disabled={reportBusy}>
+                  <Icon name="download" size={14} /> {reportBusy ? 'Generando PNG…' : 'Informe mensual (PNG)'}
+                </button>
+              </div>
             </div>
             {analytics.status === 'loading' && !data && <p className="portal-muted">Cargando analíticas…</p>}
             {analytics.status === 'error' && !data && (
@@ -628,7 +698,19 @@ function CollaboratorProjectWorkspace({
       {tab === 'entrega' && (
         <>
           <section className="card portal-card" aria-labelledby={`pay-${project.link_id}`}>
-            <h1 id={`pay-${project.link_id}`}>Estado del proyecto</h1>
+            <div className="portal-card__head">
+              <h1 id={`pay-${project.link_id}`}>Estado del proyecto</h1>
+              {approvedPhase >= project.phase ? (
+                <span className="pbadge pbadge--ok">
+                  <Icon name="checkCircle" size={13} /> Fase {project.phase} aprobada por ti
+                </span>
+              ) : (
+                <button type="button" className="btn btn--primary btn--small" onClick={() => void confirmPhase()} disabled={phaseBusy}>
+                  <Icon name="checkCircle" size={14} /> {phaseBusy ? 'Confirmando…' : `Aprobar fase ${project.phase}`}
+                </button>
+              )}
+            </div>
+            {phaseMsg && <p className="portal-note portal-note--ok" role="status">{phaseMsg}</p>}
             <PhaseTimeline phase={project.phase} progress={project.progress_percent} />
             <div className="paybox">
               <div className="paybox__head">

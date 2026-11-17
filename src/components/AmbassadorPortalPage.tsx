@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { currentUser, onAuthChange, signOut, type PortalUser } from '../lib/collab';
 import {
+  AMBASSADOR_PITCH_TEMPLATES,
   ambassadorLink,
+  ambassadorShareCardLink,
   listMyReferrals,
   loadMyAmbassador,
+  loadTopAmbassadorsMonth,
   summarizeReferrals,
   tierFor,
   type MyAmbassador,
   type Referral,
+  type TopAmbassadorEntry,
 } from '../lib/ambassadors';
+import { PanelSkeleton } from './Skeleton';
 import { useAmbassadorMonthlyGoal, useAmbassadorTiers } from '../data/settings';
 import { formatCup } from '../data/repo';
 import { drawAmbassadorStory, STORY_THEMES, type StoryThemeId } from '../lib/ambassadorKit';
@@ -59,8 +64,11 @@ export function AmbassadorPortalPage() {
   const [sidebarHovered, setSidebarHovered] = useState(false);
 
   const [referrals, setReferrals] = useState<Referral[]>([]);
+  const [leaderboard, setLeaderboard] = useState<TopAmbassadorEntry[]>([]);
   const [refError, setRefError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedCard, setCopiedCard] = useState(false);
+  const [copiedTemplateId, setCopiedTemplateId] = useState<string | null>(null);
   const [copiedPitch, setCopiedPitch] = useState(false);
   const [storyTheme, setStoryTheme] = useState<StoryThemeId>('negocios');
   const storyCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -158,13 +166,19 @@ export function AmbassadorPortalPage() {
   const waitingProfile = loadingProfile || (Boolean(userId) && loadedUserId !== userId);
 
   useEffect(() => {
-    if (profile) void loadReferrals();
-    else setReferrals([]);
+    if (profile) {
+      void loadReferrals();
+      void loadTopAmbassadorsMonth().then(setLeaderboard);
+    } else {
+      setReferrals([]);
+      setLeaderboard([]);
+    }
   }, [profile, loadReferrals]);
 
   const summary = useMemo(() => summarizeReferrals(referrals), [referrals]);
   const tier = tierFor(summary.paid, tiers);
   const link = profile ? ambassadorLink(profile.code) : '';
+  const cardLink = profile ? ambassadorShareCardLink(profile.code) : '';
 
   useEffect(() => {
     if (tab !== 'kit' || !profile) return;
@@ -225,7 +239,7 @@ export function AmbassadorPortalPage() {
   if (!ready || waitingProfile) {
     return (
       <PortalGateShell email={user?.email}>
-        <p className="adm-muted">Cargando tu panel de embajador…</p>
+        <PanelSkeleton rows={4} />
       </PortalGateShell>
     );
   }
@@ -496,6 +510,25 @@ export function AmbassadorPortalPage() {
                   <div><dt>Pendiente de transferir</dt><dd className="amb-cup-inline"><CupMoneyIcon size={16} />{formatCup(summary.pendingCup)}</dd></div>
                 </dl>
               </section>
+
+              {leaderboard.length > 0 && (
+                <section className="card amb-card" aria-labelledby="amb-top-titulo">
+                  <div className="amb-card__head-row">
+                    <h2 id="amb-top-titulo" className="amb-card__title">Top embajadores activos</h2>
+                    <span className="adm-small adm-muted">Ranking anónimo</span>
+                  </div>
+                  <ol className="amb-top-list">
+                    {leaderboard.map((row) => (
+                      <li key={row.rank_pos} className="amb-top-row">
+                        <span className="amb-top-pos">#{row.rank_pos}</span>
+                        <strong>{row.initials}</strong>
+                        <span className="adm-small adm-muted">{row.code_hint}</span>
+                        <span className="amb-top-count">{row.paid_count} {row.paid_count === 1 ? 'cliente' : 'clientes'}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
             </div>
           )}
 
@@ -506,15 +539,65 @@ export function AmbassadorPortalPage() {
                 <div className="amb-portal-kit-grid">
                   <div className="amb-portal-stack">
                     <div>
+                      <p className="adm-small adm-muted" style={{ marginBottom: 4 }}>Enlace directo</p>
                       <div className="amb-link">
                         <input readOnly value={link} aria-label="Tu enlace de referido" onFocus={(e) => e.currentTarget.select()} />
                         <button type="button" className="btn btn--primary btn--small" onClick={() => void copyLink()}>
                           {copied ? 'Copiado' : 'Copiar'}
                         </button>
                       </div>
+                    </div>
+
+                    <div>
+                      <p className="adm-small adm-muted" style={{ marginBottom: 4 }}>Enlace corto con tarjeta social (WhatsApp / Facebook)</p>
+                      <div className="amb-link">
+                        <input readOnly value={cardLink} aria-label="Tu enlace corto con vista previa" onFocus={(e) => e.currentTarget.select()} />
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--small"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(cardLink).then(() => {
+                              setCopiedCard(true);
+                              window.setTimeout(() => setCopiedCard(false), 2000);
+                            }).catch(() => {});
+                          }}
+                        >
+                          {copiedCard ? 'Copiado' : 'Copiar'}
+                        </button>
+                      </div>
                       <p className="portal-muted" style={{ marginTop: 8 }}>
-                        Quien entre con tu enlace queda vinculado a ti durante 30 días.
+                        Quien entre con cualquiera de los dos enlaces queda vinculado a ti durante 30 días.
                       </p>
+                    </div>
+
+                    <div>
+                      <p className="adm-small adm-muted" style={{ marginBottom: 6 }}>Textos listos para copiar y enviar:</p>
+                      <div className="amb-pitch-list">
+                        {AMBASSADOR_PITCH_TEMPLATES.map((tpl) => {
+                          const txt = tpl.build(cardLink || link);
+                          const isCopied = copiedTemplateId === tpl.id;
+                          return (
+                            <div key={tpl.id} className="amb-pitch-item">
+                              <div>
+                                <strong>{tpl.label}</strong>
+                                <p className="adm-small adm-muted">{txt}</p>
+                              </div>
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--small"
+                                onClick={() => {
+                                  void navigator.clipboard?.writeText(txt).then(() => {
+                                    setCopiedTemplateId(tpl.id);
+                                    window.setTimeout(() => setCopiedTemplateId(null), 2000);
+                                  }).catch(() => {});
+                                }}
+                              >
+                                {isCopied ? 'Copiado' : 'Copiar'}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
 
                     <div>

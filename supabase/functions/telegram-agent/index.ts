@@ -1150,16 +1150,37 @@ async function tickUnlocked() {
 async function runHealthCheck() {
   const projects: any[] = (await db('web_projects?active=eq.true&select=title,project_url&limit=30').catch(() => [])) ?? [];
   const alerts: string[] = [];
+  const downProjects: string[] = [];
+  let checkedProjects = 0;
+  let totalMs = 0;
   for (const p of projects) {
     const u = safeUrl(p.project_url);
     if (!u) continue;
+    checkedProjects += 1;
+    const started = Date.now();
     try {
       const resp = await fetch(u, { method: 'GET', signal: AbortSignal.timeout(6000) });
-      if (!resp.ok) alerts.push(`${p.title}: HTTP ${resp.status}`);
+      totalMs += Date.now() - started;
+      if (!resp.ok) {
+        alerts.push(`${p.title}: HTTP ${resp.status}`);
+        downProjects.push(String(p.title ?? u));
+      }
     } catch {
+      totalMs += Date.now() - started;
       alerts.push(`${p.title}: sin respuesta`);
+      downProjects.push(String(p.title ?? u));
     }
   }
+  const avgLatencyMs = checkedProjects > 0 ? Math.round(totalMs / checkedProjects) : 0;
+  await db('web_health_checks', {
+    method: 'POST',
+    body: {
+      ok: downProjects.length === 0,
+      avg_latency_ms: avgLatencyMs,
+      checked_projects: checkedProjects,
+      down_projects: downProjects,
+    },
+  }).catch(() => null);
   const quota: any = await db('rpc/get_infra_quota_snapshot', { method: 'POST', body: {} }).catch(() => null);
   if (quota && typeof quota === 'object') {
     const dbMb = Number(quota.db_bytes ?? 0) / (1024 * 1024);

@@ -1,7 +1,8 @@
-// Monitor de estado para el panel privado. Mide en el momento, desde este navegador.
+// Monitor de estado para el panel privado + historial real de disponibilidad (30 días).
 import { useCallback, useEffect, useState } from 'react';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/supabase';
 import { indicadores, medirBase, type Indicador, type Nivel } from '../lib/status';
+import { loadPublicHealthHistory, type PublicHealthSummary } from '../lib/health';
 
 const ETIQUETA: Record<Nivel, string> = { ok: 'Correcto', aviso: 'Revisar', error: 'Error' };
 const COLOR: Record<Nivel, string> = { ok: '#22c55e', aviso: '#f59e0b', error: '#ef4444' };
@@ -10,6 +11,7 @@ export function SiteStatus() {
   const [items, setItems] = useState<Indicador[] | null>(null);
   const [at, setAt] = useState<Date | null>(null);
   const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<PublicHealthSummary | null>(null);
 
   const comprobar = useCallback(async () => {
     setBusy(true);
@@ -38,12 +40,17 @@ export function SiteStatus() {
 
   useEffect(() => {
     void comprobar();
+    void loadPublicHealthHistory(30).then(setHistory);
   }, [comprobar]);
 
   return (
     <section className="adm-card" aria-labelledby="estado-admin-title">
       <h2 id="estado-admin-title">Estado del sitio</h2>
-      <p className="muted small">Medido ahora desde tu navegador. No es un historial de disponibilidad.</p>
+      <p className="muted small">
+        {history && history.checks.length > 0
+          ? `Medido ahora desde tu navegador junto con los últimos ${history.checks.length} chequeos automáticos.`
+          : 'Medido ahora desde tu navegador. No es un historial de disponibilidad.'}
+      </p>
       {items === null && <p role="status">Comprobando…</p>}
       {items && (
         <ul className="status-list">
@@ -58,6 +65,23 @@ export function SiteStatus() {
             </li>
           ))}
         </ul>
+      )}
+      {history && history.checks.length > 0 && (
+        <div className="health-history">
+          <div className="health-history__head">
+            <strong>Disponibilidad últimos {history.checks.length} días: {history.uptimePct}%</strong>
+            <span className="muted small">Latencia media: {history.avgLatencyMs} ms</span>
+          </div>
+          <div className="health-ticks" role="img" aria-label={`Disponibilidad ${history.uptimePct}% en las últimas ${history.checks.length} revisiones`}>
+            {history.checks.map((c) => (
+              <span
+                key={c.id}
+                className={`health-tick ${c.ok ? 'is-ok' : 'is-down'}`}
+                title={`${new Date(c.checked_at).toLocaleDateString('es-ES')} · ${c.ok ? 'En línea' : 'Incidencia'} · ${c.avg_latency_ms} ms`}
+              />
+            ))}
+          </div>
+        </div>
       )}
       <div className="btn-row">
         <button type="button" className="btn btn--ghost btn--small" onClick={() => void comprobar()} disabled={busy}>

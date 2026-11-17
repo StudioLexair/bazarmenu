@@ -566,3 +566,51 @@ export async function loadPayoutForAdmin(ambassadorId: string): Promise<PayoutFo
   if (error) fail(error);
   return ((data as PayoutForAdmin[] | null) ?? [])[0] ?? null;
 }
+
+export function ambassadorShareCardLink(code: string): string {
+  return `${SITE_URL}/r/${encodeURIComponent(code)}`;
+}
+
+export interface AmbassadorPitchTemplate {
+  id: string;
+  label: string;
+  build: (link: string) => string;
+}
+
+export const AMBASSADOR_PITCH_TEMPLATES: readonly AmbassadorPitchTemplate[] = [
+  {
+    id: 'tienda',
+    label: 'Para dueño de tienda / negocio',
+    build: (link) => `Hola, si quieres dejar de pasar fotos una por una y recibir pedidos ordenados por WhatsApp con catálogo propio, mira estos ejemplos de Studio Lexair. Te dejo mi enlace directo: ${link}`,
+  },
+  {
+    id: 'grupo',
+    label: 'Para grupo de emprendedores',
+    build: (link) => `Para negocios que quieran web profesional, catálogo interactivo o bots 24/7 en Cuba: en Studio Lexair puedes probar demos en vivo y ver los planes en CUP claros antes de contratar: ${link}`,
+  },
+  {
+    id: 'estado',
+    label: 'Para estado de WhatsApp / Instagram',
+    build: (link) => `Haz crecer tu negocio con una web rápida y catálogo con pedidos directos a tu WhatsApp. Entra y pruébalo en vivo aquí: ${link}`,
+  },
+] as const;
+
+export interface TopAmbassadorEntry {
+  rank_pos: number;
+  initials: string;
+  code_hint: string;
+  paid_count: number;
+}
+
+export async function loadTopAmbassadorsMonth(): Promise<TopAmbassadorEntry[]> {
+  const sb = getSupabase();
+  if (!sb) return [];
+  try {
+    const { data, error } = await withAmbTimeout(sb.rpc('top_ambassadors_month'));
+    if (error || !Array.isArray(data)) return [];
+    return data as TopAmbassadorEntry[];
+  } catch {
+    return [];
+  }
+}
+

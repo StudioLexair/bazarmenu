@@ -5,6 +5,7 @@ import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { Icon } from './Icon';
 import { PwaStatus } from './PwaStatus';
 import { SiteAds } from './SiteAds';
+import { CommandPalette, type CommandItem } from './CommandPalette';
 
 // Enlaces principales; Preguntas, Colaboradores y Embajadores van en «Más».
 const NAV_ITEMS = [
@@ -119,7 +120,36 @@ function BackBar() {
 
 export function Layout() {
   const [open, setOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const { pathname } = useLocation();
+  const nav = useNavigate();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const cmdItems: CommandItem[] = [
+    { id: 'home', group: 'Inicio', label: 'Portada Studio Lexair', keywords: 'inicio precios reseñas', onSelect: () => nav('/') },
+    { id: 'planes', group: 'Precios', label: 'Ver planes y comparativa', hint: '36.000 – 68.500 CUP', keywords: 'planes precios cuotas', onSelect: () => nav('/planes') },
+    { id: 'plantillas', group: 'Demos', label: '12 plantillas interactivas', hint: 'Probar gratis', keywords: 'catalogo tienda demo', onSelect: () => { window.location.assign('/catalogo/plantilla'); } },
+    { id: 'servicios', group: 'Servicios', label: 'Catálogos, Bots IA y Sistemas PWA', onSelect: () => nav('/servicios') },
+    { id: 'portafolio', group: 'Demos', label: 'Portafolio de proyectos en vivo', onSelect: () => nav('/portafolio') },
+    { id: 'rubro-ropa', group: 'Sectores', label: 'Webs para tiendas de ropa y calzado', onSelect: () => nav('/webs-para/tiendas-de-ropa') },
+    { id: 'rubro-food', group: 'Sectores', label: 'Webs para restaurantes y repostería', onSelect: () => nav('/webs-para/restaurantes-y-reposteria') },
+    { id: 'rubro-serv', group: 'Sectores', label: 'Webs para barberías, clínicas y servicios', onSelect: () => nav('/webs-para/servicios-y-reservas') },
+    { id: 'rubro-hogar', group: 'Sectores', label: 'Catálogos para ferretería y hogar', onSelect: () => nav('/webs-para/ferreteria-y-hogar') },
+    { id: 'rubro-sys', group: 'Sectores', label: 'Sistemas de inventario PWA', onSelect: () => nav('/webs-para/inventarios-pwa') },
+    { id: 'collab', group: 'Portales', label: 'Portal de colaboradores (clientes)', onSelect: () => nav('/colaboradores') },
+    { id: 'emb', group: 'Portales', label: 'Programa de embajadores', hint: 'Gana por recomendar', onSelect: () => nav('/embajadores') },
+    { id: 'wa', group: 'Contacto', label: 'Hablar con Yolexis por WhatsApp', onSelect: () => window.open(whatsappLink('Hola, vengo desde el buscador de StudioLexair.'), '_blank', 'noopener,noreferrer') },
+  ];
   useEffect(() => {
     setRobots(isPrivatePath(pathname) ? 'noindex, nofollow' : 'index, follow');
     // La propuesta /para/:slug fija su propio título.
@@ -197,12 +227,23 @@ export function Layout() {
               ))}
               <MoreMenu />
             </ul>
+            <button
+              type="button"
+              className="btn btn--ghost btn--small cmdk-trigger"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Abrir buscador rápido (Ctrl+K)"
+              title="Buscar (Ctrl+K)"
+            >
+              <Icon name="search" size={15} />
+              <span className="cmdk-trigger__kbd">Ctrl+K</span>
+            </button>
             <a className="btn btn--whatsapp btn--small site-nav__cta" href={whatsappLink()} target="_blank" rel="noopener noreferrer">
               WhatsApp
             </a>
           </nav>
         </div>
       </header>
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} items={cmdItems} />
 
       <button
         type="button"
@@ -306,6 +347,20 @@ export function Layout() {
           <small className="footer-bottom__note">Desarrollo digital a tu medida · Cuba</small>
         </div>
       </footer>
+
+      {!pathname.startsWith('/para/') && !pathname.startsWith('/contrato/') && (
+        <div className="mobile-sticky-bar" role="region" aria-label="Accesos rápidos móviles">
+          <Link to="/planes" className="btn btn--ghost btn--small">Ver planes</Link>
+          <a
+            href={whatsappLink('Hola Yolexis, te escribo desde el acceso rápido de StudioLexair.')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn--whatsapp btn--small"
+          >
+            <Icon name="whatsapp" size={15} /> Consultar ahora
+          </a>
+        </div>
+      )}
     </div>
   );
 }

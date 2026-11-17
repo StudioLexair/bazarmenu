@@ -32,6 +32,8 @@ export interface CollabProject {
   phase: PhaseNumber;
   phase_name: string;
   progress_percent: number;
+  client_approved_phase?: number;
+  client_approved_at?: string | null;
   payment: { status: PaymentStatus; paid_cup: number; total_cup: number };
   maintenance_active: boolean;
   revisions: { used: number; total: number };
@@ -65,6 +67,8 @@ export interface ProposalData {
   business_category: string;
   custom_message: string;
   discount_badge: string | null;
+  valid_until?: string | null;
+  weekly_slots?: number | null;
   recommended_plan: { code: string; name: string; price_cup: number } | null;
   demo: { slug: string; title: string; description: string; project_url: string; image_url: string | null; embeddable: boolean } | null;
   views_count: number;
@@ -185,6 +189,12 @@ export async function loadMyProjects(): Promise<CollabProject[]> {
 
 export async function claimCode(code: string): Promise<CollabProject> {
   const { data, error } = await withTimeout(client().rpc('claim_project_with_code', { p_invite_code: normalizeInviteCode(code) }));
+  if (error) throw new Error(error.message);
+  return data as CollabProject;
+}
+
+export async function approveCollabPhase(linkId: string, phase: PhaseNumber): Promise<CollabProject> {
+  const { data, error } = await withTimeout(client().rpc('approve_collaborator_phase', { p_link_id: linkId, p_phase: phase }));
   if (error) throw new Error(error.message);
   return data as CollabProject;
 }

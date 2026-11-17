@@ -33,6 +33,7 @@ export interface WebAd {
   variant_label?: string;
   target_devices?: string[];
   target_langs?: string[];
+  target_paths?: string[];
   muted: boolean;
   exclude_paths: string[];
   priority: number;
@@ -127,6 +128,14 @@ export function isPathExcluded(pathname: string, excludePaths: string[] = DEFAUL
     const p = prefix.trim().toLowerCase();
     return p.length > 0 && normalized.startsWith(p);
   });
+}
+
+export function matchesTargetPaths(pathname: string, targetPaths?: string[] | null): boolean {
+  if (!Array.isArray(targetPaths) || targetPaths.length === 0) return true;
+  const clean = targetPaths.map((p) => p.trim().toLowerCase()).filter(Boolean);
+  if (clean.length === 0) return true;
+  const norm = (pathname || '/').toLowerCase();
+  return clean.some((p) => (p === '/' ? norm === '/' : norm === p || norm.startsWith(`${p}/`) || norm.startsWith(p)));
 }
 
 export function isAdWithinWindow(ad: Pick<WebAd, 'active' | 'starts_at' | 'ends_at'>, nowMs = Date.now()): boolean {
