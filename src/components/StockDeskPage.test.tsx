@@ -47,8 +47,8 @@ import { StockDeskPage } from './StockDeskPage';
 describe('StockDeskPage producto dedicado y control de acceso', () => {
   beforeEach(() => {
     mocks.currentUser.mockReset();
-    mocks.fetchStockDeskAccess.mockReset();
-    mocks.fetchStockDeskSnapshotMeta.mockReset();
+    mocks.fetchStockDeskAccess.mockReset().mockResolvedValue(null);
+    mocks.fetchStockDeskSnapshotMeta.mockReset().mockResolvedValue(null);
     mocks.fetchStockDeskDevicesOverview.mockReset().mockResolvedValue(null);
     mocks.issueStockDeskToken.mockReset();
     mocks.activateStockDeskToken.mockReset();
@@ -67,7 +67,8 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Iniciar sesión y abrir StockDesk/i })).toBeInTheDocument());
     expect(screen.queryByRole('link', { name: /Abrir StockDesk Online/i })).not.toBeInTheDocument();
     expect(container.querySelector('img[src*="stockdesk-desktop"]')).toBeNull();
-    expect(screen.getByText(/3 meses gratis limitados/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/3 meses gratis/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/todo tipo de negocio/i).length).toBeGreaterThanOrEqual(1);
 
     expect(screen.getByRole('heading', { name: 'Tu negocio, en orden.' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Ventas' }));
@@ -173,5 +174,37 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
     expect(matchesProject({ target_mode: 'selected', target_projects: ['stock-desk'] }, 'stockdesk')).toBe(true);
     expect(matchesProject({ target_mode: 'selected', target_projects: ['stockdesk'] }, 'stock-desk')).toBe(true);
     expect(matchesProject({ target_mode: 'selected', target_projects: ['avs'] }, 'stockdesk')).toBe(false);
+  });
+
+  it('permite desbloquear una caja directamente con Token SDK sin iniciar sesión previa', async () => {
+    mocks.currentUser.mockResolvedValue(null);
+    mocks.fetchStockDeskAccess.mockResolvedValue(null);
+    mocks.activateStockDeskToken.mockResolvedValue({
+      ok: true,
+      allowed: true,
+      reason: 'machine_token',
+      role_scope: 'machine',
+      business_name: 'Bodega Central',
+    });
+
+    render(
+      <MemoryRouter>
+        <StockDeskPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Token SDK \(Caja\)/i })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('tab', { name: /Token SDK \(Caja\)/i }));
+
+    fireEvent.change(screen.getByPlaceholderText('SDK-XXXX-XXXX-XXXX'), {
+      target: { value: 'sdk-abcd-1234-efgh' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Ej: Caja 2, Tablet Almacén'), {
+      target: { value: 'Caja 2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Desbloquear caja con Token/i }));
+
+    await waitFor(() => expect(mocks.activateStockDeskToken).toHaveBeenCalledWith('SDK-ABCD-1234-EFGH', 'Caja 2'));
+    expect(await screen.findByText(/Caja desbloqueada para Bodega Central/i)).toBeInTheDocument();
   });
 });

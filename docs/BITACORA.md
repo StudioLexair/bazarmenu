@@ -414,6 +414,10 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Aplicada `supabase/migration_reviews_v2.sql` en `ywrspyrplgwxkwdboaiz` (`ambassador_rank`, `ambassador_tier_name`, `verified_account`, trigger `web_referrals_sync_review_rank_tg` y backfill de `Yolexis` a `Rango 1 · Inicial`), con rediseño visual de tarjetas, sello de cuenta verificada e insignias de rango en `/#resenas` y `/admin > Clientes`.
 - Rediseñadas `ErrorState`, `NotFoundPage`, `LoadingState`, `.portal-note` y `.adm-alert` para mostrar causa comprensible, pasos de recuperación, botón `Actualizar y recargar` y contraste legible en ambos temas (`public/release-notes.json` -> `2026.11.17-sw-resenas-errores`).
 
+### Desbloqueo directo por Token SDK en caja y oferta para todo negocio en StockDesk (2026-11-17)
+- Aplicada `supabase/migration_stockdesk_machine_unlock.sql` en `ywrspyrplgwxkwdboaiz`: `stockdesk_activate_machine_token()` desbloquea cajas/equipos directamente con `SDK-XXXX-XXXX-XXXX` sin requerir credenciales del titular, y `stockdesk_machine_status()` valida estado activo y revocación en servidor.
+- Añadida pestaña visible **Token SDK (Caja)** en `/stockdesk/app/` (`licencia.js`, `studiolexair-cloud.js`) y en `/stockdesk` (`StockDeskPage.tsx`) para pegar `SDK-XXXX-XXXX-XXXX`, mostrando de forma explícita los planes **Esencial/Profesional/Negocio** para todo tipo de negocio frente a los **3 meses gratis** de colaboradores Studio Lexair; corregida además la lectura de tokens/equipos en `src/lib/stockdesk.ts` y `settings.js`.
+
 
 
 

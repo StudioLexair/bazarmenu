@@ -409,7 +409,7 @@ describe('panel /admin', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Estado/i }));
 
     expect(await screen.findByText('PequeModas-Juguetería')).toBeInTheDocument();
-    expect(screen.getByText('Código en HTML + 1 pers.')).toBeInTheDocument();
+    expect(await screen.findByText('Código en HTML + 1 pers.')).toBeInTheDocument();
     expect(screen.getByText("Meñi's Cake")).toBeInTheDocument();
     expect(screen.getByText('Código listo')).toBeInTheDocument();
     expect(screen.getByText('StockDesk')).toBeInTheDocument();

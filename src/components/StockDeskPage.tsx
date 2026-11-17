@@ -192,7 +192,10 @@ export function StockDeskPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [authTab, setAuthTab] = useState<'account' | 'token'>('account');
   const [inviteCode, setInviteCode] = useState('');
+  const [machineToken, setMachineToken] = useState('');
+  const [machineDeviceName, setMachineDeviceName] = useState('');
   const [tokenLabel, setTokenLabel] = useState('');
   const [tokenPlatform, setTokenPlatform] = useState<'any' | 'android' | 'windows' | 'web'>('any');
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
@@ -209,20 +212,26 @@ export function StockDeskPage() {
 
   const refreshAccess = useCallback(async (u: PortalUser | null) => {
     setUser(u);
-    if (!u) {
+    setLoading(true);
+    let st: StockDeskAccessStatus | null = null;
+    try {
+      st = (await fetchStockDeskAccess()) ?? null;
+    } catch {
+      st = null;
+    }
+    if (!u && !st?.allowed) {
       setAccess(null);
       setSnapshot(null);
       setDevicesOverview(null);
       setLoading(false);
       return;
     }
-    setLoading(true);
-    const st = await fetchStockDeskAccess();
     setAccess(st);
     if (st?.allowed && st.user_id) {
+      const targetUid = st.owner_user_id || st.user_id;
       const [meta, ov] = await Promise.all([
-        fetchStockDeskSnapshotMeta(st.user_id),
-        fetchStockDeskDevicesOverview().catch(() => null),
+        u ? fetchStockDeskSnapshotMeta(targetUid).catch(() => null) : Promise.resolve(null),
+        u ? fetchStockDeskDevicesOverview().catch(() => null) : Promise.resolve(null),
       ]);
       setSnapshot(meta);
       setDevicesOverview(ov);
@@ -286,6 +295,24 @@ export function StockDeskPage() {
       await refreshAccess(user);
     } catch (err) {
       setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo validar el código o token.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onActivateMachineDirect = async (e: FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    setBusy(true);
+    try {
+      const code = machineToken.trim().toUpperCase();
+      const res = await activateStockDeskToken(code, machineDeviceName.trim());
+      setMachineToken('');
+      setMachineDeviceName('');
+      setNotice({ kind: 'ok', text: `Caja desbloqueada para ${res.business_name || 'StockDesk'}. Ya puedes abrir StockDesk Online.` });
+      await refreshAccess(user);
+    } catch (err) {
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo activar el token SDK.' });
     } finally {
       setBusy(false);
     }
@@ -410,11 +437,11 @@ export function StockDeskPage() {
         <section id="producto-stockdesk" className="sd-hero">
           <div className="container">
             <div className="sd-hero__head">
-              <span className="eyebrow">StockDesk · Inventario · Ventas · Reportes</span>
+              <span className="eyebrow">StockDesk · Para todo tipo de negocio</span>
               <h1>Tu negocio, en orden.</h1>
               <p>
-                Software de gestión comercial desarrollado por Studio Lexair para Android ARM64, Windows x64 y edición web.
-                Organiza existencias, ventas por usuario, caja y reportes sin depender de hojas sueltas.
+                Software de gestión comercial desarrollado por Studio Lexair para todo tipo de negocio en Android ARM64, Windows x64 y edición web.
+                Cualquier negocio puede contratar un plan en CUP (Esencial, Profesional o Negocio); además, quienes ya colaboran con Studio Lexair reciben <strong>3 meses gratis</strong> incluidos.
               </p>
             </div>
 
@@ -477,10 +504,10 @@ export function StockDeskPage() {
                 </div>
               </article>
 
-              <article id="acceso-stockdesk" className="card" style={{ padding: '1.5rem' }} aria-label="Acceso en línea para colaboradores">
-                <p className="eyebrow" style={{ marginBottom: '0.35rem' }}>Acceso web limitado · 3 meses gratis</p>
+              <article id="acceso-stockdesk" className="card" style={{ padding: '1.5rem' }} aria-label="Acceso para negocios y colaboradores">
+                <p className="eyebrow" style={{ marginBottom: '0.35rem' }}>Negocios con plan · 3 meses gratis colaboradores</p>
                 <h2 style={{ marginBottom: '0.6rem' }}>
-                  {access?.allowed ? 'Acceso de colaborador activo' : 'Entrar a StockDesk Online'}
+                  {access?.allowed ? 'Acceso a StockDesk activo' : 'Entrar a StockDesk Online'}
                 </h2>
 
                 {loading ? (
@@ -488,12 +515,21 @@ export function StockDeskPage() {
                 ) : access?.allowed ? (
                   <div style={{ display: 'grid', gap: '0.9rem' }}>
                     <div className="portal-note portal-note--ok" role="status">
-                      Cuenta verificada: <strong>{access.business_name}</strong> ({access.email}).{' '}
-                      {access.is_admin
-                        ? 'Acceso de administrador habilitado sin vencimiento.'
-                        : access.days_remaining != null
-                          ? `Acceso gratuito para colaboradores activo: ${access.days_remaining} días restantes${access.expires_at ? ` (hasta ${new Date(access.expires_at).toLocaleDateString('es-CU')})` : ''}.`
-                          : 'Acceso web incluido por 3 meses para colaboradores.'}
+                      {access.role_scope === 'machine' ? (
+                        <>
+                          Caja activada con Token SDK: <strong>{access.business_name}</strong> ({access.device_name || 'Este equipo'}).{' '}
+                          {access.days_remaining != null ? `Licencia vigente (${access.days_remaining} días restantes).` : 'Licencia activa.'}
+                        </>
+                      ) : (
+                        <>
+                          Cuenta verificada: <strong>{access.business_name}</strong> ({access.email}).{' '}
+                          {access.is_admin
+                            ? 'Acceso de administrador habilitado sin vencimiento.'
+                            : access.days_remaining != null
+                              ? `Acceso activo: ${access.days_remaining} días restantes${access.expires_at ? ` (hasta ${new Date(access.expires_at).toLocaleDateString('es-CU')})` : ''}.`
+                              : 'Acceso web incluido para colaboradores y planes activos.'}
+                        </>
+                      )}
                     </div>
                     <div className="sd-dl-quota" aria-label="Cupo de equipos y tokens">
                       <span className="badge">
@@ -628,37 +664,86 @@ export function StockDeskPage() {
                 ) : (
                   <div style={{ display: 'grid', gap: '0.9rem' }}>
                     <p className="adm-small adm-muted">
-                      El acceso en línea no es gratuito para público general: Studio Lexair otorga <strong>3 meses gratis limitados</strong> únicamente a colaboradores con código{' '}
-                      <code>LEX-XXXX-XXXX</code> o clientes que adquirieron su plan.
+                      StockDesk es para <strong>todo tipo de negocio</strong> con plan Esencial, Profesional o Negocio (Transfermóvil o Tarjeta CUP). Los colaboradores de Studio Lexair reciben además <strong>3 meses gratis limitados</strong> con código{' '}
+                      <code>LEX-XXXX-XXXX</code>.
                     </p>
-                    <form onSubmit={(e) => void onLogin(e)} style={{ display: 'grid', gap: '0.75rem' }}>
-                      <label className="field">
-                        <span>Correo de colaborador</span>
-                        <input
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="tunegocio@correo.com"
-                          required
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Contraseña</span>
-                        <input
-                          type="password"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Tu contraseña de Studio Lexair"
-                          required
-                        />
-                      </label>
-                      <button className="btn btn--primary" type="submit" disabled={busy}>
-                        {busy ? 'Verificando…' : 'Iniciar sesión y abrir StockDesk'}
+                    <div className="seg" role="tablist" aria-label="Modo de acceso a StockDesk">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={authTab === 'account'}
+                        className={`seg__btn${authTab === 'account' ? ' is-on' : ''}`}
+                        onClick={() => setAuthTab('account')}
+                      >
+                        Mi cuenta
                       </button>
-                    </form>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={authTab === 'token'}
+                        className={`seg__btn${authTab === 'token' ? ' is-on' : ''}`}
+                        onClick={() => setAuthTab('token')}
+                      >
+                        Token SDK (Caja)
+                      </button>
+                    </div>
+                    {authTab === 'token' ? (
+                      <form onSubmit={(e) => void onActivateMachineDirect(e)} style={{ display: 'grid', gap: '0.75rem' }}>
+                        <p className="adm-small adm-muted" style={{ margin: 0 }}>
+                          Pega el token <code>SDK-XXXX-XXXX-XXXX</code> generado por el administrador del negocio para desbloquear esta caja o equipo sin contraseña.
+                        </p>
+                        <label className="field">
+                          <span>Token de máquina SDK</span>
+                          <input
+                            value={machineToken}
+                            onChange={(e) => setMachineToken(e.target.value.toUpperCase())}
+                            placeholder="SDK-XXXX-XXXX-XXXX"
+                            required
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Nombre de esta caja o equipo (opcional)</span>
+                          <input
+                            value={machineDeviceName}
+                            onChange={(e) => setMachineDeviceName(e.target.value)}
+                            placeholder="Ej: Caja 2, Tablet Almacén"
+                            maxLength={60}
+                          />
+                        </label>
+                        <button className="btn btn--primary" type="submit" disabled={busy}>
+                          {busy ? 'Activando caja…' : 'Desbloquear caja con Token'}
+                        </button>
+                      </form>
+                    ) : (
+                      <form onSubmit={(e) => void onLogin(e)} style={{ display: 'grid', gap: '0.75rem' }}>
+                        <label className="field">
+                          <span>Correo (Negocio o Colaborador)</span>
+                          <input
+                            type="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            placeholder="tunegocio@correo.com"
+                            required
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Contraseña</span>
+                          <input
+                            type="password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="Tu contraseña de Studio Lexair"
+                            required
+                          />
+                        </label>
+                        <button className="btn btn--primary" type="submit" disabled={busy}>
+                          {busy ? 'Verificando…' : 'Iniciar sesión y abrir StockDesk'}
+                        </button>
+                      </form>
+                    )}
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
-                      <a className="btn btn--whatsapp" href={whatsappLink('Hola Yolexis, quiero consultar disponibilidad y planes de StockDesk.')} target="_blank" rel="noopener noreferrer">
-                        <Icon name="whatsapp" size={16} /> Consultar por WhatsApp
+                      <a className="btn btn--whatsapp" href={whatsappLink('Hola Yolexis, quiero consultar disponibilidad y planes de StockDesk para mi negocio.')} target="_blank" rel="noopener noreferrer">
+                        <Icon name="whatsapp" size={16} /> Adquirir plan por WhatsApp
                       </a>
                       <Link className="btn btn--ghost btn--small" to="/colaboradores">
                         Tengo código LEX
@@ -668,7 +753,7 @@ export function StockDeskPage() {
                 )}
 
                 {notice && (
-                  <p className={notice.kind === 'ok' ? 'adm-ok' : 'adm-small adm-err'} role={notice.kind === 'err' ? 'alert' : 'status'} style={{ marginTop: '0.75rem' }}>
+                  <p className={`portal-note ${notice.kind === 'ok' ? 'portal-note--ok' : 'portal-note--err'}`} role={notice.kind === 'err' ? 'alert' : 'status'}>
                     {notice.text}
                   </p>
                 )}

@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.17-sw-resenas-errores",
-  "title": "Estabilidad entre versiones, reseñas verificadas con rango y pantallas de estado",
-  "description": "Blindamos la carga de rutas tras cada despliegue en el Service Worker, renovamos visualmente las reseñas verificadas con rango real de embajador y rediseñamos las pantallas de error y avisos.",
+  "version": "2026.11.17-stockdesk-token-caja",
+  "title": "Desbloqueo directo con Token SDK en caja y planes StockDesk para todo tipo de negocio",
+  "description": "StockDesk ahora muestra claramente en el acceso su oferta para cualquier negocio (Esencial, Profesional y Negocio) junto al beneficio de 3 meses gratis para colaboradores, e incluye pestaña directa para pegar tokens SDK-XXXX-XXXX-XXXX y desbloquear cajas sin contraseña.",
   "features": [
-    "Recuperación automática de módulos dinámicos tras actualizaciones sin mostrar pantallas rotas en /embajadores ni /colaboradores",
-    "Service Worker v3 con caché de navegación sin bloqueo y validación estricta de JavaScript y CSS en /assets/",
-    "Tarjetas de reseñas verificadas (/ #resenas) con sello de cuenta verificada, iniciales y rango actual de embajador (Inicial a Máximo Élite)",
-    "Nuevas pantallas de error, conexión y 404 con diagnóstico claro, guía paso a paso y botón Actualizar y recargar"
+    "Nueva pestaña Token SDK (Caja) en /stockdesk/app/ y en /stockdesk para pegar SDK-XXXX-XXXX-XXXX y desbloquear una caja o equipo adicional al instante sin pedir correo ni contraseña",
+    "Verificación continua en servidor mediante stockdesk_machine_status y revocación inmediata desde Ajustes o /stockdesk",
+    "Acceso de StockDesk actualizado para mostrar planes Esencial, Profesional y Negocio para todo tipo de negocio y la ventaja de 3 meses gratis para colaboradores Studio Lexair",
+    "Normalización de datos entre Supabase, /stockdesk y Ajustes de StockDesk Online para emitir, copiar y revocar tokens SDK"
   ]
 }

@@ -13,7 +13,7 @@ export interface StockDeskAccessStatus {
   allowed: boolean;
   is_admin: boolean;
   is_trial?: boolean;
-  reason: 'admin' | 'collaborator' | 'not_collaborator' | 'disabled_by_admin' | 'trial_expired' | 'unauthenticated' | string;
+  reason: 'admin' | 'collaborator' | 'machine_token' | 'not_collaborator' | 'disabled_by_admin' | 'trial_expired' | 'unauthenticated' | string;
   user_id: string | null;
   owner_user_id?: string | null;
   email: string;
@@ -26,6 +26,8 @@ export interface StockDeskAccessStatus {
   payment_status?: string;
   expires_at?: string | null;
   days_remaining?: number | null;
+  token_used?: string | null;
+  device_name?: string | null;
 }
 
 export interface StockDeskSnapshotMeta {
@@ -40,7 +42,8 @@ export interface StockDeskDeviceRow {
   device_name: string;
   platform: string;
   token_used: string | null;
-  activated_at: string;
+  active?: boolean;
+  activated_at?: string;
   last_seen_at: string;
   revoked_at: string | null;
 }
@@ -50,7 +53,9 @@ export interface StockDeskTokenRow {
   token_code: string;
   signature_digest: string;
   label: string;
+  machine_label?: string;
   platform_hint: string;
+  status?: 'pending' | 'activated' | 'revoked' | string;
   expires_at: string;
   used_at: string | null;
   revoked_at: string | null;
@@ -71,6 +76,9 @@ export interface StockDeskDevicesOverview {
   tokens?: StockDeskTokenRow[];
 }
 
+export const MACHINE_AUTH_KEY = 'stockdesk_machine_auth';
+const SD_LICENSE_KEY = 'stockdesk_licencia';
+
 export function getWebDeviceFingerprint(): string {
   try {
     const key = 'stockdesk_wid';
@@ -87,12 +95,46 @@ export function getWebDeviceFingerprint(): string {
   }
 }
 
+export function getStoredMachineAuth(): { token_used: string; device_fingerprint: string; device_name?: string } | null {
+  try {
+    const raw = localStorage.getItem(MACHINE_AUTH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token_used?: string; device_fingerprint?: string; device_name?: string };
+    if (parsed?.token_used && parsed?.device_fingerprint) {
+      return { token_used: parsed.token_used, device_fingerprint: parsed.device_fingerprint, device_name: parsed.device_name };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchStockDeskAccess(): Promise<StockDeskAccessStatus | null> {
   const sb = getSupabase();
   if (!sb) return null;
   const { data, error } = await sb.rpc('stockdesk_access_status');
-  if (error || !data || typeof data !== 'object') return null;
-  return data as StockDeskAccessStatus;
+  if (!error && data && typeof data === 'object') {
+    const st = data as StockDeskAccessStatus;
+    if (st.allowed) return st;
+  }
+
+  const stored = getStoredMachineAuth();
+  if (stored) {
+    const { data: mData, error: mErr } = await sb.rpc('stockdesk_machine_status', {
+      p_token: stored.token_used,
+      p_fingerprint: stored.device_fingerprint,
+    });
+    if (!mErr && mData && typeof mData === 'object') {
+      const m = mData as StockDeskAccessStatus;
+      if (m.allowed) return m;
+      try {
+        localStorage.removeItem(MACHINE_AUTH_KEY);
+      } catch {
+        /* sin almacenamiento */
+      }
+    }
+  }
+  return error || !data || typeof data !== 'object' ? null : (data as StockDeskAccessStatus);
 }
 
 export async function fetchStockDeskSnapshotMeta(userId: string): Promise<StockDeskSnapshotMeta | null> {
@@ -107,12 +149,60 @@ export async function fetchStockDeskSnapshotMeta(userId: string): Promise<StockD
   return data as StockDeskSnapshotMeta;
 }
 
+export function normalizeDevicesOverview(raw: unknown): StockDeskDevicesOverview | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const st = (r.status && typeof r.status === 'object' ? r.status : r) as Record<string, unknown>;
+  const rawDevices = Array.isArray(r.devices) ? (r.devices as Array<Record<string, unknown>>) : [];
+  const rawTokens = Array.isArray(r.tokens) ? (r.tokens as Array<Record<string, unknown>>) : [];
+
+  const devices: StockDeskDeviceRow[] = rawDevices.map((d) => ({
+    id: String(d.id || ''),
+    device_fingerprint: String(d.device_fingerprint || ''),
+    device_name: String(d.device_name || 'Equipo'),
+    platform: String(d.platform || 'web'),
+    token_used: (d.token_used as string | null) ?? null,
+    active: d.active !== false,
+    activated_at: typeof d.activated_at === 'string' ? d.activated_at : String(d.created_at || ''),
+    last_seen_at: String(d.last_seen_at || d.created_at || ''),
+    revoked_at: typeof d.revoked_at === 'string' ? d.revoked_at : d.active === false ? String(d.last_seen_at || '') : null,
+  }));
+
+  const tokens: StockDeskTokenRow[] = rawTokens.map((t) => ({
+    id: String(t.id || ''),
+    token_code: String(t.token_code || ''),
+    signature_digest: String(t.signature_digest || ''),
+    label: String(t.label || t.machine_label || 'Equipo adicional'),
+    machine_label: typeof t.machine_label === 'string' ? t.machine_label : undefined,
+    platform_hint: String(t.platform_hint || 'any'),
+    status: typeof t.status === 'string' ? t.status : undefined,
+    expires_at: String(t.expires_at || ''),
+    used_at: typeof t.used_at === 'string' ? t.used_at : typeof t.activated_at === 'string' ? t.activated_at : t.status === 'activated' ? String(t.created_at || '') : null,
+    revoked_at: typeof t.revoked_at === 'string' ? t.revoked_at : t.status === 'revoked' ? String(t.created_at || '') : null,
+    created_at: String(t.created_at || ''),
+  }));
+
+  return {
+    allowed: Boolean(st.allowed ?? true),
+    reason: typeof st.reason === 'string' ? st.reason : undefined,
+    owner_user_id: typeof st.owner_user_id === 'string' ? st.owner_user_id : undefined,
+    business_name: typeof st.business_name === 'string' ? st.business_name : undefined,
+    stockdesk_plan: typeof st.stockdesk_plan === 'string' ? st.stockdesk_plan : 'esencial',
+    max_devices: Number(st.max_devices ?? 2),
+    active_devices: Number(st.active_devices ?? devices.filter((d) => !d.revoked_at).length),
+    role_scope: typeof st.role_scope === 'string' ? st.role_scope : 'owner',
+    expires_at: typeof st.expires_at === 'string' ? st.expires_at : null,
+    devices,
+    tokens,
+  };
+}
+
 export async function fetchStockDeskDevicesOverview(): Promise<StockDeskDevicesOverview | null> {
   const sb = getSupabase();
   if (!sb) return null;
   const { data, error } = await sb.rpc('stockdesk_devices_overview');
   if (error || !data || typeof data !== 'object') return null;
-  return data as StockDeskDevicesOverview;
+  return normalizeDevicesOverview(data);
 }
 
 export async function issueStockDeskToken(
@@ -126,25 +216,74 @@ export async function issueStockDeskToken(
     p_platform: platformHint,
   });
   if (error) throw new Error(error.message);
-  return data as { token_code: string; signature_digest: string; expires_at: string };
+  const raw = (data && typeof data === 'object' && 'token' in data ? (data as { token: Record<string, unknown> }).token : data) as {
+    token_code?: string;
+    signature_digest?: string;
+    expires_at?: string;
+  };
+  return {
+    token_code: String(raw?.token_code || ''),
+    signature_digest: String(raw?.signature_digest || ''),
+    expires_at: String(raw?.expires_at || ''),
+  };
 }
 
 export async function activateStockDeskToken(
   tokenCode: string,
   deviceName = '',
-): Promise<{ ok: boolean; business_name?: string; stockdesk_plan?: string }> {
+): Promise<StockDeskAccessStatus & { ok?: boolean }> {
   const sb = getSupabase();
   if (!sb) throw new Error('Conexión Supabase no disponible.');
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
   const plat = ua.includes('android') ? 'android' : ua.includes('windows') ? 'windows' : 'web';
+  const fp = getWebDeviceFingerprint();
+  const cleanCode = tokenCode.trim().toUpperCase();
+  const cleanName = deviceName.trim() || (plat === 'android' ? 'Android · Web' : plat === 'windows' ? 'Windows · Web' : 'Caja Web');
   const { data, error } = await sb.rpc('stockdesk_activate_machine_token', {
-    p_token: tokenCode.trim().toUpperCase(),
-    p_fingerprint: getWebDeviceFingerprint(),
-    p_name: deviceName.trim() || (plat === 'android' ? 'Android · Web' : plat === 'windows' ? 'Windows · Web' : 'Navegador Web'),
+    p_token: cleanCode,
+    p_fingerprint: fp,
+    p_name: cleanName,
     p_platform: plat,
   });
   if (error) throw new Error(error.message);
-  return data as { ok: boolean; business_name?: string; stockdesk_plan?: string };
+  const res = (data ?? {}) as StockDeskAccessStatus & { ok?: boolean };
+  try {
+    localStorage.setItem(MACHINE_AUTH_KEY, JSON.stringify({
+      token_used: cleanCode,
+      device_fingerprint: fp,
+      device_name: res.device_name || cleanName,
+    }));
+    if (res.allowed) {
+      const sevenDaysMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
+      const serverExpMs = res.expires_at ? new Date(res.expires_at).getTime() : NaN;
+      const expMs = Number.isFinite(serverExpMs) ? Math.min(sevenDaysMs, serverExpMs) : sevenDaysMs;
+      localStorage.setItem(SD_LICENSE_KEY, JSON.stringify({
+        verifiedBy: 'studiolexair',
+        codigo: cleanCode,
+        tokenUsed: cleanCode,
+        userId: res.user_id || res.owner_user_id || fp,
+        ownerUserId: res.owner_user_id || res.user_id,
+        email: res.email || '',
+        plan: res.plan_slug || 'sistema',
+        stockdeskPlan: res.stockdesk_plan || 'esencial',
+        maxDevices: Number(res.max_devices || 2),
+        activeDevices: Number(res.active_devices || 1),
+        roleScope: 'machine',
+        deviceFingerprint: fp,
+        deviceName: res.device_name || cleanName,
+        planNombre: res.business_name || 'StockDesk Negocio',
+        isAdmin: false,
+        isTrial: Boolean(res.is_trial),
+        daysRemaining: typeof res.days_remaining === 'number' ? res.days_remaining : null,
+        serverExpiresAt: res.expires_at || null,
+        activadaEn: new Date().toISOString(),
+        lease: { expira: new Date(expMs).toISOString() },
+      }));
+    }
+  } catch {
+    /* sin almacenamiento */
+  }
+  return res;
 }
 
 export async function revokeStockDeskDevice(deviceId: string): Promise<void> {

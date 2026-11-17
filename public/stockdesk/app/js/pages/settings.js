@@ -287,6 +287,17 @@ const SettingsPage = {
         if (!box) return;
         const lic = Store.get(StudioLexairCloud.LICENSE_KEY) || {};
         const wid = StudioLexairCloud.getDeviceFingerprint();
+        const session = StudioLexairCloud.getSessionSync();
+        if (!session && lic.roleScope === 'machine') {
+            box.innerHTML = `
+                <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 mb-4 space-y-1">
+                    <p class="font-bold">Caja desbloqueada por Token SDK (${this._esc(lic.tokenUsed || lic.codigo || '')})</p>
+                    <p>Este equipo opera vinculado a <strong>${this._esc(lic.planNombre || 'tu negocio')}</strong>. Para emitir o revocar tokens de otras cajas, inicia sesión con la cuenta titular en <code>/stockdesk</code> o desde esta app.</p>
+                </div>
+                ${this._renderDevicesHtml(null, lic, wid)}
+            `;
+            return;
+        }
         try {
             const ov = await StudioLexairCloud.fetchDevicesOverview();
             box.innerHTML = this._renderDevicesHtml(ov, lic, wid);
@@ -409,7 +420,7 @@ const SettingsPage = {
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                     <div>
                         <h4 class="text-sm font-bold text-slate-900">Emitir token de activación para otro equipo</h4>
-                        <p class="text-xs text-slate-500">El otro operador inicia sesión con su cuenta de Studio Lexair en /stockdesk/app/ e introduce el token SDK-XXXX-XXXX-XXXX.</p>
+                        <p class="text-xs text-slate-500">En la otra caja, PC o tablet, abre <code>/stockdesk/app/</code> (pestaña <strong>Token SDK</strong>) o <code>/stockdesk</code>, pega el token <code>SDK-XXXX-XXXX-XXXX</code> y desbloquéala al instante sin contraseña.</p>
                     </div>
                     <form onsubmit="SettingsPage.issueTokenSubmit(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input type="text" id="sd-new-token-label" placeholder="Ej: Caja 2, Móvil Almacén" required
