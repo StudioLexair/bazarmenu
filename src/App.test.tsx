@@ -244,4 +244,20 @@ describe('portafolio conectado', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Herramienta Digital' }));
     expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(3);
   });
+
+  it('ubica Configuración de la plataforma y el mapa de controles dentro de Más (/configuracion) y fuera de la barra superior', async () => {
+    const { container } = renderAt('/');
+    const topNav = container.querySelector('#site-nav');
+    expect(topNav).toBeInTheDocument();
+    expect(within(topNav as HTMLElement).queryByRole('button', { name: /Controles/i })).toBeNull();
+    const moreMenu = container.querySelector('#more-menu');
+    expect(moreMenu).toBeInTheDocument();
+    expect(moreMenu?.querySelector('a[href="/configuracion"]')).toBeInTheDocument();
+
+    renderAt('/configuracion');
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: /Ajustes y controles/i })).toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: /Controles y mapeo de teclado/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'StockDesk' }));
+    expect(screen.getByText('StockDesk (/stockdesk)')).toBeInTheDocument();
+  });
 });

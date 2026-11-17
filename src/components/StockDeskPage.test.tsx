@@ -7,6 +7,11 @@ const mocks = vi.hoisted(() => ({
   onAuthChange: vi.fn(() => () => {}),
   fetchStockDeskAccess: vi.fn(),
   fetchStockDeskSnapshotMeta: vi.fn(),
+  fetchStockDeskDevicesOverview: vi.fn(),
+  issueStockDeskToken: vi.fn(),
+  activateStockDeskToken: vi.fn(),
+  revokeStockDeskDevice: vi.fn(),
+  revokeStockDeskToken: vi.fn(),
 }));
 
 vi.mock('../lib/collab', async (orig) => {
@@ -18,10 +23,19 @@ vi.mock('../lib/collab', async (orig) => {
   };
 });
 
-vi.mock('../lib/stockdesk', () => ({
-  fetchStockDeskAccess: mocks.fetchStockDeskAccess,
-  fetchStockDeskSnapshotMeta: mocks.fetchStockDeskSnapshotMeta,
-}));
+vi.mock('../lib/stockdesk', async (orig) => {
+  const actual = await orig<typeof import('../lib/stockdesk')>();
+  return {
+    ...actual,
+    fetchStockDeskAccess: mocks.fetchStockDeskAccess,
+    fetchStockDeskSnapshotMeta: mocks.fetchStockDeskSnapshotMeta,
+    fetchStockDeskDevicesOverview: mocks.fetchStockDeskDevicesOverview,
+    issueStockDeskToken: mocks.issueStockDeskToken,
+    activateStockDeskToken: mocks.activateStockDeskToken,
+    revokeStockDeskDevice: mocks.revokeStockDeskDevice,
+    revokeStockDeskToken: mocks.revokeStockDeskToken,
+  };
+});
 
 vi.mock('./SiteAds', () => ({
   SiteAds: () => null,
@@ -35,6 +49,11 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
     mocks.currentUser.mockReset();
     mocks.fetchStockDeskAccess.mockReset();
     mocks.fetchStockDeskSnapshotMeta.mockReset();
+    mocks.fetchStockDeskDevicesOverview.mockReset().mockResolvedValue(null);
+    mocks.issueStockDeskToken.mockReset();
+    mocks.activateStockDeskToken.mockReset();
+    mocks.revokeStockDeskDevice.mockReset();
+    mocks.revokeStockDeskToken.mockReset();
   });
 
   it('muestra la página de producto StockDesk sin previsualizador de captura ni acceso gratis abierto', async () => {
@@ -140,6 +159,13 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
     expect(launch).toHaveAttribute('href', '/stockdesk/app/');
     expect(screen.getAllByText(/Tienda La Rosa/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/84 días restantes/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Descargas por dispositivo/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Abrir Web \/ PWA/i })).toHaveAttribute('href', '/stockdesk/app/');
+    expect(screen.getByRole('link', { name: /Descargar APK ARM64/i })).toHaveAttribute('href', expect.stringContaining('stockdesk-cliente-arm64-ensayo.apk'));
+    expect(screen.getByRole('link', { name: /Descargar Windows x64/i })).toHaveAttribute('href', expect.stringContaining('stockdesk-cliente-windows-x64-ensayo.zip'));
+    const topHeader = document.querySelector('.sd-nav');
+    expect(topHeader).toBeInTheDocument();
+    expect(topHeader?.textContent).not.toMatch(/Controles/);
   });
 
   it('unifica la segmentación de anuncios bajo stockdesk con compatibilidad stock-desk', () => {

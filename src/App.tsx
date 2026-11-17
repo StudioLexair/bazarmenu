@@ -19,6 +19,7 @@ const AmbassadorPortalPage = lazy(() => import('./components/AmbassadorPortalPag
 const SignContractPage = lazy(() => import('./components/SignContract').then((m) => ({ default: m.SignContractPage })));
 const SectorLandingPage = lazy(() => import('./components/SectorLandingPage').then((m) => ({ default: m.SectorLandingPage })));
 const StockDeskPage = lazy(() => import('./components/StockDeskPage').then((m) => ({ default: m.StockDeskPage })));
+const PlatformSettingsPage = lazy(() => import('./components/PlatformSettingsPage').then((m) => ({ default: m.PlatformSettingsPage })));
 import {
   ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
   PlansPage, PortfolioPage, PrivacyPage, ProcessPage, ServicesPage,
@@ -85,6 +86,7 @@ export function AppRoutes() {
           <Route path="para/:slug" element={<ProposalPage />} />
           <Route path="webs-para/:rubro" element={<SectorLandingPage />} />
           <Route path="contrato/:id" element={<SignContractPage />} />
+          <Route path="configuracion" element={<PlatformSettingsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

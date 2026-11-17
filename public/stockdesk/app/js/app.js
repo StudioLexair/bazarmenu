@@ -136,7 +136,21 @@ const App = {
 };
 
 // Start when DOM is ready
-document.addEventListener('DOMContentLoaded', () => App.init());
+document.addEventListener('DOMContentLoaded', () => {
+    App.init();
+    document.addEventListener('keydown', (e) => {
+        if (!e.altKey || e.ctrlKey || e.metaKey) return;
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (!App.hasVerifiedLicense()) return;
+        const k = (e.key || '').toLowerCase();
+        const routeMap = { r: 'dashboard', c: 'sales', p: 'products', i: 'inventory', s: 'settings' };
+        if (routeMap[k] && typeof Router !== 'undefined') {
+            e.preventDefault();
+            Router.navigate(routeMap[k]);
+        }
+    });
+});
 
 // Expose for debugging
 window.App = App;

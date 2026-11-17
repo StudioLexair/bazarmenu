@@ -113,7 +113,12 @@ const LayoutComponents = {
     </ul>
   </nav>
 
-  <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-slate-100">
+  <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-slate-100 space-y-1">
+    <a href="/configuracion" target="_top"
+      class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition w-full">
+      ${Components.icons.settings}
+      <span class="font-medium">Controles y Plataforma</span>
+    </a>
     <button onclick="LayoutComponents.logout()"
       class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition w-full">
       ${Components.icons.logout}
@@ -145,7 +150,13 @@ const LayoutComponents = {
     </ul>
   </nav>
 
-  <div class="p-2 border-t border-slate-100">
+  <div class="p-2 border-t border-slate-100 space-y-1">
+    <a href="/configuracion" target="_top"
+      class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition w-full"
+      title="Configuración de controles y plataforma">
+      ${Components.icons.settings}
+      <span class="font-medium opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">Controles</span>
+    </a>
     <button onclick="LayoutComponents.logout()"
       class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition w-full"
       title="Salir">

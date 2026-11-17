@@ -29,6 +29,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="css/styles.css?v=999">
+  <link rel="manifest" href="/stockdesk/app/manifest.webmanifest">
   <meta name="theme-color" content="#f97316">
   <meta name="robots" content="noindex, nofollow">
   <style>
@@ -56,6 +57,11 @@
         var mod = e.ctrlKey || e.metaKey;
         var k = (e.key || '').toLowerCase();
         if (e.key === 'F12' || (mod && (k === 'u' || k === 's')) || (mod && e.shiftKey && (k === 'i' || k === 'j' || k === 'c'))) e.preventDefault();
+      });
+      window.__sdInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__sdInstallPrompt = e;
       });
     })();
   </script>

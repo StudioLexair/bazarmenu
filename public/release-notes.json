@@ -1,10 +1,11 @@
 {
-  "version": "2026.11.17-controles-y-contraste",
-  "title": "Contraste en botones activos y mapa funcional de controles",
-  "description": "Corregimos el contraste blanco sobre blanco en botones y pestañas presionadas de toda la web y añadimos un mapa funcional de controles personalizables en herramientas, /admin y paneles.",
+  "version": "2026.11.17-stockdesk-equipos-y-config",
+  "title": "Configuración de la plataforma, descargas y tokens multi-equipo en StockDesk",
+  "description": "Reubicamos Controles en Más -> Configuración (/configuracion) y en los menús laterales, añadimos tokens SDK multi-equipo (2/6/11) dentro de StockDesk Online y publicamos las descargas de evaluación Android ARM64 y Windows x64.",
   "features": [
-    "Botones y pestañas activas/presionadas siempre visibles y legibles en herramientas, filtros y paneles",
-    "Mapa funcional de controles (Alt+M / Alt+T) para ejecutar y personalizar atajos en herramientas, /admin, colaboradores, embajadores y StockDesk",
-    "Indicadores rápidos de teclado en escritorio con guardado local y protección automática al escribir"
+    "Nuevo apartado Configuración en el menú Más (/configuracion) con cambio de tema, comprobación de actualizaciones y mapa funcional de controles por sección",
+    "Controles reubicados dentro del menú lateral/ajustes de /admin, Colaboradores, Embajadores y StockDesk",
+    "StockDesk Online (/stockdesk/app/) con manifiesto PWA, gestión de equipos activos (2 / 6 / 11), emisión y revocación de tokens SDK-XXXX-XXXX-XXXX con firma SHA-256 y puente al portal nativo .licencia",
+    "Descargas por dispositivo en /stockdesk (#descargas-stockdesk) con compilaciones de evaluación Android ARM64 (.apk), Windows x64 (.zip) y acceso Web/PWA"
   ]
 }

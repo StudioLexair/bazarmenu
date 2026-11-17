@@ -69,6 +69,43 @@ const SettingsPage = {
                     </div>
                 </div>
 
+                <!-- Licencias, Tokens y Equipos -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-4 md:mb-6">
+                    <div class="px-4 md:px-6 py-3 md:py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-semibold text-slate-900">Licencias, Tokens y Equipos</h3>
+                            <p class="text-xs text-slate-500">Gestiona el cupo multi-máquina, tokens SDK y el portal nativo .licencia</p>
+                        </div>
+                        <button type="button" onclick="SettingsPage.refreshDevicesPanel()"
+                                class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                            Actualizar estado
+                        </button>
+                    </div>
+                    <div id="sd-devices-panel" class="p-4 md:p-6">
+                        <p class="text-sm text-slate-500">Consultando equipos, cupo y tokens emitidos…</p>
+                    </div>
+                </div>
+
+                <!-- Controles y Configuración de Plataforma -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-4 md:mb-6">
+                    <div class="px-4 md:px-6 py-3 md:py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-semibold text-slate-900">Controles y Plataforma</h3>
+                            <p class="text-xs text-slate-500">Tema visual, atajos de teclado configurables y actualizaciones</p>
+                        </div>
+                        <a href="/configuracion" target="_top"
+                           class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                            Abrir Configuración Studio Lexair
+                        </a>
+                    </div>
+                    <div class="p-4 md:p-6 flex flex-wrap gap-2 text-xs text-slate-600">
+                        <span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">Alt+R · Inicio StockDesk</span>
+                        <span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">Alt+C · Caja / Ventas</span>
+                        <span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">Alt+P · Productos</span>
+                        <span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">Ctrl/Cmd+K · Buscador</span>
+                    </div>
+                </div>
+
                 <!-- General Settings -->
                 <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-4 md:mb-6">
                     <div class="px-4 md:px-6 py-3 md:py-4 border-b border-slate-100">
@@ -226,7 +263,298 @@ const SettingsPage = {
             </div>
         `;
 
+        setTimeout(() => {
+            if (typeof SettingsPage !== 'undefined' && document.getElementById('sd-devices-panel')) {
+                void SettingsPage.refreshDevicesPanel();
+            }
+        }, 40);
+
         return LayoutComponents.layout(content, 'settings');
+    },
+
+    _esc(val) {
+        if (typeof escapeHTML === 'function') return escapeHTML(String(val ?? ''));
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
+    async refreshDevicesPanel() {
+        const box = document.getElementById('sd-devices-panel');
+        if (!box) return;
+        const lic = Store.get(StudioLexairCloud.LICENSE_KEY) || {};
+        const wid = StudioLexairCloud.getDeviceFingerprint();
+        try {
+            const ov = await StudioLexairCloud.fetchDevicesOverview();
+            box.innerHTML = this._renderDevicesHtml(ov, lic, wid);
+        } catch (err) {
+            const msg = (err && err.message) || 'No se pudo consultar la nube de equipos.';
+            box.innerHTML = `
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 mb-3">
+                    ${this._esc(msg)}
+                </div>
+                ${this._renderDevicesHtml(null, lic, wid)}
+            `;
+        }
+    },
+
+    _renderDevicesHtml(ov, lic, wid) {
+        const plan = (ov && ov.stockdesk_plan) || lic.stockdeskPlan || 'esencial';
+        const planLabel = plan === 'negocio' ? 'Negocio (1 + 10)' : plan === 'profesional' ? 'Profesional (1 + 5)' : 'Esencial (1 + 1)';
+        const maxDev = Number((ov && ov.max_devices) || lic.maxDevices || 2);
+        const activeDev = Number((ov && ov.active_devices) || lic.activeDevices || 1);
+        const devices = Array.isArray(ov && ov.devices) ? ov.devices : [];
+        const tokens = Array.isArray(ov && ov.tokens) ? ov.tokens : [];
+        const roleScope = (ov && ov.role_scope) || lic.roleScope || 'owner';
+        const canManage = roleScope === 'owner' || roleScope === 'admin';
+        const daysRem = typeof lic.daysRemaining === 'number' ? lic.daysRemaining : null;
+        const canInstallPwa = typeof window !== 'undefined' && Boolean(window.__sdInstallPrompt);
+
+        const devicesHtml = devices.length === 0
+            ? '<p class="text-xs text-slate-500 py-2">Este equipo quedará registrado al sincronizar tu sesión con Studio Lexair.</p>'
+            : devices.map((d) => {
+                const isThis = d.device_fingerprint === wid;
+                const activeBadge = d.revoked_at
+                    ? '<span class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[11px] font-semibold">Revocado</span>'
+                    : isThis
+                        ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-semibold">Este equipo</span>'
+                        : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-semibold">Activo</span>';
+                return `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-100 bg-slate-50">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-medium text-sm text-slate-900">${this._esc(d.device_name || 'Equipo')}</span>
+                            <span class="text-[11px] uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">${this._esc(d.platform || 'web')}</span>
+                            ${activeBadge}
+                        </div>
+                        <p class="text-[11px] text-slate-500 font-mono mt-0.5 truncate" data-copiable>ID: ${this._esc(d.device_fingerprint)}</p>
+                    </div>
+                    ${canManage && !d.revoked_at && !isThis ? `
+                    <button type="button" onclick="SettingsPage.revokeDevice('${this._esc(d.id)}')"
+                            class="px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold transition">
+                        Revocar
+                    </button>` : ''}
+                </div>`;
+            }).join('');
+
+        const tokensHtml = tokens.length === 0
+            ? '<p class="text-xs text-slate-500 py-2">No has emitido tokens SDK adicionales todavía.</p>'
+            : tokens.map((t) => {
+                const used = Boolean(t.used_at);
+                const rev = Boolean(t.revoked_at);
+                const exp = t.expires_at ? new Date(t.expires_at) < new Date() : false;
+                const stBadge = rev
+                    ? '<span class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[11px] font-semibold">Revocado</span>'
+                    : used
+                        ? '<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-[11px] font-semibold">Activado</span>'
+                        : exp
+                            ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 text-[11px] font-semibold">Vencido</span>'
+                            : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-semibold">Disponible</span>';
+                const digest = String(t.signature_digest || '').slice(0, 18);
+                return `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-100 bg-white">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <code class="text-xs font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded" data-copiable>${this._esc(t.token_code)}</code>
+                            ${stBadge}
+                            <span class="text-xs text-slate-600">${this._esc(t.label || 'Equipo adicional')}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1" data-copiable>
+                            Firma SHA-256: <span class="font-mono">${this._esc(digest)}…</span> · Plataforma: ${this._esc(t.platform_hint || 'any')}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        ${!used && !rev && !exp ? `
+                        <button type="button" onclick="SettingsPage.copyToken('${this._esc(t.token_code)}')"
+                                class="px-2.5 py-1 rounded-lg bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold transition">
+                            Copiar
+                        </button>` : ''}
+                        ${canManage && !rev ? `
+                        <button type="button" onclick="SettingsPage.revokeToken('${this._esc(t.id)}')"
+                                class="px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold transition">
+                            Revocar
+                        </button>` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+
+        return `
+            <div class="space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="p-3 rounded-xl bg-orange-50 border border-orange-100">
+                        <p class="text-[11px] font-bold uppercase text-orange-700">Plan StockDesk</p>
+                        <p class="text-sm font-bold text-slate-900 mt-0.5">${this._esc(planLabel)}</p>
+                        <p class="text-xs text-slate-600 mt-0.5">${daysRem !== null ? daysRem + ' días restantes' : 'Acceso verificado'}</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-[11px] font-bold uppercase text-slate-500">Equipos activos</p>
+                        <p class="text-sm font-bold text-slate-900 mt-0.5">${activeDev} de ${maxDev} máquinas</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Rol: ${this._esc(roleScope === 'owner' ? 'Titular' : roleScope === 'admin' ? 'Admin' : 'Máquina')}</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-[11px] font-bold uppercase text-slate-500">Huella de este equipo</p>
+                        <p class="text-xs font-mono font-semibold text-slate-800 mt-1 truncate" data-copiable>${this._esc(wid)}</p>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Equipos vinculados (${devices.filter(d => !d.revoked_at).length}/${maxDev})</h4>
+                    <div class="space-y-2">${devicesHtml}</div>
+                </div>
+
+                ${canManage ? `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-900">Emitir token de activación para otro equipo</h4>
+                        <p class="text-xs text-slate-500">El otro operador inicia sesión con su cuenta de Studio Lexair en /stockdesk/app/ e introduce el token SDK-XXXX-XXXX-XXXX.</p>
+                    </div>
+                    <form onsubmit="SettingsPage.issueTokenSubmit(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input type="text" id="sd-new-token-label" placeholder="Ej: Caja 2, Móvil Almacén" required
+                               class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm">
+                        <select id="sd-new-token-platform" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm">
+                            <option value="any">Cualquier dispositivo</option>
+                            <option value="android">Android</option>
+                            <option value="windows">Windows</option>
+                            <option value="web">Web / PWA</option>
+                        </select>
+                        <button type="submit" id="sd-issue-token-btn"
+                                class="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
+                            Generar token SDK
+                        </button>
+                    </form>
+                    <div class="space-y-2">${tokensHtml}</div>
+                </div>` : ''}
+
+                <form onsubmit="SettingsPage.activateTokenSubmit(event)" class="p-4 rounded-xl border border-slate-200 bg-white space-y-2">
+                    <h4 class="text-sm font-bold text-slate-900">Activar o cambiar licencia de este equipo con token SDK</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input type="text" id="sd-activate-token" placeholder="SDK-XXXX-XXXX-XXXX" required
+                               class="px-3 py-2 rounded-lg border border-slate-200 font-mono text-sm uppercase" data-copiable>
+                        <input type="text" id="sd-activate-name" placeholder="Nombre de este equipo"
+                               class="px-3 py-2 rounded-lg border border-slate-200 text-sm">
+                        <button type="submit"
+                                class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+                            Activar en este equipo
+                        </button>
+                    </div>
+                </form>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="SettingsPage.exportSignedLicenseJson()"
+                            class="px-3.5 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
+                        Exportar certificado local (.json)
+                    </button>
+                    ${canInstallPwa ? `
+                    <button type="button" onclick="SettingsPage.installPwa()"
+                            class="px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition">
+                        Instalar StockDesk (PWA)
+                    </button>` : ''}
+                    <a href="/stockdesk#descargas-stockdesk" target="_top"
+                       class="px-3.5 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
+                        Descargas Android / Windows
+                    </a>
+                    <a href="https://stockdesk-cuenta-lexair.vercel.app/cuenta" target="_blank" rel="noopener noreferrer"
+                       class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                        Portal nativo .licencia (ES256 / SDL1)
+                    </a>
+                </div>
+            </div>
+        `;
+    },
+
+    async issueTokenSubmit(e) {
+        e.preventDefault();
+        const label = document.getElementById('sd-new-token-label')?.value || '';
+        const platform = document.getElementById('sd-new-token-platform')?.value || 'any';
+        try {
+            const res = await StudioLexairCloud.issueMachineToken(label, platform);
+            Components.toast('Token emitido: ' + (res && res.token_code ? res.token_code : 'OK'), 'success', 4500);
+            await this.refreshDevicesPanel();
+        } catch (err) {
+            Components.toast((err && err.message) || 'No se pudo emitir el token.', 'error', 4500);
+        }
+    },
+
+    async activateTokenSubmit(e) {
+        e.preventDefault();
+        const code = document.getElementById('sd-activate-token')?.value || '';
+        const name = document.getElementById('sd-activate-name')?.value || '';
+        try {
+            await StudioLexairCloud.activateMachineToken(code, name);
+            Components.toast('Token activado en este equipo.', 'success', 4000);
+            await this.refreshDevicesPanel();
+        } catch (err) {
+            Components.toast((err && err.message) || 'No se pudo activar el token.', 'error', 4500);
+        }
+    },
+
+    async copyToken(code) {
+        try {
+            await navigator.clipboard.writeText(String(code || ''));
+            Components.toast('Token copiado: ' + code, 'success', 2500);
+        } catch (_) {
+            Components.toast('Selecciona el token manualmente para copiarlo.', 'info', 3000);
+        }
+    },
+
+    async revokeDevice(id) {
+        try {
+            await StudioLexairCloud.revokeDevice(id);
+            Components.toast('Equipo revocado.', 'success', 3000);
+            await this.refreshDevicesPanel();
+        } catch (err) {
+            Components.toast((err && err.message) || 'No se pudo revocar.', 'error', 4000);
+        }
+    },
+
+    async revokeToken(id) {
+        try {
+            await StudioLexairCloud.revokeToken(id);
+            Components.toast('Token revocado.', 'success', 3000);
+            await this.refreshDevicesPanel();
+        } catch (err) {
+            Components.toast((err && err.message) || 'No se pudo revocar.', 'error', 4000);
+        }
+    },
+
+    exportSignedLicenseJson() {
+        const lic = Store.get(StudioLexairCloud.LICENSE_KEY) || {};
+        const wid = StudioLexairCloud.getDeviceFingerprint();
+        const payload = {
+            format: 'stockdesk-web-token-v1',
+            issued_by: 'Studio Lexair',
+            user_id: lic.userId || null,
+            owner_user_id: lic.ownerUserId || lic.userId || null,
+            business_name: lic.planNombre || '',
+            plan: lic.stockdeskPlan || 'esencial',
+            max_devices: lic.maxDevices || 2,
+            device_fingerprint: wid,
+            expires_at: lic.serverExpiresAt || (lic.lease && lic.lease.expira) || null,
+            exported_at: new Date().toISOString(),
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `stockdesk-licencia-${wid.slice(0, 8)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        Components.toast('Certificado local exportado', 'success');
+    },
+
+    async installPwa() {
+        const prompt = window.__sdInstallPrompt;
+        if (!prompt) {
+            Components.toast('Usa el menú del navegador para instalar StockDesk en tu pantalla.', 'info', 3500);
+            return;
+        }
+        prompt.prompt();
+        await prompt.userChoice.catch(() => null);
+        window.__sdInstallPrompt = null;
+        await this.refreshDevicesPanel();
     },
 
     // Nueva función: Modal de selección de moneda

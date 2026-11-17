@@ -118,8 +118,16 @@ interface LinkRowData {
   whatsapp_clicks_count: number;
   stockdesk_enabled?: boolean;
   stockdesk_expires_at?: string | null;
+  stockdesk_plan?: string;
+  stockdesk_max_devices?: number;
   web_projects: { slug: string; title: string; active: boolean } | null;
 }
+
+const STOCKDESK_TIERS = [
+  { id: 'esencial', label: 'Esencial (1 principal + 1 extra = 2)', max: 2 },
+  { id: 'profesional', label: 'Profesional (1 principal + 5 extras = 6)', max: 6 },
+  { id: 'negocio', label: 'Negocio (1 principal + 10 extras = 11)', max: 11 },
+] as const;
 
 interface ProjectOption {
   id: string;
@@ -288,6 +296,8 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
   const [stockdeskExpires, setStockdeskExpires] = useState(() =>
     row.stockdesk_expires_at ? row.stockdesk_expires_at.slice(0, 10) : '',
   );
+  const [stockdeskPlan, setStockdeskPlan] = useState(row.stockdesk_plan || 'esencial');
+  const [stockdeskMaxDevices, setStockdeskMaxDevices] = useState(row.stockdesk_max_devices ?? 2);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const slug = row.web_projects?.slug ?? '';
@@ -296,6 +306,12 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
     const next = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     setStockdeskEnabled(true);
     setStockdeskExpires(next);
+  };
+
+  const onStockDeskPlanChange = (nextPlan: string) => {
+    setStockdeskPlan(nextPlan);
+    const tier = STOCKDESK_TIERS.find((t) => t.id === nextPlan);
+    if (tier) setStockdeskMaxDevices(tier.max);
   };
 
   const save = async () => {
@@ -322,6 +338,8 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
         current_plan_slug: plan,
         stockdesk_enabled: stockdeskEnabled,
         stockdesk_expires_at: stockdeskExpires ? `${stockdeskExpires}T23:59:59Z` : null,
+        stockdesk_plan: stockdeskPlan,
+        stockdesk_max_devices: Math.max(1, Math.min(50, stockdeskMaxDevices)),
       })
       .eq('id', row.id);
     setBusy(false);
@@ -379,6 +397,24 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
         <label className="field" style={{ flex: '1 1 200px' }}>
           <span>Vence acceso StockDesk Online</span>
           <input type="date" value={stockdeskExpires} onChange={(e) => setStockdeskExpires(e.target.value)} />
+        </label>
+        <label className="field" style={{ flex: '1 1 220px' }}>
+          <span>Plan StockDesk</span>
+          <select value={stockdeskPlan} onChange={(e) => onStockDeskPlanChange(e.target.value)}>
+            {STOCKDESK_TIERS.map((t) => (
+              <option key={t.id} value={t.id}>{t.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field" style={{ flex: '0 1 130px' }}>
+          <span>Cupo equipos</span>
+          <input
+            type="number"
+            min={1}
+            max={50}
+            value={stockdeskMaxDevices}
+            onChange={(e) => setStockdeskMaxDevices(Math.max(1, Math.min(50, Number(e.target.value) || 2)))}
+          />
         </label>
         <button type="button" className="btn btn--ghost btn--small" onClick={extend90Days}>
           +90 días desde hoy

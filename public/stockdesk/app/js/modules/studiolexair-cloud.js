@@ -2,6 +2,7 @@
  * StudioLexair Cloud Integration for Stock Desk
  * - Verifica acceso real en servidor (public.stockdesk_access_status).
  * - Comparte sesión Supabase con /colaboradores y /stockdesk (mismo origen).
+ * - Gestiona tokens de activación multi-equipo (SDK-XXXX-XXXX-XXXX) y cupos (2 / 6 / 11).
  * - Sincroniza respaldos del negocio en public.web_stockdesk_snapshots.
  */
 const StudioLexairCloud = {
@@ -9,6 +10,7 @@ const StudioLexairCloud = {
   SUPABASE_KEY: 'sb_publishable_wX4mqmMp8mb0C_mc0YwbJw_vprpzMXr',
   AUTH_STORAGE_KEY: 'sb-ywrspyrplgwxkwdboaiz-auth-token',
   LICENSE_KEY: 'stockdesk_licencia',
+  WID_KEY: 'stockdesk_wid',
   WHATSAPP: '5352678747',
 
   _headers(token) {
@@ -17,6 +19,39 @@ const StudioLexairCloud = {
       Authorization: 'Bearer ' + (token || this.SUPABASE_KEY),
       'Content-Type': 'application/json',
     };
+  },
+
+  getDeviceFingerprint() {
+    try {
+      let wid = localStorage.getItem(this.WID_KEY);
+      if (!wid) {
+        wid = (typeof crypto !== 'undefined' && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : 'wid-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem(this.WID_KEY, wid);
+      }
+      return wid;
+    } catch (_) {
+      return 'wid-session';
+    }
+  },
+
+  detectPlatformLabel() {
+    const dev = (typeof Store !== 'undefined' && Store.device && Store.device.get && Store.device.get()) || '';
+    if (dev === 'mobile' || dev === 'tablet') return dev;
+    const ua = (navigator.userAgent || '').toLowerCase();
+    if (ua.includes('android')) return 'android';
+    if (ua.includes('windows')) return 'windows';
+    return 'web';
+  },
+
+  getDefaultDeviceName() {
+    const plat = this.detectPlatformLabel();
+    if (plat === 'android') return 'Android · Navegador';
+    if (plat === 'windows') return 'PC Windows · Web';
+    if (plat === 'tablet') return 'Tablet · Web';
+    if (plat === 'mobile') return 'Móvil · Web';
+    return 'Equipo Web';
   },
 
   getSessionSync() {
@@ -90,17 +125,115 @@ const StudioLexairCloud = {
     return await this.syncGate();
   },
 
-  async claimInviteCode(code) {
+  async claimInviteCode(code, deviceName) {
     const session = await this.ensureValidSession();
     if (!session) throw new Error('Primero inicia sesión con tu cuenta de Studio Lexair.');
+    const clean = String(code || '').trim().toUpperCase();
+    if (clean.startsWith('SDK-')) {
+      return await this.activateMachineToken(clean, deviceName);
+    }
     const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/claim_project_with_code', {
       method: 'POST',
       headers: this._headers(session.access_token),
-      body: JSON.stringify({ p_invite_code: String(code || '').trim().toUpperCase() }),
+      body: JSON.stringify({ p_invite_code: clean }),
     });
     const body = await r.json().catch(() => null);
     if (!r.ok) throw new Error((body && body.message) || 'Código inválido o ya utilizado.');
     return await this.syncGate();
+  },
+
+  async activateMachineToken(tokenCode, deviceName) {
+    const session = await this.ensureValidSession();
+    if (!session) throw new Error('Inicia sesión para activar este token.');
+    const clean = String(tokenCode || '').trim().toUpperCase();
+    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_activate_machine_token', {
+      method: 'POST',
+      headers: this._headers(session.access_token),
+      body: JSON.stringify({
+        p_token: clean,
+        p_fingerprint: this.getDeviceFingerprint(),
+        p_name: String(deviceName || '').trim() || this.getDefaultDeviceName(),
+        p_platform: this.detectPlatformLabel(),
+      }),
+    });
+    const body = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((body && body.message) || 'No se pudo activar el token.');
+    return await this.syncGate();
+  },
+
+  async registerCurrentDevice(deviceName) {
+    const session = await this.ensureValidSession();
+    if (!session) return null;
+    try {
+      const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_register_current_device', {
+        method: 'POST',
+        headers: this._headers(session.access_token),
+        body: JSON.stringify({
+          p_fingerprint: this.getDeviceFingerprint(),
+          p_name: String(deviceName || '').trim() || this.getDefaultDeviceName(),
+          p_platform: this.detectPlatformLabel(),
+        }),
+      });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (_) {
+      return null;
+    }
+  },
+
+  async fetchDevicesOverview() {
+    const session = await this.ensureValidSession();
+    if (!session) throw new Error('Inicia sesión para consultar equipos y tokens.');
+    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_devices_overview', {
+      method: 'POST',
+      headers: this._headers(session.access_token),
+      body: '{}',
+    });
+    const body = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((body && body.message) || 'No se pudo consultar el estado de equipos.');
+    return body;
+  },
+
+  async issueMachineToken(label, platformHint) {
+    const session = await this.ensureValidSession();
+    if (!session) throw new Error('Inicia sesión para emitir tokens.');
+    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_issue_machine_token', {
+      method: 'POST',
+      headers: this._headers(session.access_token),
+      body: JSON.stringify({
+        p_label: String(label || '').trim() || 'Equipo adicional',
+        p_platform: String(platformHint || 'any'),
+      }),
+    });
+    const body = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((body && body.message) || 'No se pudo emitir el token.');
+    return body;
+  },
+
+  async revokeDevice(deviceId) {
+    const session = await this.ensureValidSession();
+    if (!session) throw new Error('Inicia sesión.');
+    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_revoke_machine', {
+      method: 'POST',
+      headers: this._headers(session.access_token),
+      body: JSON.stringify({ p_device_id: deviceId }),
+    });
+    const body = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((body && body.message) || 'No se pudo revocar el equipo.');
+    return body;
+  },
+
+  async revokeToken(tokenId) {
+    const session = await this.ensureValidSession();
+    if (!session) throw new Error('Inicia sesión.');
+    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_revoke_token', {
+      method: 'POST',
+      headers: this._headers(session.access_token),
+      body: JSON.stringify({ p_token_id: tokenId }),
+    });
+    const body = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((body && body.message) || 'No se pudo revocar el token.');
+    return body;
   },
 
   async checkServerAccess(session) {
@@ -132,7 +265,6 @@ const StudioLexairCloud = {
   async syncGate() {
     const session = await this.ensureValidSession();
     if (!session) {
-      // Sin sesión activa en línea: limpiar cualquier pase anterior no autenticado.
       if (navigator.onLine !== false) {
         Store.set(this.LICENSE_KEY, null);
       }
@@ -156,8 +288,14 @@ const StudioLexairCloud = {
           verifiedBy: 'studiolexair',
           codigo: 'COLAB-' + String(status.user_id).slice(0, 8).toUpperCase(),
           userId: status.user_id,
+          ownerUserId: status.owner_user_id || status.user_id,
           email: status.email || (session.user && session.user.email) || '',
           plan: status.plan_slug || 'sistema',
+          stockdeskPlan: status.stockdesk_plan || 'esencial',
+          maxDevices: Number(status.max_devices || 2),
+          activeDevices: Number(status.active_devices || 1),
+          roleScope: status.role_scope || 'owner',
+          deviceFingerprint: this.getDeviceFingerprint(),
           planNombre: status.business_name || 'Colaborador Studio Lexair',
           isAdmin: Boolean(status.is_admin),
           isTrial: Boolean(status.is_trial),
@@ -167,8 +305,8 @@ const StudioLexairCloud = {
           lease: { expira },
         };
         Store.set(this.LICENSE_KEY, lic);
+        void this.registerCurrentDevice();
 
-        // Si el negocio aún tiene el nombre por defecto, precargar el del colaborador.
         const settings = Store.settings.get();
         if (settings && (!settings.businessName || settings.businessName === 'Mi Negocio') && status.business_name) {
           settings.businessName = status.business_name;
@@ -179,16 +317,19 @@ const StudioLexairCloud = {
       }
       return status;
     } catch (err) {
-      // Continuidad sin conexión únicamente si ya existía licencia verificada para este mismo userId.
       if (navigator.onLine === false && this.hasValidLocalLicense()) {
         const lic = Store.get(this.LICENSE_KEY);
         return {
           allowed: true,
           reason: 'offline_lease',
           user_id: lic.userId,
+          owner_user_id: lic.ownerUserId || lic.userId,
           email: lic.email || '',
           business_name: lic.planNombre || '',
           plan_slug: lic.plan || 'sistema',
+          stockdesk_plan: lic.stockdeskPlan || 'esencial',
+          max_devices: lic.maxDevices || 2,
+          active_devices: lic.activeDevices || 1,
           offline: true,
         };
       }
@@ -224,11 +365,13 @@ const StudioLexairCloud = {
   async pushSnapshot() {
     const session = await this.ensureValidSession();
     if (!session || !session.user) throw new Error('Inicia sesión como colaborador para respaldar en la nube.');
+    const lic = Store.get(this.LICENSE_KEY) || {};
+    const targetUid = lic.ownerUserId || session.user.id;
     const settings = Store.settings.get() || {};
     const payload = {
-      user_id: session.user.id,
+      user_id: targetUid,
       business_name: String(settings.businessName || 'Mi Negocio').slice(0, 120),
-      app_version: '1.0.0',
+      app_version: '2026.4.0',
       data_json: this.collectSnapshotData(),
       updated_at: new Date().toISOString(),
     };
@@ -250,8 +393,10 @@ const StudioLexairCloud = {
   async pullSnapshot() {
     const session = await this.ensureValidSession();
     if (!session || !session.user) throw new Error('Inicia sesión como colaborador para restaurar desde la nube.');
+    const lic = Store.get(this.LICENSE_KEY) || {};
+    const targetUid = lic.ownerUserId || session.user.id;
     const r = await fetch(
-      this.SUPABASE_URL + '/rest/v1/web_stockdesk_snapshots?user_id=eq.' + encodeURIComponent(session.user.id) + '&select=business_name,app_version,data_json,updated_at&limit=1',
+      this.SUPABASE_URL + '/rest/v1/web_stockdesk_snapshots?user_id=eq.' + encodeURIComponent(targetUid) + '&select=business_name,app_version,data_json,updated_at&limit=1',
       { method: 'GET', headers: this._headers(session.access_token) },
     );
     const body = await r.json().catch(() => null);

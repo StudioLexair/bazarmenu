@@ -5,7 +5,7 @@ import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { Icon } from './Icon';
 import { SiteAds } from './SiteAds';
 import { CommandPalette, type CommandItem } from './CommandPalette';
-import { ControlMapButton, ControlMapModal } from './ControlMapModal';
+import { ControlMapModal } from './ControlMapModal';
 import { useControlBindings, type BoundControl } from '../lib/controlMap';
 
 // Enlaces principales; Preguntas, Colaboradores y Embajadores van en «Más».
@@ -21,6 +21,7 @@ const MORE_ITEMS = [
   { to: '/stockdesk', label: 'StockDesk', hint: 'Inventario, ventas y planes en CUP' },
   { to: '/embajadores', label: 'Embajadores', hint: 'Recomienda y gana por cada cliente' },
   { to: '/colaboradores', label: 'Colaboradores', hint: 'Clientes que ya contrataron' },
+  { to: '/configuracion', label: 'Configuración', hint: 'Tema, controles y ajustes de la plataforma' },
   { to: '/faq', label: 'Preguntas', hint: 'Respuestas frecuentes' },
   { to: '/condiciones', label: 'Condiciones', hint: 'Pagos, garantía y propiedad' },
   { to: '/resumen', label: 'Resumen comercial', hint: 'Todo en una sola página' },
@@ -96,7 +97,8 @@ const PAGE_META: Record<string, { title: string; description?: string }> = {
   '/privacidad': { title: 'Política de privacidad', description: 'Cómo Studio Lexair trata los datos que compartes en su sitio.' },
   '/colaboradores': { title: 'Portal de colaboradores', description: 'Tu web, tus analíticas, tu código QR y el estado de tu proyecto, con tu código de colaborador.' },
   '/embajadores': { title: 'Programa de embajadores', description: 'Recomienda StudioLexair y gana por cada cliente que paga. Rangos de 6.000 a 10.000 CUP por cliente, con seguimiento en vivo.' },
-  '/stockdesk': { title: 'StockDesk · Inventario, Ventas y Control', description: 'Web comercial de StockDesk integrada en Studio Lexair: planes Esencial, Profesional y Negocio en CUP, evolución offline y acceso online exclusivo para colaboradores.' },
+  '/stockdesk': { title: 'StockDesk · Inventario, Ventas y Control', description: 'Web comercial de StockDesk integrada en Studio Lexair: planes Esencial, Profesional y Negocio en CUP, descargas por dispositivo, tokens multi-equipo y acceso online.' },
+  '/configuracion': { title: 'Configuración de la plataforma', description: 'Tema visual, actualizaciones y mapa funcional de controles de Studio Lexair.' },
   '/resumen': { title: 'Resumen comercial', description: 'Servicios, proyectos en vivo, planes, condiciones y documentos descargables de Studio Lexair en una sola página.' },
 };
 
@@ -154,7 +156,8 @@ export function Layout() {
   );
 
   const cmdItems: CommandItem[] = [
-    { id: 'ctrl-map', group: 'Controles', label: 'Abrir mapa funcional de controles', hint: 'Alt+M', keywords: 'atajos teclas mapeo controles', onSelect: () => setCtrlOpen(true) },
+    { id: 'config', group: 'Configuración', label: 'Configuración de la plataforma', hint: 'Tema y controles', keywords: 'configuracion controles tema atajos', onSelect: () => nav('/configuracion') },
+    { id: 'ctrl-map', group: 'Configuración', label: 'Abrir mapa rápido de controles', hint: 'Alt+M', keywords: 'atajos teclas mapeo controles', onSelect: () => setCtrlOpen(true) },
     { id: 'home', group: 'Inicio', label: 'Portada Studio Lexair', keywords: 'inicio precios reseñas', onSelect: () => nav('/') },
     { id: 'planes', group: 'Precios', label: 'Ver planes y comparativa', hint: '36.000 – 68.500 CUP', keywords: 'planes precios cuotas', onSelect: () => nav('/planes') },
     { id: 'plantillas', group: 'Demos', label: '12 plantillas interactivas', hint: 'Probar gratis', keywords: 'catalogo tienda demo', onSelect: () => { window.location.assign('/catalogo/plantilla'); } },
@@ -257,10 +260,6 @@ export function Layout() {
               <Icon name="search" size={15} />
               <span className="cmdk-trigger__kbd">Ctrl+K</span>
             </button>
-            <ControlMapButton
-              onClick={() => setCtrlOpen(true)}
-              shortcut={globalControls.find((c) => c.id === 'global.map')?.keyCombo || 'Alt+M'}
-            />
             <a className="btn btn--whatsapp btn--small site-nav__cta" href={whatsappLink()} target="_blank" rel="noopener noreferrer">
               WhatsApp
             </a>

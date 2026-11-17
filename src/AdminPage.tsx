@@ -9,7 +9,7 @@ import { InfraAdmin } from './admin/InfraAdmin';
 import { AdsAdmin, type AdPrefill } from './admin/AdsAdmin';
 import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
 import { CommandPalette, type CommandItem } from './components/CommandPalette';
-import { ControlMapButton, ControlMapModal } from './components/ControlMapModal';
+import { ControlMapModal } from './components/ControlMapModal';
 import { useControlBindings } from './lib/controlMap';
 import { PanelSkeleton } from './components/Skeleton';
 import { exportCsv as downloadTableCsv, exportJson } from './lib/exportData';
@@ -527,10 +527,6 @@ export function AdminPage() {
           >
             <Icon name="search" size={14} /> <span className="cmdk-trigger__kbd">Ctrl+K</span>
           </button>
-          <ControlMapButton
-            onClick={() => setCtrlOpen(true)}
-            shortcut={adminControls.find((c) => c.id === 'adm.map')?.keyCombo || 'Alt+M'}
-          />
           <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small adm-web-link">
             <Icon name="external" size={14} /> Ver web
           </a>
@@ -613,6 +609,27 @@ export function AdminPage() {
                 </div>
               </div>
             ))}
+            <div className="adm-nav__group">
+              <p className="adm-nav__title">Configuración</p>
+              <div className="adm-nav__list">
+                <button
+                  type="button"
+                  className="adm-nav__item"
+                  title="Configuración y controles (Alt+M)"
+                  onClick={() => {
+                    setCtrlOpen(true);
+                    if (!isDesktopViewport()) setSidebarOpen(false);
+                  }}
+                >
+                  <span className="adm-nav__icon"><Icon name="sliders" size={18} /></span>
+                  <span className="adm-nav__label">Controles ({adminControls.find((c) => c.id === 'adm.map')?.keyCombo || 'Alt+M'})</span>
+                </button>
+                <a href="/configuracion" className="adm-nav__item" title="Configuración de la plataforma">
+                  <span className="adm-nav__icon"><Icon name="gear" size={18} /></span>
+                  <span className="adm-nav__label">Plataforma</span>
+                </a>
+              </div>
+            </div>
           </nav>
 
           <div className="adm-sidebar__foot">

@@ -404,6 +404,11 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Corregida la regla `.tool-tabs .seg__btn` en `src/polish.css` (y reforzados `.seg__btn`, `.espejo__pick .seg__btn`, `.repo-filter`, `.btn--*`, `.adm-nav__item`, `.adm-tab` y `.sd-showcase__tab`) para eliminar el estado blanco sobre blanco en botones activos/presionados y conservar contraste alto en hover, active y selección.
 - Creado el sistema de mapeo funcional de controles (`src/lib/controlMap.ts` + `src/components/ControlMapModal.tsx`) integrado en la web pública (`Layout.tsx`), herramientas (`/planes`), `/admin`, `/colaboradores/panel`, `/embajadores/panel` y `/stockdesk`, con ejecución directa, atajos personalizables, protección contra colisiones/teclas reservadas y actualización en `public/release-notes.json` (`2026.11.17-controles-y-contraste`).
 
+### Configuración en Más (`/configuracion`), tokens multi-equipo y descargas StockDesk (2026-11-17)
+- Reubicados los botones de controles fuera de la cabecera superior hacia **Más -> Configuración** (`/configuracion` con `<ControlMapPanel />`, selector de tema y comprobación de actualizaciones) y hacia la sección lateral de ajustes en `/admin`, `/colaboradores/panel`, `/embajadores/panel`, pie de `/stockdesk` y menú de `/stockdesk/app/`.
+- Aplicada `supabase/migration_stockdesk_tokens.sql` en `ywrspyrplgwxkwdboaiz` para soportar planes `esencial`/`profesional`/`negocio` (`2/6/11` equipos), emisión/activación/revocación de tokens `SDK-XXXX-XXXX-XXXX` con huella SHA-256, control desde `/admin > Clientes` y manifiesto PWA en `/stockdesk/app/`.
+- Ejecutado `verificar-prototipo.yml` (`alcance: "cliente"`, run `#44077849300`) en `StudioLexair/stockdesk-flutter` sin modificar su repositorio; publicados `stockdesk-cliente-arm64-ensayo.apk` (`41,56 MiB`) y `stockdesk-cliente-windows-x64-ensayo.zip` (`15,26 MiB`) en `StudioLexair/stockdesk-releases` (`ensayo-2026-11-17`) y enlazados en `/stockdesk#descargas-stockdesk` junto a `/stockdesk/app/` (PWA) y `https://stockdesk-cuenta-lexair.vercel.app/cuenta` (`.licencia` `ES256`/`SDL1`).
+
 
 
 

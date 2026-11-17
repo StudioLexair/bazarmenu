@@ -20,7 +20,7 @@ import { drawAmbassadorStory, STORY_THEMES, type StoryThemeId } from '../lib/amb
 import { CupMoneyIcon, RankEmblem } from './RankBadge';
 import { Icon } from './Icon';
 import { CommandPalette, type CommandItem } from './CommandPalette';
-import { ControlMapButton, ControlMapModal } from './ControlMapModal';
+import { ControlMapModal } from './ControlMapModal';
 import { useControlBindings } from '../lib/controlMap';
 import {
   AddReferralForm,
@@ -374,10 +374,6 @@ export function AmbassadorPortalPage() {
           >
             <Icon name="search" size={14} /> <span className="cmdk-trigger__kbd">Ctrl+K</span>
           </button>
-          <ControlMapButton
-            onClick={() => setCtrlOpen(true)}
-            shortcut={ambControls.find((c) => c.id === 'amb.map')?.keyCombo || 'Alt+M'}
-          />
           <a href="/embajadores#guia-programa" className="btn btn--ghost btn--small adm-web-link">
             <Icon name="doc" size={14} /> Reglas
           </a>
@@ -471,6 +467,28 @@ export function AmbassadorPortalPage() {
                   <span className="adm-nav__icon"><Icon name="coin" size={18} /></span>
                   <span className="adm-nav__label">Datos de cobro</span>
                 </button>
+              </div>
+            </div>
+
+            <div className="adm-nav__group">
+              <p className="adm-nav__title">Configuración</p>
+              <div className="adm-nav__list">
+                <button
+                  type="button"
+                  className="adm-nav__item"
+                  title="Mapa de controles (Alt+M)"
+                  onClick={() => {
+                    setCtrlOpen(true);
+                    if (!isDesktopViewport()) setSidebarOpen(false);
+                  }}
+                >
+                  <span className="adm-nav__icon"><Icon name="sliders" size={18} /></span>
+                  <span className="adm-nav__label">Controles ({ambControls.find((c) => c.id === 'amb.map')?.keyCombo || 'Alt+M'})</span>
+                </button>
+                <a href="/configuracion" className="adm-nav__item" title="Configuración de la plataforma">
+                  <span className="adm-nav__icon"><Icon name="gear" size={18} /></span>
+                  <span className="adm-nav__label">Plataforma</span>
+                </a>
               </div>
             </div>
           </nav>

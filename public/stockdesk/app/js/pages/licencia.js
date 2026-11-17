@@ -73,20 +73,25 @@ const LicenciaPage = {
               ? 'Tu acceso gratuito de 3 meses para colaboradores ha vencido. Escríbenos por WhatsApp para renovar tu plan o consultar disponibilidad de StockDesk.'
               : gs.reason === 'disabled_by_admin'
                 ? 'El acceso en línea a Stock Desk está deshabilitado temporalmente para este vínculo. Escríbenos por WhatsApp para reactivarlo.'
-                : 'Esta cuenta aún no tiene un proyecto o compra vinculada con acceso a Stock Desk. Si recibiste un código LEX-XXXX-XXXX, canjéalo abajo.'}
+                : 'Esta cuenta aún no tiene un proyecto o compra vinculada con acceso a Stock Desk. Si recibiste un código LEX-XXXX-XXXX o un token de máquina SDK-XXXX-XXXX-XXXX, canjéalo abajo.'}
           </p>
         </div>
 
         ${gs.reason === 'not_collaborator' ? `
         <form onsubmit="LicenciaPage.canjearCodigo(event)" class="space-y-3 mb-5">
           <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1" for="lic-lex-code">Código de colaborador</label>
-            <input type="text" id="lic-lex-code" required placeholder="LEX-XXXX-XXXX"
-              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-orange-500 outline-none transition bg-slate-50 text-center font-mono tracking-wider uppercase">
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1" for="lic-lex-code">Código LEX o Token de Máquina SDK</label>
+            <input type="text" id="lic-lex-code" required placeholder="LEX-XXXX-XXXX o SDK-XXXX-XXXX-XXXX"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-orange-500 outline-none transition bg-slate-50 text-center font-mono tracking-wider uppercase" data-copiable>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1" for="lic-device-name">Nombre de este equipo (opcional)</label>
+            <input type="text" id="lic-device-name" placeholder="Ej: Caja 2, Tablet Almacén"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-orange-500 outline-none transition bg-slate-50 text-sm">
           </div>
           <button type="submit" id="lic-claim-btn"
             class="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-500/25 transition btn-press">
-            Activar con mi código LEX
+            Activar equipo con código o token
           </button>
         </form>` : ''}
 
@@ -135,11 +140,15 @@ const LicenciaPage = {
              class="py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold text-center transition">
             Canjear código LEX
           </a>
-          <a href="/stockdesk" target="_top"
+          <a href="/stockdesk#descargas-stockdesk" target="_top"
              class="py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold text-center transition">
-            Ver demo y planes
+            Descargas y planes
           </a>
         </div>
+        <a href="https://stockdesk-cuenta-lexair.vercel.app/cuenta" target="_blank" rel="noopener noreferrer"
+           class="w-full py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-xs font-semibold text-center transition block">
+          Portal de licencias firmadas (.licencia ES256)
+        </a>
       </div>
 
       <p class="text-center text-xs text-slate-400 mt-4 leading-relaxed">
@@ -192,21 +201,22 @@ const LicenciaPage = {
     const btn = document.getElementById('lic-claim-btn');
     if (btn) { btn.disabled = true; btn.textContent = 'Vinculando…'; }
     const code = document.getElementById('lic-lex-code')?.value || '';
+    const devName = document.getElementById('lic-device-name')?.value || '';
     try {
-      const status = await StudioLexairCloud.claimInviteCode(code);
+      const status = await StudioLexairCloud.claimInviteCode(code, devName);
       this.gateStatus = status;
       if (status && status.allowed) {
         this.busy = false;
         if (typeof Components !== 'undefined' && Components.toast) {
-          Components.toast('Código activado: ' + (status.business_name || 'Stock Desk'), 'success', 4000);
+          Components.toast('Acceso activado: ' + (status.business_name || 'Stock Desk'), 'success', 4000);
         }
         App.enterAuthorizedRoute();
         return;
       }
-      this.error = 'El código fue procesado, pero aún no habilita Stock Desk Online.';
+      this.error = 'El código o token fue procesado, pero aún no habilita Stock Desk Online.';
       Router.render('licencia');
     } catch (err) {
-      this.error = (err && err.message) || 'No se pudo validar el código.';
+      this.error = (err && err.message) || 'No se pudo validar el código o token.';
       Router.render('licencia');
     } finally {
       this.busy = false;

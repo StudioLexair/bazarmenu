@@ -559,12 +559,13 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Añadidos botón y modal **Mapa funcional de controles** (`ControlMapButton` + `ControlMapModal`) con ejecución directa por clic, filtrado, captura interactiva de teclas y restablecimiento individual o total en la web global (`Alt+M`), herramientas de `/planes` (`Alt+T`, `Alt+1..4`, `Alt+Q`), `/admin` (`Alt+M`, `Alt+1..0`, `Alt+R`, `Alt+B`, `Alt+W`), Portal Colaborador (`Alt+M`, `Alt+1..6`, `Alt+S`, `Alt+R`, `Alt+B`), Panel Embajador (`Alt+M`, `Alt+1..5`, `Alt+C`, `Alt+P`, `Alt+R`, `Alt+B`) y `/stockdesk` (`Alt+M`, `Alt+1..3`, `Alt+T`, `Alt+P`, `Alt+A`, `Alt+Q`), además de buscador `Ctrl+K` en portales y badges `<kbd aria-hidden="true">` en escritorio.
 - **Verificación:** `npx tsc --noEmit`, `npx vitest run` (`src/lib/controlMap.test.ts` + `src/components/ControlMapModal.test.tsx`), `npm run build` (`vite build` + `lexairdownload`), despliegue en Cloudflare Pages preservando `/avs/` `1.5.0` y comprobación HTTP en producción.
 
-
-
-
-
-
-
-
-
-
+## 2026-11-17 · Configuración de plataforma, tokens multi-equipo y descargas StockDesk · agente: Arena
+- **Reubicación de Controles en Configuración (`src/components/PlatformSettingsPage.tsx`, `src/components/ControlMapModal.tsx`, `src/components/Layout.tsx`, `src/App.tsx`, `src/AdminPage.tsx`, `src/components/portal/CollaboratorPortalPage.tsx`, `src/components/AmbassadorPortalPage.tsx`, `src/components/StockDeskPage.tsx`):**
+  - Extraído `<ControlMapPanel />` reutilizable (modo modal y modo embebido) y creada la ruta `/configuracion` accesible desde **Más -> Configuración** y el buscador `Ctrl+K`, con selector de tema Oscuro/Claro, comprobación manual de actualizaciones (`checkForUpdatesNow`) y selector de ámbito de controles (`Web general`, `Herramientas (/planes)`, `StockDesk`).
+  - Eliminado `<ControlMapButton />` de la barra superior en toda la plataforma y reubicado dentro de la sección **Configuración** del menú lateral en `/admin`, `/colaboradores/panel`, `/embajadores/panel`, pie de `/stockdesk` y menú **Ajustes / Controles** de `/stockdesk/app/`.
+- **Tokens multi-equipo y PWA en StockDesk (`supabase/migration_stockdesk_tokens.sql`, `src/lib/stockdesk.ts`, `src/admin/ClientsAdmin.tsx`, `public/stockdesk/app/`):**
+  - Aplicada migración en `ywrspyrplgwxkwdboaiz` con plan/cupo en `web_collaborator_links` (`stockdesk_plan` `esencial`/`profesional`/`negocio` -> `2/6/11` equipos), tablas `web_stockdesk_devices` y `web_stockdesk_machine_tokens` (`SDK-XXXX-XXXX-XXXX` con `pg_catalog.sha256`), expansión RLS y RPCs `stockdesk_devices_overview`, `stockdesk_register_current_device`, `stockdesk_issue_machine_token`, `stockdesk_activate_machine_token`, `stockdesk_revoke_machine` y `stockdesk_revoke_token`.
+  - Actualizado `/admin > Clientes` (`LinkEditor`) para configurar plan StockDesk y cupo máximo de equipos; añadido manifiesto PWA (`/stockdesk/app/manifest.webmanifest`), gestión completa de equipos y tokens `SDK-` con firma SHA-256 verificable en `/stockdesk/app/` (`Ajustes`, `Licencia`, `StudioLexairCloud`) y en `/stockdesk`, además de enlace directo al portal nativo `.licencia` (`https://stockdesk-cuenta-lexair.vercel.app/cuenta`).
+- **Descargas por dispositivo desde `stockdesk-flutter` (`src/data/stockdeskReleases.ts`, `src/components/StockDeskPage.tsx`):**
+  - Ejecutado `verificar-prototipo.yml` (`alcance: "cliente"`, ejecución `#44077849300`) en `StudioLexair/stockdesk-flutter` sin editar su código fuente; recopilados y publicados en `StudioLexair/stockdesk-releases` (`ensayo-2026-11-17`) el APK ARM64 de evaluación (`41,56 MiB`) y el paquete Windows x64 (`15,26 MiB`) con suma `SHA256SUMS.txt` comprobada, visibles en `/stockdesk#descargas-stockdesk` junto a **Web / PWA**.
+- **Verificación:** `npx tsc --noEmit`, `npx vitest run`, `npm run build` (`vite build` + `lexairdownload`), preservación de `/avs/` `1.5.0`, despliegue en Cloudflare Pages y pruebas HTTP en producción.

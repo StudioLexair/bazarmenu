@@ -18,7 +18,7 @@ import { PanelSkeleton } from '../Skeleton';
 import { CODE_MAX_FAILS, CODE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../../lib/guard';
 import { Icon } from '../Icon';
 import { CommandPalette, type CommandItem } from '../CommandPalette';
-import { ControlMapButton, ControlMapModal } from '../ControlMapModal';
+import { ControlMapModal } from '../ControlMapModal';
 import { useControlBindings } from '../../lib/controlMap';
 import { RepoViewer } from '../RepoViewer';
 import { AccessPanel } from './Access';
@@ -292,10 +292,6 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
           >
             <Icon name="search" size={14} /> <span className="cmdk-trigger__kbd">Ctrl+K</span>
           </button>
-          <ControlMapButton
-            onClick={() => setCtrlOpen(true)}
-            shortcut={collabControls.find((c) => c.id === 'col.map')?.keyCombo || 'Alt+M'}
-          />
           <a href="/colaboradores#como-empezar" className="btn btn--ghost btn--small adm-web-link">
             <Icon name="doc" size={14} /> Guía
           </a>
@@ -401,6 +397,28 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
                   <span className="adm-nav__icon"><Icon name="key" size={18} /></span>
                   <span className="adm-nav__label">Vincular proyecto</span>
                 </button>
+              </div>
+            </div>
+
+            <div className="adm-nav__group">
+              <p className="adm-nav__title">Configuración</p>
+              <div className="adm-nav__list">
+                <button
+                  type="button"
+                  className="adm-nav__item"
+                  title="Mapa de controles (Alt+M)"
+                  onClick={() => {
+                    setCtrlOpen(true);
+                    if (!isDesktopViewport()) setSidebarOpen(false);
+                  }}
+                >
+                  <span className="adm-nav__icon"><Icon name="sliders" size={18} /></span>
+                  <span className="adm-nav__label">Controles ({collabControls.find((c) => c.id === 'col.map')?.keyCombo || 'Alt+M'})</span>
+                </button>
+                <a href="/configuracion" className="adm-nav__item" title="Configuración de la plataforma">
+                  <span className="adm-nav__icon"><Icon name="gear" size={18} /></span>
+                  <span className="adm-nav__label">Plataforma</span>
+                </a>
               </div>
             </div>
           </nav>

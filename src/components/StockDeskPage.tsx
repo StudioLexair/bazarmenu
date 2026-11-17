@@ -2,7 +2,21 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { whatsappLink } from '../content';
 import { authMessage, claimCode, currentUser, normalizeInviteCode, onAuthChange, signOut, type PortalUser } from '../lib/collab';
-import { fetchStockDeskAccess, fetchStockDeskSnapshotMeta, type StockDeskAccessStatus, type StockDeskSnapshotMeta } from '../lib/stockdesk';
+import {
+  activateStockDeskToken,
+  fetchStockDeskAccess,
+  fetchStockDeskDevicesOverview,
+  fetchStockDeskSnapshotMeta,
+  issueStockDeskToken,
+  revokeStockDeskDevice,
+  revokeStockDeskToken,
+  STOCKDESK_TIERS,
+  type StockDeskAccessStatus,
+  type StockDeskDevicesOverview,
+  type StockDeskSnapshotMeta,
+  type StockDeskTier,
+} from '../lib/stockdesk';
+import { STOCKDESK_CUENTA_URL, STOCKDESK_DEVICE_BUILDS } from '../data/stockdeskReleases';
 import { getSupabase } from '../lib/supabase';
 import { Icon } from './Icon';
 import { ControlMapButton, ControlMapModal } from './ControlMapModal';
@@ -173,11 +187,15 @@ export function StockDeskPage() {
   const [user, setUser] = useState<PortalUser | null>(null);
   const [access, setAccess] = useState<StockDeskAccessStatus | null>(null);
   const [snapshot, setSnapshot] = useState<StockDeskSnapshotMeta | null>(null);
+  const [devicesOverview, setDevicesOverview] = useState<StockDeskDevicesOverview | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [inviteCode, setInviteCode] = useState('');
+  const [tokenLabel, setTokenLabel] = useState('');
+  const [tokenPlatform, setTokenPlatform] = useState<'any' | 'android' | 'windows' | 'web'>('any');
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
@@ -194,6 +212,7 @@ export function StockDeskPage() {
     if (!u) {
       setAccess(null);
       setSnapshot(null);
+      setDevicesOverview(null);
       setLoading(false);
       return;
     }
@@ -201,10 +220,15 @@ export function StockDeskPage() {
     const st = await fetchStockDeskAccess();
     setAccess(st);
     if (st?.allowed && st.user_id) {
-      const meta = await fetchStockDeskSnapshotMeta(st.user_id);
+      const [meta, ov] = await Promise.all([
+        fetchStockDeskSnapshotMeta(st.user_id),
+        fetchStockDeskDevicesOverview().catch(() => null),
+      ]);
       setSnapshot(meta);
+      setDevicesOverview(ov);
     } else {
       setSnapshot(null);
+      setDevicesOverview(null);
     }
     setLoading(false);
   }, []);
@@ -249,12 +273,74 @@ export function StockDeskPage() {
     setNotice(null);
     setBusy(true);
     try {
-      const linked = await claimCode(normalizeInviteCode(inviteCode));
-      setInviteCode('');
-      setNotice({ kind: 'ok', text: `Código activado para ${linked.business_name}. Se habilitó tu acceso de 3 meses gratis.` });
+      const code = normalizeInviteCode(inviteCode);
+      if (code.startsWith('SDK-')) {
+        const res = await activateStockDeskToken(code);
+        setInviteCode('');
+        setNotice({ kind: 'ok', text: `Token de máquina activado para ${res.business_name || 'StockDesk'}.` });
+      } else {
+        const linked = await claimCode(code);
+        setInviteCode('');
+        setNotice({ kind: 'ok', text: `Código activado para ${linked.business_name}. Se habilitó tu acceso de 3 meses gratis.` });
+      }
       await refreshAccess(user);
     } catch (err) {
-      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo validar el código.' });
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo validar el código o token.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onIssueToken = async (e: FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    setBusy(true);
+    try {
+      const created = await issueStockDeskToken(tokenLabel, tokenPlatform);
+      setTokenLabel('');
+      setNotice({ kind: 'ok', text: `Token emitido para equipo adicional: ${created.token_code}` });
+      const ov = await fetchStockDeskDevicesOverview().catch(() => null);
+      if (ov) setDevicesOverview(ov);
+    } catch (err) {
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo generar el token.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onCopyToken = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedToken(code);
+      window.setTimeout(() => setCopiedToken(null), 2000);
+    } catch {
+      setNotice({ kind: 'err', text: 'Copia manualmente el token mostrado.' });
+    }
+  };
+
+  const onRevokeDevice = async (deviceId: string) => {
+    setBusy(true);
+    try {
+      await revokeStockDeskDevice(deviceId);
+      const ov = await fetchStockDeskDevicesOverview().catch(() => null);
+      if (ov) setDevicesOverview(ov);
+      setNotice({ kind: 'ok', text: 'Equipo desvinculado.' });
+    } catch (err) {
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo revocar el equipo.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onRevokeToken = async (tokenId: string) => {
+    setBusy(true);
+    try {
+      await revokeStockDeskToken(tokenId);
+      const ov = await fetchStockDeskDevicesOverview().catch(() => null);
+      if (ov) setDevicesOverview(ov);
+      setNotice({ kind: 'ok', text: 'Token revocado.' });
+    } catch (err) {
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo revocar el token.' });
     } finally {
       setBusy(false);
     }
@@ -309,14 +395,11 @@ export function StockDeskPage() {
           </a>
           <nav className="sd-nav" aria-label="Navegación de StockDesk">
             <a href="#producto-stockdesk">Producto</a>
+            <a href="#descargas-stockdesk">Descargas</a>
             <a href="#planes-stockdesk">Planes</a>
             <a href="#acceso-stockdesk">3 meses gratis</a>
             <a href="#preguntas-stockdesk">Preguntas</a>
             <a href="#consulta-stockdesk">Contacto</a>
-            <ControlMapButton
-              onClick={() => setCtrlOpen(true)}
-              shortcut={stockDeskControls.find((c) => c.id === 'sd.map')?.keyCombo || 'Alt+M'}
-            />
             <Link to="/" className="btn btn--ghost btn--small">Studio Lexair</Link>
             <a href="#acceso-stockdesk" className="btn btn--primary btn--small">Entrar</a>
           </nav>
@@ -388,7 +471,8 @@ export function StockDeskPage() {
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
-                  <a className="btn btn--primary btn--small" href="#planes-stockdesk">Consultar planes</a>
+                  <a className="btn btn--primary btn--small" href="#descargas-stockdesk">Descargas por dispositivo</a>
+                  <a className="btn btn--ghost btn--small" href="#planes-stockdesk">Consultar planes</a>
                   <a className="btn btn--ghost btn--small" href="#consulta-stockdesk">Consultar disponibilidad</a>
                 </div>
               </article>
@@ -411,6 +495,14 @@ export function StockDeskPage() {
                           ? `Acceso gratuito para colaboradores activo: ${access.days_remaining} días restantes${access.expires_at ? ` (hasta ${new Date(access.expires_at).toLocaleDateString('es-CU')})` : ''}.`
                           : 'Acceso web incluido por 3 meses para colaboradores.'}
                     </div>
+                    <div className="sd-dl-quota" aria-label="Cupo de equipos y tokens">
+                      <span className="badge">
+                        {STOCKDESK_TIERS[(access.stockdesk_plan as StockDeskTier) || 'esencial']?.label ?? 'Plan Esencial'}
+                      </span>
+                      <span className="badge">
+                        Equipos: {devicesOverview?.active_devices ?? access.active_devices ?? 1} / {devicesOverview?.max_devices ?? access.max_devices ?? 2}
+                      </span>
+                    </div>
                     {snapshot && (
                       <p className="adm-small adm-muted">
                         Último respaldo web guardado: {new Date(snapshot.updated_at).toLocaleString('es-CU')} ({snapshot.business_name || 'Sin nombre'}).
@@ -423,11 +515,80 @@ export function StockDeskPage() {
                       <Link className="btn btn--ghost" to="/colaboradores/panel">
                         Mi panel de colaborador
                       </Link>
+                      <a className="btn btn--ghost" href={STOCKDESK_CUENTA_URL} target="_blank" rel="noopener noreferrer">
+                        Portal .licencia
+                      </a>
                     </div>
-                    <div>
+
+                    {(access.role_scope === 'owner' || access.role_scope === 'admin' || access.is_admin || !access.role_scope) && (
+                      <details className="sd-token-drawer">
+                        <summary>Tokens para activar más máquinas ({devicesOverview?.tokens?.length ?? 0})</summary>
+                        <form onSubmit={(e) => void onIssueToken(e)} className="sd-token-form">
+                          <input
+                            value={tokenLabel}
+                            onChange={(e) => setTokenLabel(e.target.value)}
+                            placeholder="Ej: Caja 2, Móvil Almacén"
+                            maxLength={60}
+                            required
+                          />
+                          <select value={tokenPlatform} onChange={(e) => setTokenPlatform(e.target.value as 'any' | 'android' | 'windows' | 'web')}>
+                            <option value="any">Cualquier equipo</option>
+                            <option value="android">Android</option>
+                            <option value="windows">Windows</option>
+                            <option value="web">Web / PWA</option>
+                          </select>
+                          <button type="submit" className="btn btn--primary btn--small" disabled={busy}>
+                            Generar token SDK
+                          </button>
+                        </form>
+                        {devicesOverview?.tokens && devicesOverview.tokens.length > 0 && (
+                          <ul className="sd-token-list">
+                            {devicesOverview.tokens.map((t) => (
+                              <li key={t.id}>
+                                <div>
+                                  <code data-copiable="true">{t.token_code}</code>
+                                  <span className="adm-small adm-muted"> · {t.label} · Firma SHA-256: {t.signature_digest.slice(0, 12)}…</span>
+                                </div>
+                                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                                  {!t.used_at && !t.revoked_at && (
+                                    <button type="button" className="btn btn--ghost btn--small" onClick={() => void onCopyToken(t.token_code)}>
+                                      {copiedToken === t.token_code ? 'Copiado' : 'Copiar'}
+                                    </button>
+                                  )}
+                                  {!t.revoked_at && (
+                                    <button type="button" className="btn btn--ghost btn--small" onClick={() => void onRevokeToken(t.id)}>
+                                      Revocar
+                                    </button>
+                                  )}
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {devicesOverview?.devices && devicesOverview.devices.length > 0 && (
+                          <ul className="sd-token-list" style={{ marginTop: '0.5rem' }}>
+                            {devicesOverview.devices.filter((d) => !d.revoked_at).map((d) => (
+                              <li key={d.id}>
+                                <span className="adm-small"><strong>{d.device_name}</strong> ({d.platform})</span>
+                                <button type="button" className="btn btn--ghost btn--small" onClick={() => void onRevokeDevice(d.id)}>
+                                  Desvincular
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </details>
+                    )}
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
                       <button type="button" className="btn btn--ghost btn--small" onClick={() => void signOut()}>
                         Cerrar sesión
                       </button>
+                      <ControlMapButton
+                        onClick={() => setCtrlOpen(true)}
+                        shortcut={stockDeskControls.find((c) => c.id === 'sd.map')?.keyCombo || 'Alt+M'}
+                        label="Controles"
+                      />
                     </div>
                   </div>
                 ) : user ? (
@@ -437,21 +598,21 @@ export function StockDeskPage() {
                         ? `Tu periodo gratuito de 3 meses para ${user.email} ha vencido. Escríbenos por WhatsApp para renovar o contratar un plan de StockDesk.`
                         : access?.reason === 'disabled_by_admin'
                           ? `El acceso online para ${user.email} está pausado. Consulta por WhatsApp para reactivarlo.`
-                          : `Iniciaste sesión como ${user.email}, pero tu cuenta aún no tiene una compra o código LEX vinculado.`}
+                          : `Iniciaste sesión como ${user.email}, pero tu cuenta aún no tiene una compra, código LEX o token SDK vinculado.`}
                     </div>
                     {access?.reason !== 'disabled_by_admin' && access?.reason !== 'trial_expired' && (
                       <form onSubmit={(e) => void onClaim(e)} style={{ display: 'grid', gap: '0.7rem' }}>
                         <label className="field">
-                          <span>¿Tienes un código de colaborador?</span>
+                          <span>Código de colaborador (LEX) o token de equipo (SDK)</span>
                           <input
                             value={inviteCode}
                             onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                            placeholder="LEX-XXXX-XXXX"
+                            placeholder="LEX-XXXX-XXXX o SDK-XXXX-XXXX-XXXX"
                             required
                           />
                         </label>
                         <button className="btn btn--primary" type="submit" disabled={busy}>
-                          {busy ? 'Validando…' : 'Activar código LEX'}
+                          {busy ? 'Validando…' : 'Activar código LEX / token SDK'}
                         </button>
                       </form>
                     )}
@@ -536,6 +697,56 @@ export function StockDeskPage() {
                 </article>
               ))}
             </div>
+
+            <section id="descargas-stockdesk" style={{ marginBottom: '3rem' }} aria-label="Descargas por dispositivo">
+              <div className="section-head">
+                <p className="eyebrow">Android ARM64 · Windows x64 · Web / PWA</p>
+                <h2>Descargas por dispositivo</h2>
+                <p className="lead">
+                  Elige tu plataforma. Los instaladores nativos mostrados aquí corresponden a compilaciones de evaluación (ensayo)
+                  generadas por GitHub Actions sin cobro automático; las licencias firmadas <code>.licencia</code> (<code>ES256</code>/<code>SDL1</code>)
+                  se gestionan en el portal dedicado de StockDesk y los accesos web multi-equipo en <code>/stockdesk/app/</code>.
+                </p>
+              </div>
+
+              <div className="sd-dl-grid">
+                {STOCKDESK_DEVICE_BUILDS.map((b) => (
+                  <article key={b.id} className="card sd-dl-card">
+                    <div className="sd-dl-card__head">
+                      <strong>{b.platform}</strong>
+                      <span className="badge">{b.badge}</span>
+                    </div>
+                    <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{b.title}</h3>
+                    <p className="adm-small adm-muted" style={{ margin: 0 }}>{b.subtitle}</p>
+                    <p className="sd-dl-card__meta">
+                      {b.sizeLabel ? `Tamaño: ${b.sizeLabel} · ` : ''}
+                      {b.sha256 ? `SHA-256: ${b.sha256.slice(0, 14)}… · ` : ''}
+                      {b.licenseNote}
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', marginTop: 'auto' }}>
+                      {b.url && b.external ? (
+                        <a className="btn btn--primary btn--small" href={b.url} target="_blank" rel="noopener noreferrer" download={b.fileName}>
+                          Descargar {b.id === 'android' ? 'APK ARM64 (ensayo)' : 'Windows x64 (ensayo)'}
+                        </a>
+                      ) : b.url ? (
+                        <a className="btn btn--primary btn--small" href={b.url} target="_top">
+                          Abrir Web / PWA
+                        </a>
+                      ) : (
+                        <a className="btn btn--ghost btn--small" href={b.workflowRun || '#acceso-stockdesk'} target="_blank" rel="noopener noreferrer">
+                          Compilando en GitHub Actions…
+                        </a>
+                      )}
+                      {b.id !== 'web' && (
+                        <a className="btn btn--ghost btn--small" href={STOCKDESK_CUENTA_URL} target="_blank" rel="noopener noreferrer">
+                          Portal .licencia
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
 
             <section id="planes-stockdesk" style={{ marginBottom: '3rem' }} aria-label="Planes comerciales de StockDesk">
               <div className="section-head">
@@ -722,7 +933,14 @@ export function StockDeskPage() {
       <footer className="sd-footer">
         <div className="container sd-footer__inner">
           <span>StockDesk · Inventario, ventas y control · Un producto de Studio Lexair</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', alignItems: 'center' }}>
+            <ControlMapButton
+              onClick={() => setCtrlOpen(true)}
+              shortcut={stockDeskControls.find((c) => c.id === 'sd.map')?.keyCombo || 'Alt+M'}
+              label="Controles"
+            />
+            <Link to="/configuracion">Configuración</Link>
+            <a href={STOCKDESK_CUENTA_URL} target="_blank" rel="noopener noreferrer">Portal .licencia</a>
             <Link to="/colaboradores">Portal colaboradores</Link>
             <Link to="/">Volver a Studio Lexair</Link>
           </div>
