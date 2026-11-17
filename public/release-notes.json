@@ -1,10 +1,10 @@
 {
-  "version": "2026.11.17-rev3",
-  "title": "Studio Lexair v3 disponible",
-  "description": "Sumamos simulador de retorno en portada, búsqueda rápida Ctrl+K, rutas por rubro y mejoras en portales y anuncios.",
+  "version": "2026.11.17-stockdesk",
+  "title": "Stock Desk 2 integrado en Studio Lexair",
+  "description": "Incorporamos Stock Desk 2 en /stockdesk con acceso en línea exclusivo para clientes y colaboradores verificados, respaldo en la nube y vista previa en el repositorio.",
   "features": [
-    "Calculadora de retorno y cambio de moneda directo en portada",
-    "Buscador rápido (Ctrl+K), páginas por rubro y vistas con esqueletos",
-    "Portales v2 para colaboradores, embajadores y alertas en tiempo real"
+    "Stock Desk 2 (/stockdesk) con inventario, punto de venta, finanzas y respaldo en la nube",
+    "Acceso online exclusivo validado para compradores y colaboradores con código LEX",
+    "Vista en vivo desde el repositorio y sistema de anuncios conectado"
   ]
 }

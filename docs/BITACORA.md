@@ -380,6 +380,12 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Aplicada `supabase/migration_platform_v3.sql`, actualizados `ads-feed` (`target_paths`) y `telegram-agent` (registro de latencia e historial diario en `web_health_checks`), y añadida la función `functions/r/[code].ts` para enlaces sociales de embajadores (`/r/EMB-XXXXXX`).
 - Integrados `RoiCalculator` y `CurrencySwitch` en `#precios`, chips de rubro en portada, rutas `/webs-para/:rubro`, JSON-LD estructurado, buscador rápido `Ctrl+K`, esqueletos de carga, tooltips en comparativa, barra móvil inferior, configurador guiado en 3 pasos, `/para/:slug` mejorado, informe PNG mensual y aprobación de fases en colaboradores, Top 3 + guiones de embajadores, barras CTR A/B en anuncios y alertas Realtime + exportaciones CSV/JSON en `/admin`.
 
+### Integración de Stock Desk 2 en Studio Lexair (`/stockdesk`, 2026-11-17)
+- Aplicada `supabase/migration_stockdesk.sql` en `ywrspyrplgwxkwdboaiz` (`stockdesk_enabled`, `stockdesk_access_status`, `web_stockdesk_snapshots` con RLS y `web_projects.slug = 'stock-desk'` embebible en `/stockdesk`).
+- Integrada la app completa de `StudioLexair/Stock-Desk-2/app/` en `public/stockdesk/app/` con verificación obligatoria de colaborador/admin (sin acceso gratuito online), respaldo en nube y conexión a `/admin > Anuncios` (`stock-desk` / `stockdesk`).
+- Añadida la vista `/stockdesk` (`StockDeskPage.tsx`), enlace en `/colaboradores/panel`, interruptor por cliente en `/admin > Clientes`, reglas CSP en `public/_headers`, exclusión PWA en `public/sw.js` y preservación intacta de `/avs/` 1.5.0 (`9a1696d6`) durante el despliegue.
+
+
 
 
 

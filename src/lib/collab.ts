@@ -34,6 +34,7 @@ export interface CollabProject {
   progress_percent: number;
   client_approved_phase?: number;
   client_approved_at?: string | null;
+  stockdesk_enabled?: boolean;
   payment: { status: PaymentStatus; paid_cup: number; total_cup: number };
   maintenance_active: boolean;
   revisions: { used: number; total: number };

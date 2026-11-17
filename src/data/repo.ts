@@ -63,11 +63,11 @@ export const FALLBACK_PROJECTS: RepoProject[] = [
     note: 'Página oficial de AVS por Studio Lexair, con descarga directa y gratuita para Android.', embeddable: true, featured: true, active: true, sort_order: 0,
   },
   {
-    id: 'fb-stock-desk', slug: 'stock-desk', title: 'Stock Desk',
-    description: 'Inventario, ventas, caja, compras y reportes en un mismo lugar. Funciona en el equipo de tu negocio.',
-    project_url: 'https://stockdesk-lexair.vercel.app/', image_url: '/portfolio/stockdesk-desktop.webp',
-    category: 'Sistema BD / PWA', tags: ['Inventario', 'Ventas', 'Base de Datos'],
-    note: 'Página oficial del producto. Los planes están en preparación.', embeddable: false, featured: true, active: true, sort_order: 1,
+    id: 'fb-stock-desk', slug: 'stock-desk', title: 'Stock Desk 2',
+    description: 'Inventario, punto de venta, múltiples almacenes, finanzas, kardex y asistente IA en un mismo sistema. Acceso online exclusivo para clientes y colaboradores.',
+    project_url: 'https://studiolexair.ddns.net/stockdesk', image_url: '/portfolio/stockdesk-desktop.webp',
+    category: 'Sistema BD / PWA', tags: ['Inventario', 'POS', 'Finanzas', 'Colaboradores'],
+    note: 'Integrado en Studio Lexair (/stockdesk). Acceso online gratuito incluido al adquirir tu sistema o código de colaborador.', embeddable: true, featured: true, active: true, sort_order: 1,
   },
   {
     id: 'fb-carimarshow', slug: 'carimarshow', title: 'CarimarShow',

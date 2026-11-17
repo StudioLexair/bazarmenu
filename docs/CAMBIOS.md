@@ -505,6 +505,18 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Operación y Ads v2: alertas en tiempo real en `/admin`, buscador `Ctrl+K` interno, exportaciones CSV/JSON protegidas contra inyección de fórmulas, segmentación por `target_paths`, barras visuales de CTR A/B e historial de disponibilidad y latencia de 30 revisiones en `SiteStatus`.
 - **Verificación:** `migration_platform_v3.sql` aplicada (`HTTP 201`), pruebas SQL transaccionales con `ROLLBACK`, deploy de `ads-feed` y `telegram-agent`, `npx tsc --noEmit`, `npx vitest run` (`46/46` archivos, `418/418` pruebas) y `npm run build`.
 
+## 2026-11-17 · Integración completa de Stock Desk 2 en Studio Lexair (`/stockdesk` y `/stockdesk/app/`) · agente: Arena
+- **Base de datos y acceso exclusivo (`supabase/migration_stockdesk.sql`):**
+  - Añadida `web_collaborator_links.stockdesk_enabled`, helper `public.has_stockdesk_access(uuid)`, RPC `public.stockdesk_access_status()` y tabla `public.web_stockdesk_snapshots` con RLS restringido a colaboradores verificados y `ADMIN`.
+  - Actualizado `public.web_projects` (`slug = 'stock-desk'`) con `project_url = 'https://studiolexair.ddns.net/stockdesk'` y `embeddable = true`.
+- **Sub-aplicación Stock Desk 2 (`/stockdesk/app/`) con candado estricto y respaldo en la nube:**
+  - Importados los 60 archivos de `StudioLexair/Stock-Desk-2/app/` en `public/stockdesk/app/` (+ `public/stockdesk/assets/`).
+  - Reemplazada la antigua URL retirada (`bfuywgwaabzigghhonyq.supabase.co`) y referencias obsoletas (`EnZona`, texto gratuito) por `js/modules/studiolexair-cloud.js`, `js/pages/licencia.js`, `js/app.js`, `js/router.js`, `js/pages/landing.js` y `js/pages/settings.js`: el acceso en línea exige sesión válida en `ywrspyrplgwxkwdboaiz` verificada por `stockdesk_access_status()`, sin bypass por hash, e incluye guardado/restauración de respaldos en `web_stockdesk_snapshots` y etiqueta `<script src="/ads.js" data-project="stock-desk">`.
+- **Portada dedicada, repositorio, portales, SW, headers y anuncios:**
+  - Añadidos `src/components/StockDeskPage.tsx` (`/stockdesk`), `src/lib/stockdesk.ts`, acceso directo `Abrir Stock Desk Online` en `/colaboradores/panel`, interruptor `Acceso a Stock Desk Online incluido` en `/admin > Clientes`, entrada en menú `Más` / `Ctrl+K` / footer, compatibilidad de slugs `stock-desk`/`stockdesk` en `ads.js` / `ads.ts` / `ads-feed`, exclusión de `/stockdesk/app/` en `public/sw.js` y reglas `SAMEORIGIN`/`CSP` en `public/_headers` (sin alterar `/avs/` 1.5.0 ni `stockdesk-flutter`).
+- **Verificación:** migración aplicada en `ywrspyrplgwxkwdboaiz` (`50` tablas públicas, `stockdesk_access_status()` anónimo devuelve `allowed: false`), `ads-feed` desplegada, `npx tsc --noEmit`, `npx vitest run` (`47/47` archivos, `424/424` pruebas), `node --check` sobre JS modificado y `npm run build`.
+
+
 
 
 

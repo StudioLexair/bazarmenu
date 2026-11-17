@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Desk</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <script>
+    window.addEventListener('error', function(e){
+      console.error('JS Error:', e.message, e.filename, e.lineno);
+      const app = document.getElementById('app');
+      if(app && app.innerHTML.trim() === ''){
+        app.innerHTML = `<div style="padding:2rem;font-family:sans-serif;max-width:800px;margin:auto">
+          <h1 style="color:#ef4444;font-size:1.5rem;font-weight:bold">Error al cargar StockDesk</h1>
+          <p style="margin:1rem 0;color:#64748b">Se detectó un error en JavaScript:</p>
+          <pre style="background:#f1f5f9;padding:1rem;border-radius:0.5rem;overflow:auto">${e.message} en ${e.filename}:${e.lineno}:${e.colno}</pre>
+          <p style="margin-top:1rem">Revisa la consola (F12) para más detalles.</p>
+          <button onclick="localStorage.clear(); location.reload()" style="margin-top:1rem;background:#f97316;color:white;padding:0.5rem 1rem;border-radius:0.5rem;border:none;cursor:pointer">Limpiar caché y recargar</button>
+        </div>`;
+      }
+    });
+  </script>
+
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/styles.css?v=999">
+  <meta name="theme-color" content="#f97316">
+  <meta name="robots" content="noindex, nofollow">
+</head>
+
+<body class="font-sans bg-slate-50 text-slate-900">
+  <div id="app"></div>
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+  <div id="modal-container"></div>
+
+  <script src="js/store.js?v=999"></script>
+  <script src="js/router.js?v=999"></script>
+  <script src="js/escape.js?v=999"></script>
+  <script src="js/components.js?v=999"></script>
+  <script src="js/components-layout.js?v=999"></script>
+
+  <script src="js/modules/auth-utils.js?v=999"></script>
+  <script src="js/modules/studiolexair-cloud.js?v=999"></script>
+  <script src="js/modules/ticket-printer.js?v=999"></script>
+
+  <script src="js/pages/device-setup.js?v=999"></script>
+  <script src="js/pages/splash.js?v=999"></script>
+  <script src="js/pages/landing.js?v=999"></script>
+  <script src="js/pages/licencia.js?v=999"></script>
+  <script src="js/pages/login.js?v=999"></script>
+  <script src="js/pages/dashboard.js?v=999"></script>
+  <script src="js/pages/catalog.js?v=999"></script>
+  <script src="js/pages/products.js?v=999"></script>
+  <script src="js/pages/sales.js?v=999"></script>
+  <script src="js/pages/reports.js?v=999"></script>
+  <script src="js/pages/settings.js?v=999"></script>
+
+  <script src="js/pages/inventory.js?v=999"></script>
+  <script src="js/modules/inventory-warehouses.js?v=999"></script>
+  <script src="js/modules/inventory-transfers.js?v=999"></script>
+  <script src="js/modules/inventory-kardex.js?v=999"></script>
+  <script src="js/modules/inventory-kits.js?v=999"></script>
+
+  <script src="js/pages/finance.js?v=999"></script>
+  <script src="js/modules/finance-cashflow.js?v=999"></script>
+  <script src="js/modules/finance-ledger.js?v=999"></script>
+  <script src="js/modules/finance-payroll.js?v=999"></script>
+  <script src="js/modules/finance-budgets.js?v=999"></script>
+
+  <script src="js/pages/security.js?v=999"></script>
+  <script src="js/modules/security-auth.js?v=999"></script>
+  <script src="js/modules/security-access.js?v=999"></script>
+  <script src="js/modules/security-protection.js?v=999"></script>
+  <script src="js/modules/security-threats.js?v=999"></script>
+  <script src="js/modules/security-backup.js?v=999"></script>
+  <script src="js/modules/security-logs.js?v=999"></script>
+
+  <script src="js/pages/dashboards.js?v=999"></script>
+  <script src="js/modules/dashboard-widgets.js?v=999"></script>
+  <script src="js/modules/dashboard-charts.js?v=999"></script>
+
+  <script src="js/modules/guide-content.js?v=999"></script>
+  <script src="js/pages/guide.js?v=999"></script>
+
+  <script src="js/pages/customization.js?v=999"></script>
+  <script src="js/modules/customization-themes.js?v=999"></script>
+  <script src="js/modules/customization-tickets.js?v=999"></script>
+
+  <script src="js/pages/users.js?v=999"></script>
+  <script src="js/modules/users-management.js?v=999"></script>
+  <script src="js/modules/users-shifts.js?v=999"></script>
+
+  <script src="js/pages/notifications.js?v=999"></script>
+  <script src="js/modules/notifications-center.js?v=999"></script>
+  <script src="js/modules/notifications-alerts.js?v=999"></script>
+
+  <script src="js/pages/suppliers.js?v=999"></script>
+  <script src="js/modules/suppliers-directory.js?v=999"></script>
+  <script src="js/modules/suppliers-orders.js?v=999"></script>
+
+
+  <script src="js/modules/ai-assistant.js?v=999"></script>
+  <script src="js/modules/ai-chat.js?v=999"></script>
+  <script src="js/modules/ai-advanced.js?v=999"></script>
+  <script src="js/modules/users-roles.js?v=999"></script>
+
+  <script src="js/modules/donations.js?v=999"></script>
+
+  <script src="js/app.js?v=999"></script>
+  <script src="/ads.js" data-project="stock-desk" defer></script>
+
+  <div id="ai-container"></div>
+</body>
+</html>

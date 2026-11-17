@@ -537,6 +537,11 @@ function CollaboratorProjectWorkspace({
               <button className="btn btn--primary btn--small" type="button" onClick={() => setViewerOpen(true)}>
                 <Icon name="eye" size={15} /> Ver mi web en el repositorio
               </button>
+              {project.stockdesk_enabled !== false && (
+                <a className="btn btn--ghost btn--small" href="/stockdesk/app/">
+                  <Icon name="rocket" size={15} /> Abrir Stock Desk Online
+                </a>
+              )}
               <button className="btn btn--ghost btn--small" type="button" onClick={() => onNavigate('qr')}>
                 <Icon name="qr" size={15} /> Kit QR
               </button>

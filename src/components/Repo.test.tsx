@@ -28,10 +28,17 @@ describe('visor integrado', () => {
   });
 
   it('un sitio que no admite iframes muestra la vista previa en lugar del marco', () => {
-    const blocked = FALLBACK_PROJECTS.find((p) => p.slug === 'stock-desk')!;
+    const blocked = FALLBACK_PROJECTS.find((p) => p.slug === 'forgeapk')!;
     render(<RepoViewer project={blocked} onClose={() => {}} />);
     expect(screen.queryByTitle(`Vista en vivo de ${blocked.title}`)).toBeNull();
     expect(screen.getByRole('link', { name: 'Abrir el sitio en una pestaña nueva' })).toBeInTheDocument();
+  });
+
+  it('permite ver Stock Desk 2 embebido en el repositorio', () => {
+    const sd = FALLBACK_PROJECTS.find((p) => p.slug === 'stock-desk')!;
+    render(<RepoViewer project={sd} onClose={() => {}} />);
+    const frame = screen.getByTitle(`Vista en vivo de ${sd.title}`);
+    expect(frame).toHaveAttribute('src', 'https://studiolexair.ddns.net/stockdesk');
   });
 
   it('se cierra con Escape', () => {

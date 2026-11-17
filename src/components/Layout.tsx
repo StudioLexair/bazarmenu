@@ -17,6 +17,7 @@ const NAV_ITEMS = [
 ];
 
 const MORE_ITEMS = [
+  { to: '/stockdesk', label: 'Stock Desk 2', hint: 'Inventario y POS online para colaboradores' },
   { to: '/embajadores', label: 'Embajadores', hint: 'Recomienda y gana por cada cliente' },
   { to: '/colaboradores', label: 'Colaboradores', hint: 'Clientes que ya contrataron' },
   { to: '/faq', label: 'Preguntas', hint: 'Respuestas frecuentes' },
@@ -94,6 +95,7 @@ const PAGE_META: Record<string, { title: string; description?: string }> = {
   '/privacidad': { title: 'Política de privacidad', description: 'Cómo Studio Lexair trata los datos que compartes en su sitio.' },
   '/colaboradores': { title: 'Portal de colaboradores', description: 'Tu web, tus analíticas, tu código QR y el estado de tu proyecto, con tu código de colaborador.' },
   '/embajadores': { title: 'Programa de embajadores', description: 'Recomienda StudioLexair y gana por cada cliente que paga. Rangos de 6.000 a 10.000 CUP por cliente, con seguimiento en vivo.' },
+  '/stockdesk': { title: 'Stock Desk 2 · Inventario y Punto de Venta', description: 'Stock Desk 2 integrado en Studio Lexair: inventario multi-almacén, punto de venta, kardex, finanzas y respaldo en la nube para colaboradores.' },
   '/resumen': { title: 'Resumen comercial', description: 'Servicios, proyectos en vivo, planes, condiciones y documentos descargables de Studio Lexair en una sola página.' },
 };
 
@@ -147,6 +149,7 @@ export function Layout() {
     { id: 'rubro-hogar', group: 'Sectores', label: 'Catálogos para ferretería y hogar', onSelect: () => nav('/webs-para/ferreteria-y-hogar') },
     { id: 'rubro-sys', group: 'Sectores', label: 'Sistemas de inventario PWA', onSelect: () => nav('/webs-para/inventarios-pwa') },
     { id: 'collab', group: 'Portales', label: 'Portal de colaboradores (clientes)', onSelect: () => nav('/colaboradores') },
+    { id: 'stockdesk', group: 'Herramientas', label: 'Stock Desk 2 · Inventario y POS', hint: 'Acceso colaboradores', keywords: 'stockdesk inventario pos caja ventas', onSelect: () => nav('/stockdesk') },
     { id: 'emb', group: 'Portales', label: 'Programa de embajadores', hint: 'Gana por recomendar', onSelect: () => nav('/embajadores') },
     { id: 'wa', group: 'Contacto', label: 'Hablar con Yolexis por WhatsApp', onSelect: () => window.open(whatsappLink('Hola, vengo desde el buscador de StudioLexair.'), '_blank', 'noopener,noreferrer') },
   ];
@@ -269,12 +272,12 @@ export function Layout() {
       </a>
 
       <PwaStatus />
-      <SiteAds projectSlug="studiolexair" slot="floating" />
+      <SiteAds projectSlug={pathname.startsWith('/stockdesk') ? 'stock-desk' : 'studiolexair'} slot="floating" />
 
       {pathname !== '/' && <BackBar />}
       <main id="contenido" tabIndex={-1}>
         <Outlet />
-        <SiteAds projectSlug="studiolexair" slot="inline" />
+        <SiteAds projectSlug={pathname.startsWith('/stockdesk') ? 'stock-desk' : 'studiolexair'} slot="inline" />
       </main>
 
       <footer className="site-footer">
@@ -331,6 +334,7 @@ export function Layout() {
             <ul className="footer-links">
               <li><Link to="/servicios">Servicios</Link></li>
               <li><Link to="/portafolio">Portafolio</Link></li>
+              <li><Link to="/stockdesk">Stock Desk 2</Link></li>
               <li><Link to="/planes">Planes y precios</Link></li>
               <li><Link to="/proceso">Proceso</Link></li>
               <li><Link to="/embajadores">Embajadores</Link></li>

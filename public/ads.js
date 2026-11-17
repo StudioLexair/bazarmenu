@@ -43,6 +43,7 @@
     if (host.indexOf('forgeapk') !== -1) return 'forgeapk';
     if (host.indexOf('menis-cake') !== -1) return 'menis-cake';
     if (path.indexOf('/avs') === 0) return 'avs';
+    if (path.indexOf('/stockdesk') === 0) return 'stock-desk';
     if (path.indexOf('/lexairdownload') === 0) return 'lexairdownload';
     return 'studiolexair';
   }
@@ -122,8 +123,10 @@
   function matchesProject(ad, slug) {
     if (ad.target_mode === 'all') return true;
     if (!Array.isArray(ad.target_projects)) return false;
+    var aliases = (slug === 'stock-desk' || slug === 'stockdesk') ? ['stock-desk', 'stockdesk'] : [slug];
     for (var i = 0; i < ad.target_projects.length; i++) {
-      if (String(ad.target_projects[i]).trim().toLowerCase() === slug) return true;
+      var target = String(ad.target_projects[i]).trim().toLowerCase();
+      if (aliases.indexOf(target) !== -1) return true;
     }
     return false;
   }

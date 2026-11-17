@@ -116,6 +116,7 @@ interface LinkRowData {
   deliverables_notes: string;
   views_count: number;
   whatsapp_clicks_count: number;
+  stockdesk_enabled?: boolean;
   web_projects: { slug: string; title: string; active: boolean } | null;
 }
 
@@ -282,6 +283,7 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
   const [apk, setApk] = useState(row.apk_download_url ?? '');
   const [notes, setNotes] = useState(row.deliverables_notes);
   const [plan, setPlan] = useState(row.current_plan_slug);
+  const [stockdeskEnabled, setStockdeskEnabled] = useState(row.stockdesk_enabled !== false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const slug = row.web_projects?.slug ?? '';
@@ -308,6 +310,7 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
         apk_download_url: apk.trim() || null,
         deliverables_notes: notes.slice(0, 2000),
         current_plan_slug: plan,
+        stockdesk_enabled: stockdeskEnabled,
       })
       .eq('id', row.id);
     setBusy(false);
@@ -357,6 +360,9 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
       </div>
       <label className="adm-checks clients__check">
         <input type="checkbox" checked={maintenance} onChange={(e) => setMaintenance(e.target.checked)} /> Mantenimiento mensual activo
+      </label>
+      <label className="adm-checks clients__check">
+        <input type="checkbox" checked={stockdeskEnabled} onChange={(e) => setStockdeskEnabled(e.target.checked)} /> Acceso a Stock Desk Online incluido
       </label>
       <details className="clients__vault">
         <summary>Entrega (solo visible con pago total)</summary>

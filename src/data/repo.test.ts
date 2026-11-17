@@ -21,7 +21,7 @@ describe('proyectos de respaldo', () => {
   it('conserva los nueve proyectos actuales con slugs únicos', () => {
     expect(FALLBACK_PROJECTS.length).toBe(9);
     expect(new Set(FALLBACK_PROJECTS.map((p) => p.slug)).size).toBe(9);
-    expect(FALLBACK_PROJECTS.map((p) => p.title)).toEqual(expect.arrayContaining(['AVS · Segundo Espacio en Android', 'Stock Desk', 'CarimarShow', 'LexiAI', 'ForgeAPK', 'Cataloga', "Meñi's Cake", 'PequeModas-Juguetería', 'Lexair Download']));
+    expect(FALLBACK_PROJECTS.map((p) => p.title)).toEqual(expect.arrayContaining(['AVS · Segundo Espacio en Android', 'Stock Desk 2', 'CarimarShow', 'LexiAI', 'ForgeAPK', 'Cataloga', "Meñi's Cake", 'PequeModas-Juguetería', 'Lexair Download']));
   });
 
   it('usa solo categorías válidas y enlaces https', () => {
@@ -33,7 +33,10 @@ describe('proyectos de respaldo', () => {
 
   it('marca como no embebibles los sitios que bloquean los iframes', () => {
     const blocked = FALLBACK_PROJECTS.filter((p) => !p.embeddable).map((p) => p.slug).sort();
-    expect(blocked).toEqual(['forgeapk', 'stock-desk']);
+    expect(blocked).toEqual(['forgeapk']);
+    const sd = FALLBACK_PROJECTS.find((p) => p.slug === 'stock-desk')!;
+    expect(sd.embeddable).toBe(true);
+    expect(sd.project_url).toBe('https://studiolexair.ddns.net/stockdesk');
   });
 
   it('sin base de datos devuelve el respaldo', async () => {

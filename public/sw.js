@@ -104,8 +104,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/ads.js' || url.pathname === '/release-notes.json') return;
-  // Lexair Download tiene su propio HTML y recursos: no los guardar como shell de Studio.
+  // Lexair Download y Stock Desk Online tienen su propio HTML y recursos: no los guardar como shell de Studio.
   if (url.pathname === '/lexairdownload' || url.pathname.startsWith('/lexairdownload/')) return;
+  if (url.pathname === '/stockdesk/app' || url.pathname.startsWith('/stockdesk/app/')) return;
 
   if (url.pathname === '/avs' || url.pathname.startsWith('/avs/') || url.pathname.startsWith('/downloads/')) {
     return;

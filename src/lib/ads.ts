@@ -154,7 +154,8 @@ export function isAdWithinWindow(ad: Pick<WebAd, 'active' | 'starts_at' | 'ends_
 export function matchesProject(ad: Pick<WebAd, 'target_mode' | 'target_projects'>, projectSlug: string): boolean {
   if (ad.target_mode === 'all') return true;
   const slug = projectSlug.trim().toLowerCase();
-  return ad.target_projects.some((item) => item.trim().toLowerCase() === slug);
+  const aliases = slug === 'stock-desk' || slug === 'stockdesk' ? ['stock-desk', 'stockdesk'] : [slug];
+  return ad.target_projects.some((item) => aliases.includes(item.trim().toLowerCase()));
 }
 
 const DISMISS_PREFIX = 'lexair_ad_dismiss_';

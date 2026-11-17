@@ -89,6 +89,12 @@ function matchesLang(targets: unknown, lang: string): boolean {
   });
 }
 
+function projectMatchesTargets(targets: unknown, project: string): boolean {
+  if (!Array.isArray(targets)) return false;
+  const aliases = project === 'stock-desk' || project === 'stockdesk' ? ['stock-desk', 'stockdesk'] : [project];
+  return targets.some((t) => aliases.includes(String(t).trim().toLowerCase()));
+}
+
 function isSafeUrl(url: unknown): boolean {
   if (typeof url !== 'string') return false;
   const t = url.trim();
@@ -380,8 +386,7 @@ Deno.serve(async (req) => {
     if (ad.starts_at && Date.parse(ad.starts_at) > nowMs) return false;
     if (ad.ends_at && Date.parse(ad.ends_at) <= nowMs) return false;
     if (ad.target_mode !== 'all') {
-      const targets = Array.isArray(ad.target_projects) ? ad.target_projects : [];
-      if (!targets.some((t: string) => String(t).trim().toLowerCase() === project)) return false;
+      if (!projectMatchesTargets(ad.target_projects, project)) return false;
     }
     if (!matchesDevice(ad.target_devices, device)) return false;
     if (!matchesLang(ad.target_langs, lang)) return false;
