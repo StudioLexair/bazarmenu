@@ -180,11 +180,16 @@ function NewLinkForm({ projects, onCreated }: { projects: ProjectOption[]; onCre
 
   return (
     <form className="adm-card clients__new" onSubmit={onSubmit} noValidate>
-      <h3>Nuevo vínculo de cliente</h3>
-      <div className="adm-grid">
-        <label>Negocio<input value={businessName} maxLength={80} onChange={(e) => setBusinessName(e.target.value)} /></label>
-        <label>
-          Proyecto
+      <div className="adm-section-head">
+        <div>
+          <h3>Nuevo vínculo de cliente</h3>
+          <p className="adm-small adm-muted">Genera un código de acceso privado para el seguimiento del proyecto.</p>
+        </div>
+      </div>
+      <div className="adm-form-grid">
+        <label className="field"><span>Negocio</span><input value={businessName} maxLength={80} placeholder="Ej.: Tienda El Sol" onChange={(e) => setBusinessName(e.target.value)} /></label>
+        <label className="field">
+          <span>Proyecto</span>
           <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
             <option value="">Elige un proyecto…</option>
             {projects.map((p) => (
@@ -192,15 +197,15 @@ function NewLinkForm({ projects, onCreated }: { projects: ProjectOption[]; onCre
             ))}
           </select>
         </label>
-        <label>
-          Plan
+        <label className="field">
+          <span>Plan</span>
           <select value={plan} onChange={(e) => setPlan(e.target.value)}>
             {PLANS.map((p) => (
               <option key={p.id} value={p.id}>{p.label}</option>
             ))}
           </select>
         </label>
-        <label>Total en CUP<input inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value.replace(/[^0-9]/g, ''))} placeholder="0" /></label>
+        <label className="field"><span>Total en CUP</span><input inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value.replace(/[^0-9]/g, ''))} placeholder="0" /></label>
       </div>
       <div className="adm-actions">
         <button className="btn btn--primary btn--small" type="submit" disabled={busy}>{busy ? 'Creando…' : 'Crear vínculo y código'}</button>
@@ -279,37 +284,37 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
         </div>
       </header>
       <p className="adm-small adm-muted">Visitas {row.views_count} · Clics a WhatsApp {row.whatsapp_clicks_count}</p>
-      <div className="adm-grid">
-        <label>Fase
+      <div className="adm-form-grid">
+        <label className="field"><span>Fase</span>
           <select value={phase} onChange={(e) => setPhase(Number(e.target.value))}>
             {PHASE_NAMES.map((n, i) => (
               <option key={n} value={i + 1}>{i + 1}. {n}</option>
             ))}
           </select>
         </label>
-        <label>Progreso (%)<input type="number" min={0} max={100} value={progress} onChange={(e) => setProgress(Number(e.target.value))} /></label>
-        <label>Pago
+        <label className="field"><span>Progreso (%)</span><input type="number" min={0} max={100} value={progress} onChange={(e) => setProgress(Number(e.target.value))} /></label>
+        <label className="field"><span>Pago</span>
           <select value={payment} onChange={(e) => setPayment(e.target.value)}>
             {PAYMENTS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <label>Pagado (CUP)<input type="number" min={0} value={payment === 'pagado_total' ? total : paid} disabled={payment === 'pagado_total'} onChange={(e) => setPaid(Math.max(0, Number(e.target.value)))} /></label>
-        <label>Total (CUP)<input type="number" min={0} value={total} onChange={(e) => setTotal(Math.max(0, Number(e.target.value)))} /></label>
-        <label>Plan
+        <label className="field"><span>Pagado (CUP)</span><input type="number" min={0} value={payment === 'pagado_total' ? total : paid} disabled={payment === 'pagado_total'} onChange={(e) => setPaid(Math.max(0, Number(e.target.value)))} /></label>
+        <label className="field"><span>Total (CUP)</span><input type="number" min={0} value={total} onChange={(e) => setTotal(Math.max(0, Number(e.target.value)))} /></label>
+        <label className="field"><span>Plan</span>
           <select value={plan} onChange={(e) => setPlan(e.target.value)}>
             {PLANS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <label>Ajustes usados<input type="number" min={0} value={used} onChange={(e) => setUsed(Math.max(0, Number(e.target.value)))} /></label>
-        <label>Ajustes incluidos<input type="number" min={0} value={revTotal} onChange={(e) => setRevTotal(Math.max(0, Number(e.target.value)))} /></label>
+        <label className="field"><span>Ajustes usados</span><input type="number" min={0} value={used} onChange={(e) => setUsed(Math.max(0, Number(e.target.value)))} /></label>
+        <label className="field"><span>Ajustes incluidos</span><input type="number" min={0} value={revTotal} onChange={(e) => setRevTotal(Math.max(0, Number(e.target.value)))} /></label>
       </div>
       <label className="adm-checks clients__check">
         <input type="checkbox" checked={maintenance} onChange={(e) => setMaintenance(e.target.checked)} /> Mantenimiento mensual activo
       </label>
       <details className="clients__vault">
         <summary>Entrega (solo visible con pago total)</summary>
-        <label>Enlace del APK (https)<input value={apk} onChange={(e) => setApk(e.target.value)} placeholder="https://..." /></label>
-        <label>Notas de uso<textarea rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        <label className="field"><span>Enlace del APK (https)</span><input value={apk} onChange={(e) => setApk(e.target.value)} placeholder="https://..." /></label>
+        <label className="field"><span>Notas de uso</span><textarea rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       </details>
       <div className="adm-actions">
         <button className="btn btn--primary btn--small" type="button" onClick={() => void save()} disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</button>
@@ -364,37 +369,48 @@ function TicketsTab() {
 
   const shown = rows.filter((r) => (filter === 'activos' ? r.status !== 'completado' : true));
   return (
-    <div>
-      <div className="adm-actions">
-        <label className="adm-small">Ver
+    <div className="clients">
+      <div className="adm-toolbar">
+        <div>
+          <h3>Tickets de soporte y ajustes</h3>
+          <p className="adm-small adm-muted">Solicitudes enviadas desde el portal de clientes.</p>
+        </div>
+        <label className="field adm-inline-field">
+          <span>Filtrar vista</span>
           <select value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="activos">Pendientes y en proceso</option>
-            <option value="todos">Todos</option>
+            <option value="todos">Todos ({rows.length})</option>
           </select>
         </label>
       </div>
       {error && <p className="adm-small adm-err" role="alert">{error}</p>}
-      {shown.length === 0 && <p className="adm-muted">No hay tickets {filter === 'activos' ? 'abiertos' : ''}.</p>}
-      <div className="adm-table-wrap">
-        <table className="adm-table">
-          <thead><tr><th>Fecha</th><th>Proyecto</th><th>Tipo</th><th>Solicitud</th><th>Estado</th></tr></thead>
-          <tbody>
-            {shown.map((r) => (
-              <tr key={r.id}>
-                <td>{new Date(r.created_at).toLocaleDateString('es-ES')}</td>
-                <td>{r.web_projects?.title ?? '—'}</td>
-                <td>{REQUEST_LABEL[r.request_type] ?? r.request_type}</td>
-                <td><strong>{r.title}</strong>{r.description && <div className="adm-small adm-muted">{r.description}</div>}</td>
-                <td>
-                  <select value={r.status} onChange={(e) => void setStatus(r.id, e.target.value)} aria-label={`Estado de ${r.title}`}>
-                    {REQUEST_STATES.map((s) => <option key={s} value={s}>{s === 'en_proceso' ? 'En proceso' : s === 'completado' ? 'Completado' : 'Pendiente'}</option>)}
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {shown.length === 0 ? (
+        <div className="adm-empty-box">
+          <strong>No hay tickets {filter === 'activos' ? 'abiertos en este momento' : 'registrados'}.</strong>
+          <p className="adm-small adm-muted">Cuando un cliente solicite un ajuste o mejora desde /colaboradores, aparecerá aquí.</p>
+        </div>
+      ) : (
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead><tr><th>Fecha</th><th>Proyecto</th><th>Tipo</th><th>Solicitud</th><th>Estado</th></tr></thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.id}>
+                  <td>{new Date(r.created_at).toLocaleDateString('es-ES')}</td>
+                  <td>{r.web_projects?.title ?? '—'}</td>
+                  <td>{REQUEST_LABEL[r.request_type] ?? r.request_type}</td>
+                  <td><strong>{r.title}</strong>{r.description && <div className="adm-small adm-muted">{r.description}</div>}</td>
+                  <td>
+                    <select value={r.status} onChange={(e) => void setStatus(r.id, e.target.value)} aria-label={`Estado de ${r.title}`}>
+                      {REQUEST_STATES.map((s) => <option key={s} value={s}>{s === 'en_proceso' ? 'En proceso' : s === 'completado' ? 'Completado' : 'Pendiente'}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -488,31 +504,34 @@ function ProposalsTab() {
   };
 
   return (
-    <div>
+    <div className="clients">
       <form className="adm-card clients__new" onSubmit={create} noValidate>
-        <h3>Nueva propuesta personalizada</h3>
-        <div className="adm-grid">
-          <label>Negocio<input value={business} maxLength={80} onChange={(e) => onBusinessChange(e.target.value)} /></label>
-          <label>Enlace (/para/…)<input value={slug} maxLength={60} onChange={(e) => setSlug(slugifyLocal(e.target.value))} /></label>
-          <label>Rubro
+        <div>
+          <h3>Nueva propuesta personalizada</h3>
+          <p className="adm-small adm-muted">Crea una página a medida en /para/tu-negocio con plan y demo sugeridos.</p>
+        </div>
+        <div className="adm-form-grid">
+          <label className="field"><span>Negocio</span><input value={business} maxLength={80} placeholder="Ej.: Repostería Dulce" onChange={(e) => onBusinessChange(e.target.value)} /></label>
+          <label className="field"><span>Enlace (/para/…)</span><input value={slug} maxLength={60} placeholder="reposteria-dulce" onChange={(e) => setSlug(slugifyLocal(e.target.value))} /></label>
+          <label className="field"><span>Rubro</span>
             <select value={category} onChange={(e) => setCategory(e.target.value)}>
               {PROJECT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
-          <label>Plan recomendado
+          <label className="field"><span>Plan recomendado</span>
             <select value={plan} onChange={(e) => setPlan(e.target.value)}>
               {PLANS.filter((p) => p.id !== 'custom').map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </label>
-          <label>Demo
+          <label className="field"><span>Demo</span>
             <select value={demo} onChange={(e) => setDemo(e.target.value)}>
               <option value="">Sin demo</option>
               {projects.map((p) => <option key={p.id} value={p.slug}>{p.title}</option>)}
             </select>
           </label>
-          <label>Distintivo (opcional)<input value={badge} maxLength={40} onChange={(e) => setBadge(e.target.value)} placeholder="Ej.: 10 % de descuento" /></label>
+          <label className="field"><span>Distintivo (opcional)</span><input value={badge} maxLength={40} onChange={(e) => setBadge(e.target.value)} placeholder="Ej.: 10 % de descuento" /></label>
         </div>
-        <label>Mensaje personal<textarea rows={3} maxLength={400} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+        <label className="field"><span>Mensaje personal</span><textarea rows={3} maxLength={400} placeholder="Escribe una nota breve para el cliente..." value={message} onChange={(e) => setMessage(e.target.value)} /></label>
         <div className="adm-actions">
           <button className="btn btn--primary btn--small" type="submit" disabled={busy}>{busy ? 'Creando…' : 'Crear propuesta'}</button>
         </div>
@@ -520,25 +539,33 @@ function ProposalsTab() {
         {ok && <p className="adm-ok" role="status">{ok}</p>}
       </form>
 
-      <div className="adm-table-wrap">
-        <table className="adm-table">
-          <thead><tr><th>Negocio</th><th>Enlace</th><th>Plan</th><th>Vistas</th><th /></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td><strong>{r.business_name}</strong><div className="adm-small adm-muted">{r.business_category}</div></td>
-                <td><code>/para/{r.slug}</code></td>
-                <td>{r.recommended_plan_slug}</td>
-                <td>{r.views_count}</td>
-                <td className="adm-actions">
-                  <button className="btn btn--ghost btn--small" type="button" onClick={() => void copy(`prop-${r.id}`, `${BRAND.siteUrl}/para/${r.slug}`)}>{label(`prop-${r.id}`, 'Copiar enlace')}</button>
-                  <button className="btn btn--ghost btn--small" type="button" onClick={() => void remove(r.id)}>Eliminar</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {rows.length === 0 ? (
+        <div className="adm-empty-box">
+          <strong>Todavía no hay propuestas personalizadas.</strong>
+        </div>
+      ) : (
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead><tr><th>Negocio</th><th>Enlace</th><th>Plan</th><th>Vistas</th><th /></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td><strong>{r.business_name}</strong><div className="adm-small adm-muted">{r.business_category}</div></td>
+                  <td><code>/para/{r.slug}</code></td>
+                  <td>{r.recommended_plan_slug}</td>
+                  <td>{r.views_count}</td>
+                  <td>
+                    <div className="adm-row-actions">
+                      <button className="btn btn--ghost btn--small" type="button" onClick={() => void copy(`prop-${r.id}`, `${BRAND.siteUrl}/para/${r.slug}`)}>{label(`prop-${r.id}`, 'Copiar enlace')}</button>
+                      <button className="btn btn--ghost btn--small" type="button" onClick={() => void remove(r.id)}>Eliminar</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

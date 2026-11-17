@@ -5,6 +5,7 @@ import { ClientsAdmin } from './admin/ClientsAdmin';
 import { AmbassadorsAdmin } from './admin/AmbassadorsAdmin';
 import { RateEditor } from './admin/RateEditor';
 import { ContractsAdmin } from './admin/ContractsAdmin';
+import { InfraAdmin } from './admin/InfraAdmin';
 import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
 import { RepoViewer } from './components/RepoViewer';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
@@ -123,6 +124,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Sistema',
     items: [
+      { id: 'infra', label: 'Bases y límites', icon: 'database' },
       { id: 'estado', label: 'Estado del sitio', icon: 'pulse' },
     ],
   },
@@ -137,6 +139,7 @@ const TAB_LABELS: Record<AdminTab, string> = {
   clientes: 'Clientes y enlaces',
   embajadores: 'Embajadores y rangos',
   contratos: 'Contratos digitales',
+  infra: 'Bases de datos y límites',
   estado: 'Estado del sitio',
 };
 
@@ -169,6 +172,13 @@ function isDesktopViewport(): boolean {
   return typeof window === 'undefined' ? true : window.innerWidth >= 960;
 }
 
+function isHoverPcDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.innerWidth < 960) return false;
+  if (typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
 export function AdminPage() {
   const sb = getSupabase();
   const [session, setSession] = useState<{ email: string; id: string } | null>(null);
@@ -176,9 +186,26 @@ export function AdminPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>('resumen');
   const [ambView, setAmbView] = useState<'gestion' | 'rangos'>('gestion');
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => isDesktopViewport());
+  const [hoverPc, setHoverPc] = useState<boolean>(() => isHoverPcDevice());
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => !isHoverPcDevice() && isDesktopViewport());
+  const [sidebarHovered, setSidebarHovered] = useState(false);
   const [counts, setCounts] = useState<AdminCounts>(EMPTY_COUNTS);
   const [countsLoading, setCountsLoading] = useState(false);
+
+  useEffect(() => {
+    const syncDevice = () => {
+      const nextHover = isHoverPcDevice();
+      setHoverPc(nextHover);
+      if (nextHover) setSidebarHovered(false);
+    };
+    window.addEventListener('resize', syncDevice);
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+    mq?.addEventListener?.('change', syncDevice);
+    return () => {
+      window.removeEventListener('resize', syncDevice);
+      mq?.removeEventListener?.('change', syncDevice);
+    };
+  }, []);
 
   useEffect(() => {
     document.title = 'Panel Studio Lexair';
@@ -340,17 +367,26 @@ export function AdminPage() {
     if (!isDesktopViewport()) setSidebarOpen(false);
   };
 
+  const effectiveSidebarOpen = sidebarOpen || (hoverPc && sidebarHovered);
+  const hoverFloating = hoverPc && sidebarHovered && !sidebarOpen;
+
   return (
-    <div className={`adm adm-shell${sidebarOpen ? ' is-sidebar-open' : ' is-sidebar-collapsed'}`}>
+    <div
+      className={`adm adm-shell${effectiveSidebarOpen ? ' is-sidebar-open' : ' is-sidebar-collapsed'}${hoverPc ? ' is-hover-pc' : ''}${hoverFloating ? ' is-hover-floating' : ''}`}
+    >
       <header className="adm-top">
         <div className="adm-top__left">
           <button
             type="button"
             className="adm-burger"
             aria-label={sidebarOpen ? 'Contraer menú lateral' : 'Expandir menú lateral'}
-            aria-expanded={sidebarOpen}
+            aria-expanded={effectiveSidebarOpen}
             aria-controls="adm-sidebar"
-            onClick={() => setSidebarOpen((v) => !v)}
+            title={hoverPc ? (sidebarOpen ? 'Soltar menú (volver a automático al pasar el cursor)' : 'Fijar menú lateral abierto') : undefined}
+            onClick={() => {
+              setSidebarOpen((v) => !v);
+              setSidebarHovered(false);
+            }}
           >
             <span className="adm-burger__lines" aria-hidden="true">
               <span />
@@ -379,15 +415,24 @@ export function AdminPage() {
       </header>
 
       <div className="adm-layout">
-        {sidebarOpen && (
+        {effectiveSidebarOpen && (
           <div
             className="adm-backdrop"
             aria-hidden="true"
-            onClick={() => setSidebarOpen(false)}
+            onClick={() => {
+              setSidebarOpen(false);
+              setSidebarHovered(false);
+            }}
           />
         )}
 
-        <aside id="adm-sidebar" className="adm-sidebar" aria-label="Menú principal del panel">
+        <aside
+          id="adm-sidebar"
+          className="adm-sidebar"
+          aria-label="Menú principal del panel"
+          onMouseEnter={() => { if (hoverPc) setSidebarHovered(true); }}
+          onMouseLeave={() => { if (hoverPc) setSidebarHovered(false); }}
+        >
           <nav className="adm-nav" aria-label="Secciones del panel">
             {NAV_GROUPS.map((group) => (
               <div key={group.title} className="adm-nav__group">
@@ -428,7 +473,10 @@ export function AdminPage() {
               <span className="adm-sidebar__dot" aria-hidden="true" />
               <div>
                 <strong>Base conectada</strong>
-                <span className="adm-small adm-muted">{new URL(SUPABASE_URL).host.split('.')[0]}</span>
+                <span className="adm-small adm-muted">
+                  {new URL(SUPABASE_URL).host.split('.')[0]}
+                  {hoverPc ? (sidebarOpen ? ' · menú fijo' : ' · auto al pasar') : ''}
+                </span>
               </div>
             </div>
           </div>
@@ -455,6 +503,7 @@ export function AdminPage() {
             />
           )}
           {tab === 'contratos' && <ContractsAdmin />}
+          {tab === 'infra' && <InfraAdmin />}
           {tab === 'estado' && <SiteStatus />}
         </main>
       </div>

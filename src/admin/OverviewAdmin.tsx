@@ -17,6 +17,7 @@ export type AdminTab =
   | 'clientes'
   | 'embajadores'
   | 'contratos'
+  | 'infra'
   | 'estado';
 
 interface RecentLead {
@@ -229,6 +230,9 @@ export function OverviewAdmin({ counts, loading, onNavigate, onRefresh }: Overvi
             </button>
             <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('clientes')}>
               <Icon name="key" size={15} /> Códigos de clientes
+            </button>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('infra')}>
+              <Icon name="database" size={15} /> Bases y límites
             </button>
             <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('estado')}>
               <Icon name="pulse" size={15} /> Diagnóstico PWA y DB

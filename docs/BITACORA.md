@@ -333,3 +333,9 @@ Registro de cada cambio, despliegue y decisión. Se actualiza en cada avance.
 ## 2026-11-17 — Lexair Download en ruta propia
 El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integración modular de la web en la ruta dedicada del sitio principal sin modificar pagos, autenticación ni datos. Typecheck, pruebas y build correctos; vista previa Cloudflare y navegador comprobados. Publicado y verificado en https://studiolexair.ddns.net/lexairdownload/; portada y ruta /avs/ comprobadas.
 - Completada la integración de **Lexair Download** (`https://studiolexair.ddns.net/lexairdownload/`) dentro del portafolio oficial: captura `public/portfolio/lexairdownload-desktop.webp`, reglas `/lexairdownload/*` (`SAMEORIGIN`) en `public/_headers`, metadatos SEO en `lexairdownload/index.html` y `public/sitemap.xml`, `FALLBACK_PROJECTS` (`repo.ts`), `supabase/supabase_schema.sql` y tabla en vivo `web_projects` (`sort_order: 8`).
+
+### Panel `/admin`: formularios, Deshacer en rangos, menú PC hover y `Bases y límites` (2026-11-17)
+- Corregido el estilo visual de `Clientes` (`Propuestas`, `Tickets`, `Vínculos`) y formularios de `/admin` con campos unificados y cuadrícula responsiva.
+- Añadido `Deshacer` (hasta 30 pasos) y `Descartar` en `Embajadores > Rangos y comisiones` conservando exactamente los 5 rangos oficiales.
+- Barra lateral inteligente: en PC con ratón arranca colapsada solo con iconos y se despliega al pasar el cursor (sin desplazar las tablas; hamburguesa para fijar/soltar); en Android y pantallas táctiles mantiene el botón hamburguesa.
+- Desplegada la Edge Function `admin-infra-metrics` (autenticada por JWT + rol `ADMIN` con secreto `INFRA_SB_PAT`) y nueva sección `Bases y límites` con tablas de Supabase, los 10 shards Cloudflare D1, inspección de detalle por tabla/base, consumo de disco/peticiones/ancho de banda y límites reales del plan Free de ambas plataformas.
