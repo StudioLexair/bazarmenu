@@ -148,7 +148,10 @@ const StudioLexairCloud = {
     try {
       const status = await this.checkServerAccess(session);
       if (status && status.allowed === true && status.user_id) {
-        const expira = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+        const sevenDaysMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
+        const serverExpMs = status.expires_at ? new Date(status.expires_at).getTime() : NaN;
+        const expMs = Number.isFinite(serverExpMs) ? Math.min(sevenDaysMs, serverExpMs) : sevenDaysMs;
+        const expira = new Date(expMs).toISOString();
         const lic = {
           verifiedBy: 'studiolexair',
           codigo: 'COLAB-' + String(status.user_id).slice(0, 8).toUpperCase(),
@@ -157,6 +160,9 @@ const StudioLexairCloud = {
           plan: status.plan_slug || 'sistema',
           planNombre: status.business_name || 'Colaborador Studio Lexair',
           isAdmin: Boolean(status.is_admin),
+          isTrial: Boolean(status.is_trial),
+          daysRemaining: typeof status.days_remaining === 'number' ? status.days_remaining : null,
+          serverExpiresAt: status.expires_at || null,
           activadaEn: new Date().toISOString(),
           lease: { expira },
         };

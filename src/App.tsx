@@ -59,6 +59,8 @@ export function AppRoutes() {
         {/* Paneles dedicados de embajadores y colaboradores: sin cabecera ni pie públicos y sin indexar. */}
         <Route path="embajadores/panel" element={<AmbassadorPortalPage />} />
         <Route path="colaboradores/panel" element={<CollaboratorPortalPage />} />
+        {/* Página de producto dedicada de StockDesk (como AVS y Lexair Download). */}
+        <Route path="stockdesk" element={<StockDeskPage />} />
         {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
         <Route path="editor" element={<EditorPage />} />
         {/* Catálogo temporal de 24 h con nombre propio (enlace compartido, solo lectura). */}
@@ -82,7 +84,6 @@ export function AppRoutes() {
           <Route path="embajadores" element={<EmbajadoresPage />} />
           <Route path="para/:slug" element={<ProposalPage />} />
           <Route path="webs-para/:rubro" element={<SectorLandingPage />} />
-          <Route path="stockdesk" element={<StockDeskPage />} />
           <Route path="contrato/:id" element={<SignContractPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

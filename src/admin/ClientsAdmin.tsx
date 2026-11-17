@@ -117,6 +117,7 @@ interface LinkRowData {
   views_count: number;
   whatsapp_clicks_count: number;
   stockdesk_enabled?: boolean;
+  stockdesk_expires_at?: string | null;
   web_projects: { slug: string; title: string; active: boolean } | null;
 }
 
@@ -284,9 +285,18 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
   const [notes, setNotes] = useState(row.deliverables_notes);
   const [plan, setPlan] = useState(row.current_plan_slug);
   const [stockdeskEnabled, setStockdeskEnabled] = useState(row.stockdesk_enabled !== false);
+  const [stockdeskExpires, setStockdeskExpires] = useState(() =>
+    row.stockdesk_expires_at ? row.stockdesk_expires_at.slice(0, 10) : '',
+  );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const slug = row.web_projects?.slug ?? '';
+
+  const extend90Days = () => {
+    const next = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    setStockdeskEnabled(true);
+    setStockdeskExpires(next);
+  };
 
   const save = async () => {
     if (!sb) return;
@@ -311,6 +321,7 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
         deliverables_notes: notes.slice(0, 2000),
         current_plan_slug: plan,
         stockdesk_enabled: stockdeskEnabled,
+        stockdesk_expires_at: stockdeskExpires ? `${stockdeskExpires}T23:59:59Z` : null,
       })
       .eq('id', row.id);
     setBusy(false);
@@ -362,8 +373,17 @@ function LinkEditor({ row, onSaved }: { row: LinkRowData; onSaved: () => void })
         <input type="checkbox" checked={maintenance} onChange={(e) => setMaintenance(e.target.checked)} /> Mantenimiento mensual activo
       </label>
       <label className="adm-checks clients__check">
-        <input type="checkbox" checked={stockdeskEnabled} onChange={(e) => setStockdeskEnabled(e.target.checked)} /> Acceso a StockDesk Online incluido
+        <input type="checkbox" checked={stockdeskEnabled} onChange={(e) => setStockdeskEnabled(e.target.checked)} /> Acceso web StockDesk Online incluido (3 meses gratis)
       </label>
+      <div className="adm-inline-field">
+        <label className="field" style={{ flex: '1 1 200px' }}>
+          <span>Vence acceso StockDesk Online</span>
+          <input type="date" value={stockdeskExpires} onChange={(e) => setStockdeskExpires(e.target.value)} />
+        </label>
+        <button type="button" className="btn btn--ghost btn--small" onClick={extend90Days}>
+          +90 días desde hoy
+        </button>
+      </div>
       <details className="clients__vault">
         <summary>Entrega (solo visible con pago total)</summary>
         <label className="field"><span>Enlace del APK (https)</span><input value={apk} onChange={(e) => setApk(e.target.value)} placeholder="https://..." /></label>

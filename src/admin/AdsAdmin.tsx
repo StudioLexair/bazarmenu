@@ -721,13 +721,13 @@ export function AdsAdmin({
           <p className="muted">Control centralizado, alcance único y cero repetición molesta.</p>
         </div>
         <div className="adm-actions">
-          <button type="button" className="btn btn-outline btn-sm" onClick={resetQaViews}>
+          <button type="button" className="btn btn--ghost btn--small" onClick={resetQaViews}>
             <Icon name="eye" size={14} /> Restablecer vista QA
           </button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadAds()} disabled={loading}>
+          <button type="button" className="btn btn--ghost btn--small" onClick={() => void loadAds()} disabled={loading}>
             <Icon name="refresh" size={14} /> {loading ? 'Cargando…' : 'Actualizar'}
           </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={openNew}>
+          <button type="button" className="btn btn--primary btn--small" onClick={openNew}>
             <Icon name="plus" size={14} /> Nuevo anuncio
           </button>
         </div>
@@ -781,7 +781,7 @@ export function AdsAdmin({
               <Icon name={draft.id ? 'edit' : 'plus'} size={17} />
               {draft.id ? 'Editar anuncio' : 'Nuevo anuncio'}
             </h3>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => setFormOpen(false)}>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setFormOpen(false)}>
               <Icon name="close" size={14} /> Cerrar
             </button>
           </div>
@@ -878,7 +878,7 @@ export function AdsAdmin({
                     </div>
 
                     {mediaMode === 'upload' && (
-                      <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
+                      <label className="btn btn--ghost btn--small" style={{ cursor: 'pointer' }}>
                         <Icon name="upload" size={14} /> {uploading ? 'Subiendo…' : 'Elegir archivo'}
                         <input
                           ref={fileRef}
@@ -993,7 +993,7 @@ export function AdsAdmin({
                         placeholder="Otro slug (ej. mi-tienda)"
                         aria-label="Añadir slug de proyecto"
                       />
-                      <button type="button" className="btn btn-outline btn-sm" onClick={addCustomSlug}>
+                      <button type="button" className="btn btn--ghost btn--small" onClick={addCustomSlug}>
                         <Icon name="plus" size={14} /> Añadir
                       </button>
                     </div>
@@ -1141,10 +1141,10 @@ export function AdsAdmin({
               </fieldset>
 
               <div className="adm-actions">
-                <button type="submit" className="btn btn-primary" disabled={saving || uploading}>
+                <button type="submit" className="btn btn--primary" disabled={saving || uploading}>
                   <Icon name="check" size={16} /> {saving ? 'Guardando…' : draft.id ? 'Guardar cambios' : 'Publicar anuncio'}
                 </button>
-                <button type="button" className="btn btn-outline" onClick={() => setFormOpen(false)}>
+                <button type="button" className="btn btn--ghost" onClick={() => setFormOpen(false)}>
                   Cancelar
                 </button>
               </div>
@@ -1259,7 +1259,7 @@ export function AdsAdmin({
                         <td>
                           <div className="adm-actions">
                             <a
-                              className="btn btn-outline btn-sm"
+                              className="btn btn--ghost btn--small"
                               href={`/?ad_preview=${encodeURIComponent(ad.id)}`}
                               target="_blank"
                               rel="noopener noreferrer"
@@ -1267,10 +1267,10 @@ export function AdsAdmin({
                             >
                               <Icon name="eye" size={14} /> QA
                             </a>
-                            <button type="button" className="btn btn-outline btn-sm" onClick={() => openEdit(ad)}>
+                            <button type="button" className="btn btn--ghost btn--small" onClick={() => openEdit(ad)}>
                               <Icon name="edit" size={14} /> Editar
                             </button>
-                            <button type="button" className="btn btn-outline btn-sm" aria-label={`Eliminar ${ad.title}`} onClick={() => void deleteAd(ad)}>
+                            <button type="button" className="btn btn--ghost btn--small" aria-label={`Eliminar ${ad.title}`} onClick={() => void deleteAd(ad)}>
                               <Icon name="trash" size={14} />
                             </button>
                           </div>
@@ -1378,7 +1378,7 @@ export function AdsAdmin({
                 </div>
                 <button
                   type="button"
-                  className="btn btn-outline btn-sm"
+                  className="btn btn--ghost btn--small"
                   onClick={() => void runVerification()}
                   disabled={verifying}
                 >
@@ -1437,7 +1437,7 @@ export function AdsAdmin({
 
               <pre className="adm-code-pre" data-copiable><code>{snippetToCopy}</code></pre>
 
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => void copyEmbed()}>
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => void copyEmbed()}>
                 <Icon name="copy" size={14} /> {copiedCode ? 'Copiado' : 'Copiar código'}
               </button>
             </div>

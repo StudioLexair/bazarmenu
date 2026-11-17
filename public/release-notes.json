@@ -1,10 +1,10 @@
 {
-  "version": "2026.11.17-shield-v1",
-  "title": "Detección rápida de versiones y blindaje integral",
-  "description": "Mejoramos la detección instantánea de actualizaciones en toda la plataforma y unificamos la protección anticopia y anticlonación en portada, /admin y portales.",
+  "version": "2026.11.17-stockdesk-ui-v2",
+  "title": "StockDesk directo, acceso 3 meses y controles estilizados",
+  "description": "Convertimos /stockdesk en la página directa del producto con prueba web de 3 meses para colaboradores y corregimos los selectores y botones sin estilo en toda la plataforma y /admin.",
   "features": [
-    "Aviso único y detección rápida al publicarse una nueva versión en cualquier sección",
-    "Misma protección contra selección de texto, copia e imágenes en /admin y toda la web",
-    "Escudo en el borde y en tiempo de ejecución frente a clonadores y archivadores web"
+    "Página dedicada /stockdesk sin previsualizador de captura ni marco genérico",
+    "Límite de 3 meses (90 días) gratis en StockDesk Online para colaboradores verificados",
+    "Botones, selectores, insignias y rejillas estilizados en /stockdesk, /admin y toda la web"
   ]
 }

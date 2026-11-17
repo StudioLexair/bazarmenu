@@ -538,6 +538,19 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Añadido `enforceOriginLock()` en el arranque y en `ContentGuard` (más guarda equivalente en `/stockdesk/app/` y `/lexairdownload/`) para invalidar copias ejecutadas desde `file://`, dominios ajenos o firmas de clonadores web, más `legalComments: 'none'` y `sourcemap: false` en Vite.
 - **Verificación:** `npx tsc --noEmit`, `npx vitest run`, `npm run build`, despliegue en Cloudflare Pages preservando `/avs/` `1.5.0` y pruebas en vivo contra `https://studiolexair.ddns.net/`.
 
+## 2026-11-17 · StockDesk como página directa de producto, límite de 3 meses gratis y corrección global de UI/CSS · agente: Arena
+- **StockDesk como página de producto propia (`src/App.tsx`, `src/components/StockDeskPage.tsx`, `src/styles.css`):**
+  - Movida la ruta `/stockdesk` fuera de `<Layout />` para que funcione como producto independiente dentro de la plataforma (como `/avs/` y `/lexairdownload/`), con cabecera y pie propios de **StockDesk · Producto de Studio Lexair**, enlace discreto a Studio Lexair y slots `<SiteAds projectSlug="stockdesk" />`.
+  - Reemplazada la imagen tipo previsualizador (`/portfolio/stockdesk-desktop.webp`) por una vista funcional interactiva con pestañas (`Inventario`, `Ventas`, `Reportes`) directamente en portada, manteniendo la captura únicamente en la tarjeta del repositorio general.
+- **Límite de 3 meses (90 días) gratis para colaboradores (`supabase/migration_stockdesk_collaborator_90d.sql`, `src/lib/stockdesk.ts`, `src/admin/ClientsAdmin.tsx`, `public/stockdesk/app/`):**
+  - Añadida columna `stockdesk_expires_at` en `public.web_collaborator_links` y actualizadas `claim_project_with_code()`, `has_stockdesk_access()` y `stockdesk_access_status()` en Supabase (`ywrspyrplgwxkwdboaiz`) para conceder 90 días desde la activación (o desde `created_at` en vínculos existentes) y bloquear con `trial_expired` al vencer, mostrando días restantes en `/stockdesk` y control de renovación (`+90 días desde hoy`) en `/admin > Clientes`.
+  - Verificado de solo lectura que la base de datos y claves de firma propias de StockDesk (`STOCKDESK_DATABASE_URL`, `STOCKDESK_DOCUMENT_HMAC_KEY`, etc.) pertenecen únicamente a `stockdesk-app-lexair` y `stockdesk-consola-lexair` en Vercel y no están incluidas en los tokens de Supabase de Studio Lexair, manteniéndolas intactas y sin copiar credenciales.
+- **Corrección integral de estilos en `/stockdesk`, `/admin` y toda la plataforma (`src/styles.css`, `src/admin/AdsAdmin.tsx`, `src/components/StockDeskPage.tsx`):**
+  - Añadidos estilos faltantes en `src/styles.css` para `.field select` y `<select>` dentro de tarjetas/secciones, `.badge` y `.tag`, `.grid--2`/`.grid--3` (junto a `.grid-2`/`.grid-3`), `.field--wide`, `.btn-primary`/`.btn-outline`/`.btn-sm`, `.adm-tabs`/`.adm-tab`, `.adm-alert`, `.adm-card__head`, `.adm-form-stack`, `.adm-empty` y `.adm-cup-inline`.
+  - Normalizados los botones de `src/admin/AdsAdmin.tsx` a `btn--primary`, `btn--ghost` y `btn--small`.
+- **Verificación:** migración SQL aplicada y comprobada en vivo, `npx tsc --noEmit`, `npx vitest run`, `npm run build` (`vite build` + `lexairdownload`), despliegue en Cloudflare Pages preservando `/avs/` `1.5.0` y comprobación HTTP en producción.
+
+
 
 
 

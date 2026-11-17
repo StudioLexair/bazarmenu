@@ -395,6 +395,12 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Eliminadas las exenciones de `/admin` y `/colaboradores` en `ContentGuard` y CSS (`selectstart`/`copy`/`cut`/`contextmenu`/`dragstart`/`user-select: none` aplicados en toda la web, `/admin`, portales, `/stockdesk/app/` y `/lexairdownload/`).
 - Añadidos `functions/_middleware.ts` (bloqueo de archivadores/clonadores como `SaveWeb2Zip`/`HTTrack`/`SiteSucker`, rutas fuente/`.map` y hotlink de `/assets/*` con `X-Robots-Tag: noarchive`) y `src/lib/antiClone.ts` (bloqueo de ejecución en dominios no autorizados o `file://` y limpieza de metadatos en `vite.config.ts`).
 
+### StockDesk como página de producto directa, acceso limitado de 3 meses y corrección global de CSS (2026-11-17)
+- Movida `/stockdesk` a ruta propia fuera de `<Layout />` con cabecera/pie dedicados de **StockDesk**, vista interactiva de módulos (`Inventario`, `Ventas`, `Reportes`) en lugar de captura/previsualizador y preservación de `<SiteAds projectSlug="stockdesk" />`.
+- Aplicada `supabase/migration_stockdesk_collaborator_90d.sql` en `ywrspyrplgwxkwdboaiz` (`stockdesk_expires_at`, 90 días gratis para colaboradores desde la activación, `has_stockdesk_access()`, `stockdesk_access_status()`, gestión en `/admin > Clientes` y control en `/stockdesk/app/`), dejando documentado que las claves de firma y base de datos propia de StockDesk viven aisladas en `stockdesk-app-lexair` / `stockdesk-consola-lexair`.
+- Corregidos estilos faltantes en toda la plataforma (`src/styles.css` + `src/admin/AdsAdmin.tsx` + `src/components/StockDeskPage.tsx`): `.field select`, `<select>`, `.badge`, `.tag`, `.grid-2`/`.grid-3`/`.grid--2`/`.grid--3`, `.btn-primary`/`.btn-outline`/`.btn-sm`, `.adm-tabs`, `.adm-tab`, `.adm-alert`, `.adm-form-stack`, `.adm-empty` y `.adm-card__head`.
+
+
 
 
 

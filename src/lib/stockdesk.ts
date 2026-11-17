@@ -4,12 +4,15 @@ import { getSupabase } from './supabase';
 export interface StockDeskAccessStatus {
   allowed: boolean;
   is_admin: boolean;
-  reason: 'admin' | 'collaborator' | 'not_collaborator' | 'disabled_by_admin' | 'unauthenticated' | string;
+  is_trial?: boolean;
+  reason: 'admin' | 'collaborator' | 'not_collaborator' | 'disabled_by_admin' | 'trial_expired' | 'unauthenticated' | string;
   user_id: string | null;
   email: string;
   business_name: string;
   plan_slug: string;
   payment_status?: string;
+  expires_at?: string | null;
+  days_remaining?: number | null;
 }
 
 export interface StockDeskSnapshotMeta {

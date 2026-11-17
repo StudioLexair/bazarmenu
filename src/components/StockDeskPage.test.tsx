@@ -23,19 +23,23 @@ vi.mock('../lib/stockdesk', () => ({
   fetchStockDeskSnapshotMeta: mocks.fetchStockDeskSnapshotMeta,
 }));
 
+vi.mock('./SiteAds', () => ({
+  SiteAds: () => null,
+}));
+
 import { matchesProject } from '../lib/ads';
 import { StockDeskPage } from './StockDeskPage';
 
-describe('StockDeskPage comercial y control de acceso', () => {
+describe('StockDeskPage producto dedicado y control de acceso', () => {
   beforeEach(() => {
     mocks.currentUser.mockReset();
     mocks.fetchStockDeskAccess.mockReset();
     mocks.fetchStockDeskSnapshotMeta.mockReset();
   });
 
-  it('muestra la oferta comercial completa de StockDesk, planes en CUP, FAQs y bloquea el acceso web a anónimos', async () => {
+  it('muestra la página de producto StockDesk sin previsualizador de captura ni acceso gratis abierto', async () => {
     mocks.currentUser.mockResolvedValue(null);
-    render(
+    const { container } = render(
       <MemoryRouter>
         <StockDeskPage />
       </MemoryRouter>,
@@ -43,10 +47,13 @@ describe('StockDeskPage comercial y control de acceso', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Iniciar sesión y abrir StockDesk/i })).toBeInTheDocument());
     expect(screen.queryByRole('link', { name: /Abrir StockDesk Online/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/El acceso en línea no es gratuito/i)).toBeInTheDocument();
+    expect(container.querySelector('img[src*="stockdesk-desktop"]')).toBeNull();
+    expect(screen.getByText(/3 meses gratis limitados/i)).toBeInTheDocument();
 
-    // Planes comerciales migrados (modalidad vitalicia por defecto -> switch a mensual)
     expect(screen.getByRole('heading', { name: 'Tu negocio, en orden.' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Ventas' }));
+    expect(screen.getByText('Registro ágil de venta')).toBeInTheDocument();
+
     expect(screen.getByText('12.500 CUP')).toBeInTheDocument();
     expect(screen.getByText('16.000 CUP')).toBeInTheDocument();
     expect(screen.getByText('20.000 CUP')).toBeInTheDocument();
@@ -56,7 +63,6 @@ describe('StockDeskPage comercial y control de acceso', () => {
     expect(screen.getByText('9.000 CUP/mes')).toBeInTheDocument();
     expect(screen.getByText('11.000 CUP/mes')).toBeInTheDocument();
 
-    // Preparar consulta comercial (WhatsApp / email) sin crear pagos
     fireEvent.change(screen.getByPlaceholderText('Nombre'), { target: { value: 'Carlos' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preparar consulta' }));
     expect(screen.getByRole('link', { name: 'Enviar por WhatsApp' })).toHaveAttribute('href', expect.stringContaining('Carlos'));
@@ -83,16 +89,42 @@ describe('StockDeskPage comercial y control de acceso', () => {
     expect(screen.queryByRole('link', { name: /Abrir StockDesk Online/i })).not.toBeInTheDocument();
   });
 
-  it('desbloquea StockDesk Online para compradores / colaboradores verificados', async () => {
+  it('bloquea a colaboradores cuyo periodo gratuito de 3 meses ya venció', async () => {
+    mocks.currentUser.mockResolvedValue({ id: 'u-exp', email: 'vencido@negocio.cu' });
+    mocks.fetchStockDeskAccess.mockResolvedValue({
+      allowed: false,
+      is_admin: false,
+      is_trial: true,
+      reason: 'trial_expired',
+      user_id: 'u-exp',
+      email: 'vencido@negocio.cu',
+      business_name: 'Café Norte',
+      plan_slug: 'sistema',
+      days_remaining: 0,
+      expires_at: '2026-10-01T00:00:00Z',
+    });
+    render(
+      <MemoryRouter>
+        <StockDeskPage />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/3 meses.*ha vencido/i));
+    expect(screen.queryByRole('link', { name: /Abrir StockDesk Online/i })).not.toBeInTheDocument();
+  });
+
+  it('desbloquea StockDesk Online con días restantes para colaboradores dentro de los 3 meses', async () => {
     mocks.currentUser.mockResolvedValue({ id: 'u-colab', email: 'cliente@negocio.cu' });
     mocks.fetchStockDeskAccess.mockResolvedValue({
       allowed: true,
       is_admin: false,
+      is_trial: true,
       reason: 'collaborator',
       user_id: 'u-colab',
       email: 'cliente@negocio.cu',
       business_name: 'Tienda La Rosa',
       plan_slug: 'sistema',
+      days_remaining: 84,
+      expires_at: '2027-02-09T00:00:00Z',
     });
     mocks.fetchStockDeskSnapshotMeta.mockResolvedValue({
       business_name: 'Tienda La Rosa',
@@ -107,6 +139,7 @@ describe('StockDeskPage comercial y control de acceso', () => {
     const launch = await screen.findByRole('link', { name: /Abrir StockDesk Online/i });
     expect(launch).toHaveAttribute('href', '/stockdesk/app/');
     expect(screen.getAllByText(/Tienda La Rosa/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/84 días restantes/i)).toBeInTheDocument();
   });
 
   it('unifica la segmentación de anuncios bajo stockdesk con compatibilidad stock-desk', () => {

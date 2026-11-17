@@ -26,7 +26,11 @@ const LicenciaPage = {
     const session = typeof StudioLexairCloud !== 'undefined' ? StudioLexairCloud.getSessionSync() : null;
     const gs = this.gateStatus;
     const signedEmail = (gs && gs.email) || (session && session.user && session.user.email) || '';
-    const isBlockedAccount = Boolean(signedEmail && gs && (gs.reason === 'not_collaborator' || gs.reason === 'disabled_by_admin'));
+    const isBlockedAccount = Boolean(
+      signedEmail &&
+      gs &&
+      (gs.reason === 'not_collaborator' || gs.reason === 'disabled_by_admin' || gs.reason === 'trial_expired'),
+    );
 
     const waText = encodeURIComponent(
       'Hola Yolexis, quiero adquirir acceso a Stock Desk Online y mi código de colaborador en Studio Lexair.'
@@ -43,11 +47,11 @@ const LicenciaPage = {
           </svg>
         </div>
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-xs font-semibold mb-3">
-          Studio Lexair · Acceso exclusivo
+          Studio Lexair · 3 meses gratis colaboradores
         </span>
         <h1 class="text-2xl font-bold text-slate-900">Stock Desk Online</h1>
         <p class="text-sm text-slate-500 mt-2">
-          Herramienta exclusiva para clientes que adquirieron un plan o código de colaborador en Studio Lexair.
+          Producto de Studio Lexair con acceso web limitado de 3 meses gratis para colaboradores o mediante plan de StockDesk.
         </p>
       </div>
 
@@ -65,9 +69,11 @@ const LicenciaPage = {
         <div class="mb-5 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 space-y-2">
           <p class="font-semibold">Cuenta detectada: ${this._esc(signedEmail)}</p>
           <p class="text-xs text-amber-800 leading-relaxed">
-            ${gs.reason === 'disabled_by_admin'
-              ? 'El acceso en línea a Stock Desk está deshabilitado temporalmente para este vínculo. Escríbenos por WhatsApp para reactivarlo.'
-              : 'Esta cuenta aún no tiene un proyecto o compra vinculada con acceso a Stock Desk. Si recibiste un código LEX-XXXX-XXXX, canjéalo abajo.'}
+            ${gs.reason === 'trial_expired'
+              ? 'Tu acceso gratuito de 3 meses para colaboradores ha vencido. Escríbenos por WhatsApp para renovar tu plan o consultar disponibilidad de StockDesk.'
+              : gs.reason === 'disabled_by_admin'
+                ? 'El acceso en línea a Stock Desk está deshabilitado temporalmente para este vínculo. Escríbenos por WhatsApp para reactivarlo.'
+                : 'Esta cuenta aún no tiene un proyecto o compra vinculada con acceso a Stock Desk. Si recibiste un código LEX-XXXX-XXXX, canjéalo abajo.'}
           </p>
         </div>
 
