@@ -164,5 +164,14 @@ describe('StockDeskAdminDashboard árbol Madre-Hijos, Kardex y tokens con ojo', 
 
     fireEvent.click(screen.getByRole('button', { name: /Ocultar token de Caja 3/i }));
     expect(screen.getByText('SDK-••••-••••-38C5')).toBeInTheDocument();
+
+    // Botón hamburguesa del Dashboard abre panel lateral deslizante y modal local sin salir
+    const burger = screen.getByRole('button', { name: /Abrir menú del Dashboard/i });
+    const panelDrawer = document.getElementById('sd-panel-drawer');
+    expect(panelDrawer).not.toHaveClass('is-open');
+    fireEvent.click(burger);
+    expect(panelDrawer).toHaveClass('is-open');
+    fireEvent.click(screen.getByRole('button', { name: /Configuración y Controles StockDesk/i }));
+    expect(screen.getByRole('dialog', { name: /Mapa funcional de controles · StockDesk Panel/i })).toBeInTheDocument();
   });
 });

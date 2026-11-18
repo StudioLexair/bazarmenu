@@ -18,7 +18,7 @@ import { PanelSkeleton } from '../Skeleton';
 import { CODE_MAX_FAILS, CODE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../../lib/guard';
 import { Icon } from '../Icon';
 import { CommandPalette, type CommandItem } from '../CommandPalette';
-import { ControlMapModal } from '../ControlMapModal';
+import { ControlMapModal, type ControlModalTab } from '../ControlMapModal';
 import { useControlBindings } from '../../lib/controlMap';
 import { RepoViewer } from '../RepoViewer';
 import { AccessPanel } from './Access';
@@ -119,6 +119,7 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [ctrlOpen, setCtrlOpen] = useState(false);
+  const [ctrlTab, setCtrlTab] = useState<ControlModalTab>('controls');
 
   useEffect(() => {
     const syncDevice = () => {
@@ -408,6 +409,7 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
                   className="adm-nav__item"
                   title="Mapa de controles (Alt+M)"
                   onClick={() => {
+                    setCtrlTab('controls');
                     setCtrlOpen(true);
                     if (!isDesktopViewport()) setSidebarOpen(false);
                   }}
@@ -415,10 +417,19 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
                   <span className="adm-nav__icon"><Icon name="sliders" size={18} /></span>
                   <span className="adm-nav__label">Controles ({collabControls.find((c) => c.id === 'col.map')?.keyCombo || 'Alt+M'})</span>
                 </button>
-                <a href="/configuracion" className="adm-nav__item" title="Configuración de la plataforma">
+                <button
+                  type="button"
+                  className="adm-nav__item"
+                  title="Ajustes del Portal Colaborador"
+                  onClick={() => {
+                    setCtrlTab('settings');
+                    setCtrlOpen(true);
+                    if (!isDesktopViewport()) setSidebarOpen(false);
+                  }}
+                >
                   <span className="adm-nav__icon"><Icon name="gear" size={18} /></span>
-                  <span className="adm-nav__label">Plataforma</span>
-                </a>
+                  <span className="adm-nav__label">Ajustes del portal</span>
+                </button>
               </div>
             </div>
           </nav>
@@ -519,7 +530,7 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
         items={collabCommands}
         placeholder="Ir a sección o acción del portal…"
       />
-      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="Portal Colaborador" controls={collabControls} />
+      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="Portal Colaborador" initialTab={ctrlTab} controls={collabControls} />
     </div>
   );
 }

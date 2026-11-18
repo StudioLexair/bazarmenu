@@ -23,7 +23,7 @@ import {
   type StockDeskTokenRow,
 } from '../lib/stockdesk';
 import { getSupabase } from '../lib/supabase';
-import { ControlMapButton, ControlMapModal } from './ControlMapModal';
+import { ControlMapButton, ControlMapModal, type ControlModalTab } from './ControlMapModal';
 import { Icon } from './Icon';
 
 type DashTab = 'arbol' | 'tokens' | 'equipos';
@@ -180,7 +180,18 @@ export function StockDeskAdminDashboard() {
 
   const [activeTab, setActiveTab] = useState<DashTab>('arbol');
   const [kardexTab, setKardexTab] = useState<KardexSubTab>('kardex');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [ctrlOpen, setCtrlOpen] = useState(false);
+  const [ctrlTab, setCtrlTab] = useState<ControlModalTab>('controls');
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
 
   // Auth states
   const [authTab, setAuthTab] = useState<'account' | 'token'>('account');
@@ -268,7 +279,8 @@ export function StockDeskAdminDashboard() {
 
   const dashControls = useControlBindings(
     [
-      { id: 'sdkdash.map', scope: 'stockdesk', group: 'Dashboard StockDesk', label: 'Abrir mapa de controles', description: 'Muestra o edita los atajos del panel StockDesk.', defaultKey: 'Alt+M', onRun: () => setCtrlOpen((v) => !v) },
+      { id: 'sdkdash.map', scope: 'stockdesk', group: 'Dashboard StockDesk', label: 'Abrir mapa de controles', description: 'Muestra o edita los atajos del panel StockDesk.', defaultKey: 'Alt+M', onRun: () => { setCtrlTab('controls'); setCtrlOpen((v) => !v); } },
+      { id: 'sdkdash.drawer', scope: 'stockdesk', group: 'Navegación', label: 'Abrir / cerrar panel de menú', description: 'Despliega u oculta el menú lateral del Dashboard.', defaultKey: 'Alt+B', onRun: () => setDrawerOpen((v) => !v) },
       { id: 'sdkdash.tree', scope: 'stockdesk', group: 'Herramientas', label: 'Ver Árbol y Kardex', description: 'Muestra el árbol Semilla Madre y Kardex en vivo.', defaultKey: 'Alt+1', onRun: () => setActiveTab('arbol') },
       { id: 'sdkdash.tokens', scope: 'stockdesk', group: 'Herramientas', label: 'Ver Generador de Tokens SDK', description: 'Gestiona tokens ocultos con botón de ojo y copia.', defaultKey: 'Alt+2', onRun: () => setActiveTab('tokens') },
       { id: 'sdkdash.devices', scope: 'stockdesk', group: 'Herramientas', label: 'Ver Equipos y Descargas', description: 'Lista equipos activos e instaladores.', defaultKey: 'Alt+3', onRun: () => setActiveTab('equipos') },
@@ -459,7 +471,7 @@ export function StockDeskAdminDashboard() {
               <small>{access?.business_name || 'Centro de control'}</small>
             </span>
           </Link>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+          <div className="sd-header__actions">
             {access?.allowed && (
               <a href="/stockdesk/app/" target="_top" className="btn btn--primary btn--small">
                 <Icon name="rocket" size={15} /> Abrir POS Web
@@ -473,9 +485,114 @@ export function StockDeskAdminDashboard() {
                 Salir
               </button>
             ) : null}
+            <button
+              type="button"
+              className="sd-menu-btn"
+              aria-expanded={drawerOpen}
+              aria-controls="sd-panel-drawer"
+              aria-label={drawerOpen ? 'Cerrar menú del Dashboard' : 'Abrir menú del Dashboard'}
+              title="Abrir panel de desplazamiento (Alt+B)"
+              onClick={() => setDrawerOpen((v) => !v)}
+            >
+              <Icon name={drawerOpen ? 'close' : 'menu'} size={20} />
+            </button>
           </div>
         </div>
       </header>
+
+      <div
+        className={`sd-drawer-backdrop${drawerOpen ? ' is-open' : ''}`}
+        aria-hidden={!drawerOpen}
+        onClick={() => setDrawerOpen(false)}
+      />
+      <aside
+        id="sd-panel-drawer"
+        className={`sd-slide-drawer${drawerOpen ? ' is-open' : ''}`}
+        aria-label="Panel deslizante del Dashboard StockDesk"
+        aria-hidden={!drawerOpen}
+      >
+        <div className="sd-slide-drawer__head">
+          <div className="sd-brand">
+            <span className="sd-brand__mark" aria-hidden="true">
+              <Icon name="panel" size={18} />
+            </span>
+            <span>
+              StockDesk Panel
+              <small>{access?.business_name || 'Centro de control'}</small>
+            </span>
+          </div>
+          <button
+            type="button"
+            className="sd-menu-btn"
+            aria-label="Cerrar panel de menú"
+            onClick={() => setDrawerOpen(false)}
+          >
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+        <nav className="sd-slide-drawer__nav" aria-label="Secciones del Dashboard">
+          {canManage && (
+            <>
+              <button
+                type="button"
+                className={`sd-slide-drawer__item${activeTab === 'arbol' ? ' is-active' : ''}`}
+                onClick={() => { setActiveTab('arbol'); setDrawerOpen(false); }}
+              >
+                <span>Árbol Madre-Hijos y Kardex</span>
+              </button>
+              <button
+                type="button"
+                className={`sd-slide-drawer__item${activeTab === 'tokens' ? ' is-active' : ''}`}
+                onClick={() => { setActiveTab('tokens'); setDrawerOpen(false); }}
+              >
+                <span>Tokens SDK ({tokens.length})</span>
+              </button>
+              <button
+                type="button"
+                className={`sd-slide-drawer__item${activeTab === 'equipos' ? ' is-active' : ''}`}
+                onClick={() => { setActiveTab('equipos'); setDrawerOpen(false); }}
+              >
+                <span>Equipos e instaladores ({activeDevicesCount})</span>
+              </button>
+              <button
+                type="button"
+                className="sd-slide-drawer__item"
+                disabled={busy}
+                onClick={() => { setDrawerOpen(false); void onRefreshCloud(); }}
+              >
+                <span>Sincronizar vista</span>
+                <Icon name="refresh" size={15} />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="sd-slide-drawer__item"
+            onClick={() => { setDrawerOpen(false); setCtrlTab('controls'); setCtrlOpen(true); }}
+          >
+            <span>Configuración y Controles StockDesk</span>
+            <Icon name="sliders" size={15} />
+          </button>
+        </nav>
+        <div className="sd-slide-drawer__foot">
+          {access?.allowed && (
+            <a href="/stockdesk/app/" target="_top" className="btn btn--primary btn--small" onClick={() => setDrawerOpen(false)}>
+              Abrir POS Web
+            </a>
+          )}
+          <Link to="/stockdesk" className="btn btn--ghost btn--small" onClick={() => setDrawerOpen(false)}>
+            Web StockDesk
+          </Link>
+          <Link to="/" className="btn btn--ghost btn--small" onClick={() => setDrawerOpen(false)}>
+            Studio Lexair
+          </Link>
+          {(user || access?.allowed) && (
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => { setDrawerOpen(false); void signOut(); }}>
+              Salir
+            </button>
+          )}
+        </div>
+      </aside>
 
       <main id="contenido" className="container" style={{ padding: '1.75rem 0 3rem', flex: 1 }}>
         {loading ? (
@@ -1131,7 +1248,7 @@ export function StockDeskAdminDashboard() {
           </div>
         </div>
       </footer>
-      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="StockDesk Panel" controls={dashControls} />
+      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="StockDesk Panel" initialTab={ctrlTab} controls={dashControls} />
     </div>
   );
 }

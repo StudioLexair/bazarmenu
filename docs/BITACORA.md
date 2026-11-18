@@ -426,6 +426,10 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Aplicada `supabase/migration_stockdesk_tree_links.sql` en `ywrspyrplgwxkwdboaiz` (`parent_device_id`, `rope_label`, `stockdesk_set_device_link`) y creada ruta dedicada `/stockdesk/panel` (`StockDeskAdminDashboard.tsx`) fuera del POS `/stockdesk/app/`.
 - `/stockdesk` renovado con ilustraciones propias (`/brand/stockdesk/*.webp`), menos texto técnico, simulador interactivo, acordeón FAQ y salto directo al Dashboard Administrativo cuando detecta cuenta verificada; el dashboard incluye bóveda de tokens ocultos con ojo + copiar y árbol interactivo Semilla Madre ↔ Cajas con sogas editables y Kardex en vivo.
 
+### Menú hamburguesa con panel deslizante y configuración modal aislada por aplicación (2026-11-18)
+- Corregido el solapamiento del menú lateral en `/stockdesk/app/` sustituyendo la barra `hover:w-52` por una barra superior limpia con botón hamburguesa (`#sd-pos-burger`) y panel deslizante (`#sd-pos-drawer`) disponible en PC, tablet y móvil; mismo panel lateral deslizante añadido a `/stockdesk` y `/stockdesk/panel`.
+- Eliminadas las redirecciones a `/configuracion` desde StockDesk POS (`components-layout.js`, `settings.js`), `/admin`, `/colaboradores/panel` y `/embajadores/panel`; ahora cada aplicación abre su propio modal de Configuración y Controles dentro de sí misma (`ControlMapModal` con pestaña de ajustes propios en React y `#sd-controls-modal` en StockDesk POS), conservando `/configuracion` exclusivamente en la plataforma principal de Studio Lexair (`Más → Configuración`).
+
 
 
 

@@ -194,7 +194,7 @@ describe('StockDeskPage producto visual e interactivo', () => {
     expect(await screen.findByText(/Caja desbloqueada para Bodega Central/i)).toBeInTheDocument();
   });
 
-  it('despliega el menú hamburguesa limpio en móvil/estrecho y acordeón FAQ', async () => {
+  it('despliega el menú hamburguesa con panel deslizante, modal local de controles y acordeón FAQ', async () => {
     mocks.currentUser.mockResolvedValue(null);
     render(
       <MemoryRouter>
@@ -204,10 +204,20 @@ describe('StockDeskPage producto visual e interactivo', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Abrir menú de StockDesk/i })).toBeInTheDocument());
     const toggle = screen.getByRole('button', { name: /Abrir menú de StockDesk/i });
+    const drawer = document.getElementById('sd-mobile-drawer');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    expect(drawer).not.toHaveClass('is-open');
+
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(document.getElementById('sd-mobile-drawer')).toBeInTheDocument();
+    expect(drawer).toHaveAttribute('aria-hidden', 'false');
+    expect(drawer).toHaveClass('is-open');
+
+    // Al abrir Configuración y Controles desde el panel deslizante, abre modal local en StockDesk
+    fireEvent.click(screen.getByRole('button', { name: /Configuración y Controles StockDesk/i }));
+    expect(screen.getByRole('dialog', { name: /Mapa funcional de controles · StockDesk/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar mapa de controles/i }));
 
     const faqBtn = screen.getByRole('button', { name: /¿Quién puede usar los 3 meses gratis\?/i });
     fireEvent.click(faqBtn);

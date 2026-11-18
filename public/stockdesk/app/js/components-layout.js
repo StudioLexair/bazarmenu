@@ -1,9 +1,156 @@
 /**
- * Layout Components - Sidebar and Main Layout
+ * Layout Components - Botón Hamburguesa con Panel Deslizante + Modal Local de Configuración y Controles
  * Stock Desk Application
  */
 const LayoutComponents = {
+  CONTROL_STORAGE_KEY: 'stockdesk_pos_controls_v1',
+  _capturingControlId: null,
+  _modalOpen: false,
+  _modalTab: 'controls',
+
+  DEFAULT_CONTROLS: [
+    { id: 'pos.controls', group: 'Configuración StockDesk', label: 'Abrir Configuración y Controles', desc: 'Muestra los ajustes y atajos de StockDesk dentro de este modal.', defaultKey: 'Alt+M', action: () => LayoutComponents.openControlsModal('controls') },
+    { id: 'pos.drawer', group: 'Navegación', label: 'Abrir / cerrar panel menú', desc: 'Despliega u oculta el menú lateral de navegación.', defaultKey: 'Alt+B', action: () => LayoutComponents.toggleDrawer() },
+    { id: 'pos.sync', group: 'Sincronización', label: 'Sincronizar Madre ↔ Cajas', desc: 'Actualiza el catálogo y ventas pendientes en la nube.', defaultKey: 'Alt+Y', action: () => typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.manualSyncNow({ silent: false }) },
+    { id: 'pos.dashboard', group: 'Secciones POS', label: 'Ir a Inicio / Resumen', desc: 'Vista general de ventas del día y stock bajo.', defaultKey: 'Alt+R', action: () => Router.navigate('dashboard') },
+    { id: 'pos.sales', group: 'Secciones POS', label: 'Ir a Ventas / Caja', desc: 'Punto de venta rápido y emisión de tickets.', defaultKey: 'Alt+C', action: () => Router.navigate('sales') },
+    { id: 'pos.products', group: 'Secciones POS', label: 'Ir a Productos', desc: 'Catálogo, precios y códigos de producto.', defaultKey: 'Alt+P', action: () => Router.navigate('products') },
+    { id: 'pos.inventory', group: 'Secciones POS', label: 'Ir a Inventario', desc: 'Existencias, almacenes y movimientos Kardex.', defaultKey: 'Alt+I', action: () => Router.navigate('inventory') },
+    { id: 'pos.reports', group: 'Secciones POS', label: 'Ir a Reportes', desc: 'Métricas de ventas, balance y cierres.', defaultKey: 'Alt+O', action: () => Router.navigate('reports') },
+    { id: 'pos.settings', group: 'Secciones POS', label: 'Ir a Ajustes completos', desc: 'Moneda, IA, retención de historial y respaldos.', defaultKey: 'Alt+S', action: () => Router.navigate('settings') },
+  ],
+
   isMobile: () => window.innerWidth < 769,
+
+  _loadControlOverrides() {
+    try {
+      const raw = localStorage.getItem(this.CONTROL_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  },
+
+  _saveControlOverrides(map) {
+    try {
+      localStorage.setItem(this.CONTROL_STORAGE_KEY, JSON.stringify(map));
+    } catch (_) {}
+  },
+
+  _normalizeCombo(combo) {
+    if (!combo) return '';
+    const parts = String(combo).split('+').map(p => p.trim()).filter(Boolean);
+    let ctrl = false, alt = false, shift = false, main = '';
+    for (const part of parts) {
+      const low = part.toLowerCase();
+      if (low === 'ctrl' || low === 'control' || low === 'cmd' || low === 'meta') ctrl = true;
+      else if (low === 'alt' || low === 'option') alt = true;
+      else if (low === 'shift') shift = true;
+      else if (/^[a-z0-9]$/i.test(part)) main = part.toUpperCase();
+      else if (/^f([2-9]|10)$/i.test(part)) main = part.toUpperCase();
+    }
+    if (!main) return '';
+    const mods = [];
+    if (ctrl) mods.push('Ctrl');
+    if (alt) mods.push('Alt');
+    if (shift) mods.push('Shift');
+    if (!mods.length && !/^F([2-9]|10)$/.test(main)) return '';
+    return [...mods, main].join('+');
+  },
+
+  _eventToCombo(e) {
+    let main = '';
+    const code = e.code || '';
+    const k = (e.key || '').trim();
+    if (/^Digit[0-9]$/.test(code)) main = code.slice(5);
+    else if (/^Key[A-Z]$/.test(code)) main = code.slice(3);
+    else if (/^[a-z0-9]$/i.test(k)) main = k.toUpperCase();
+    else if (/^F([2-9]|10)$/i.test(k)) main = k.toUpperCase();
+    if (!main) return '';
+    const mods = [];
+    if (e.ctrlKey || e.metaKey) mods.push('Ctrl');
+    if (e.altKey) mods.push('Alt');
+    if (e.shiftKey) mods.push('Shift');
+    const raw = [...mods, main].join('+');
+    const forbidden = new Set(['F12', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A', 'Ctrl+S', 'Ctrl+U', 'Ctrl+R', 'Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+P']);
+    const norm = this._normalizeCombo(raw);
+    if (!norm || forbidden.has(norm)) return '';
+    return norm;
+  },
+
+  getResolvedControls() {
+    const overrides = this._loadControlOverrides();
+    const used = new Set();
+    const assigned = {};
+    for (const c of this.DEFAULT_CONTROLS) {
+      const custom = this._normalizeCombo(overrides[c.id]);
+      if (custom && !used.has(custom)) {
+        assigned[c.id] = custom;
+        used.add(custom);
+      }
+    }
+    return this.DEFAULT_CONTROLS.map(c => {
+      if (assigned[c.id]) {
+        return { ...c, keyCombo: assigned[c.id], isCustom: assigned[c.id] !== c.defaultKey };
+      }
+      const keyCombo = !used.has(c.defaultKey) ? c.defaultKey : '';
+      if (keyCombo) used.add(keyCombo);
+      return { ...c, keyCombo, isCustom: false };
+    });
+  },
+
+  handleKeydown(e) {
+    if (this._capturingControlId) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        this._capturingControlId = null;
+        this._renderControlsModalBody('Cambio cancelado.');
+        return;
+      }
+      const combo = this._eventToCombo(e);
+      if (!combo) {
+        this._renderControlsModalBody('Usa Alt + letra/número (ej. Alt+Q) o tecla de función F2–F10.');
+        return;
+      }
+      const overrides = this._loadControlOverrides();
+      for (const id of Object.keys(overrides)) {
+        if (overrides[id] === combo && id !== this._capturingControlId) delete overrides[id];
+      }
+      overrides[this._capturingControlId] = combo;
+      this._saveControlOverrides(overrides);
+      this._capturingControlId = null;
+      this._renderControlsModalBody(`Control actualizado a ${combo}.`);
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      const drawer = document.getElementById('sd-pos-drawer');
+      if (drawer && drawer.classList.contains('is-open')) {
+        this.closeDrawer();
+        return;
+      }
+      if (this._modalOpen) {
+        this.closeControlsModal();
+        return;
+      }
+    }
+
+    const target = e.target;
+    const tag = target && target.tagName ? target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (target && target.isContentEditable)) return;
+    if (typeof App !== 'undefined' && !App.hasVerifiedLicense()) return;
+
+    const combo = this._eventToCombo(e);
+    if (!combo) return;
+    const hit = this.getResolvedControls().find(c => c.keyCombo === combo);
+    if (hit && typeof hit.action === 'function') {
+      e.preventDefault();
+      hit.action();
+    }
+  },
 
   // Helpers RBAC (local, basado en roles guardados)
   _getRolePermissions(roleName) {
@@ -23,18 +170,13 @@ const LayoutComponents = {
   _expandPermissions(perms = []) {
     const set = new Set(perms);
     if (set.has('all')) return ['all'];
-
-    // compat: products => CRUD completo + view
     if (set.has('products')) {
       set.add('products.view');
       set.add('products.create');
       set.add('products.edit');
       set.add('products.delete');
     }
-
-    // compat: sales => descuento
     if (set.has('sales')) set.add('sales.discount');
-
     return Array.from(set);
   },
 
@@ -53,15 +195,10 @@ const LayoutComponents = {
     Router.navigate('landing');
   },
 
-  sidebar(activeRoute = 'dashboard') {
-    const device = Store.device.get();
-    const isMobile = device === 'mobile' || device === 'tablet';
-
+  _getLinksForCurrentUser() {
     const user = Store.get(Store.KEYS.USER);
     const roleName = user?.role || 'guest';
     const perms = this._expandPermissions(this._getRolePermissions(roleName));
-
-    // Menú base + permisos por item
     const linksAll = [
       { id: 'dashboard', icon: 'home', label: 'Inicio', perms: ['sales', 'reports', 'products.view', 'inventory', 'finance'] },
       { id: 'sales', icon: 'cart', label: 'Ventas', perms: ['sales'] },
@@ -76,116 +213,113 @@ const LayoutComponents = {
       { id: 'security', icon: 'lock', label: 'Seguridad', perms: ['security'] },
       { id: 'settings', icon: 'settings', label: 'Ajustes', perms: ['settings'] },
       { id: 'dashboards', icon: 'chart', label: 'Dashboards', perms: ['dashboards', 'reports', 'sales', 'finance', 'inventory'] },
-      { id: 'catalog', icon: 'grid', label: 'Catálogo', perms: ['all'] }, // solo admin/gerente normalmente
-      { id: 'guide', icon: 'brain', label: 'Guía', perms: [] } // visible para todos los logueados
+      { id: 'catalog', icon: 'grid', label: 'Catálogo', perms: ['all'] },
+      { id: 'guide', icon: 'brain', label: 'Guía', perms: [] }
     ];
+    return linksAll.filter(l => this._hasAnyPermission(perms, l.perms));
+  },
 
-    const links = linksAll.filter(l => this._hasAnyPermission(perms, l.perms));
+  sidebar(activeRoute = 'dashboard') {
+    const links = this._getLinksForCurrentUser();
+    const activeItem = links.find(l => l.id === activeRoute);
     const syncInfo = (typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getSyncBadgeInfo)
       ? StudioLexairCloud.getSyncBadgeInfo()
       : { label: 'Nube activa', title: 'Sincronizar con Studio Lexair', state: 'idle' };
 
     return `
-<header class="mobile-topbar fixed top-0 left-0 right-0 bg-white border-b border-slate-200 z-40 px-4 py-3 flex items-center justify-between gap-2">
-  <button onclick="LayoutComponents.toggleMobileMenu()" class="p-2 rounded-lg hover:bg-slate-100">
-    ${Components.icons.menu}
-  </button>
-  <h1 class="text-lg font-bold gradient-text">Stock Desk</h1>
-  <button type="button" onclick="StudioLexairCloud && StudioLexairCloud.manualSyncNow({ silent: false })"
-          data-sd-sync-pill data-sync-state="${syncInfo.state}" title="${syncInfo.title}"
-          class="px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[11px] font-semibold truncate max-w-[140px]">
-    ${syncInfo.label}
-  </button>
+<header class="sd-pos-topbar">
+  <div class="flex items-center gap-3 min-w-0">
+    <button type="button" id="sd-pos-burger" class="sd-pos-burger"
+            aria-label="Abrir panel de navegación" aria-expanded="false" aria-controls="sd-pos-drawer"
+            title="Menú de StockDesk (Alt+B)"
+            onclick="LayoutComponents.toggleDrawer()">
+      ${Components.icons.menu}
+    </button>
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm">
+        ${Components.icons.package.replace('w-5 h-5', 'w-5 h-5 text-white')}
+      </div>
+      <div class="min-w-0 leading-tight">
+        <span class="text-base md:text-lg font-bold gradient-text block truncate">Stock Desk</span>
+        ${activeItem ? `<span class="text-[11px] text-slate-500 font-medium hidden sm:block truncate">${activeItem.label}</span>` : ''}
+      </div>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-2">
+    <button type="button" onclick="StudioLexairCloud && StudioLexairCloud.manualSyncNow({ silent: false })"
+            data-sd-sync-pill data-sync-state="${syncInfo.state}" title="${syncInfo.title}"
+            class="px-2.5 py-1.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[11px] font-semibold truncate max-w-[155px] hover:bg-orange-100 transition">
+      ${syncInfo.label}
+    </button>
+    <button type="button" onclick="LayoutComponents.openControlsModal('controls')"
+            title="Configuración y Controles locales de StockDesk (Alt+M)"
+            class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-orange-50 hover:border-orange-300 text-slate-700 text-xs font-semibold transition">
+      ${Components.icons.settings.replace('w-5 h-5', 'w-4 h-4 text-orange-500')}
+      <span>Controles</span>
+    </button>
+    <a href="/stockdesk/panel" target="_top"
+       class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
+       title="Abrir Dashboard Administrativo StockDesk (Árbol y Tokens)">
+      ${Components.icons.chart.replace('w-5 h-5', 'w-4 h-4')}
+      <span>Dashboard</span>
+    </a>
+  </div>
 </header>
 
-<div id="mobile-menu" class="mobile-menu fixed inset-0 z-50 bg-white">
-  <div class="flex items-center justify-between p-4 border-b border-slate-100">
-    <h1 class="text-xl font-bold gradient-text">Stock Desk</h1>
-    <button onclick="LayoutComponents.toggleMobileMenu()" class="p-2 rounded-lg hover:bg-slate-100">
+<div id="sd-pos-backdrop" class="sd-pos-backdrop" onclick="LayoutComponents.closeDrawer()" aria-hidden="true"></div>
+
+<aside id="sd-pos-drawer" class="sd-pos-drawer" aria-label="Menú principal de StockDesk" aria-hidden="true">
+  <div class="flex items-center justify-between px-4 py-3.5 border-b border-slate-100">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center flex-shrink-0">
+        ${Components.icons.package.replace('w-5 h-5', 'w-5 h-5 text-white')}
+      </div>
+      <div>
+        <h2 class="text-base font-bold gradient-text leading-tight">Stock Desk</h2>
+        <p class="text-[11px] text-slate-400 font-medium">Panel de navegación</p>
+      </div>
+    </div>
+    <button type="button" onclick="LayoutComponents.closeDrawer()" aria-label="Cerrar panel de navegación"
+            class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition">
       ${Components.icons.close}
     </button>
   </div>
 
-  <nav class="p-4 flex-1 overflow-y-auto max-h-[calc(100vh-180px)]">
-    <ul class="space-y-2">
-      ${links.map(link => `
-        <li>
-          <a href="#" onclick="LayoutComponents.toggleMobileMenu(); Router.navigate('${link.id}'); return false;"
-            class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition ${activeRoute === link.id ? 'active' : ''}">
-            <span class="sidebar-icon">${Components.icons[link.icon]}</span>
-            <span class="font-medium">${link.label}</span>
-          </a>
-        </li>
-      `).join('')}
-    </ul>
-  </nav>
-
-  <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-slate-100 space-y-1">
-    <a href="/stockdesk/panel" target="_top"
-      class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-orange-700 bg-orange-50 hover:bg-orange-100 transition w-full">
-      ${Components.icons.chart}
-      <span class="font-medium">Dashboard StockDesk</span>
-    </a>
-    <a href="/configuracion" target="_top"
-      class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition w-full">
-      ${Components.icons.settings}
-      <span class="font-medium">Controles y Plataforma</span>
-    </a>
-    <button onclick="LayoutComponents.logout()"
-      class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition w-full">
-      ${Components.icons.logout}
-      <span class="font-medium">Salir</span>
-    </button>
-  </div>
-</div>
-
-<aside class="sidebar-desktop w-16 hover:w-52 bg-white border-r border-slate-200 h-screen fixed left-0 top-0 flex flex-col transition-all duration-300 group z-30 overflow-hidden">
-  <div class="p-4 border-b border-slate-100 flex items-center gap-3 min-w-max">
-    <div class="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center flex-shrink-0">
-      ${Components.icons.package.replace('w-5 h-5', 'w-5 h-5 text-white')}
-    </div>
-    <span class="text-lg font-bold gradient-text opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">Stock Desk</span>
-  </div>
-
-  <nav class="flex-1 p-2 overflow-y-auto">
+  <nav class="p-3 flex-1 overflow-y-auto">
     <ul class="space-y-1">
       ${links.map(link => `
         <li>
-          <a href="#" onclick="Router.navigate('${link.id}'); return false;"
-            class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition ${activeRoute === link.id ? 'active' : ''}"
-            title="${link.label}">
+          <a href="#" onclick="LayoutComponents.closeDrawer(); Router.navigate('${link.id}'); return false;"
+            class="sidebar-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition ${activeRoute === link.id ? 'active font-semibold text-orange-700' : ''}">
             <span class="sidebar-icon flex-shrink-0">${Components.icons[link.icon]}</span>
-            <span class="font-medium opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">${link.label}</span>
+            <span class="font-medium text-sm">${link.label}</span>
           </a>
         </li>
       `).join('')}
     </ul>
   </nav>
 
-  <div class="p-2 border-t border-slate-100 space-y-1">
+  <div class="p-3 border-t border-slate-100 space-y-1.5 bg-slate-50/70">
     <button type="button" onclick="StudioLexairCloud && StudioLexairCloud.manualSyncNow({ silent: false })"
-      class="flex items-center gap-3 px-3 py-2 rounded-lg text-orange-700 bg-orange-50 hover:bg-orange-100 transition w-full text-left"
-      title="${syncInfo.title}">
-      <span class="flex-shrink-0 w-5 h-5 flex items-center justify-center font-bold text-xs">↻</span>
-      <span data-sd-sync-pill data-sync-state="${syncInfo.state}" class="font-semibold text-xs opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap truncate">${syncInfo.label}</span>
+      class="flex items-center gap-3 px-3.5 py-2 rounded-xl text-orange-700 bg-orange-50 hover:bg-orange-100 transition w-full text-left text-xs font-semibold">
+      <span class="w-5 h-5 flex items-center justify-center font-bold">↻</span>
+      <span data-sd-sync-pill data-sync-state="${syncInfo.state}" class="truncate">${syncInfo.label}</span>
     </button>
     <a href="/stockdesk/panel" target="_top"
-      class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition w-full"
-      title="Dashboard Administrativo StockDesk (Árbol y Tokens)">
+      class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition w-full text-sm font-medium">
       ${Components.icons.chart}
-      <span class="font-medium opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">Dashboard</span>
+      <span>Dashboard Administrativo</span>
     </a>
-    <a href="/configuracion" target="_top"
-      class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition w-full"
-      title="Configuración de controles y plataforma">
+    <button type="button" onclick="LayoutComponents.closeDrawer(); LayoutComponents.openControlsModal('controls')"
+      class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-orange-50 hover:border-orange-300 hover:text-orange-700 transition w-full text-left text-sm font-semibold">
       ${Components.icons.settings}
-      <span class="font-medium opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">Controles</span>
-    </a>
-    <button onclick="LayoutComponents.logout()"
-      class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition w-full"
-      title="Salir">
+      <span>Configuración y Controles</span>
+    </button>
+    <button type="button" onclick="LayoutComponents.logout()"
+      class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-500 hover:bg-red-50 hover:text-red-600 transition w-full text-left text-sm font-medium">
       ${Components.icons.logout}
-      <span class="font-medium opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">Salir</span>
+      <span>Salir</span>
     </button>
   </div>
 </aside>
@@ -193,9 +327,6 @@ const LayoutComponents = {
   },
 
   layout(content, activeRoute) {
-    const device = Store.device.get();
-    const isMobile = device === 'mobile' || device === 'tablet';
-
     return `
 <div class="min-h-screen bg-slate-50">
   ${this.sidebar(activeRoute)}
@@ -207,16 +338,14 @@ const LayoutComponents = {
 `;
   },
 
-  // Barra inferior fija en móvil: las cuatro rutas de trabajo diario a un
-  // pulgar de distancia, más el acceso al cajón con el resto de secciones.
   bottomNav(activeRoute) {
     const user = Store.get(Store.KEYS.USER);
     const perms = this._expandPermissions(this._getRolePermissions(user?.role || 'guest'));
     const tabs = [
-      { id: 'dashboard', icon: 'home',  label: 'Inicio',   perms: ['sales','reports','products.view','inventory','finance'] },
-      { id: 'sales',     icon: 'cart',  label: 'Ventas',   perms: ['sales'] },
-      { id: 'products',  icon: 'package', label: 'Productos', perms: ['products.view','products'] },
-      { id: 'reports',   icon: 'chart', label: 'Reportes', perms: ['reports','sales'] }
+      { id: 'dashboard', icon: 'home', label: 'Inicio', perms: ['sales', 'reports', 'products.view', 'inventory', 'finance'] },
+      { id: 'sales', icon: 'cart', label: 'Ventas', perms: ['sales'] },
+      { id: 'products', icon: 'package', label: 'Productos', perms: ['products.view', 'products'] },
+      { id: 'reports', icon: 'chart', label: 'Reportes', perms: ['reports', 'sales'] }
     ].filter(tl => this._hasAnyPermission(perms, tl.perms));
     const items = tabs.map(tl => `
       <a href="#" onclick="Router.navigate('${tl.id}'); return false;" class="${activeRoute === tl.id ? 'activo' : ''}">
@@ -225,14 +354,267 @@ const LayoutComponents = {
     return `
 <nav class="bottom-nav" aria-label="Navegación principal">
   ${items}
-  <button type="button" onclick="LayoutComponents.toggleMobileMenu()">
+  <button type="button" onclick="LayoutComponents.toggleDrawer()">
     ${Components.icons.menu}<span>Menú</span>
   </button>
 </nav>`;
   },
 
+  openDrawer() {
+    const drawer = document.getElementById('sd-pos-drawer');
+    const backdrop = document.getElementById('sd-pos-backdrop');
+    const burger = document.getElementById('sd-pos-burger');
+    if (drawer) {
+      drawer.classList.add('is-open');
+      drawer.setAttribute('aria-hidden', 'false');
+    }
+    if (backdrop) backdrop.classList.add('is-open');
+    if (burger) burger.setAttribute('aria-expanded', 'true');
+  },
+
+  closeDrawer() {
+    const drawer = document.getElementById('sd-pos-drawer');
+    const backdrop = document.getElementById('sd-pos-backdrop');
+    const burger = document.getElementById('sd-pos-burger');
+    if (drawer) {
+      drawer.classList.remove('is-open');
+      drawer.setAttribute('aria-hidden', 'true');
+    }
+    if (backdrop) backdrop.classList.remove('is-open');
+    if (burger) burger.setAttribute('aria-expanded', 'false');
+  },
+
+  toggleDrawer() {
+    const drawer = document.getElementById('sd-pos-drawer');
+    if (drawer && drawer.classList.contains('is-open')) this.closeDrawer();
+    else this.openDrawer();
+  },
+
   toggleMobileMenu() {
-    const menu = document.getElementById('mobile-menu');
-    if (menu) menu.classList.toggle('open');
+    this.toggleDrawer();
+  },
+
+  openControlsModal(initialTab = 'controls') {
+    this._modalTab = initialTab === 'settings' ? 'settings' : 'controls';
+    this._capturingControlId = null;
+    this._modalOpen = true;
+    const container = document.getElementById('modal-container');
+    if (!container) return;
+    container.innerHTML = `
+      <div id="sd-controls-modal" role="dialog" aria-modal="true" aria-label="Configuración y controles de StockDesk"
+           class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop animate-fade-in"
+           onclick="if (event.target === this) LayoutComponents.closeControlsModal()">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden animate-scale-in"
+             onclick="event.stopPropagation()">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-lg bg-orange-500 text-white flex items-center justify-center">
+                ${Components.icons.settings.replace('w-5 h-5', 'w-4 h-4')}
+              </span>
+              <div>
+                <h2 class="text-base md:text-lg font-bold text-slate-900">Configuración y Controles · StockDesk</h2>
+                <p class="text-xs text-slate-500">Ajustes propios del punto de venta sin salir de tu sesión</p>
+              </div>
+            </div>
+            <button type="button" onclick="LayoutComponents.closeControlsModal()" aria-label="Cerrar modal"
+                    class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+              ✕ Esc
+            </button>
+          </div>
+          <div class="px-5 pt-3 flex gap-2 border-b border-slate-100 bg-slate-50/70" role="tablist">
+            <button type="button" id="sd-tab-btn-controls" role="tab"
+                    onclick="LayoutComponents.switchModalTab('controls')"
+                    class="px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition">
+              Controles y atajos
+            </button>
+            <button type="button" id="sd-tab-btn-settings" role="tab"
+                    onclick="LayoutComponents.switchModalTab('settings')"
+                    class="px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition">
+              Apariencia y POS
+            </button>
+          </div>
+          <div id="sd-controls-modal-body" class="p-5 overflow-y-auto flex-1 space-y-4"></div>
+        </div>
+      </div>
+    `;
+    this._renderControlsModalBody();
+  },
+
+  closeControlsModal() {
+    this._modalOpen = false;
+    this._capturingControlId = null;
+    const modal = document.getElementById('sd-controls-modal');
+    if (modal) modal.remove();
+  },
+
+  switchModalTab(tab) {
+    this._modalTab = tab === 'settings' ? 'settings' : 'controls';
+    this._capturingControlId = null;
+    this._renderControlsModalBody();
+  },
+
+  startCaptureControl(id) {
+    this._capturingControlId = this._capturingControlId === id ? null : id;
+    this._renderControlsModalBody(this._capturingControlId ? 'Pulsa la nueva combinación (Esc para cancelar)…' : null);
+  },
+
+  resetAllControls() {
+    try { localStorage.removeItem(this.CONTROL_STORAGE_KEY); } catch (_) {}
+    this._capturingControlId = null;
+    this._renderControlsModalBody('Controles restablecidos a su configuración original.');
+  },
+
+  setThemeColor(themeId) {
+    const themes = {
+      orange: { primary: '#f97316', secondary: '#ea580c' },
+      blue: { primary: '#3b82f6', secondary: '#2563eb' },
+      green: { primary: '#22c55e', secondary: '#16a34a' },
+      purple: { primary: '#a855f7', secondary: '#9333ea' },
+      red: { primary: '#ef4444', secondary: '#dc2626' },
+      teal: { primary: '#14b8a6', secondary: '#0d9488' }
+    };
+    const chosen = themes[themeId] || themes.orange;
+    Store.set('stockdesk_theme', themeId);
+    document.documentElement.style.setProperty('--color-primary', chosen.primary);
+    document.documentElement.style.setProperty('--color-secondary', chosen.secondary);
+    Components.toast('Color de StockDesk actualizado', 'success');
+    this._renderControlsModalBody('Color guardado en StockDesk.');
+  },
+
+  _renderControlsModalBody(feedback = null) {
+    const body = document.getElementById('sd-controls-modal-body');
+    const tabControls = document.getElementById('sd-tab-btn-controls');
+    const tabSettings = document.getElementById('sd-tab-btn-settings');
+    if (!body) return;
+
+    const isControls = this._modalTab === 'controls';
+    if (tabControls) {
+      tabControls.className = isControls
+        ? 'px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-orange-500 text-orange-600 bg-white'
+        : 'px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+      tabControls.setAttribute('aria-selected', String(isControls));
+    }
+    if (tabSettings) {
+      tabSettings.className = !isControls
+        ? 'px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-orange-500 text-orange-600 bg-white'
+        : 'px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+      tabSettings.setAttribute('aria-selected', String(!isControls));
+    }
+
+    const alertHtml = feedback
+      ? `<div class="px-3.5 py-2.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-800 text-xs font-semibold">${esc(feedback)}</div>`
+      : '';
+
+    if (isControls) {
+      const resolved = this.getResolvedControls();
+      const groups = new Map();
+      for (const c of resolved) {
+        const list = groups.get(c.group) || [];
+        list.push(c);
+        groups.set(c.group, list);
+      }
+
+      let groupsHtml = '';
+      groups.forEach((list, groupName) => {
+        groupsHtml += `
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">${esc(groupName)}</p>
+            <div class="space-y-2">
+              ${list.map(ctrl => {
+                const capturing = this._capturingControlId === ctrl.id;
+                return `
+                  <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${capturing ? 'border-orange-500 bg-orange-50' : 'border-slate-200 bg-slate-50/50'}">
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-slate-900">${esc(ctrl.label)}</p>
+                      <p class="text-xs text-slate-500">${esc(ctrl.desc)}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <kbd class="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-xs font-mono font-semibold text-slate-700">
+                        ${capturing ? 'Pulsa tecla…' : esc(ctrl.keyCombo || 'Sin asignar')}
+                      </kbd>
+                      <button type="button" onclick="LayoutComponents.runControlById('${ctrl.id}')"
+                              class="px-2.5 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition">
+                        Ejecutar
+                      </button>
+                      <button type="button" onclick="LayoutComponents.startCaptureControl('${ctrl.id}')"
+                              class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+                        ${capturing ? 'Cancelar' : 'Cambiar'}
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      });
+
+      body.innerHTML = `
+        ${alertHtml}
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs text-slate-500">Todos los atajos funcionan dentro de StockDesk POS y se guardan localmente.</p>
+          <button type="button" onclick="LayoutComponents.resetAllControls()"
+                  class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">
+            Restablecer todos
+          </button>
+        </div>
+        ${groupsHtml}
+      `;
+    } else {
+      const currentTheme = Store.get('stockdesk_theme') || 'orange';
+      const currentDevice = Store.device.get() || 'desktop';
+      const swatches = [
+        { id: 'orange', label: 'Naranja', hex: '#f97316' },
+        { id: 'blue', label: 'Azul', hex: '#3b82f6' },
+        { id: 'green', label: 'Verde', hex: '#22c55e' },
+        { id: 'purple', label: 'Morado', hex: '#a855f7' },
+        { id: 'red', label: 'Rojo', hex: '#ef4444' },
+        { id: 'teal', label: 'Turquesa', hex: '#14b8a6' },
+      ];
+      body.innerHTML = `
+        ${alertHtml}
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Color de tu StockDesk</p>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            ${swatches.map(sw => `
+              <button type="button" onclick="LayoutComponents.setThemeColor('${sw.id}')"
+                      class="p-2.5 rounded-xl border ${currentTheme === sw.id ? 'border-orange-500 ring-2 ring-orange-200 bg-orange-50' : 'border-slate-200 bg-white hover:bg-slate-50'} text-center transition">
+                <span class="block w-6 h-6 rounded-full mx-auto mb-1" style="background:${sw.hex}"></span>
+                <span class="text-[11px] font-semibold text-slate-700">${sw.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-slate-900">Dispositivo del POS</p>
+            <p class="text-xs text-slate-500">El menú hamburguesa se adapta a PC, tablet y móvil.</p>
+          </div>
+          <select onchange="Store.device.set(this.value); Components.toast('Dispositivo actualizado', 'success');"
+                  class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700">
+            <option value="desktop" ${currentDevice === 'desktop' ? 'selected' : ''}>Escritorio</option>
+            <option value="tablet" ${currentDevice === 'tablet' ? 'selected' : ''}>Tablet</option>
+            <option value="mobile" ${currentDevice === 'mobile' ? 'selected' : ''}>Móvil</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="LayoutComponents.closeControlsModal(); Router.navigate('settings');"
+                  class="px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition">
+            Ir a Ajustes completos del POS
+          </button>
+          <button type="button" onclick="LayoutComponents.closeControlsModal(); Router.navigate('customization');"
+                  class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+            Personalización y Tickets
+          </button>
+        </div>
+      `;
+    }
+  },
+
+  runControlById(id) {
+    const hit = this.getResolvedControls().find(c => c.id === id);
+    if (!hit) return;
+    if (hit.id !== 'pos.controls') this.closeControlsModal();
+    hit.action();
   }
 };

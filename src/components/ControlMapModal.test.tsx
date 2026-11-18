@@ -103,6 +103,32 @@ describe('ControlMapModal + contraste de botones activos', () => {
     fireEvent.click(screen.getByRole('button', { name: /Mapa funcional de controles/i }));
     fireEvent.click(screen.getByRole('button', { name: /Restablecer todos/i }));
     expect(screen.getByText('Alt+3')).toBeTruthy();
+
+    // Pestaña de configuración propia dentro del modal (sin redirigir fuera)
+    fireEvent.click(screen.getByRole('tab', { name: /Configuración de Pruebas/i }));
+    expect(screen.getByText(/Apariencia de Pruebas/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Buscar actualizaciones/i })).toBeTruthy();
+  });
+
+  it('mantiene aislada la configuración en modal dentro de cada sub-aplicación sin escapar a /configuracion', () => {
+    const isolatedApps = [
+      'src/AdminPage.tsx',
+      'src/components/portal/CollaboratorPortalPage.tsx',
+      'src/components/AmbassadorPortalPage.tsx',
+      'src/components/StockDeskPage.tsx',
+      'src/components/StockDeskAdminDashboard.tsx',
+      'public/stockdesk/app/js/components-layout.js',
+      'public/stockdesk/app/js/pages/settings.js',
+    ];
+    for (const rel of isolatedApps) {
+      const code = readFileSync(resolve(process.cwd(), rel), 'utf8');
+      expect(code, `${rel} no debe redirigir a /configuracion`).not.toContain('/configuracion');
+    }
+
+    const posLayout = readFileSync(resolve(process.cwd(), 'public/stockdesk/app/js/components-layout.js'), 'utf8');
+    expect(posLayout).toContain('sd-pos-burger');
+    expect(posLayout).toContain('sd-pos-drawer');
+    expect(posLayout).toContain('openControlsModal');
   });
 
   it('mantiene contraste legible en botones y pestañas activas/presionadas en las hojas CSS', () => {

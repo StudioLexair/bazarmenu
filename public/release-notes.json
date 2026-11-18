@@ -1,11 +1,9 @@
 {
-  "version": "2026.11.18-stockdesk-dashboard-arbol",
-  "title": "Nueva web visual de StockDesk y Dashboard Administrativo con Árbol Madre-Hijos",
-  "description": "Rediseñamos la página comercial de /stockdesk con ilustraciones propias, simulador interactivo y menos texto técnico; además, las cuentas verificadas ahora acceden al nuevo Dashboard Administrativo (/stockdesk/panel) con bóveda de tokens ocultos con ojo y árbol interactivo Semilla Madre-Cajas conectado por sogas.",
-  "features": [
-    "Nuevo Dashboard Administrativo (/stockdesk/panel) separado del POS (/stockdesk/app/) para cuentas verificadas",
-    "Árbol visual interactivo Semilla Madre ↔ Cajas Hijas con sogas SVG editables (stockdesk_set_device_link) y Kardex en vivo",
-    "Generador y bóveda de Tokens SDK ocultos por defecto con botón de ojo (ver/ocultar) y botón rápido de copiar",
-    "Página comercial /stockdesk renovada con ilustraciones propias WebP, simulador interactivo en vivo y acordeón limpio"
+  "version": "2026.11.18-stockdesk-hamburguesa-modal",
+  "releasedAt": "2026-11-18T19:00:00Z",
+  "title": "Menú hamburguesa deslizante en StockDesk y configuración modal por aplicación",
+  "notes": [
+    "Botón de hamburguesa con panel lateral deslizante unificado en StockDesk Web, Dashboard Administrativo y POS Web (sin solapar el contenido).",
+    "Eliminada la redirección a /configuracion desde StockDesk y portales privados: cada aplicación abre su propio modal de Configuración y Controles sin abandonar la vista."
   ]
 }

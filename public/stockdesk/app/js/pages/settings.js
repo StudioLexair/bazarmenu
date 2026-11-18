@@ -86,23 +86,22 @@ const SettingsPage = {
                     </div>
                 </div>
 
-                <!-- Controles y Configuración de Plataforma -->
+                <!-- Controles y Configuración local de StockDesk -->
                 <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-4 md:mb-6">
                     <div class="px-4 md:px-6 py-3 md:py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h3 class="font-semibold text-slate-900">Controles y Plataforma</h3>
-                            <p class="text-xs text-slate-500">Tema visual, atajos de teclado configurables y actualizaciones</p>
+                            <h3 class="font-semibold text-slate-900">Controles y atajos de StockDesk</h3>
+                            <p class="text-xs text-slate-500">Configuración local dentro del POS: color, dispositivo y atajos rápidos</p>
                         </div>
-                        <a href="/configuracion" target="_top"
-                           class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
-                            Abrir Configuración Studio Lexair
-                        </a>
+                        <button type="button" onclick="LayoutComponents.openControlsModal('controls')"
+                                class="px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition">
+                            Configurar controles aquí
+                        </button>
                     </div>
                     <div class="p-4 md:p-6 flex flex-wrap gap-2 text-xs text-slate-600">
-                        <span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">Alt+R · Inicio StockDesk</span>
-                        <span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">Alt+C · Caja / Ventas</span>
-                        <span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">Alt+P · Productos</span>
-                        <span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">Ctrl/Cmd+K · Buscador</span>
+                        ${(typeof LayoutComponents !== 'undefined' && LayoutComponents.getResolvedControls
+                            ? LayoutComponents.getResolvedControls().slice(0, 6).map(c => `<span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">${esc(c.keyCombo || '—')} · ${esc(c.label)}</span>`).join('')
+                            : '<span class="px-2.5 py-1 rounded-md bg-slate-100 font-mono">Alt+M · Controles StockDesk</span>')}
                     </div>
                 </div>
 

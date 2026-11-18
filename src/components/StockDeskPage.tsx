@@ -12,7 +12,7 @@ import {
 import { STOCKDESK_CUENTA_URL, STOCKDESK_DEVICE_BUILDS } from '../data/stockdeskReleases';
 import { getSupabase } from '../lib/supabase';
 import { Icon } from './Icon';
-import { ControlMapButton, ControlMapModal } from './ControlMapModal';
+import { ControlMapButton, ControlMapModal, type ControlModalTab } from './ControlMapModal';
 import { useControlBindings } from '../lib/controlMap';
 import { SiteAds } from './SiteAds';
 
@@ -84,6 +84,16 @@ export function StockDeskPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [ctrlOpen, setCtrlOpen] = useState(false);
+  const [ctrlTab, setCtrlTab] = useState<ControlModalTab>('controls');
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
 
   // Simulador interactivo de stock / ventas en portada
   const [demoStock, setDemoStock] = useState(42);
@@ -225,7 +235,8 @@ export function StockDeskPage() {
 
   const stockDeskControls = useControlBindings(
     [
-      { id: 'sd.map', scope: 'stockdesk', group: 'Controles StockDesk', label: 'Abrir mapa de controles', description: 'Ejecuta o edita atajos en StockDesk.', defaultKey: 'Alt+M', onRun: () => setCtrlOpen((v) => !v) },
+      { id: 'sd.map', scope: 'stockdesk', group: 'Controles StockDesk', label: 'Abrir mapa de controles', description: 'Ejecuta o edita atajos en StockDesk.', defaultKey: 'Alt+M', onRun: () => { setCtrlTab('controls'); setCtrlOpen((v) => !v); } },
+      { id: 'sd.drawer', scope: 'stockdesk', group: 'Navegación', label: 'Abrir / cerrar panel de menú', description: 'Despliega u oculta el panel lateral de StockDesk.', defaultKey: 'Alt+B', onRun: () => setMobileMenuOpen((v) => !v) },
       { id: 'sd.mod.inventario', scope: 'stockdesk', group: 'Simulador', label: 'Pestaña Inventario', description: 'Muestra existencias y reposición en vivo.', defaultKey: 'Alt+1', onRun: () => setModuleTab('inventario') },
       { id: 'sd.mod.ventas', scope: 'stockdesk', group: 'Simulador', label: 'Pestaña Ventas', description: 'Simula ventas rápidas en caja.', defaultKey: 'Alt+2', onRun: () => setModuleTab('ventas') },
       { id: 'sd.mod.reportes', scope: 'stockdesk', group: 'Simulador', label: 'Pestaña Reportes', description: 'Consulta ingresos y árbol en vivo.', defaultKey: 'Alt+3', onRun: () => setModuleTab('reportes') },
@@ -270,13 +281,6 @@ export function StockDeskPage() {
             <a href="#planes-stockdesk">Planes</a>
             <a href="#preguntas-stockdesk">Preguntas</a>
             <Link to="/" className="btn btn--ghost btn--small">Studio Lexair</Link>
-            {access?.allowed ? (
-              <Link to="/stockdesk/panel" className="btn btn--primary btn--small">
-                Ir al Dashboard
-              </Link>
-            ) : (
-              <a href="#acceso-stockdesk" className="btn btn--primary btn--small">Entrar</a>
-            )}
           </nav>
           <div className="sd-header__mobile">
             {access?.allowed ? (
@@ -294,35 +298,79 @@ export function StockDeskPage() {
               aria-expanded={mobileMenuOpen}
               aria-controls="sd-mobile-drawer"
               aria-label={mobileMenuOpen ? 'Cerrar menú de StockDesk' : 'Abrir menú de StockDesk'}
+              title="Abrir panel de desplazamiento (Alt+B)"
               onClick={() => setMobileMenuOpen((v) => !v)}
             >
-              <Icon name={mobileMenuOpen ? 'x' : 'menu'} size={20} />
+              <Icon name={mobileMenuOpen ? 'close' : 'menu'} size={20} />
             </button>
           </div>
         </div>
-        {mobileMenuOpen && (
-          <div id="sd-mobile-drawer" className="sd-mobile-drawer">
-            <div className="container sd-mobile-drawer__grid">
-              <a href="#producto-stockdesk" onClick={() => setMobileMenuOpen(false)}>Producto</a>
-              <a href="#arbol-stockdesk" onClick={() => setMobileMenuOpen(false)}>Árbol Madre-Hijos</a>
-              <a href="#descargas-stockdesk" onClick={() => setMobileMenuOpen(false)}>Descargas</a>
-              <a href="#planes-stockdesk" onClick={() => setMobileMenuOpen(false)}>Planes CUP</a>
-              <a href="#acceso-stockdesk" onClick={() => setMobileMenuOpen(false)}>Acceso y Tokens</a>
-              <a href="#preguntas-stockdesk" onClick={() => setMobileMenuOpen(false)}>Preguntas</a>
-              <div className="sd-mobile-drawer__actions">
-                <Link to="/" className="btn btn--ghost btn--small" onClick={() => setMobileMenuOpen(false)}>
-                  Studio Lexair
-                </Link>
-                {access?.allowed && (
-                  <Link to="/stockdesk/panel" className="btn btn--primary btn--small" onClick={() => setMobileMenuOpen(false)}>
-                    Abrir Dashboard
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
       </header>
+
+      <div
+        className={`sd-drawer-backdrop${mobileMenuOpen ? ' is-open' : ''}`}
+        aria-hidden={!mobileMenuOpen}
+        onClick={() => setMobileMenuOpen(false)}
+      />
+      <aside
+        id="sd-mobile-drawer"
+        className={`sd-slide-drawer${mobileMenuOpen ? ' is-open' : ''}`}
+        aria-label="Panel lateral de StockDesk"
+        aria-hidden={!mobileMenuOpen}
+      >
+        <div className="sd-slide-drawer__head">
+          <div className="sd-brand">
+            <span className="sd-brand__mark" aria-hidden="true">
+              <Icon name="panel" size={18} />
+            </span>
+            <span>
+              StockDesk
+              <small>Panel de navegación</small>
+            </span>
+          </div>
+          <button
+            type="button"
+            className="sd-menu-btn"
+            aria-label="Cerrar panel de menú"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+        <nav className="sd-slide-drawer__nav" aria-label="Menú deslizante de StockDesk">
+          <a className="sd-slide-drawer__item" href="#producto-stockdesk" onClick={() => setMobileMenuOpen(false)}>Producto</a>
+          <a className="sd-slide-drawer__item" href="#arbol-stockdesk" onClick={() => setMobileMenuOpen(false)}>Árbol Madre-Hijos</a>
+          <a className="sd-slide-drawer__item" href="#descargas-stockdesk" onClick={() => setMobileMenuOpen(false)}>Descargas</a>
+          <a className="sd-slide-drawer__item" href="#planes-stockdesk" onClick={() => setMobileMenuOpen(false)}>Planes CUP</a>
+          <a className="sd-slide-drawer__item" href="#acceso-stockdesk" onClick={() => setMobileMenuOpen(false)}>Acceso y Tokens</a>
+          <a className="sd-slide-drawer__item" href="#preguntas-stockdesk" onClick={() => setMobileMenuOpen(false)}>Preguntas</a>
+          <button
+            type="button"
+            className="sd-slide-drawer__item"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setCtrlTab('controls');
+              setCtrlOpen(true);
+            }}
+          >
+            <span>Configuración y Controles StockDesk</span>
+            <Icon name="sliders" size={16} />
+          </button>
+        </nav>
+        <div className="sd-slide-drawer__foot">
+          {access?.allowed && (
+            <Link to="/stockdesk/panel" className="btn btn--primary btn--small" onClick={() => setMobileMenuOpen(false)}>
+              Abrir Dashboard StockDesk
+            </Link>
+          )}
+          <a href="/stockdesk/app/" target="_top" className="btn btn--ghost btn--small" onClick={() => setMobileMenuOpen(false)}>
+            Abrir POS Web
+          </a>
+          <Link to="/" className="btn btn--ghost btn--small" onClick={() => setMobileMenuOpen(false)}>
+            Studio Lexair
+          </Link>
+        </div>
+      </aside>
 
       <main id="contenido" tabIndex={-1}>
         <section id="producto-stockdesk" className="sd-hero">
@@ -838,7 +886,7 @@ export function StockDeskPage() {
           </div>
         </div>
       </footer>
-      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="StockDesk" controls={stockDeskControls} />
+      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="StockDesk" initialTab={ctrlTab} controls={stockDeskControls} />
     </div>
   );
 }

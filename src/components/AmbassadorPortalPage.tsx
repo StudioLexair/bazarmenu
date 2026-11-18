@@ -20,7 +20,7 @@ import { drawAmbassadorStory, STORY_THEMES, type StoryThemeId } from '../lib/amb
 import { CupMoneyIcon, RankEmblem } from './RankBadge';
 import { Icon } from './Icon';
 import { CommandPalette, type CommandItem } from './CommandPalette';
-import { ControlMapModal } from './ControlMapModal';
+import { ControlMapModal, type ControlModalTab } from './ControlMapModal';
 import { useControlBindings } from '../lib/controlMap';
 import {
   AddReferralForm,
@@ -76,6 +76,7 @@ export function AmbassadorPortalPage() {
   const [storyTheme, setStoryTheme] = useState<StoryThemeId>('negocios');
   const [cmdOpen, setCmdOpen] = useState(false);
   const [ctrlOpen, setCtrlOpen] = useState(false);
+  const [ctrlTab, setCtrlTab] = useState<ControlModalTab>('controls');
   const storyCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const tiers = useAmbassadorTiers();
@@ -478,6 +479,7 @@ export function AmbassadorPortalPage() {
                   className="adm-nav__item"
                   title="Mapa de controles (Alt+M)"
                   onClick={() => {
+                    setCtrlTab('controls');
                     setCtrlOpen(true);
                     if (!isDesktopViewport()) setSidebarOpen(false);
                   }}
@@ -485,10 +487,19 @@ export function AmbassadorPortalPage() {
                   <span className="adm-nav__icon"><Icon name="sliders" size={18} /></span>
                   <span className="adm-nav__label">Controles ({ambControls.find((c) => c.id === 'amb.map')?.keyCombo || 'Alt+M'})</span>
                 </button>
-                <a href="/configuracion" className="adm-nav__item" title="Configuración de la plataforma">
+                <button
+                  type="button"
+                  className="adm-nav__item"
+                  title="Ajustes del Panel Embajador"
+                  onClick={() => {
+                    setCtrlTab('settings');
+                    setCtrlOpen(true);
+                    if (!isDesktopViewport()) setSidebarOpen(false);
+                  }}
+                >
                   <span className="adm-nav__icon"><Icon name="gear" size={18} /></span>
-                  <span className="adm-nav__label">Plataforma</span>
-                </a>
+                  <span className="adm-nav__label">Ajustes del panel</span>
+                </button>
               </div>
             </div>
           </nav>
@@ -746,7 +757,7 @@ export function AmbassadorPortalPage() {
         items={ambCommands}
         placeholder="Ir a sección o acción del panel…"
       />
-      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="Panel Embajador" controls={ambControls} />
+      <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="Panel Embajador" initialTab={ctrlTab} controls={ambControls} />
     </div>
   );
 }
