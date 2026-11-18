@@ -434,6 +434,9 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Detectado que el despliegue `353bb444` (publicación directa de AVS `1.9.0`) había omitido `public/stockdesk/app/`, haciendo que `/stockdesk/app/` cayera en el fallback SPA `/* /index.html 200` (`Error 404` / bloqueo de acceso).
 - Blindados `_redirects` (`/stockdesk/app -> /stockdesk/app/ 301`), `_headers` (`no-cache, must-revalidate` para el HTML de `/stockdesk/app/`), `sw.js` (`NAV_TIMEOUT_MS = 8000`, exclusión explícita de apps independientes) y `App.tsx` (`StaticAppBridge`), desplegando conjuntamente `/stockdesk/app/` y `AVS 1.9.0`.
 
+### Fin del bucle en pantalla de carga, logotipo incrustado y `POS_CACHE` offline-first (2026-11-18)
+- Tras el despliegue externo `8c1b5c7a` (AVS `2.0.0`) que volvió a omitir `/stockdesk/app/`, `StaticAppBridge` recargaba en bucle impidiendo que cargara el logotipo; corregido `StaticAppBridge` (verificación previa con `manifest.webmanifest` y tope de un intento), incrustado `logo-square-256.webp?inline` en `PageLoader` (omitido sobre `/stockdesk/app*`), añadida caché offline-first aislada `POS_CACHE` en `sw.js` y preservado AVS `2.0.0` completo.
+
 
 
 

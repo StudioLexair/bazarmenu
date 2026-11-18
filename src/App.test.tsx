@@ -261,10 +261,13 @@ describe('portafolio conectado', () => {
     expect(screen.getByText('StockDesk (/stockdesk)')).toBeInTheDocument();
   });
 
-  it('nunca muestra 404 cuando /stockdesk/app entra en el router SPA, sino que redirige a la aplicación independiente', () => {
+  it('nunca muestra 404 cuando /stockdesk/app entra en el router SPA y evita bucles mostrando recuperación segura', async () => {
     renderAt('/stockdesk/app/');
     expect(screen.queryByRole('heading', { name: 'Página no encontrada' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Abriendo Stock Desk Online/i })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: /No se pudo cargar Stock Desk Online automáticamente/i })).toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: /Limpiar caché offline y abrir/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Abrir Stock Desk Online' })).toHaveAttribute('href', '/stockdesk/app/');
   });
 });

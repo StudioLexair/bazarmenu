@@ -1794,7 +1794,7 @@ input, textarea, select, [contenteditable="true"], [data-copiable], [data-copiab
   fill: none; stroke: var(--blue); stroke-width: 1.6; opacity: 0.42;
   stroke-dasharray: 6 10; stroke-linecap: round;
 }
-.page-loader__logo { position: relative; border-radius: 14px; object-fit: cover; display: block; }
+.page-loader__logo { position: relative; z-index: 2; width: 52px; height: 52px; border-radius: 14px; object-fit: cover; display: block; }
 .page-loader__copy { display: grid; gap: 3px; min-height: 40px; }
 .page-loader__brand { font-size: 1.08rem; letter-spacing: -0.02em; color: var(--text); }
 .page-loader__sub { font-size: 0.82rem; color: var(--muted); }

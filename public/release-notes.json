@@ -1,9 +1,9 @@
 {
-  "version": "2026.11.18-stockdesk-pos-restore",
-  "releasedAt": "2026-11-18T19:45:00Z",
-  "title": "Restauración de Stock Desk Online (/stockdesk/app/) y blindaje de rutas y caché",
+  "version": "2026.11.18-offline-loader-stockdesk-fix",
+  "releasedAt": "2026-11-18T20:15:00Z",
+  "title": "Pantalla de carga instantánea sin bucles y caché offline-first aislada para Stock Desk",
   "notes": [
-    "Restaurado /stockdesk/app/ junto con la versión 1.9.0 de AVS en producción para evitar el error 404 al abrir Stock Desk Online.",
-    "Añadida redirección 301 de /stockdesk/app a /stockdesk/app/, cabeceras sin caché larga para el HTML de /stockdesk/app/, tolerancia de red de 8 s en sw.js y puente de recarga directa en el router SPA."
+    "Incrustado el logotipo en la pantalla de carga para mostrarse de inmediato incluso sin red y desactivada la animación sobre /stockdesk/app/.",
+    "Eliminada toda posibilidad de bucle de recarga en el puente de rutas y activada la caché offline-first aislada POS_CACHE en sw.js para los módulos de Stock Desk Online."
   ]
 }

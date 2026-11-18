@@ -50,4 +50,12 @@ describe('PageLoader', () => {
     render(<PageLoader forceShow />);
     expect(screen.getByRole('status', { name: 'Cargando StudioLexair' })).toBeInTheDocument();
   });
+
+  it('muestra el logotipo incrustado de inmediato sin depender de la red', () => {
+    vi.useFakeTimers();
+    const { container } = render(<PageLoader forceShow />);
+    const img = container.querySelector('img.page-loader__logo');
+    expect(img).toBeInTheDocument();
+    expect(img?.getAttribute('src') || '').toMatch(/^data:image\/webp;base64,/);
+  });
 });

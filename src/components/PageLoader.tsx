@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import logoSquareInline from '../assets/logo-square-256.webp?inline';
 
 export const LOADER_MIN_MS = 4000;
 const LOADER_MAX_MS = 4600;
@@ -11,6 +12,17 @@ const LOADER_STEPS = [
 
 function shouldSkipInEnv(): boolean {
   if (typeof window === 'undefined') return true;
+  const p = window.location.pathname || '';
+  if (
+    p === '/stockdesk/app' ||
+    p.startsWith('/stockdesk/app/') ||
+    p === '/lexairdownload' ||
+    p.startsWith('/lexairdownload/') ||
+    p === '/avs' ||
+    p.startsWith('/avs/')
+  ) {
+    return true;
+  }
   return typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 }
 
@@ -82,12 +94,13 @@ export function PageLoader({ forceShow = false }: { forceShow?: boolean } = {}) 
             <circle className="page-loader__orbit" cx="48" cy="48" r="34" />
           </svg>
           <img
-            src="/brand/logo-square-256.webp"
+            src={logoSquareInline}
             alt=""
             width={52}
             height={52}
             className="page-loader__logo"
-            decoding="async"
+            loading="eager"
+            decoding="sync"
           />
         </div>
 

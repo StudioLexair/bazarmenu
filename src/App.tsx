@@ -1,4 +1,4 @@
-import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { ContentGuard } from './components/ContentGuard';
@@ -71,28 +71,95 @@ class ErrorBoundary extends Component<
   }
 }
 
+const BRIDGE_ONCE_KEY = 'sd_pos_bridge_v2';
+
 function StaticAppBridge({ to, label }: { to: string; label: string }) {
+  const [status, setStatus] = useState<'checking' | 'blocked'>('checking');
+
   useEffect(() => {
-    // Si una caché antigua del SPA intercepta /stockdesk/app, forzamos recarga directa desde el servidor.
-    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/assets/')) {
-      try {
-        window.location.replace(to);
-      } catch {
-        /* fallback visual debajo */
+    let cancelled = false;
+    async function verifyAndOpen() {
+      if (typeof window === 'undefined' || typeof fetch !== 'function' || /jsdom/i.test(navigator.userAgent)) {
+        if (!cancelled) setStatus('blocked');
+        return;
       }
+      try {
+        const alreadyTried = sessionStorage.getItem(BRIDGE_ONCE_KEY) === '1';
+        const res = await fetch('/stockdesk/app/manifest.webmanifest', { cache: 'no-store' });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.includes('json') && !alreadyTried) {
+          sessionStorage.setItem(BRIDGE_ONCE_KEY, '1');
+          window.location.replace(to);
+          return;
+        }
+      } catch {
+        /* sin red o bloqueado: mostrar controles manuales sin recargar en bucle */
+      }
+      if (!cancelled) setStatus('blocked');
     }
+    void verifyAndOpen();
+    return () => {
+      cancelled = true;
+    };
   }, [to]);
 
+  const clearOfflineAndOpen = async () => {
+    try {
+      sessionStorage.removeItem(BRIDGE_ONCE_KEY);
+    } catch {
+      /* modo privado */
+    }
+    try {
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(
+          keys
+            .filter((k) => k.startsWith('studio-lexair-') || k.startsWith('stockdesk-'))
+            .map((k) => window.caches.delete(k)),
+        );
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => undefined)));
+      }
+    } catch {
+      /* ignorar errores de almacenamiento */
+    }
+    window.location.assign(to);
+  };
+
   return (
-    <main className="page-card-wrap" style={{ minHeight: '70vh', display: 'grid', placeItems: 'center', padding: '2rem' }}>
-      <div style={{ maxWidth: 420, textAlign: 'center', display: 'grid', gap: '0.85rem', justifyItems: 'center' }}>
-        <h1 style={{ fontSize: '1.35rem', fontWeight: 700 }}>Abriendo {label}</h1>
-        <p style={{ color: 'var(--muted)', fontSize: '0.95rem' }}>
-          Estamos cargando la aplicación independiente directamente desde el servidor.
+    <main className="page-card-wrap" style={{ minHeight: '72vh', display: 'grid', placeItems: 'center', padding: '2rem' }}>
+      <div style={{ maxWidth: 460, textAlign: 'center', display: 'grid', gap: '0.9rem', justifyItems: 'center' }}>
+        <h1 style={{ fontSize: '1.35rem', fontWeight: 700 }}>
+          {status === 'checking' ? `Abriendo ${label}` : `No se pudo cargar ${label} automáticamente`}
+        </h1>
+        <p style={{ color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.55 }}>
+          {status === 'checking'
+            ? 'Verificando conexión directa sin caché antigua…'
+            : 'Una caché offline anterior interceptó la ruta o el servidor está terminando de actualizarse. Pulsa uno de los botones de abajo sin recargar en bucle.'}
         </p>
-        <a className="btn btn-primary" href={to}>
-          Abrir {label}
-        </a>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', justifyContent: 'center' }}>
+          <button type="button" className="btn btn-primary" onClick={() => void clearOfflineAndOpen()}>
+            Limpiar caché offline y abrir
+          </button>
+          <a
+            className="btn"
+            href={to}
+            onClick={() => {
+              try {
+                sessionStorage.removeItem(BRIDGE_ONCE_KEY);
+              } catch {
+                /* modo privado */
+              }
+            }}
+          >
+            Abrir {label}
+          </a>
+          <a className="btn" href="/stockdesk">
+            Ir a StockDesk Web
+          </a>
+        </div>
       </div>
     </main>
   );

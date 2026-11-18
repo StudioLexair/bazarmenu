@@ -47,14 +47,18 @@ function serviceWorkerPrecache(): Plugin {
             (f.startsWith('/brand/') && f.endsWith('.webp')),
         )
         .sort();
+      const posPrecache = files
+        .filter((f) => f.startsWith('/stockdesk/app/') || f.startsWith('/stockdesk/assets/'))
+        .sort();
       const hash = createHash('sha1');
-      for (const f of precache) hash.update(f + statSync(join(dir, f)).size);
+      for (const f of [...precache, ...posPrecache]) hash.update(f + statSync(join(dir, f)).size);
       const buildId = hash.digest('hex').slice(0, 12);
       const swPath = join(dir, 'sw.js');
       const source = readFileSync(swPath, 'utf-8');
       const out = source
         .replace("'__BUILD_ID__'", JSON.stringify(buildId))
-        .replace(/const PRECACHE = \/\*__PRECACHE__\*\/ \[\];/, `const PRECACHE = ${JSON.stringify(['/', ...precache])};`);
+        .replace(/const PRECACHE = \/\*__PRECACHE__\*\/ \[\];/, `const PRECACHE = ${JSON.stringify(['/', ...precache])};`)
+        .replace(/const POS_PRECACHE = \/\*__POS_PRECACHE__\*\/ \[\];/, `const POS_PRECACHE = ${JSON.stringify(['/stockdesk/app/', ...posPrecache])};`);
       if (!out.includes(buildId) || out === source) throw new Error('No se pudo preparar sw.js');
       writeFileSync(swPath, out);
     },

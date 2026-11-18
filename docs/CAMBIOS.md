@@ -625,3 +625,11 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Aumentado `NAV_TIMEOUT_MS` a `8000` en `sw.js` y reforzado el puente `StaticAppBridge` en `src/App.tsx` (probado en `src/App.test.tsx`) para forzar recarga directa al servidor si un shell SPA antiguo intercepta `/stockdesk/app*`.
   - Preservada íntegramente la publicación `AVS 1.9.0` (`/avs/`, `/avs/avs.js`, `/avs/version.json`, `/downloads/AVS-1.9.0-release-signed.apk`) junto con `/stockdesk/app/`.
 - **Verificación:** `npx tsc --noEmit`, `npx vitest run`, `npm run build`, preservación de AVS `1.9.0`, despliegue a Cloudflare Pages y comprobación HTTP/CSP en producción sobre `studiolexair.ddns.net/stockdesk/app/` y `/avs/`.
+
+## 2026-11-18 · Eliminación del bucle en pantalla de carga, logotipo inmediato y caché offline-first `POS_CACHE` · agente: Arena
+- **Causa raíz (`image-67.png`):** otro despliegue posterior (`8c1b5c7a`, AVS `2.0.0`) volvió a omitir `/stockdesk/app/` en producción; al caer `/stockdesk/app/` en `/* /index.html 200`, `StaticAppBridge` recargaba `window.location.replace('/stockdesk/app/')` en bucle continuo abortando `PageLoader` antes de dibujar `/brand/logo-square-256.webp`.
+- **Correcciones aplicadas:**
+  - `src/components/PageLoader.tsx` y `src/assets/logo-square-256.webp`: logotipo incrustado en línea (`?inline`, `loading="eager"`, `decoding="sync"`) para mostrarse en el primer fotograma incluso sin red, además de omitir `PageLoader` sobre `/stockdesk/app*`, `/lexairdownload*` y `/avs*`.
+  - `src/App.tsx` (`StaticAppBridge`): eliminado todo bucle automático de recarga; ahora verifica `/stockdesk/app/manifest.webmanifest` con `sessionStorage` de un solo intento y ofrece botón manual **"Limpiar caché offline y abrir"**.
+  - `public/sw.js` y `vite.config.ts`: sistema offline-first dual con `CACHE` (Studio Lexair) y `POS_CACHE` (`POS_PRECACHE` con todos los módulos de `/stockdesk/app/` y `/stockdesk/assets/`), validando `<title>Stock Desk</title>` y tipos MIME para no contaminar nunca las cachés entre aplicaciones.
+- **Verificación:** `node --check public/sw.js`, `npx tsc --noEmit`, `npx vitest run` (449 pruebas), `npm run build`, preservación de AVS `2.0.0` + `1.9.0` + `1.8.0` + `1.5.0`, despliegue a Cloudflare Pages y verificación HTTP/SW en vivo.
