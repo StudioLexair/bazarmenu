@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.18-stockdesk-sync-y-redisenio",
-  "title": "Sincronización automática Madre ↔ Cajas en StockDesk Online y diseño unificado en /stockdesk",
-  "description": "StockDesk Online ahora sincroniza automáticamente el catálogo, precios y existencias creados en la Máquina Madre hacia todas las cajas Token SDK y reporta sus ventas de vuelta en tiempo real, mientras /stockdesk adopta la identidad naranja/pizarra de StockDesk con barra móvil limpia.",
+  "version": "2026.11.18-stockdesk-dashboard-arbol",
+  "title": "Nueva web visual de StockDesk y Dashboard Administrativo con Árbol Madre-Hijos",
+  "description": "Rediseñamos la página comercial de /stockdesk con ilustraciones propias, simulador interactivo y menos texto técnico; además, las cuentas verificadas ahora acceden al nuevo Dashboard Administrativo (/stockdesk/panel) con bóveda de tokens ocultos con ojo y árbol interactivo Semilla Madre-Cajas conectado por sogas.",
   "features": [
-    "Sincronización automática Madre ↔ Cajas (stockdesk_sync_pull, stockdesk_sync_push y stockdesk_sync_child_sale en Supabase): los productos creados en la Máquina Madre aparecen automáticamente en cajas como Caja 2, y cada venta en caja descuenta stock e informa a la Madre",
-    "Cola local de ventas en cajas sin conexión con reenvío automático al recuperar red e indicador directo de sincronización en barra superior/lateral y Ajustes",
-    "Rediseño de /stockdesk unificado con la identidad comercial naranja/pizarra de StockDesk, acceso directo limpio sin botones desalineados y tarjeta clara de planes",
-    "Cabecera responsiva de una sola línea en escritorio y menú desplegable limpio en pantallas estrechas o móviles sin envolver botones en múltiples filas"
+    "Nuevo Dashboard Administrativo (/stockdesk/panel) separado del POS (/stockdesk/app/) para cuentas verificadas",
+    "Árbol visual interactivo Semilla Madre ↔ Cajas Hijas con sogas SVG editables (stockdesk_set_device_link) y Kardex en vivo",
+    "Generador y bóveda de Tokens SDK ocultos por defecto con botón de ojo (ver/ocultar) y botón rápido de copiar",
+    "Página comercial /stockdesk renovada con ilustraciones propias WebP, simulador interactivo en vivo y acordeón limpio"
   ]
 }

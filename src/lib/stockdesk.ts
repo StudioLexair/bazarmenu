@@ -42,6 +42,9 @@ export interface StockDeskDeviceRow {
   device_name: string;
   platform: string;
   token_used: string | null;
+  parent_device_id?: string | null;
+  rope_label?: string | null;
+  is_owner_account?: boolean;
   active?: boolean;
   activated_at?: string;
   last_seen_at: string;
@@ -56,10 +59,30 @@ export interface StockDeskTokenRow {
   machine_label?: string;
   platform_hint: string;
   status?: 'pending' | 'activated' | 'revoked' | string;
+  activated_device_id?: string | null;
   expires_at: string;
   used_at: string | null;
   revoked_at: string | null;
   created_at: string;
+}
+
+export interface StockDeskCloudSnapshot {
+  empty: boolean;
+  business_name: string;
+  updated_at: string | null;
+  products: Array<{ id?: number | string; name?: string; category?: string; stock?: number; price?: number; sku?: string }>;
+  sales: Array<{ id?: number | string; date?: string; total?: number; customer?: string; paymentMethod?: string; deviceLabel?: string; syncedFromDevice?: string }>;
+  kardex: Array<{ id?: number | string; productName?: string; type?: string; quantity?: number; balance?: number; reason?: string; date?: string }>;
+}
+
+export function maskStockDeskToken(code: string): string {
+  const clean = String(code || '').trim().toUpperCase();
+  if (!clean) return 'SDK-••••-••••-••••';
+  const parts = clean.split('-');
+  if (parts.length >= 4) {
+    return `${parts[0]}-••••-••••-${parts[parts.length - 1]}`;
+  }
+  return clean.length > 4 ? `${'•'.repeat(clean.length - 4)}${clean.slice(-4)}` : '••••';
 }
 
 export interface StockDeskDevicesOverview {
@@ -162,6 +185,9 @@ export function normalizeDevicesOverview(raw: unknown): StockDeskDevicesOverview
     device_name: String(d.device_name || 'Equipo'),
     platform: String(d.platform || 'web'),
     token_used: (d.token_used as string | null) ?? null,
+    parent_device_id: typeof d.parent_device_id === 'string' ? d.parent_device_id : null,
+    rope_label: typeof d.rope_label === 'string' ? d.rope_label : null,
+    is_owner_account: Boolean(d.is_owner_account),
     active: d.active !== false,
     activated_at: typeof d.activated_at === 'string' ? d.activated_at : String(d.created_at || ''),
     last_seen_at: String(d.last_seen_at || d.created_at || ''),
@@ -176,6 +202,7 @@ export function normalizeDevicesOverview(raw: unknown): StockDeskDevicesOverview
     machine_label: typeof t.machine_label === 'string' ? t.machine_label : undefined,
     platform_hint: String(t.platform_hint || 'any'),
     status: typeof t.status === 'string' ? t.status : undefined,
+    activated_device_id: typeof t.activated_device_id === 'string' ? t.activated_device_id : null,
     expires_at: String(t.expires_at || ''),
     used_at: typeof t.used_at === 'string' ? t.used_at : typeof t.activated_at === 'string' ? t.activated_at : t.status === 'activated' ? String(t.created_at || '') : null,
     revoked_at: typeof t.revoked_at === 'string' ? t.revoked_at : t.status === 'revoked' ? String(t.created_at || '') : null,
@@ -298,4 +325,44 @@ export async function revokeStockDeskToken(tokenId: string): Promise<void> {
   if (!sb) throw new Error('Conexión Supabase no disponible.');
   const { error } = await sb.rpc('stockdesk_revoke_token', { p_token_id: tokenId });
   if (error) throw new Error(error.message);
+}
+
+export async function setStockDeskDeviceLink(
+  deviceId: string,
+  parentDeviceId: string | null,
+  ropeLabel = '',
+): Promise<StockDeskDevicesOverview | null> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Conexión Supabase no disponible.');
+  const { data, error } = await sb.rpc('stockdesk_set_device_link', {
+    p_device_id: deviceId,
+    p_parent_device_id: parentDeviceId || null,
+    p_rope_label: ropeLabel.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  return normalizeDevicesOverview(data);
+}
+
+export async function fetchStockDeskCloudSnapshot(): Promise<StockDeskCloudSnapshot | null> {
+  const sb = getSupabase();
+  if (!sb) return null;
+  const stored = getStoredMachineAuth();
+  const { data, error } = await sb.rpc('stockdesk_sync_pull', {
+    p_token: stored?.token_used || null,
+    p_fingerprint: stored?.device_fingerprint || getWebDeviceFingerprint(),
+  });
+  if (error || !data || typeof data !== 'object') return null;
+  const r = data as Record<string, unknown>;
+  const dj = (r.data_json && typeof r.data_json === 'object' ? r.data_json : {}) as Record<string, unknown>;
+  const products = Array.isArray(dj.stockdesk_products) ? (dj.stockdesk_products as StockDeskCloudSnapshot['products']) : [];
+  const sales = Array.isArray(dj.stockdesk_sales) ? (dj.stockdesk_sales as StockDeskCloudSnapshot['sales']) : [];
+  const kardex = Array.isArray(dj.stockdesk_kardex) ? (dj.stockdesk_kardex as StockDeskCloudSnapshot['kardex']) : [];
+  return {
+    empty: Boolean(r.empty),
+    business_name: typeof r.business_name === 'string' ? r.business_name : '',
+    updated_at: typeof r.updated_at === 'string' ? r.updated_at : null,
+    products,
+    sales,
+    kardex,
+  };
 }

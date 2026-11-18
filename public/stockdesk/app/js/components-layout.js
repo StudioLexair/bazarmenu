@@ -121,6 +121,11 @@ const LayoutComponents = {
   </nav>
 
   <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-slate-100 space-y-1">
+    <a href="/stockdesk/panel" target="_top"
+      class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-orange-700 bg-orange-50 hover:bg-orange-100 transition w-full">
+      ${Components.icons.chart}
+      <span class="font-medium">Dashboard StockDesk</span>
+    </a>
     <a href="/configuracion" target="_top"
       class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition w-full">
       ${Components.icons.settings}
@@ -164,6 +169,12 @@ const LayoutComponents = {
       <span class="flex-shrink-0 w-5 h-5 flex items-center justify-center font-bold text-xs">↻</span>
       <span data-sd-sync-pill data-sync-state="${syncInfo.state}" class="font-semibold text-xs opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap truncate">${syncInfo.label}</span>
     </button>
+    <a href="/stockdesk/panel" target="_top"
+      class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition w-full"
+      title="Dashboard Administrativo StockDesk (Árbol y Tokens)">
+      ${Components.icons.chart}
+      <span class="font-medium opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">Dashboard</span>
+    </a>
     <a href="/configuracion" target="_top"
       class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition w-full"
       title="Configuración de controles y plataforma">

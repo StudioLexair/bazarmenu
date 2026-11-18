@@ -20,6 +20,7 @@ const AmbassadorPortalPage = lazyWithRetry(() => import('./components/Ambassador
 const SignContractPage = lazyWithRetry(() => import('./components/SignContract').then((m) => ({ default: m.SignContractPage })));
 const SectorLandingPage = lazyWithRetry(() => import('./components/SectorLandingPage').then((m) => ({ default: m.SectorLandingPage })));
 const StockDeskPage = lazyWithRetry(() => import('./components/StockDeskPage').then((m) => ({ default: m.StockDeskPage })));
+const StockDeskAdminDashboard = lazyWithRetry(() => import('./components/StockDeskAdminDashboard').then((m) => ({ default: m.StockDeskAdminDashboard })));
 const PlatformSettingsPage = lazyWithRetry(() => import('./components/PlatformSettingsPage').then((m) => ({ default: m.PlatformSettingsPage })));
 import {
   ConditionsPage, ContactPage, ErrorState, FaqPage, HomePage, NotFoundPage,
@@ -86,8 +87,9 @@ export function AppRoutes() {
         {/* Paneles dedicados de embajadores y colaboradores: sin cabecera ni pie públicos y sin indexar. */}
         <Route path="embajadores/panel" element={<AmbassadorPortalPage />} />
         <Route path="colaboradores/panel" element={<CollaboratorPortalPage />} />
-        {/* Página de producto dedicada de StockDesk (como AVS y Lexair Download). */}
+        {/* Página de producto dedicada de StockDesk y su Dashboard administrativo. */}
         <Route path="stockdesk" element={<StockDeskPage />} />
+        <Route path="stockdesk/panel" element={<StockDeskAdminDashboard />} />
         {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
         <Route path="editor" element={<EditorPage />} />
         {/* Catálogo temporal de 24 h con nombre propio (enlace compartido, solo lectura). */}

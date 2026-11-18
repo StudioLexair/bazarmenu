@@ -6,12 +6,7 @@ const mocks = vi.hoisted(() => ({
   currentUser: vi.fn(),
   onAuthChange: vi.fn(() => () => {}),
   fetchStockDeskAccess: vi.fn(),
-  fetchStockDeskSnapshotMeta: vi.fn(),
-  fetchStockDeskDevicesOverview: vi.fn(),
-  issueStockDeskToken: vi.fn(),
   activateStockDeskToken: vi.fn(),
-  revokeStockDeskDevice: vi.fn(),
-  revokeStockDeskToken: vi.fn(),
 }));
 
 vi.mock('../lib/collab', async (orig) => {
@@ -28,12 +23,7 @@ vi.mock('../lib/stockdesk', async (orig) => {
   return {
     ...actual,
     fetchStockDeskAccess: mocks.fetchStockDeskAccess,
-    fetchStockDeskSnapshotMeta: mocks.fetchStockDeskSnapshotMeta,
-    fetchStockDeskDevicesOverview: mocks.fetchStockDeskDevicesOverview,
-    issueStockDeskToken: mocks.issueStockDeskToken,
     activateStockDeskToken: mocks.activateStockDeskToken,
-    revokeStockDeskDevice: mocks.revokeStockDeskDevice,
-    revokeStockDeskToken: mocks.revokeStockDeskToken,
   };
 });
 
@@ -44,19 +34,14 @@ vi.mock('./SiteAds', () => ({
 import { matchesProject } from '../lib/ads';
 import { StockDeskPage } from './StockDeskPage';
 
-describe('StockDeskPage producto dedicado y control de acceso', () => {
+describe('StockDeskPage producto visual e interactivo', () => {
   beforeEach(() => {
     mocks.currentUser.mockReset();
     mocks.fetchStockDeskAccess.mockReset().mockResolvedValue(null);
-    mocks.fetchStockDeskSnapshotMeta.mockReset().mockResolvedValue(null);
-    mocks.fetchStockDeskDevicesOverview.mockReset().mockResolvedValue(null);
-    mocks.issueStockDeskToken.mockReset();
     mocks.activateStockDeskToken.mockReset();
-    mocks.revokeStockDeskDevice.mockReset();
-    mocks.revokeStockDeskToken.mockReset();
   });
 
-  it('muestra la página de producto StockDesk sin previsualizador de captura ni acceso gratis abierto', async () => {
+  it('muestra la página comercial visual con simulador interactivo, ilustraciones y planes en CUP', async () => {
     mocks.currentUser.mockResolvedValue(null);
     const { container } = render(
       <MemoryRouter>
@@ -65,14 +50,21 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
     );
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Iniciar sesión y abrir StockDesk/i })).toBeInTheDocument());
-    expect(screen.queryByRole('link', { name: /Abrir StockDesk Online/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Abrir Dashboard Administrativo/i })).not.toBeInTheDocument();
     expect(container.querySelector('img[src*="stockdesk-desktop"]')).toBeNull();
+    expect(container.querySelector('img[src="/brand/stockdesk/hero-stockdesk.webp"]')).toBeInTheDocument();
+    expect(container.querySelector('img[src="/brand/stockdesk/tree-sync-stockdesk.webp"]')).toBeInTheDocument();
     expect(screen.getAllByText(/3 meses gratis/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/todo tipo de negocio/i).length).toBeGreaterThanOrEqual(1);
 
     expect(screen.getByRole('heading', { name: 'Tu negocio, en orden.' })).toBeInTheDocument();
+    expect(screen.getByText('42 uds')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /\+ Simular venta/i }));
+    expect(screen.getByText('41 uds')).toBeInTheDocument();
+    expect(screen.getByText('19 tickets')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('tab', { name: 'Ventas' }));
-    expect(screen.getByText('Registro ágil de venta')).toBeInTheDocument();
+    expect(screen.getByText('Ticket #019')).toBeInTheDocument();
 
     expect(screen.getByText('12.500 CUP')).toBeInTheDocument();
     expect(screen.getByText('16.000 CUP')).toBeInTheDocument();
@@ -106,7 +98,7 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(screen.getByRole('button', { name: /Activar código LEX/i })).toBeInTheDocument());
-    expect(screen.queryByRole('link', { name: /Abrir StockDesk Online/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Abrir Dashboard Administrativo/i })).not.toBeInTheDocument();
   });
 
   it('bloquea a colaboradores cuyo periodo gratuito de 3 meses ya venció', async () => {
@@ -129,10 +121,10 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/3 meses.*ha vencido/i));
-    expect(screen.queryByRole('link', { name: /Abrir StockDesk Online/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Abrir Dashboard Administrativo/i })).not.toBeInTheDocument();
   });
 
-  it('desbloquea StockDesk Online con días restantes para colaboradores dentro de los 3 meses', async () => {
+  it('envía al Dashboard Administrativo /stockdesk/panel cuando detecta cuenta verificada', async () => {
     mocks.currentUser.mockResolvedValue({ id: 'u-colab', email: 'cliente@negocio.cu' });
     mocks.fetchStockDeskAccess.mockResolvedValue({
       allowed: true,
@@ -146,21 +138,15 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
       days_remaining: 84,
       expires_at: '2027-02-09T00:00:00Z',
     });
-    mocks.fetchStockDeskSnapshotMeta.mockResolvedValue({
-      business_name: 'Tienda La Rosa',
-      app_version: '1.0.0',
-      updated_at: '2026-11-17T10:00:00Z',
-    });
     render(
       <MemoryRouter>
         <StockDeskPage />
       </MemoryRouter>,
     );
-    const launch = await screen.findByRole('link', { name: /Abrir StockDesk Online/i });
-    expect(launch).toHaveAttribute('href', '/stockdesk/app/');
+    const dashLink = await screen.findByRole('link', { name: /Abrir Dashboard Administrativo/i });
+    expect(dashLink).toHaveAttribute('href', '/stockdesk/panel');
     expect(screen.getAllByText(/Tienda La Rosa/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/84 días restantes/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Descargas por dispositivo/i })).toBeInTheDocument();
+    expect(screen.getByText(/84 días vigentes/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Abrir Web \/ PWA/i })).toHaveAttribute('href', '/stockdesk/app/');
     expect(screen.getByRole('link', { name: /Descargar APK ARM64/i })).toHaveAttribute('href', expect.stringContaining('stockdesk-cliente-arm64-ensayo.apk'));
     expect(screen.getByRole('link', { name: /Descargar Windows x64/i })).toHaveAttribute('href', expect.stringContaining('stockdesk-cliente-windows-x64-ensayo.zip'));
@@ -208,30 +194,23 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
     expect(await screen.findByText(/Caja desbloqueada para Bodega Central/i)).toBeInTheDocument();
   });
 
-  it('muestra el menú hamburguesa limpio para móvil/estrecho y explica la sincronización Madre ↔ Cajas al estar activo', async () => {
-    mocks.currentUser.mockResolvedValue({ id: 'u-sync', email: 'madre@negocio.cu' });
-    mocks.fetchStockDeskAccess.mockResolvedValue({
-      allowed: true,
-      is_admin: false,
-      reason: 'collaborator',
-      role_scope: 'owner',
-      user_id: 'u-sync',
-      email: 'madre@negocio.cu',
-      business_name: 'Tienda Matriz',
-      plan_slug: 'sistema',
-    });
-
+  it('despliega el menú hamburguesa limpio en móvil/estrecho y acordeón FAQ', async () => {
+    mocks.currentUser.mockResolvedValue(null);
     render(
       <MemoryRouter>
         <StockDeskPage />
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByText(/Sincronización Madre ↔ Cajas activa:/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Abrir menú de StockDesk/i })).toBeInTheDocument());
     const toggle = screen.getByRole('button', { name: /Abrir menú de StockDesk/i });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(document.getElementById('sd-mobile-drawer')).toBeInTheDocument();
+
+    const faqBtn = screen.getByRole('button', { name: /¿Quién puede usar los 3 meses gratis\?/i });
+    fireEvent.click(faqBtn);
+    expect(faqBtn).toHaveAttribute('aria-expanded', 'true');
   });
 });

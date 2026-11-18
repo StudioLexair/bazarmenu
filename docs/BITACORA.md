@@ -422,6 +422,11 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Aplicada `supabase/migration_stockdesk_sync.sql` en `ywrspyrplgwxkwdboaiz` (`stockdesk_sync_pull`, `stockdesk_sync_push`, `stockdesk_sync_child_sale` idempotente por `sync_uid`). La Máquina Madre publica catálogo/precios automáticamente y las cajas Token SDK descargan cambios y devuelven ventas al inventario compartido incluso recuperando cola offline.
 - Rediseñado `/stockdesk` (`StockDeskPage.tsx` + `src/styles.css`) con la paleta naranja/pizarra de StockDesk, acceso ordenado sin desbordes y cabecera de una fila en escritorio con menú hamburguesa limpio en pantallas estrechas/móviles (`< 1040px`).
 
+### Web visual de StockDesk y Dashboard Administrativo `/stockdesk/panel` con Árbol y Tokens con ojo (2026-11-18)
+- Aplicada `supabase/migration_stockdesk_tree_links.sql` en `ywrspyrplgwxkwdboaiz` (`parent_device_id`, `rope_label`, `stockdesk_set_device_link`) y creada ruta dedicada `/stockdesk/panel` (`StockDeskAdminDashboard.tsx`) fuera del POS `/stockdesk/app/`.
+- `/stockdesk` renovado con ilustraciones propias (`/brand/stockdesk/*.webp`), menos texto técnico, simulador interactivo, acordeón FAQ y salto directo al Dashboard Administrativo cuando detecta cuenta verificada; el dashboard incluye bóveda de tokens ocultos con ojo + copiar y árbol interactivo Semilla Madre ↔ Cajas con sogas editables y Kardex en vivo.
+
+
 
 
 
