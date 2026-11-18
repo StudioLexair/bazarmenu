@@ -443,13 +443,8 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 ### Menú estricto por permisos y edición de permisos de roles en StockDesk POS (2026-11-18)
 - Unificado el control de permisos entre `router.js`, `components-layout.js` y `users-management.js` (`Router.DEFAULT_ROLES` y `Router.canAccessRoute()`): el rol `Cajero` deja de mostrar `Notificaciones`, `Dashboard Administrativo`, accesos de `Ajustes` y atajos fuera de sus permisos mientras el Administrador no se los autorice explícitamente desde `Usuarios → Roles → Editar permisos` (`UsersManagement.editRole`).
 
-
-
-
-
-
-
-
-
-
+### Aislamiento de StockDesk en su propia BD, gestor en `/admin` y descuentos en vivo (2026-11-18)
+- Migrada toda la operativa comercial y POS de StockDesk hacia su proyecto Supabase dedicado (`bfuywgwaabzigghhonyq · stockdesk-licencias`) mediante `stockdesk-pos-sync` y el puente admin `stockdesk-admin-bridge`.
+- Creado en `/admin` el módulo separado `Apps conectadas (DB aparte) → App StockDesk` para editar los 6 planes CUP, precios USD, campañas/cupones de descuento con contador regresivo, pedidos/licencias e importación aislada de datos POS sin mezclar tablas con Studio Lexair.
+- Actualizados `/stockdesk`, `/stockdesk/panel` y `/stockdesk/app/` (`?v=1003`) para consumir en vivo precios, promociones, cupones y sincronización desde la BD de StockDesk.
 

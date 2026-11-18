@@ -1,4 +1,7 @@
-// Verificación servidor-side, cuotas multi-equipo, tokens SDK y metadatos en nube para StockDesk.
+// Verificación servidor-side, cuotas multi-equipo, tokens SDK y sincronización nube para StockDesk.
+// Toda la operación de sincronización POS (dispositivos, tokens SDK, árbol Madre<->Cajas y snapshots)
+// corre exclusivamente sobre la base propia de StockDesk (bfuywgwaabzigghhonyq · stockdesk-licencias).
+import { STOCKDESK_POS_SYNC_URL, STOCKDESK_PUBLISHABLE_KEY } from './stockdeskCatalog';
 import { getSupabase } from './supabase';
 
 export type StockDeskTier = 'esencial' | 'profesional' | 'negocio';
@@ -132,44 +135,81 @@ export function getStoredMachineAuth(): { token_used: string; device_fingerprint
   }
 }
 
-export async function fetchStockDeskAccess(): Promise<StockDeskAccessStatus | null> {
+async function getSessionAccessToken(): Promise<string | null> {
   const sb = getSupabase();
   if (!sb) return null;
-  const { data, error } = await sb.rpc('stockdesk_access_status');
-  if (!error && data && typeof data === 'object') {
-    const st = data as StockDeskAccessStatus;
-    if (st.allowed) return st;
+  try {
+    const { data } = await sb.auth.getSession();
+    return data.session?.access_token ?? null;
+  } catch {
+    return null;
   }
+}
 
+async function callStockDeskPosSync<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
+  const jwt = await getSessionAccessToken();
+  const res = await fetch(STOCKDESK_POS_SYNC_URL, {
+    method: 'POST',
+    headers: {
+      apikey: STOCKDESK_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${jwt || STOCKDESK_PUBLISHABLE_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!res.ok) {
+    throw new Error(body?.error || `Error de sincronización StockDesk (${res.status})`);
+  }
+  return body as T;
+}
+
+export async function fetchStockDeskAccess(): Promise<StockDeskAccessStatus | null> {
+  const jwt = await getSessionAccessToken();
   const stored = getStoredMachineAuth();
-  if (stored) {
-    const { data: mData, error: mErr } = await sb.rpc('stockdesk_machine_status', {
-      p_token: stored.token_used,
-      p_fingerprint: stored.device_fingerprint,
+  if (!jwt && !stored) return null;
+
+  try {
+    const data = await callStockDeskPosSync<StockDeskAccessStatus>('access_status', {
+      p_token: stored?.token_used || null,
+      p_fingerprint: stored?.device_fingerprint || getWebDeviceFingerprint(),
     });
-    if (!mErr && mData && typeof mData === 'object') {
-      const m = mData as StockDeskAccessStatus;
-      if (m.allowed) return m;
+    if (data && data.allowed) return data;
+    if (stored && data && (data.reason === 'device_revoked' || data.reason === 'owner_expired' || data.reason === 'machine_not_found')) {
       try {
         localStorage.removeItem(MACHINE_AUTH_KEY);
       } catch {
         /* sin almacenamiento */
       }
     }
+    return data ?? null;
+  } catch {
+    return null;
   }
-  return error || !data || typeof data !== 'object' ? null : (data as StockDeskAccessStatus);
 }
 
-export async function fetchStockDeskSnapshotMeta(userId: string): Promise<StockDeskSnapshotMeta | null> {
-  const sb = getSupabase();
-  if (!sb || !userId) return null;
-  const { data, error } = await sb
-    .from('web_stockdesk_snapshots')
-    .select('business_name, app_version, updated_at')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error || !data) return null;
-  return data as StockDeskSnapshotMeta;
+export async function fetchStockDeskSnapshotMeta(_userId: string): Promise<StockDeskSnapshotMeta | null> {
+  const stored = getStoredMachineAuth();
+  try {
+    const res = await callStockDeskPosSync<{
+      ok?: boolean;
+      empty?: boolean;
+      business_name?: string;
+      app_version?: string;
+      updated_at?: string | null;
+    }>('sync_pull', {
+      p_token: stored?.token_used || null,
+      p_fingerprint: stored?.device_fingerprint || getWebDeviceFingerprint(),
+    });
+    if (!res || res.empty || !res.updated_at) return null;
+    return {
+      business_name: res.business_name || 'Mi Negocio',
+      app_version: res.app_version || '2026.4.1',
+      updated_at: res.updated_at,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function normalizeDevicesOverview(raw: unknown): StockDeskDevicesOverview | null {
@@ -187,7 +227,7 @@ export function normalizeDevicesOverview(raw: unknown): StockDeskDevicesOverview
     token_used: (d.token_used as string | null) ?? null,
     parent_device_id: typeof d.parent_device_id === 'string' ? d.parent_device_id : null,
     rope_label: typeof d.rope_label === 'string' ? d.rope_label : null,
-    is_owner_account: Boolean(d.is_owner_account),
+    is_owner_account: Boolean(d.is_owner_account ?? d.operator_user_id),
     active: d.active !== false,
     activated_at: typeof d.activated_at === 'string' ? d.activated_at : String(d.created_at || ''),
     last_seen_at: String(d.last_seen_at || d.created_at || ''),
@@ -225,25 +265,26 @@ export function normalizeDevicesOverview(raw: unknown): StockDeskDevicesOverview
 }
 
 export async function fetchStockDeskDevicesOverview(): Promise<StockDeskDevicesOverview | null> {
-  const sb = getSupabase();
-  if (!sb) return null;
-  const { data, error } = await sb.rpc('stockdesk_devices_overview');
-  if (error || !data || typeof data !== 'object') return null;
-  return normalizeDevicesOverview(data);
+  try {
+    const data = await callStockDeskPosSync<Record<string, unknown>>('devices_overview');
+    return normalizeDevicesOverview(data);
+  } catch {
+    return null;
+  }
 }
 
 export async function issueStockDeskToken(
   label: string,
   platformHint: 'any' | 'android' | 'windows' | 'web' = 'any',
 ): Promise<{ token_code: string; signature_digest: string; expires_at: string }> {
-  const sb = getSupabase();
-  if (!sb) throw new Error('Conexión Supabase no disponible.');
-  const { data, error } = await sb.rpc('stockdesk_issue_machine_token', {
-    p_label: label.trim() || 'Equipo adicional',
-    p_platform: platformHint,
-  });
-  if (error) throw new Error(error.message);
-  const raw = (data && typeof data === 'object' && 'token' in data ? (data as { token: Record<string, unknown> }).token : data) as {
+  const data = await callStockDeskPosSync<{ token?: Record<string, unknown>; token_code?: string; signature_digest?: string; expires_at?: string }>(
+    'issue_token',
+    {
+      p_label: label.trim() || 'Equipo adicional',
+      p_platform: platformHint,
+    },
+  );
+  const raw = (data && typeof data === 'object' && data.token ? data.token : data) as {
     token_code?: string;
     signature_digest?: string;
     expires_at?: string;
@@ -259,21 +300,19 @@ export async function activateStockDeskToken(
   tokenCode: string,
   deviceName = '',
 ): Promise<StockDeskAccessStatus & { ok?: boolean }> {
-  const sb = getSupabase();
-  if (!sb) throw new Error('Conexión Supabase no disponible.');
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
   const plat = ua.includes('android') ? 'android' : ua.includes('windows') ? 'windows' : 'web';
   const fp = getWebDeviceFingerprint();
   const cleanCode = tokenCode.trim().toUpperCase();
   const cleanName = deviceName.trim() || (plat === 'android' ? 'Android · Web' : plat === 'windows' ? 'Windows · Web' : 'Caja Web');
-  const { data, error } = await sb.rpc('stockdesk_activate_machine_token', {
+
+  const res = await callStockDeskPosSync<StockDeskAccessStatus & { ok?: boolean }>('activate_token', {
     p_token: cleanCode,
     p_fingerprint: fp,
     p_name: cleanName,
     p_platform: plat,
   });
-  if (error) throw new Error(error.message);
-  const res = (data ?? {}) as StockDeskAccessStatus & { ok?: boolean };
+
   try {
     localStorage.setItem(MACHINE_AUTH_KEY, JSON.stringify({
       token_used: cleanCode,
@@ -285,7 +324,7 @@ export async function activateStockDeskToken(
       const serverExpMs = res.expires_at ? new Date(res.expires_at).getTime() : NaN;
       const expMs = Number.isFinite(serverExpMs) ? Math.min(sevenDaysMs, serverExpMs) : sevenDaysMs;
       localStorage.setItem(SD_LICENSE_KEY, JSON.stringify({
-        verifiedBy: 'studiolexair',
+        verifiedBy: 'stockdesk-db',
         codigo: cleanCode,
         tokenUsed: cleanCode,
         userId: res.user_id || res.owner_user_id || fp,
@@ -314,17 +353,11 @@ export async function activateStockDeskToken(
 }
 
 export async function revokeStockDeskDevice(deviceId: string): Promise<void> {
-  const sb = getSupabase();
-  if (!sb) throw new Error('Conexión Supabase no disponible.');
-  const { error } = await sb.rpc('stockdesk_revoke_machine', { p_device_id: deviceId });
-  if (error) throw new Error(error.message);
+  await callStockDeskPosSync('revoke_device', { p_device_id: deviceId });
 }
 
 export async function revokeStockDeskToken(tokenId: string): Promise<void> {
-  const sb = getSupabase();
-  if (!sb) throw new Error('Conexión Supabase no disponible.');
-  const { error } = await sb.rpc('stockdesk_revoke_token', { p_token_id: tokenId });
-  if (error) throw new Error(error.message);
+  await callStockDeskPosSync('revoke_token', { p_token_id: tokenId });
 }
 
 export async function setStockDeskDeviceLink(
@@ -332,37 +365,35 @@ export async function setStockDeskDeviceLink(
   parentDeviceId: string | null,
   ropeLabel = '',
 ): Promise<StockDeskDevicesOverview | null> {
-  const sb = getSupabase();
-  if (!sb) throw new Error('Conexión Supabase no disponible.');
-  const { data, error } = await sb.rpc('stockdesk_set_device_link', {
+  const data = await callStockDeskPosSync<Record<string, unknown>>('set_device_link', {
     p_device_id: deviceId,
     p_parent_device_id: parentDeviceId || null,
     p_rope_label: ropeLabel.trim() || null,
   });
-  if (error) throw new Error(error.message);
   return normalizeDevicesOverview(data);
 }
 
 export async function fetchStockDeskCloudSnapshot(): Promise<StockDeskCloudSnapshot | null> {
-  const sb = getSupabase();
-  if (!sb) return null;
   const stored = getStoredMachineAuth();
-  const { data, error } = await sb.rpc('stockdesk_sync_pull', {
-    p_token: stored?.token_used || null,
-    p_fingerprint: stored?.device_fingerprint || getWebDeviceFingerprint(),
-  });
-  if (error || !data || typeof data !== 'object') return null;
-  const r = data as Record<string, unknown>;
-  const dj = (r.data_json && typeof r.data_json === 'object' ? r.data_json : {}) as Record<string, unknown>;
-  const products = Array.isArray(dj.stockdesk_products) ? (dj.stockdesk_products as StockDeskCloudSnapshot['products']) : [];
-  const sales = Array.isArray(dj.stockdesk_sales) ? (dj.stockdesk_sales as StockDeskCloudSnapshot['sales']) : [];
-  const kardex = Array.isArray(dj.stockdesk_kardex) ? (dj.stockdesk_kardex as StockDeskCloudSnapshot['kardex']) : [];
-  return {
-    empty: Boolean(r.empty),
-    business_name: typeof r.business_name === 'string' ? r.business_name : '',
-    updated_at: typeof r.updated_at === 'string' ? r.updated_at : null,
-    products,
-    sales,
-    kardex,
-  };
+  try {
+    const r = await callStockDeskPosSync<Record<string, unknown>>('sync_pull', {
+      p_token: stored?.token_used || null,
+      p_fingerprint: stored?.device_fingerprint || getWebDeviceFingerprint(),
+    });
+    if (!r || typeof r !== 'object') return null;
+    const dj = (r.data_json && typeof r.data_json === 'object' ? r.data_json : {}) as Record<string, unknown>;
+    const products = Array.isArray(dj.stockdesk_products) ? (dj.stockdesk_products as StockDeskCloudSnapshot['products']) : [];
+    const sales = Array.isArray(dj.stockdesk_sales) ? (dj.stockdesk_sales as StockDeskCloudSnapshot['sales']) : [];
+    const kardex = Array.isArray(dj.stockdesk_kardex) ? (dj.stockdesk_kardex as StockDeskCloudSnapshot['kardex']) : [];
+    return {
+      empty: Boolean(r.empty),
+      business_name: typeof r.business_name === 'string' ? r.business_name : '',
+      updated_at: typeof r.updated_at === 'string' ? r.updated_at : null,
+      products,
+      sales,
+      kardex,
+    };
+  } catch {
+    return null;
+  }
 }

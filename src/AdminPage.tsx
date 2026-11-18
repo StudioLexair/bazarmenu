@@ -7,6 +7,7 @@ import { RateEditor } from './admin/RateEditor';
 import { ContractsAdmin, type ContractPrefill } from './admin/ContractsAdmin';
 import { InfraAdmin } from './admin/InfraAdmin';
 import { AdsAdmin, type AdPrefill } from './admin/AdsAdmin';
+import { StockDeskAppAdmin, type StockDeskAdminSubTab } from './admin/StockDeskAppAdmin';
 import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
 import { CommandPalette, type CommandItem } from './components/CommandPalette';
 import { ControlMapModal, type ControlModalTab } from './components/ControlMapModal';
@@ -133,6 +134,17 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     ],
   },
   {
+    title: 'Apps conectadas (DB aparte)',
+    items: [
+      {
+        id: 'stockdesk',
+        label: 'StockDesk · App y planes',
+        icon: 'layers',
+        badge: () => 'DB propia',
+      },
+    ],
+  },
+  {
     title: 'Sistema',
     items: [
       { id: 'infra', label: 'Bases y límites', icon: 'database' },
@@ -147,6 +159,7 @@ const TAB_LABELS: Record<AdminTab, string> = {
   proyectos: 'Proyectos publicados',
   anuncios: 'Anuncios multi-proyecto',
   planes: 'Planes y tasas',
+  stockdesk: 'App StockDesk (DB separada)',
   prospectos: 'Prospectos y folios',
   clientes: 'Clientes y enlaces',
   embajadores: 'Embajadores y rangos',
@@ -199,6 +212,7 @@ export function AdminPage() {
   const [tab, setTab] = useState<AdminTab>('resumen');
   const [ambView, setAmbView] = useState<'gestion' | 'rangos'>('gestion');
   const [clientsSubTab, setClientsSubTab] = useState<'vinculos' | 'tickets' | 'propuestas'>('vinculos');
+  const [stockdeskSubTab, setStockdeskSubTab] = useState<StockDeskAdminSubTab>('planes');
   const [contractPrefill, setContractPrefill] = useState<ContractPrefill | null>(null);
   const [proposalPrefill, setProposalPrefill] = useState<ProposalPrefill | null>(null);
   const [adPrefill, setAdPrefill] = useState<AdPrefill | null>(null);
@@ -386,6 +400,12 @@ export function AdminPage() {
     if (nextTab === 'clientes' && (subOption === 'vinculos' || subOption === 'tickets' || subOption === 'propuestas')) {
       setClientsSubTab(subOption);
     }
+    if (
+      nextTab === 'stockdesk' &&
+      (subOption === 'planes' || subOption === 'descuentos' || subOption === 'licencias' || subOption === 'datos' || subOption === 'auditoria')
+    ) {
+      setStockdeskSubTab(subOption);
+    }
     if (!isDesktopViewport()) setSidebarOpen(false);
   }, []);
 
@@ -404,6 +424,7 @@ export function AdminPage() {
       { id: 'adm.tab.clientes', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Clientes y StockDesk', description: 'Vínculos LEX, fechas StockDesk, tickets, propuestas y reseñas.', defaultKey: 'Alt+6', onRun: () => navigate('clientes') },
       { id: 'adm.tab.contratos', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Contratos', description: 'Generar y revisar contratos con firma dual.', defaultKey: 'Alt+7', onRun: () => navigate('contratos') },
       { id: 'adm.tab.planes', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Planes y tasas', description: 'Tasas USD/MLC y precios en CUP.', defaultKey: 'Alt+8', onRun: () => navigate('planes') },
+      { id: 'adm.tab.stockdesk', scope: 'admin', group: 'Secciones /admin', label: 'Editar planes de app StockDesk', description: 'Planes CUP/USD, eventos de descuento y datos en DB separada.', defaultKey: 'Alt+S', onRun: () => navigate('stockdesk', 'planes') },
       { id: 'adm.tab.prospectos', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Prospectos y cotizaciones', description: 'Solicitudes desde WhatsApp, configurador y folios.', defaultKey: 'Alt+9', onRun: () => navigate('prospectos') },
       { id: 'adm.tab.estado', scope: 'admin', group: 'Secciones /admin', label: 'Ir a Estado e Infraestructura', description: 'Salud en vivo y límites de Supabase / Cloudflare.', defaultKey: 'Alt+0', onRun: () => navigate('estado') },
     ],
@@ -465,6 +486,28 @@ export function AdminPage() {
         onSelect: () => navigate(it.id),
       })),
     ),
+    {
+      id: 'adm-cmd-stockdesk-planes',
+      group: 'Apps conectadas (DB aparte)',
+      label: 'Editar planes de app StockDesk',
+      hint: 'Alt+S',
+      keywords: 'stockdesk planes precios descuentos cup',
+      onSelect: () => navigate('stockdesk', 'planes'),
+    },
+    {
+      id: 'adm-cmd-stockdesk-descuentos',
+      group: 'Apps conectadas (DB aparte)',
+      label: 'Eventos de descuento StockDesk',
+      keywords: 'promociones cupones ofertas eventos',
+      onSelect: () => navigate('stockdesk', 'descuentos'),
+    },
+    {
+      id: 'adm-cmd-stockdesk-datos',
+      group: 'Apps conectadas (DB aparte)',
+      label: 'Cargar datos POS de StockDesk (DB aparte)',
+      keywords: 'sync snapshots importar respaldos',
+      onSelect: () => navigate('stockdesk', 'datos'),
+    },
     {
       id: 'adm-cmd-clients-resenas',
       group: 'Clientes',
@@ -683,7 +726,13 @@ export function AdminPage() {
               onChanged={() => void refreshCounts()}
             />
           )}
-          {tab === 'planes' && <PlansEditor onChanged={() => void refreshCounts()} />}
+          {tab === 'planes' && (
+            <PlansEditor
+              onChanged={() => void refreshCounts()}
+              onOpenStockDesk={(sub) => navigate('stockdesk', sub)}
+            />
+          )}
+          {tab === 'stockdesk' && <StockDeskAppAdmin initialSubTab={stockdeskSubTab} />}
           {tab === 'prospectos' && (
             <LeadsList
               onChanged={() => void refreshCounts()}
@@ -1198,7 +1247,13 @@ function ProjectsList({ onChanged }: { onChanged?: () => void }) {
   );
 }
 
-function PlansEditor({ onChanged }: { onChanged?: () => void }) {
+function PlansEditor({
+  onChanged,
+  onOpenStockDesk,
+}: {
+  onChanged?: () => void;
+  onOpenStockDesk?: (sub: StockDeskAdminSubTab) => void;
+}) {
   const sb = getSupabase();
   const [plans, setPlans] = useState<RepoPlan[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -1240,6 +1295,30 @@ function PlansEditor({ onChanged }: { onChanged?: () => void }) {
   return (
     <section className="adm-plans">
       <RateEditor />
+      {onOpenStockDesk && (
+        <article className="adm-card sd-admin__shortcut">
+          <div className="adm-section-head">
+            <div>
+              <span className="eyebrow">App separada · Base propia stockdesk-licencias</span>
+              <h2>Editar planes de app StockDesk</h2>
+              <p className="adm-muted adm-small">
+                Modifica los precios CUP/USD de StockDesk, publica eventos de descuento con contador y gestiona pedidos/POS en su propia base aislada.
+              </p>
+            </div>
+            <div className="adm-row-actions">
+              <button type="button" className="btn btn--primary" onClick={() => onOpenStockDesk('planes')}>
+                Editar planes de app StockDesk
+              </button>
+              <button type="button" className="btn btn--ghost" onClick={() => onOpenStockDesk('descuentos')}>
+                Eventos de descuento
+              </button>
+              <button type="button" className="btn btn--ghost" onClick={() => onOpenStockDesk('datos')}>
+                Cargar datos app
+              </button>
+            </div>
+          </div>
+        </article>
+      )}
       {msg && <p className="adm-ok" role="status">{msg}</p>}
       {plans.map((p) => (
         <article key={p.code} className="adm-card">

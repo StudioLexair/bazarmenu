@@ -12,6 +12,8 @@ const LicenciaPage = {
   statusMsg: null,
   busy: false,
   gateStatus: null,
+  liveCatalog: null,
+  _catalogRequested: false,
 
   _esc(val) {
     if (typeof escapeHTML === 'function') return escapeHTML(String(val ?? ''));
@@ -23,6 +25,24 @@ const LicenciaPage = {
       .replace(/'/g, '&#39;');
   },
 
+  _formatCup(n) {
+    const val = Math.round(Number(n) || 0);
+    return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' CUP';
+  },
+
+  _ensureCatalog() {
+    if (this._catalogRequested || typeof StudioLexairCloud === 'undefined' || !StudioLexairCloud.fetchLiveCatalog) return;
+    this._catalogRequested = true;
+    StudioLexairCloud.fetchLiveCatalog().then((cat) => {
+      if (cat && Array.isArray(cat.planes)) {
+        this.liveCatalog = cat;
+        if (typeof Router !== 'undefined' && Router.currentRoute === 'licencia') {
+          Router.render('licencia');
+        }
+      }
+    }).catch(() => {});
+  },
+
   switchTab(tab) {
     this.activeTab = tab === 'token' ? 'token' : 'account';
     this.error = null;
@@ -31,6 +51,7 @@ const LicenciaPage = {
   },
 
   render() {
+    this._ensureCatalog();
     const session = typeof StudioLexairCloud !== 'undefined' ? StudioLexairCloud.getSessionSync() : null;
     const gs = this.gateStatus;
     const signedEmail = (gs && gs.email) || (session && session.user && session.user.email) || '';
@@ -181,23 +202,43 @@ const LicenciaPage = {
       `}
 
       <div class="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2">
-        <div class="font-bold text-slate-900">Disponible para todo tipo de negocio:</div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-slate-900">Disponible para todo tipo de negocio:</div>
+          ${this.liveCatalog && this.liveCatalog.evento_destacado ? `
+            <span class="px-2 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-bold">
+              ${this._esc(this.liveCatalog.evento_destacado.badge_texto || 'OFERTA')} · ${this._esc(this.liveCatalog.evento_destacado.titulo)}
+            </span>` : ''}
+        </div>
         <div class="grid grid-cols-3 gap-1.5 text-center">
-          <div class="p-2 rounded-xl bg-white border border-slate-200">
-            <div class="font-bold text-slate-900">Esencial</div>
-            <div class="text-orange-600 font-bold">7.500 CUP/m</div>
-            <div class="text-[11px] text-slate-500">2 equipos</div>
-          </div>
-          <div class="p-2 rounded-xl bg-white border border-slate-200">
-            <div class="font-bold text-slate-900">Profesional</div>
-            <div class="text-orange-600 font-bold">9.000 CUP/m</div>
-            <div class="text-[11px] text-slate-500">6 equipos</div>
-          </div>
-          <div class="p-2 rounded-xl bg-white border border-slate-200">
-            <div class="font-bold text-slate-900">Negocio</div>
-            <div class="text-orange-600 font-bold">11.000 CUP/m</div>
-            <div class="text-[11px] text-slate-500">11 equipos</div>
-          </div>
+          ${(() => {
+            const defaults = [
+              { familia: 'esencial', nombre: 'Esencial', precio_base_cup: 7500, precio_final_cup: 7500, ahorro_cup: 0, devicesLabel: '2 equipos' },
+              { familia: 'profesional', nombre: 'Profesional', precio_base_cup: 9000, precio_final_cup: 9000, ahorro_cup: 0, devicesLabel: '6 equipos' },
+              { familia: 'negocio', nombre: 'Negocio', precio_base_cup: 11000, precio_final_cup: 11000, ahorro_cup: 0, devicesLabel: '11 equipos' },
+            ];
+            const rows = ['esencial', 'profesional', 'negocio'].map((fam, idx) => {
+              const live = this.liveCatalog && Array.isArray(this.liveCatalog.planes)
+                ? this.liveCatalog.planes.find((p) => p.familia === fam && p.modalidad === 'mensual')
+                : null;
+              if (!live) return defaults[idx];
+              return {
+                familia: fam,
+                nombre: live.nombre || defaults[idx].nombre,
+                precio_base_cup: Number(live.precio_base_cup || defaults[idx].precio_base_cup),
+                precio_final_cup: Number(live.precio_final_cup || defaults[idx].precio_final_cup),
+                ahorro_cup: Number(live.ahorro_cup || 0),
+                devicesLabel: ((Number(live.dispositivos_por_licencia) || 1) + 1) + ' equipos',
+              };
+            });
+            return rows.map((r) => `
+              <div class="p-2 rounded-xl bg-white border border-slate-200">
+                <div class="font-bold text-slate-900">${this._esc(r.nombre)}</div>
+                ${r.ahorro_cup > 0 ? `<div class="text-[10px] text-slate-400 line-through">${this._formatCup(r.precio_base_cup)}/m</div>` : ''}
+                <div class="text-orange-600 font-bold">${this._formatCup(r.precio_final_cup)}/m</div>
+                <div class="text-[11px] text-slate-500">${this._esc(r.devicesLabel)}</div>
+              </div>
+            `).join('');
+          })()}
         </div>
         <p class="text-[11px] text-slate-600 leading-relaxed">
           Cualquier negocio puede contratar su plan mensual o vitalicio. <strong>Diferencia para colaboradores Studio Lexair:</strong> 3 meses gratis incluidos con su código <code class="font-mono">LEX-XXXX-XXXX</code>.

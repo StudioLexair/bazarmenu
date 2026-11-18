@@ -1,9 +1,10 @@
 {
-  "version": "2026.11.18-stockdesk-rbac-cajero",
-  "releasedAt": "2026.11.18T21:15:00Z",
-  "title": "Menú estricto por permisos en StockDesk POS y editor de permisos de roles",
+  "version": "2026.11.18-stockdesk-db-aislada-descuentos",
+  "releasedAt": "2026-11-18T21:45:00Z",
+  "title": "App StockDesk aislada en su propia BD + Gestor de planes y eventos de descuento",
   "notes": [
-    "Ocultados en el menú hamburguesa, barra superior y atajos los módulos sin permiso para el rol activo (Cajero ya no ve Notificaciones ni accesos administrativos salvo que el Administrador lo habilite).",
-    "Añadido el botón «Editar permisos» en Usuarios → Roles para que el Administrador pueda autorizar o revocar permisos (incluido Notificaciones) a cada rol."
+    "Separada por completo la base de datos operativa y comercial de StockDesk (bfuywgwaabzigghhonyq · stockdesk-licencias) de Studio Lexair.",
+    "Nuevo gestor dedicado en /admin → App StockDesk con edición en vivo de los 6 planes CUP, precios USD, campañas/cupones de descuento con contador regresivo, pedidos/licencias e importador aislado de snapshots POS.",
+    "Añadidos banners promocionales en vivo, precios tachados, barra de cupones, calculador de conveniencia mensual vs. vitalicia en /stockdesk y sincronización directa del POS en /stockdesk/app/."
   ]
 }

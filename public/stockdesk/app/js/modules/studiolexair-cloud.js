@@ -1,17 +1,21 @@
 /**
- * StudioLexair Cloud Integration for Stock Desk
- * - Verifica acceso real en servidor (public.stockdesk_access_status o public.stockdesk_machine_status).
- * - Soporta tanto cuentas (Negocio / Colaborador 3 meses gratis / Admin) como desbloqueo directo de cajas con Token SDK-XXXX-XXXX-XXXX.
- * - Comparte sesión Supabase con /colaboradores y /stockdesk (mismo origen).
- * - Sincroniza respaldos del negocio en public.web_stockdesk_snapshots.
+ * StudioLexair Cloud + StockDesk DB Integration for Stock Desk
+ * - Identidad / códigos LEX-XXXX-XXXX autenticados con Studio Lexair Auth.
+ * - TODA la sincronización POS (dispositivos, tokens SDK-XXXX, árbol Madre<->Cajas, snapshots)
+ *   y el catálogo comercial + eventos de descuento operan EXCLUSIVAMENTE en la base propia
+ *   de StockDesk (bfuywgwaabzigghhonyq · stockdesk-licencias).
  */
 const StudioLexairCloud = {
   SUPABASE_URL: 'https://ywrspyrplgwxkwdboaiz.supabase.co',
   SUPABASE_KEY: 'sb_publishable_wX4mqmMp8mb0C_mc0YwbJw_vprpzMXr',
+  STOCKDESK_DB_URL: 'https://bfuywgwaabzigghhonyq.supabase.co',
+  STOCKDESK_DB_KEY: 'sb_publishable_mBF-ckPrNzV6q_cQIV9Ftg_RvLcnQw6',
+  STOCKDESK_SYNC_URL: 'https://bfuywgwaabzigghhonyq.supabase.co/functions/v1/stockdesk-pos-sync',
   AUTH_STORAGE_KEY: 'sb-ywrspyrplgwxkwdboaiz-auth-token',
   LICENSE_KEY: 'stockdesk_licencia',
   MACHINE_AUTH_KEY: 'stockdesk_machine_auth',
   PENDING_SALES_KEY: 'stockdesk_pending_child_sales',
+  CATALOG_CACHE_KEY: 'stockdesk_catalog_cache_v1',
   WID_KEY: 'stockdesk_wid',
   WHATSAPP: '5352678747',
 
@@ -31,6 +35,56 @@ const StudioLexairCloud = {
       Authorization: 'Bearer ' + (token || this.SUPABASE_KEY),
       'Content-Type': 'application/json',
     };
+  },
+
+  _stockdeskHeaders(jwtToken) {
+    return {
+      apikey: this.STOCKDESK_DB_KEY,
+      Authorization: 'Bearer ' + (jwtToken || this.STOCKDESK_DB_KEY),
+      'Content-Type': 'application/json',
+    };
+  },
+
+  async _posSync(action, payload, jwtToken) {
+    const r = await fetch(this.STOCKDESK_SYNC_URL, {
+      method: 'POST',
+      headers: this._stockdeskHeaders(jwtToken),
+      body: JSON.stringify(Object.assign({ action: action }, payload || {})),
+    });
+    const body = await r.json().catch(() => null);
+    if (!r.ok) {
+      const msg = (body && (body.error || body.message)) || ('Error de sincronización StockDesk (' + r.status + ')');
+      throw new Error(msg);
+    }
+    return body || {};
+  },
+
+  async fetchLiveCatalog(couponCode) {
+    try {
+      const r = await fetch(this.STOCKDESK_DB_URL + '/rest/v1/rpc/catalogo_con_descuentos', {
+        method: 'POST',
+        headers: this._stockdeskHeaders(null),
+        body: JSON.stringify({ p_cupon: couponCode ? String(couponCode).trim().toUpperCase() : null }),
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      if (data && Array.isArray(data.planes) && data.planes.length) {
+        if (!couponCode) {
+          try {
+            localStorage.setItem(this.CATALOG_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data: data }));
+          } catch (_) {}
+        }
+        return data;
+      }
+    } catch (_) {}
+    try {
+      const raw = localStorage.getItem(this.CATALOG_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.data && Array.isArray(parsed.data.planes)) return parsed.data;
+      }
+    } catch (_) {}
+    return null;
   },
 
   getDeviceFingerprint() {
@@ -185,18 +239,16 @@ const StudioLexairCloud = {
     if (!clean.startsWith('SDK-')) {
       throw new Error('Escribe un token válido con formato SDK-XXXX-XXXX-XXXX.');
     }
-    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_activate_machine_token', {
-      method: 'POST',
-      headers: this._headers(session && session.access_token ? session.access_token : null),
-      body: JSON.stringify({
+    const body = await this._posSync(
+      'activate_token',
+      {
         p_token: clean,
         p_fingerprint: fp,
         p_name: String(deviceName || '').trim() || this.getDefaultDeviceName(),
         p_platform: this.detectPlatformLabel(),
-      }),
-    });
-    const body = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((body && body.message) || 'No se pudo activar el token.');
+      },
+      session && session.access_token ? session.access_token : null,
+    );
 
     this.saveMachineAuth({
       token_used: clean,
@@ -214,17 +266,15 @@ const StudioLexairCloud = {
     const session = await this.ensureValidSession();
     if (!session) return null;
     try {
-      const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_register_current_device', {
-        method: 'POST',
-        headers: this._headers(session.access_token),
-        body: JSON.stringify({
+      return await this._posSync(
+        'register_device',
+        {
           p_fingerprint: this.getDeviceFingerprint(),
           p_name: String(deviceName || '').trim() || this.getDefaultDeviceName(),
           p_platform: this.detectPlatformLabel(),
-        }),
-      });
-      if (!r.ok) return null;
-      return await r.json();
+        },
+        session.access_token,
+      );
     } catch (_) {
       return null;
     }
@@ -265,29 +315,21 @@ const StudioLexairCloud = {
   async fetchDevicesOverview() {
     const session = await this.ensureValidSession();
     if (!session) throw new Error('Inicia sesión con la cuenta titular para emitir nuevos tokens.');
-    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_devices_overview', {
-      method: 'POST',
-      headers: this._headers(session.access_token),
-      body: '{}',
-    });
-    const body = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((body && body.message) || 'No se pudo consultar el estado de equipos.');
+    const body = await this._posSync('devices_overview', {}, session.access_token);
     return this._normalizeOverview(body);
   },
 
   async issueMachineToken(label, platformHint) {
     const session = await this.ensureValidSession();
     if (!session) throw new Error('Inicia sesión para emitir tokens.');
-    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_issue_machine_token', {
-      method: 'POST',
-      headers: this._headers(session.access_token),
-      body: JSON.stringify({
+    const body = await this._posSync(
+      'issue_token',
+      {
         p_label: String(label || '').trim() || 'Equipo adicional',
         p_platform: String(platformHint || 'any'),
-      }),
-    });
-    const body = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((body && body.message) || 'No se pudo emitir el token.');
+      },
+      session.access_token,
+    );
     const tok = (body && body.token) || body || {};
     return {
       ...tok,
@@ -301,26 +343,14 @@ const StudioLexairCloud = {
   async revokeDevice(deviceId) {
     const session = await this.ensureValidSession();
     if (!session) throw new Error('Inicia sesión.');
-    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_revoke_machine', {
-      method: 'POST',
-      headers: this._headers(session.access_token),
-      body: JSON.stringify({ p_device_id: deviceId }),
-    });
-    const body = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((body && body.message) || 'No se pudo revocar el equipo.');
+    const body = await this._posSync('revoke_device', { p_device_id: deviceId }, session.access_token);
     return this._normalizeOverview(body);
   },
 
   async revokeToken(tokenId) {
     const session = await this.ensureValidSession();
     if (!session) throw new Error('Inicia sesión.');
-    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_revoke_token', {
-      method: 'POST',
-      headers: this._headers(session.access_token),
-      body: JSON.stringify({ p_token_id: tokenId }),
-    });
-    const body = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((body && body.message) || 'No se pudo revocar el token.');
+    const body = await this._posSync('revoke_token', { p_token_id: tokenId }, session.access_token);
     return this._normalizeOverview(body);
   },
 
@@ -329,35 +359,21 @@ const StudioLexairCloud = {
     if (!token) {
       return { allowed: false, reason: 'unauthenticated', email: '', business_name: '', plan_slug: '' };
     }
-    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_access_status', {
-      method: 'POST',
-      headers: this._headers(token),
-      body: '{}',
-    });
-    if (!r.ok) {
-      const errBody = await r.json().catch(() => null);
-      throw new Error((errBody && errBody.message) || 'No se pudo verificar el acceso (' + r.status + ')');
-    }
-    return await r.json();
+    return await this._posSync('access_status', { p_fingerprint: this.getDeviceFingerprint() }, token);
   },
 
   async checkMachineAccess(creds) {
     if (!creds || !creds.token_used || !creds.device_fingerprint) {
       return { allowed: false, reason: 'unauthenticated' };
     }
-    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_machine_status', {
-      method: 'POST',
-      headers: this._headers(null),
-      body: JSON.stringify({
+    return await this._posSync(
+      'machine_status',
+      {
         p_token: creds.token_used,
         p_fingerprint: creds.device_fingerprint,
-      }),
-    });
-    if (!r.ok) {
-      const errBody = await r.json().catch(() => null);
-      throw new Error((errBody && errBody.message) || 'No se pudo validar el token de caja (' + r.status + ')');
-    }
-    return await r.json();
+      },
+      null,
+    );
   },
 
   _saveLicenseFromStatus(status, emailFallback) {
@@ -699,20 +715,20 @@ const StudioLexairCloud = {
 
     this._emitSyncStatus('syncing');
     const settings = Store.settings.get() || {};
-    const body = {
-      p_business_name: String(settings.businessName || 'Mi Negocio').slice(0, 120),
-      p_data_json: this.collectSnapshotData(),
-      p_token: null,
-      p_fingerprint: this.getDeviceFingerprint(),
-    };
-    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_sync_push', {
-      method: 'POST',
-      headers: this._headers(session.access_token),
-      body: JSON.stringify(body),
-    });
-    const res = await r.json().catch(() => null);
-    if (!r.ok) {
-      const msg = (res && res.message) || 'No se pudo subir la sincronización a la nube.';
+    let res;
+    try {
+      res = await this._posSync(
+        'sync_push',
+        {
+          p_business_name: String(settings.businessName || 'Mi Negocio').slice(0, 120),
+          p_data_json: this.collectSnapshotData(),
+          p_token: null,
+          p_fingerprint: this.getDeviceFingerprint(),
+        },
+        session.access_token,
+      );
+    } catch (err) {
+      const msg = (err && err.message) || 'No se pudo subir la sincronización a la nube.';
       this._emitSyncStatus('error', msg);
       if (!silent) throw new Error(msg);
       return null;
@@ -746,17 +762,18 @@ const StudioLexairCloud = {
       }
 
       if (!silent) this._emitSyncStatus('syncing');
-      const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_sync_pull', {
-        method: 'POST',
-        headers: this._headers(session ? session.access_token : null),
-        body: JSON.stringify({
-          p_token: machine ? machine.token_used : null,
-          p_fingerprint: (machine && machine.device_fingerprint) || this.getDeviceFingerprint(),
-        }),
-      });
-      const res = await r.json().catch(() => null);
-      if (!r.ok) {
-        const msg = (res && res.message) || 'No se pudo consultar el catálogo en la nube.';
+      let res;
+      try {
+        res = await this._posSync(
+          'sync_pull',
+          {
+            p_token: machine ? machine.token_used : null,
+            p_fingerprint: (machine && machine.device_fingerprint) || this.getDeviceFingerprint(),
+          },
+          session ? session.access_token : null,
+        );
+      } catch (err) {
+        const msg = (err && err.message) || 'No se pudo consultar el catálogo en la nube.';
         this._emitSyncStatus('error', msg);
         if (!silent) throw new Error(msg);
         return null;
@@ -846,27 +863,21 @@ const StudioLexairCloud = {
     for (let i = 0; i < queue.length; i++) {
       const entry = queue[i];
       try {
-        const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_sync_child_sale', {
-          method: 'POST',
-          headers: this._headers(session ? session.access_token : null),
-          body: JSON.stringify({
+        const res = await this._posSync(
+          'sync_child_sale',
+          {
             p_token: machine ? machine.token_used : null,
             p_fingerprint: (machine && machine.device_fingerprint) || this.getDeviceFingerprint(),
             p_sale: entry.sale || {},
             p_items: entry.items || [],
             p_tx: entry.transaction || null,
             p_kardex: entry.kardexEntries || [],
-          }),
-        });
-        const res = await r.json().catch(() => null);
-        if (!r.ok) {
-          remaining.push(entry);
-          if (!silent) throw new Error((res && res.message) || 'No se pudo enviar la venta a la Madre.');
-        } else {
-          sent++;
-          this._lastSyncAt = new Date().toISOString();
-          this._lastServerUpdatedAt = (res && res.updated_at) || this._lastSyncAt;
-        }
+          },
+          session ? session.access_token : null,
+        );
+        sent++;
+        this._lastSyncAt = new Date().toISOString();
+        this._lastServerUpdatedAt = (res && res.updated_at) || this._lastSyncAt;
       } catch (err) {
         remaining.push(entry);
         if (!silent) throw err;

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { whatsappLink } from '../content';
+import { formatCup } from '../data/repo';
 import { authMessage, claimCode, currentUser, normalizeInviteCode, onAuthChange, signOut, type PortalUser } from '../lib/collab';
 import {
   activateStockDeskToken,
@@ -9,6 +10,16 @@ import {
   type StockDeskAccessStatus,
   type StockDeskTier,
 } from '../lib/stockdesk';
+import {
+  fallbackCatalogResponse,
+  fetchStockDeskCatalog,
+  formatDiscountCountdown,
+  formatPlanCupOption,
+  groupStockDeskPlans,
+  readCachedStockDeskCatalog,
+  submitStockDeskOrder,
+  type StockDeskCatalogResponse,
+} from '../lib/stockdeskCatalog';
 import { STOCKDESK_CUENTA_URL, STOCKDESK_DEVICE_BUILDS } from '../data/stockdeskReleases';
 import { getSupabase } from '../lib/supabase';
 import { Icon } from './Icon';
@@ -16,47 +27,7 @@ import { ControlMapButton, ControlMapModal, type ControlModalTab } from './Contr
 import { useControlBindings } from '../lib/controlMap';
 import { SiteAds } from './SiteAds';
 
-interface CommercialPlan {
-  id: string;
-  name: string;
-  monthlyCup: string;
-  lifetimeCup: string;
-  usersLabel: string;
-  devicesLabel: string;
-  summary: string;
-}
-
 type ModuleTab = 'inventario' | 'ventas' | 'reportes';
-
-const COMMERCIAL_PLANS: CommercialPlan[] = [
-  {
-    id: 'esencial',
-    name: 'Esencial',
-    monthlyCup: '7.500 CUP/mes',
-    lifetimeCup: '12.500 CUP',
-    usersLabel: '2 usuarios por equipo',
-    devicesLabel: '2 equipos (1 Madre + 1 Caja)',
-    summary: 'Ideal para ordenar catálogo, ventas diarias y caja.',
-  },
-  {
-    id: 'profesional',
-    name: 'Profesional',
-    monthlyCup: '9.000 CUP/mes',
-    lifetimeCup: '16.000 CUP',
-    usersLabel: '10 usuarios por equipo',
-    devicesLabel: '6 equipos (1 Madre + 5 Cajas)',
-    summary: 'Para equipos con varios cajeros y control en vivo.',
-  },
-  {
-    id: 'negocio',
-    name: 'Negocio',
-    monthlyCup: '11.000 CUP/mes',
-    lifetimeCup: '20.000 CUP',
-    usersLabel: '50 usuarios por equipo',
-    devicesLabel: '11 equipos (1 Madre + 10 Cajas)',
-    summary: 'Operación multi-sucursal con alto volumen y almacenes.',
-  },
-];
 
 const STOCKDESK_FAQS = [
   {
@@ -113,6 +84,7 @@ export function StockDeskPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
+  const [inqPlanCode, setInqPlanCode] = useState('profesional-v-cup-1');
   const [inqPlan, setInqPlan] = useState('Profesional · Vitalicia (16.000 CUP)');
   const [inqName, setInqName] = useState('');
   const [inqBusiness, setInqBusiness] = useState('');
@@ -120,6 +92,109 @@ export function StockDeskPage() {
   const [inqPayment, setInqPayment] = useState<'Transfermóvil' | 'Efectivo'>('Transfermóvil');
   const [inqMessage, setInqMessage] = useState('');
   const [preparedText, setPreparedText] = useState<string | null>(null);
+  const [orderNotice, setOrderNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [orderBusy, setOrderBusy] = useState(false);
+
+  // Catálogo en vivo desde la base separada de StockDesk (bfuywgwaabzigghhonyq) + cupones + calculadora
+  const [catalog, setCatalog] = useState<StockDeskCatalogResponse>(() => readCachedStockDeskCatalog() ?? fallbackCatalogResponse());
+  const [couponDraft, setCouponDraft] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [calcDevices, setCalcDevices] = useState(4);
+  const [calcUsers, setCalcUsers] = useState(6);
+
+  const loadCatalog = useCallback(async (coupon?: string | null) => {
+    try {
+      const live = await fetchStockDeskCatalog(coupon);
+      setCatalog(live);
+      const selected = live.planes.find((p) => p.code === inqPlanCode) ?? live.planes[0];
+      if (selected) setInqPlan(formatPlanCupOption(selected));
+    } catch {
+      /* mantiene caché local o respaldo de catálogo sin interrumpir la vista */
+    }
+  }, [inqPlanCode]);
+
+  useEffect(() => {
+    void loadCatalog(appliedCoupon);
+  }, [loadCatalog, appliedCoupon]);
+
+  const groupedPlans = useMemo(() => groupStockDeskPlans(catalog.planes), [catalog.planes]);
+
+  const activeBanner = catalog.evento_destacado;
+  const bannerCountdown = useMemo(
+    () => (activeBanner?.mostrar_contador ? formatDiscountCountdown(activeBanner.ends_at, nowMs) : null),
+    [activeBanner, nowMs],
+  );
+
+  useEffect(() => {
+    if (!activeBanner?.ends_at || !activeBanner.mostrar_contador) return;
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [activeBanner]);
+
+  const recommendedPlan = useMemo(() => {
+    return (
+      groupedPlans.find((p) => p.totalDevices >= calcDevices && p.usersPerTeam >= calcUsers) ??
+      groupedPlans[groupedPlans.length - 1]
+    );
+  }, [groupedPlans, calcDevices, calcUsers]);
+
+  const onApplyCoupon = async (e: FormEvent) => {
+    e.preventDefault();
+    const clean = couponDraft.trim().toUpperCase();
+    if (!clean) {
+      setAppliedCoupon(null);
+      return;
+    }
+    setCouponLoading(true);
+    try {
+      const live = await fetchStockDeskCatalog(clean);
+      setCatalog(live);
+      if (live.cupon.valido) setAppliedCoupon(clean);
+    } catch {
+      /* conserva catálogo actual */
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const selectedCatalogPlan = useMemo(
+    () => catalog.planes.find((p) => p.code === inqPlanCode) ?? catalog.planes[0],
+    [catalog.planes, inqPlanCode],
+  );
+
+  const onSubmitDirectOrder = async () => {
+    if (!selectedCatalogPlan) return;
+    setOrderNotice(null);
+    if (inqName.trim().length < 2 || inqContact.trim().length < 5) {
+      setOrderNotice({ kind: 'err', text: 'Completa tu nombre y teléfono/correo para registrar el pedido.' });
+      return;
+    }
+    setOrderBusy(true);
+    try {
+      const res = await submitStockDeskOrder({
+        plan_code: selectedCatalogPlan.code,
+        nombre: inqName.trim(),
+        negocio: inqBusiness.trim() || undefined,
+        contacto: inqContact.trim(),
+        metodo_pago: inqPayment === 'Transfermóvil' ? 'transfermovil' : 'otro',
+        cupon: appliedCoupon,
+        referencia: inqMessage.trim() || undefined,
+      });
+      setOrderNotice({
+        kind: 'ok',
+        text: `Pedido registrado (${res.folio}) en StockDesk DB por ${formatCup(res.monto_cup)}. Escríbenos por WhatsApp indicando el folio para emitir tu licencia.`,
+      });
+    } catch (err) {
+      setOrderNotice({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'No se pudo registrar el pedido.',
+      });
+    } finally {
+      setOrderBusy(false);
+    }
+  };
 
   const refreshAccess = useCallback(async (u: PortalUser | null) => {
     setUser(u);
@@ -220,6 +295,8 @@ export function StockDeskPage() {
     const lines = [
       'Hola, consulto disponibilidad de StockDesk en Studio Lexair.',
       `Plan de interés: ${inqPlan}`,
+      appliedCoupon && catalog.cupon.valido ? `Cupón promocional: ${appliedCoupon}` : '',
+      activeBanner ? `Evento vigente: ${activeBanner.titulo} (${activeBanner.badge_texto})` : '',
       inqName.trim() ? `Nombre: ${inqName.trim()}` : '',
       inqBusiness.trim() ? `Negocio: ${inqBusiness.trim()}` : '',
       inqContact.trim() ? `Contacto: ${inqContact.trim()}` : '',
@@ -713,54 +790,180 @@ export function StockDeskPage() {
             <div className="section-head">
               <p className="eyebrow">Esencial · Profesional · Negocio</p>
               <h2>Planes en CUP</h2>
-              <div className="seg" role="tablist" aria-label="Modalidad de pago StockDesk" style={{ marginTop: '0.85rem', display: 'inline-flex' }}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={billingMode === 'mensual'}
-                  className={billingMode === 'mensual' ? 'seg__btn is-on' : 'seg__btn'}
-                  onClick={() => setBillingMode('mensual')}
-                >
-                  Mensual
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={billingMode === 'vitalicia'}
-                  className={billingMode === 'vitalicia' ? 'seg__btn is-on' : 'seg__btn'}
-                  onClick={() => setBillingMode('vitalicia')}
-                >
-                  Vitalicia · pago único
-                </button>
+              <div className="sd-plans-controls">
+                <div className="seg" role="tablist" aria-label="Modalidad de pago StockDesk" style={{ display: 'inline-flex' }}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={billingMode === 'mensual'}
+                    className={billingMode === 'mensual' ? 'seg__btn is-on' : 'seg__btn'}
+                    onClick={() => setBillingMode('mensual')}
+                  >
+                    Mensual
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={billingMode === 'vitalicia'}
+                    className={billingMode === 'vitalicia' ? 'seg__btn is-on' : 'seg__btn'}
+                    onClick={() => setBillingMode('vitalicia')}
+                  >
+                    Vitalicia · pago único
+                  </button>
+                </div>
+
+                <form className="sd-coupon-bar" onSubmit={(e) => void onApplyCoupon(e)}>
+                  <input
+                    type="text"
+                    value={couponDraft}
+                    onChange={(e) => setCouponDraft(e.target.value.toUpperCase())}
+                    placeholder="Código de cupón (opcional)"
+                    aria-label="Código promocional de StockDesk"
+                    maxLength={24}
+                  />
+                  <button type="submit" className="btn btn--ghost btn--small" disabled={couponLoading}>
+                    {couponLoading ? 'Validando…' : 'Aplicar'}
+                  </button>
+                  {appliedCoupon && (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--small"
+                      onClick={() => {
+                        setCouponDraft('');
+                        setAppliedCoupon(null);
+                      }}
+                    >
+                      Quitar
+                    </button>
+                  )}
+                </form>
               </div>
+              {catalog.cupon.mensaje && (
+                <p
+                  className={`adm-small ${catalog.cupon.valido ? 'sd-coupon-msg is-ok' : 'sd-coupon-msg is-err'}`}
+                  role="status"
+                >
+                  {catalog.cupon.mensaje}
+                </p>
+              )}
             </div>
 
-            <div className="grid grid-3">
-              {COMMERCIAL_PLANS.map((p) => (
-                <article key={p.id} className={`card sd-plan-card${p.id === 'profesional' ? ' sd-plan-card--featured' : ''}`}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                    <h3 style={{ margin: 0 }}>{p.name}</h3>
-                    {p.id === 'profesional' && <span className="badge badge--sd">Recomendado</span>}
+            {activeBanner && (
+              <div className={`sd-promo-banner sd-promo-banner--${activeBanner.banner_tema || 'naranja'}`} role="region" aria-label="Evento de descuento StockDesk">
+                <div className="sd-promo-banner__copy">
+                  <span className="sd-promo-banner__badge">{activeBanner.badge_texto}</span>
+                  <div>
+                    <strong>{activeBanner.titulo}</strong>
+                    {activeBanner.subtitulo && <p>{activeBanner.subtitulo}</p>}
                   </div>
-                  <p className="sd-plan-price">
-                    {billingMode === 'mensual' ? p.monthlyCup : p.lifetimeCup}
+                </div>
+                {bannerCountdown && (
+                  <div className="sd-promo-banner__timer" aria-label="Tiempo restante de la oferta">
+                    <span>Termina en</span>
+                    <strong>{bannerCountdown}</strong>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-3">
+              {groupedPlans.map((p) => {
+                const activePlan = billingMode === 'mensual' ? p.monthly : p.lifetime;
+                const hasDiscount = activePlan.ahorro_cup > 0 && activePlan.precio_final_cup < activePlan.precio_base_cup;
+                const suffix = billingMode === 'mensual' ? '/mes' : '';
+                const baseFormatted = `${formatCup(activePlan.precio_base_cup)}${suffix}`;
+                const finalFormatted = `${formatCup(activePlan.precio_final_cup)}${suffix}`;
+
+                return (
+                  <article key={p.id} className={`card sd-plan-card${p.featured ? ' sd-plan-card--featured' : ''}`}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <h3 style={{ margin: 0 }}>{p.name}</h3>
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        {hasDiscount && activePlan.descuento_pct > 0 && (
+                          <span className="badge sd-badge-discount">-{activePlan.descuento_pct}%</span>
+                        )}
+                        {p.featured && <span className="badge badge--sd">{p.badge || 'Recomendado'}</span>}
+                        {!p.featured && p.badge && <span className="badge">{p.badge}</span>}
+                      </div>
+                    </div>
+
+                    <div className="sd-plan-price-wrap">
+                      {hasDiscount && (
+                        <s className="sd-plan-price-old">{baseFormatted}</s>
+                      )}
+                      <p className="sd-plan-price">{finalFormatted}</p>
+                      {hasDiscount && (
+                        <span className="adm-small sd-plan-saving">
+                          Ahorras {formatCup(activePlan.ahorro_cup)}
+                          {activePlan.evento_aplicado ? ` · ${activePlan.evento_aplicado.titulo}` : ''}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="adm-small adm-muted" style={{ margin: 0 }}>{p.subtitle}</p>
+                    <ul className="adm-small" style={{ margin: 0, paddingLeft: '1.1rem', display: 'grid', gap: '0.3rem' }}>
+                      <li>{p.usersLabel}</li>
+                      <li>{p.devicesLabel}</li>
+                      {p.benefits.slice(2, 4).map((b) => (
+                        <li key={b}>{b}</li>
+                      ))}
+                      {p.benefits.length <= 2 && <li>Sincronización en árbol Madre ↔ Cajas</li>}
+                    </ul>
+                    <a
+                      href="#consulta-stockdesk"
+                      className={p.featured ? 'btn btn--primary btn--small' : 'btn btn--ghost btn--small'}
+                      onClick={() => {
+                        setInqPlanCode(activePlan.code);
+                        setInqPlan(formatPlanCupOption(activePlan));
+                      }}
+                    >
+                      {activePlan.estado === 'disponible' ? 'Adquirir plan' : 'Consultar plan'}
+                    </a>
+                  </article>
+                );
+              })}
+            </div>
+
+            {recommendedPlan && (
+              <div id="calculador-stockdesk" className="card sd-roi-calc">
+                <div className="sd-roi-calc__inputs">
+                  <p className="eyebrow" style={{ marginBottom: '0.2rem' }}>Calculador inteligente</p>
+                  <h3 style={{ margin: '0 0 0.35rem' }}>Calcula qué plan y modalidad te conviene más</h3>
+                  <div className="sd-roi-sliders">
+                    <label className="field">
+                      <span>Equipos / cajas a conectar: <strong>{calcDevices}</strong></span>
+                      <input type="range" min={1} max={11} value={calcDevices} onChange={(e) => setCalcDevices(Number(e.target.value))} />
+                    </label>
+                    <label className="field">
+                      <span>Cajeros / usuarios en tienda: <strong>{calcUsers}</strong></span>
+                      <input type="range" min={1} max={50} value={calcUsers} onChange={(e) => setCalcUsers(Number(e.target.value))} />
+                    </label>
+                  </div>
+                </div>
+                <div className="sd-roi-calc__result">
+                  <span className="badge badge--sd">Recomendado: {recommendedPlan.name}</span>
+                  <strong>
+                    {formatCup(recommendedPlan.lifetime.precio_final_cup)} pago único vs {formatCup(recommendedPlan.monthly.precio_final_cup)}/mes
+                  </strong>
+                  <p className="adm-small adm-muted" style={{ margin: 0 }}>
+                    {recommendedPlan.monthly.precio_final_cup > 0
+                      ? `Tu licencia Vitalicia se paga sola en ${(recommendedPlan.lifetime.precio_final_cup / recommendedPlan.monthly.precio_final_cup).toFixed(1)} meses y ahorras ${formatCup(Math.max(0, recommendedPlan.monthly.precio_final_cup * 12 - recommendedPlan.lifetime.precio_final_cup))} en tu primer año.`
+                      : 'Cobertura multi-equipo lista para tu negocio.'}
                   </p>
-                  <p className="adm-small adm-muted" style={{ margin: 0 }}>{p.summary}</p>
-                  <ul className="adm-small" style={{ margin: 0, paddingLeft: '1.1rem', display: 'grid', gap: '0.3rem' }}>
-                    <li>{p.usersLabel}</li>
-                    <li>{p.devicesLabel}</li>
-                    <li>Sincronización en árbol Madre ↔ Cajas</li>
-                  </ul>
                   <a
                     href="#consulta-stockdesk"
-                    className={p.id === 'profesional' ? 'btn btn--primary btn--small' : 'btn btn--ghost btn--small'}
-                    onClick={() => setInqPlan(`${p.name} · ${billingMode === 'mensual' ? p.monthlyCup : `${p.lifetimeCup} vitalicia`}`)}
+                    className="btn btn--primary btn--small"
+                    onClick={() => {
+                      const target = billingMode === 'mensual' ? recommendedPlan.monthly : recommendedPlan.lifetime;
+                      setInqPlanCode(target.code);
+                      setInqPlan(formatPlanCupOption(target));
+                    }}
                   >
-                    Consultar plan
+                    Elegir {recommendedPlan.name}
                   </a>
-                </article>
-              ))}
-            </div>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -815,13 +1018,21 @@ export function StockDeskPage() {
                 <form onSubmit={onPrepareInquiry} style={{ display: 'grid', gap: '0.7rem' }}>
                   <label className="field">
                     <span>Plan de interés</span>
-                    <select value={inqPlan} onChange={(e) => setInqPlan(e.target.value)}>
-                      <option value="Esencial · Mensual (7.500 CUP/mes)">Esencial · Mensual (7.500 CUP/mes)</option>
-                      <option value="Esencial · Vitalicia (12.500 CUP)">Esencial · Vitalicia (12.500 CUP)</option>
-                      <option value="Profesional · Mensual (9.000 CUP/mes)">Profesional · Mensual (9.000 CUP/mes)</option>
-                      <option value="Profesional · Vitalicia (16.000 CUP)">Profesional · Vitalicia (16.000 CUP)</option>
-                      <option value="Negocio · Mensual (11.000 CUP/mes)">Negocio · Mensual (11.000 CUP/mes)</option>
-                      <option value="Negocio · Vitalicia (20.000 CUP)">Negocio · Vitalicia (20.000 CUP)</option>
+                    <select
+                      value={inqPlanCode}
+                      onChange={(e) => {
+                        const code = e.target.value;
+                        setInqPlanCode(code);
+                        const match = catalog.planes.find((pl) => pl.code === code);
+                        if (match) setInqPlan(formatPlanCupOption(match));
+                      }}
+                    >
+                      {catalog.planes.map((pl) => (
+                        <option key={pl.code} value={pl.code}>
+                          {formatPlanCupOption(pl)}
+                          {pl.ahorro_cup > 0 ? ` · -${pl.descuento_pct}%` : ''}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <div className="adm-row">
@@ -851,7 +1062,24 @@ export function StockDeskPage() {
                     <span>Mensaje (opcional)</span>
                     <textarea rows={2} value={inqMessage} onChange={(e) => setInqMessage(e.target.value)} placeholder="¿Cuántas cajas necesitas?" maxLength={300} />
                   </label>
-                  <button className="btn btn--primary" type="submit">Preparar consulta</button>
+                  <div className="adm-row-actions">
+                    <button className="btn btn--primary" type="submit">Preparar consulta</button>
+                    {selectedCatalogPlan?.estado === 'disponible' && (
+                      <button
+                        type="button"
+                        className="btn btn--ghost"
+                        disabled={orderBusy}
+                        onClick={() => void onSubmitDirectOrder()}
+                      >
+                        {orderBusy ? 'Registrando…' : 'Registrar pedido directo'}
+                      </button>
+                    )}
+                  </div>
+                  {orderNotice && (
+                    <p className={`portal-note ${orderNotice.kind === 'ok' ? 'portal-note--ok' : 'portal-note--err'}`} role={orderNotice.kind === 'err' ? 'alert' : 'status'}>
+                      {orderNotice.text}
+                    </p>
+                  )}
                   {preparedText && (
                     <div className="portal-note portal-note--ok" style={{ display: 'grid', gap: '0.5rem' }}>
                       <span>Lista para enviar:</span>

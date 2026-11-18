@@ -16,6 +16,7 @@ export type AdminTab =
   | 'proyectos'
   | 'anuncios'
   | 'planes'
+  | 'stockdesk'
   | 'prospectos'
   | 'clientes'
   | 'embajadores'
@@ -340,6 +341,9 @@ export function OverviewAdmin({ counts, loading, onNavigate, onRefresh }: Overvi
             </button>
             <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('planes')}>
               <Icon name="cart" size={15} /> Editar planes y tasas
+            </button>
+            <button type="button" className="btn btn--primary btn--small" onClick={() => onNavigate('stockdesk', 'planes')}>
+              <Icon name="layers" size={15} /> Editar planes de app StockDesk
             </button>
             <button type="button" className="btn btn--ghost btn--small" onClick={() => onNavigate('clientes')}>
               <Icon name="key" size={15} /> Códigos de clientes

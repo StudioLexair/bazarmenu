@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   onAuthChange: vi.fn(() => () => {}),
   fetchStockDeskAccess: vi.fn(),
   activateStockDeskToken: vi.fn(),
+  fetchStockDeskCatalog: vi.fn(),
+  submitStockDeskOrder: vi.fn(),
 }));
 
 vi.mock('../lib/collab', async (orig) => {
@@ -27,18 +29,31 @@ vi.mock('../lib/stockdesk', async (orig) => {
   };
 });
 
+vi.mock('../lib/stockdeskCatalog', async (orig) => {
+  const actual = await orig<typeof import('../lib/stockdeskCatalog')>();
+  return {
+    ...actual,
+    fetchStockDeskCatalog: mocks.fetchStockDeskCatalog,
+    submitStockDeskOrder: mocks.submitStockDeskOrder,
+  };
+});
+
 vi.mock('./SiteAds', () => ({
   SiteAds: () => null,
 }));
 
 import { matchesProject } from '../lib/ads';
+import { fallbackCatalogResponse } from '../lib/stockdeskCatalog';
 import { StockDeskPage } from './StockDeskPage';
 
 describe('StockDeskPage producto visual e interactivo', () => {
   beforeEach(() => {
+    localStorage.clear();
     mocks.currentUser.mockReset();
     mocks.fetchStockDeskAccess.mockReset().mockResolvedValue(null);
     mocks.activateStockDeskToken.mockReset();
+    mocks.fetchStockDeskCatalog.mockReset().mockImplementation(async () => fallbackCatalogResponse());
+    mocks.submitStockDeskOrder.mockReset();
   });
 
   it('muestra la página comercial visual con simulador interactivo, ilustraciones y planes en CUP', async () => {
@@ -222,5 +237,58 @@ describe('StockDeskPage producto visual e interactivo', () => {
     const faqBtn = screen.getByRole('button', { name: /¿Quién puede usar los 3 meses gratis\?/i });
     fireEvent.click(faqBtn);
     expect(faqBtn).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('muestra precios editados, evento de descuento en vivo, cupón y calculador de conveniencia', async () => {
+    mocks.currentUser.mockResolvedValue(null);
+    const base = fallbackCatalogResponse();
+    base.fromFallback = false;
+    base.evento_destacado = {
+      id: 'ev-1',
+      slug: 'black-stockdesk',
+      titulo: 'Semana Flash StockDesk',
+      subtitulo: '25% menos en planes vitalicios',
+      badge_texto: '-25% FLASH',
+      banner_tema: 'esmeralda',
+      tipo_descuento: 'porcentaje',
+      valor_descuento: 25,
+      aplica_familias: ['profesional'],
+      aplica_modalidades: ['vitalicia'],
+      aplica_plan_codes: [],
+      starts_at: null,
+      ends_at: new Date(Date.now() + 3600_000).toISOString(),
+      mostrar_contador: true,
+      prioridad: 10,
+    };
+    base.planes = base.planes.map((p) =>
+      p.code === 'profesional-v-cup-1'
+        ? {
+            ...p,
+            precio_base_cup: 16000,
+            precio_final_cup: 12000,
+            ahorro_cup: 4000,
+            descuento_pct: 25,
+            estado: 'disponible',
+          }
+        : p,
+    );
+    mocks.fetchStockDeskCatalog.mockResolvedValue(base);
+
+    render(
+      <MemoryRouter>
+        <StockDeskPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Semana Flash StockDesk')).toBeInTheDocument();
+    expect(screen.getByText('12.000 CUP')).toBeInTheDocument();
+    expect(screen.getByText('16.000 CUP')).toBeInTheDocument();
+    expect(screen.getByText(/Ahorras 4\.000 CUP/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Código promocional de StockDesk/i), {
+      target: { value: 'verano25' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await waitFor(() => expect(mocks.fetchStockDeskCatalog).toHaveBeenCalledWith('VERANO25'));
   });
 });
