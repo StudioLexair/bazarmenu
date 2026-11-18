@@ -440,6 +440,9 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 ### Restauración junto a AVS `2.1.0` y limpieza de advertencias en consola (2026-11-18)
 - El despliegue externo `809f1b1e` (AVS `2.1.0`) copió los `.js`/`.css` pero volvió a omitir `/stockdesk/app/index.html` y `/stockdesk/app/manifest.webmanifest`. Restaurado `/stockdesk/app/` íntegro junto con AVS `2.1.0`, eliminados los `<link rel="preload">` globales de `index.html` que daban avisos en otras rutas y reforzado `clearOfflineAndOpen` en `src/App.tsx`.
 
+### Menú estricto por permisos y edición de permisos de roles en StockDesk POS (2026-11-18)
+- Unificado el control de permisos entre `router.js`, `components-layout.js` y `users-management.js` (`Router.DEFAULT_ROLES` y `Router.canAccessRoute()`): el rol `Cajero` deja de mostrar `Notificaciones`, `Dashboard Administrativo`, accesos de `Ajustes` y atajos fuera de sus permisos mientras el Administrador no se los autorice explícitamente desde `Usuarios → Roles → Editar permisos` (`UsersManagement.editRole`).
+
 
 
 

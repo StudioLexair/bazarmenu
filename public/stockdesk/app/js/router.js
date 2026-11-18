@@ -9,6 +9,55 @@ const Router = {
   publicRoutes: ['splash', 'landing', 'login', 'device-setup', 'licencia'],
   redirectAttempts: 0,
 
+  DEFAULT_ROLES: [
+    { id: 1, name: 'Administrador', permissions: ['all'], color: 'red' },
+    { id: 2, name: 'Gerente', permissions: ['products', 'inventory', 'sales', 'sales.discount', 'reports', 'users', 'settings', 'finance', 'security', 'suppliers', 'notifications', 'dashboards'], color: 'purple' },
+    { id: 3, name: 'Cajero', permissions: ['sales', 'reports'], color: 'blue' },
+    { id: 4, name: 'Inventario', permissions: ['products.view', 'products.edit', 'inventory', 'reports'], color: 'green' }
+  ],
+
+  routePermissions: {
+    dashboard: ['sales', 'reports', 'products.view', 'inventory', 'finance'],
+    products: ['products.view', 'products'],
+    inventory: ['inventory'],
+    sales: ['sales'],
+    reports: ['reports', 'sales'],
+    finance: ['finance'],
+    users: ['users'],
+    settings: ['settings'],
+    customization: ['settings'],
+    security: ['security'],
+    suppliers: ['suppliers'],
+    notifications: ['notifications'],
+    dashboards: ['dashboards'],
+    catalog: ['all'],
+    guide: []
+  },
+
+  getCurrentRolePermissions() {
+    const user = Store.get(Store.KEYS.USER);
+    if (!user?.role) return [];
+    const saved = Store.get(Store.KEYS.ROLES);
+    const allRoles = Array.isArray(saved) && saved.length > 0 ? saved : this.DEFAULT_ROLES;
+    const role = allRoles.find(r => r.name === user.role);
+    return role?.permissions || [];
+  },
+
+  canAccessRoute(path, userOverride = null) {
+    if (this.publicRoutes.includes(path)) return true;
+    const required = this.routePermissions[path];
+    if (!required) return true;
+    let perms;
+    if (userOverride?.role) {
+      const saved = Store.get(Store.KEYS.ROLES);
+      const allRoles = Array.isArray(saved) && saved.length > 0 ? saved : this.DEFAULT_ROLES;
+      perms = (allRoles.find(r => r.name === userOverride.role)?.permissions) || [];
+    } else {
+      perms = this.getCurrentRolePermissions();
+    }
+    return this.hasAnyPermission(perms, required);
+  },
+
   register(path, handler) {
     this.routes[path] = handler;
   },
@@ -59,47 +108,19 @@ const Router = {
         return;
       }
 
-      // 2) RBAC
+      // 2) RBAC unificado con Router.DEFAULT_ROLES
       const roleName = user.role;
-      let allRoles = Store.get(Store.KEYS.ROLES);
+      const permissions = this.getCurrentRolePermissions();
 
-      if (!allRoles || allRoles.length === 0) {
-        allRoles = [
-          { name: 'Administrador', permissions: ['all'] },
-          { name: 'Gerente', permissions: ['products', 'sales', 'reports', 'users', 'settings'] },
-          { name: 'Cajero', permissions: ['sales', 'reports'] }
-        ];
-      }
-
-      const role = allRoles.find(r => r.name === roleName);
-      const permissions = role?.permissions || [];
-
-      const routePermissions = {
-        dashboard: ['sales', 'reports', 'products.view', 'inventory', 'finance'],
-        products: ['products.view', 'products'],
-        inventory: ['inventory'],
-        sales: ['sales'],
-        reports: ['reports', 'sales'],
-        finance: ['finance'],
-        users: ['users'],
-        settings: ['settings'],
-        customization: ['settings'],
-        security: ['security'],
-        suppliers: ['suppliers'],
-        notifications: ['notifications'],
-        dashboards: ['reports', 'sales', 'finance', 'inventory'],
-        guide: []
-      };
-
-      if (routePermissions[path]) {
-        const required = routePermissions[path];
+      if (this.routePermissions[path]) {
+        const required = this.routePermissions[path];
         const ok = this.hasAnyPermission(permissions, required);
 
         if (!ok) {
           if (this.redirectAttempts < 1) {
             this.redirectAttempts++;
             Components.toast(`Acceso denegado: Rol ${roleName} sin permisos para "${path}".`, 'error', 4000);
-            const safeRoute = (path !== 'sales') ? 'sales' : 'dashboard';
+            const safeRoute = (path !== 'sales' && this.canAccessRoute('sales', user)) ? 'sales' : 'dashboard';
             setTimeout(() => this.navigate(safeRoute, {}, { push: true }), 100);
           }
           return;

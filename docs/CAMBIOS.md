@@ -638,3 +638,11 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Causa (`image-68.png`):** el despliegue externo `809f1b1e` (AVS `2.1.0`, `19:22:58Z`) copió los `.js`/`.css`/imágenes pero omitió `/stockdesk/app/index.html` y `/stockdesk/app/manifest.webmanifest`, activando el puente seguro `StaticAppBridge` (sin bucles).
 - **Cambios:** eliminados `<link rel="preload">` globales de `index.html` (que generaban avisos cuando se abría otra ruta), reforzado `clearOfflineAndOpen()` en `src/App.tsx` para desregistrar SW obsoleto al pulsar el botón de recuperación, y re-desplegados `/stockdesk/app/` junto con **AVS 2.1.0**.
 - **Verificación:** `npx tsc --noEmit`, `npx vitest run`, `npm run build`, preservación de AVS `2.1.0`, despliegue a Cloudflare Pages y comprobación HTTP/MIME en producción.
+
+## 2026-11-18 · Menú RBAC estricto por rol y edición de permisos en StockDesk POS · agente: Arena
+- **Causa (`image-69.png`):** `components-layout.js` y `users-management.js` incluían `'notifications'` en el respaldo del rol `Cajero`, mientras `router.js` lo excluía; el cajón mostraba «Notificaciones» y al abrirlo lanzaba `Acceso denegado: Rol Cajero sin permisos para "notifications"`.
+- **Correcciones (`router.js`, `components-layout.js`, `users-management.js`, `users-roles.js`, `index.html` `?v=1002`):**
+  - Unificados los roles por defecto en `Router.DEFAULT_ROLES` y `Router.canAccessRoute()` (`Cajero` solo tiene `['sales', 'reports']` por defecto; sin `'notifications'`).
+  - Filtrados enlaces del cajón, accesos del modal/barra (`Dashboard Administrativo`, `Ajustes completos`) y atajos de teclado según `Router.canAccessRoute()`.
+  - Añadido botón y modal **Editar permisos** (`UsersManagement.editRole`) en `Usuarios → Roles` para que el Administrador habilite o retire permisos (incluido `Notificaciones`) a `Cajero` o cualquier otro rol.
+- **Verificación:** `node --check` sobre los JS de `/stockdesk/app/`, `npx tsc --noEmit`, `npx vitest run`, `npm run build`, preservación de AVS vigente, despliegue a Cloudflare Pages y comprobación HTTP en vivo.

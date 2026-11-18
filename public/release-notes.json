@@ -1,9 +1,9 @@
 {
-  "version": "2026.11.18-stockdesk-avs210-sync",
-  "releasedAt": "2026-11-18T21:00:00Z",
-  "title": "Restauración de /stockdesk/app/ con AVS 2.1.0 y limpieza de precargas",
+  "version": "2026.11.18-stockdesk-rbac-cajero",
+  "releasedAt": "2026.11.18T21:15:00Z",
+  "title": "Menú estricto por permisos en StockDesk POS y editor de permisos de roles",
   "notes": [
-    "Restaurados /stockdesk/app/index.html y /stockdesk/app/manifest.webmanifest junto con AVS 2.1.0 en producción.",
-    "Eliminadas las etiquetas preload globales no usadas en rutas secundarias y reforzado el limpiado completo de Service Worker en el botón de recuperación."
+    "Ocultados en el menú hamburguesa, barra superior y atajos los módulos sin permiso para el rol activo (Cajero ya no ve Notificaciones ni accesos administrativos salvo que el Administrador lo habilite).",
+    "Añadido el botón «Editar permisos» en Usuarios → Roles para que el Administrador pueda autorizar o revocar permisos (incluido Notificaciones) a cada rol."
   ]
 }

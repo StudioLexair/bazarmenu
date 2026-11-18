@@ -7,7 +7,7 @@ const UsersRoles = {
     defaultRoles: [
         { id: 1, name: 'Administrador', permissions: ['all'], color: 'red' },
         { id: 2, name: 'Gerente', permissions: ['products', 'sales', 'reports', 'users'], color: 'purple' },
-        { id: 3, name: 'Cajero', permissions: ['sales', 'products.view'], color: 'blue' },
+        { id: 3, name: 'Cajero', permissions: ['sales', 'reports'], color: 'blue' },
         { id: 4, name: 'Inventario', permissions: ['products', 'inventory'], color: 'green' }
     ],
 

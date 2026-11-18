@@ -6,7 +6,7 @@ const UsersManagement = {
   defaultRoles: [
     { id: 1, name: 'Administrador', permissions: ['all'], color: 'red' },
     { id: 2, name: 'Gerente', permissions: ['products', 'inventory', 'sales', 'sales.discount', 'reports', 'users', 'settings', 'finance', 'security', 'suppliers', 'notifications', 'dashboards'], color: 'purple' },
-    { id: 3, name: 'Cajero', permissions: ['sales', 'reports', 'notifications'], color: 'blue' },
+    { id: 3, name: 'Cajero', permissions: ['sales', 'reports'], color: 'blue' },
     { id: 4, name: 'Inventario', permissions: ['products.view', 'products.edit', 'inventory', 'reports'], color: 'green' }
   ],
 
@@ -137,11 +137,19 @@ const UsersManagement = {
             </div>
           </div>
 
-          ${role.id > 4 ? `
-            <button onclick="UsersManagement.deleteRole(${role.id})" class="text-slate-400 hover:text-red-500 p-2">
-              ${Components.icons.trash}
-            </button>
-          ` : ''}
+          <div class="flex items-center gap-1.5">
+            ${!role.permissions.includes('all') ? `
+              <button type="button" onclick="UsersManagement.editRole(${role.id})"
+                      class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-orange-50 hover:border-orange-300 text-xs font-semibold text-slate-700 transition">
+                Editar permisos
+              </button>
+            ` : ''}
+            ${role.id > 4 ? `
+              <button type="button" onclick="UsersManagement.deleteRole(${role.id})" class="text-slate-400 hover:text-red-500 p-2" aria-label="Eliminar rol">
+                ${Components.icons.trash}
+              </button>
+            ` : ''}
+          </div>
         </div>
 
         <div class="p-5">
@@ -385,6 +393,58 @@ const UsersManagement = {
 
         this._saveRoles(roles);
         Components.toast('Rol creado correctamente', 'success');
+        Router.navigate('users', {}, { push: false });
+        return true;
+      }
+    });
+  },
+
+  editRole(id) {
+    const roles = this._getRoles().map(r => ({ ...r, permissions: [...(r.permissions || [])] }));
+    const idx = roles.findIndex(r => r.id === id);
+    if (idx === -1) return;
+    const role = roles[idx];
+    const currentSet = new Set(role.permissions || []);
+
+    const permsByGroup = {};
+    this.availablePermissions.forEach(p => {
+      if (p.id === 'all') return;
+      if (!permsByGroup[p.group]) permsByGroup[p.group] = [];
+      permsByGroup[p.group].push(p);
+    });
+
+    let permsHTML = '';
+    Object.keys(permsByGroup).forEach(group => {
+      permsHTML += `<div class="mb-3"><p class="text-xs font-bold text-slate-500 uppercase mb-2">${group}</p><div class="space-y-2">`;
+      permsByGroup[group].forEach(p => {
+        const checked = currentSet.has(p.id) ? 'checked' : '';
+        permsHTML += `
+<label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+  <input type="checkbox" value="${p.id}" ${checked} class="edit-role-perm-check accent-orange-500 w-4 h-4 rounded">
+  ${p.label}
+</label>
+`;
+      });
+      permsHTML += `</div></div>`;
+    });
+
+    Components.modal({
+      title: `Permisos del rol: ${role.name}`,
+      content: `
+<div class="space-y-3">
+  <p class="text-xs text-slate-500">El menú del usuario solo mostrará las secciones permitidas aquí.</p>
+  <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 max-h-72 overflow-y-auto">
+    ${permsHTML}
+  </div>
+</div>
+`,
+      confirmText: 'Guardar permisos',
+      onConfirm: () => {
+        const checkboxes = document.querySelectorAll('.edit-role-perm-check:checked');
+        roles[idx].permissions = Array.from(checkboxes).map(cb => cb.value);
+        this._saveRoles(roles);
+        if (window.addAuditLog) addAuditLog('Editar', 'Roles', `Permisos actualizados para ${roles[idx].name}`);
+        Components.toast(`Permisos de ${roles[idx].name} actualizados`, 'success');
         Router.navigate('users', {}, { push: false });
         return true;
       }

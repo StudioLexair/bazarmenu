@@ -12,12 +12,12 @@ const LayoutComponents = {
     { id: 'pos.controls', group: 'Configuración StockDesk', label: 'Abrir Configuración y Controles', desc: 'Muestra los ajustes y atajos de StockDesk dentro de este modal.', defaultKey: 'Alt+M', action: () => LayoutComponents.openControlsModal('controls') },
     { id: 'pos.drawer', group: 'Navegación', label: 'Abrir / cerrar panel menú', desc: 'Despliega u oculta el menú lateral de navegación.', defaultKey: 'Alt+B', action: () => LayoutComponents.toggleDrawer() },
     { id: 'pos.sync', group: 'Sincronización', label: 'Sincronizar Madre ↔ Cajas', desc: 'Actualiza el catálogo y ventas pendientes en la nube.', defaultKey: 'Alt+Y', action: () => typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.manualSyncNow({ silent: false }) },
-    { id: 'pos.dashboard', group: 'Secciones POS', label: 'Ir a Inicio / Resumen', desc: 'Vista general de ventas del día y stock bajo.', defaultKey: 'Alt+R', action: () => Router.navigate('dashboard') },
-    { id: 'pos.sales', group: 'Secciones POS', label: 'Ir a Ventas / Caja', desc: 'Punto de venta rápido y emisión de tickets.', defaultKey: 'Alt+C', action: () => Router.navigate('sales') },
-    { id: 'pos.products', group: 'Secciones POS', label: 'Ir a Productos', desc: 'Catálogo, precios y códigos de producto.', defaultKey: 'Alt+P', action: () => Router.navigate('products') },
-    { id: 'pos.inventory', group: 'Secciones POS', label: 'Ir a Inventario', desc: 'Existencias, almacenes y movimientos Kardex.', defaultKey: 'Alt+I', action: () => Router.navigate('inventory') },
-    { id: 'pos.reports', group: 'Secciones POS', label: 'Ir a Reportes', desc: 'Métricas de ventas, balance y cierres.', defaultKey: 'Alt+O', action: () => Router.navigate('reports') },
-    { id: 'pos.settings', group: 'Secciones POS', label: 'Ir a Ajustes completos', desc: 'Moneda, IA, retención de historial y respaldos.', defaultKey: 'Alt+S', action: () => Router.navigate('settings') },
+    { id: 'pos.dashboard', route: 'dashboard', group: 'Secciones POS', label: 'Ir a Inicio / Resumen', desc: 'Vista general de ventas del día y stock bajo.', defaultKey: 'Alt+R', action: () => Router.navigate('dashboard') },
+    { id: 'pos.sales', route: 'sales', group: 'Secciones POS', label: 'Ir a Ventas / Caja', desc: 'Punto de venta rápido y emisión de tickets.', defaultKey: 'Alt+C', action: () => Router.navigate('sales') },
+    { id: 'pos.products', route: 'products', group: 'Secciones POS', label: 'Ir a Productos', desc: 'Catálogo, precios y códigos de producto.', defaultKey: 'Alt+P', action: () => Router.navigate('products') },
+    { id: 'pos.inventory', route: 'inventory', group: 'Secciones POS', label: 'Ir a Inventario', desc: 'Existencias, almacenes y movimientos Kardex.', defaultKey: 'Alt+I', action: () => Router.navigate('inventory') },
+    { id: 'pos.reports', route: 'reports', group: 'Secciones POS', label: 'Ir a Reportes', desc: 'Métricas de ventas, balance y cierres.', defaultKey: 'Alt+O', action: () => Router.navigate('reports') },
+    { id: 'pos.settings', route: 'settings', group: 'Secciones POS', label: 'Ir a Ajustes completos', desc: 'Moneda, IA, retención de historial y respaldos.', defaultKey: 'Alt+S', action: () => Router.navigate('settings') },
   ],
 
   isMobile: () => window.innerWidth < 769,
@@ -80,18 +80,27 @@ const LayoutComponents = {
     return norm;
   },
 
+  _canAccessRoute(route) {
+    if (!route) return true;
+    if (typeof Router !== 'undefined' && typeof Router.canAccessRoute === 'function') {
+      return Router.canAccessRoute(route);
+    }
+    return true;
+  },
+
   getResolvedControls() {
     const overrides = this._loadControlOverrides();
     const used = new Set();
     const assigned = {};
-    for (const c of this.DEFAULT_CONTROLS) {
+    const accessible = this.DEFAULT_CONTROLS.filter(c => this._canAccessRoute(c.route));
+    for (const c of accessible) {
       const custom = this._normalizeCombo(overrides[c.id]);
       if (custom && !used.has(custom)) {
         assigned[c.id] = custom;
         used.add(custom);
       }
     }
-    return this.DEFAULT_CONTROLS.map(c => {
+    return accessible.map(c => {
       if (assigned[c.id]) {
         return { ...c, keyCombo: assigned[c.id], isCustom: assigned[c.id] !== c.defaultKey };
       }
@@ -152,17 +161,19 @@ const LayoutComponents = {
     }
   },
 
-  // Helpers RBAC (local, basado en roles guardados)
+  // Helpers RBAC (siempre sincronizados con Router.DEFAULT_ROLES)
   _getRolePermissions(roleName) {
-    let roles = Store.get(Store.KEYS.ROLES);
-    if (!roles || roles.length === 0) {
-      roles = [
-        { name: 'Administrador', permissions: ['all'] },
-        { name: 'Gerente', permissions: ['products', 'inventory', 'sales', 'reports', 'users', 'settings', 'finance', 'security', 'suppliers', 'notifications', 'dashboards'] },
-        { name: 'Cajero', permissions: ['sales', 'reports', 'notifications'] },
-        { name: 'Inventario', permissions: ['products.view', 'products.edit', 'inventory', 'reports'] }
-      ];
-    }
+    const saved = Store.get(Store.KEYS.ROLES);
+    const roles = Array.isArray(saved) && saved.length > 0
+      ? saved
+      : (typeof Router !== 'undefined' && Array.isArray(Router.DEFAULT_ROLES)
+          ? Router.DEFAULT_ROLES
+          : [
+              { name: 'Administrador', permissions: ['all'] },
+              { name: 'Gerente', permissions: ['products', 'inventory', 'sales', 'reports', 'users', 'settings', 'finance', 'security', 'suppliers', 'notifications', 'dashboards'] },
+              { name: 'Cajero', permissions: ['sales', 'reports'] },
+              { name: 'Inventario', permissions: ['products.view', 'products.edit', 'inventory', 'reports'] }
+            ]);
     const role = roles.find(r => r.name === roleName);
     return role?.permissions || [];
   },
@@ -196,9 +207,6 @@ const LayoutComponents = {
   },
 
   _getLinksForCurrentUser() {
-    const user = Store.get(Store.KEYS.USER);
-    const roleName = user?.role || 'guest';
-    const perms = this._expandPermissions(this._getRolePermissions(roleName));
     const linksAll = [
       { id: 'dashboard', icon: 'home', label: 'Inicio', perms: ['sales', 'reports', 'products.view', 'inventory', 'finance'] },
       { id: 'sales', icon: 'cart', label: 'Ventas', perms: ['sales'] },
@@ -212,16 +220,17 @@ const LayoutComponents = {
       { id: 'customization', icon: 'star', label: 'Personalización', perms: ['settings'] },
       { id: 'security', icon: 'lock', label: 'Seguridad', perms: ['security'] },
       { id: 'settings', icon: 'settings', label: 'Ajustes', perms: ['settings'] },
-      { id: 'dashboards', icon: 'chart', label: 'Dashboards', perms: ['dashboards', 'reports', 'sales', 'finance', 'inventory'] },
+      { id: 'dashboards', icon: 'chart', label: 'Dashboards', perms: ['dashboards'] },
       { id: 'catalog', icon: 'grid', label: 'Catálogo', perms: ['all'] },
       { id: 'guide', icon: 'brain', label: 'Guía', perms: [] }
     ];
-    return linksAll.filter(l => this._hasAnyPermission(perms, l.perms));
+    return linksAll.filter(l => this._canAccessRoute(l.id));
   },
 
   sidebar(activeRoute = 'dashboard') {
     const links = this._getLinksForCurrentUser();
     const activeItem = links.find(l => l.id === activeRoute);
+    const canAdminPanel = this._canAccessRoute('settings') || this._canAccessRoute('users');
     const syncInfo = (typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getSyncBadgeInfo)
       ? StudioLexairCloud.getSyncBadgeInfo()
       : { label: 'Nube activa', title: 'Sincronizar con Studio Lexair', state: 'idle' };
@@ -258,12 +267,13 @@ const LayoutComponents = {
       ${Components.icons.settings.replace('w-5 h-5', 'w-4 h-4 text-orange-500')}
       <span>Controles</span>
     </button>
+    ${canAdminPanel ? `
     <a href="/stockdesk/panel" target="_top"
        class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
        title="Abrir Dashboard Administrativo StockDesk (Árbol y Tokens)">
       ${Components.icons.chart.replace('w-5 h-5', 'w-4 h-4')}
       <span>Dashboard</span>
-    </a>
+    </a>` : ''}
   </div>
 </header>
 
@@ -306,11 +316,12 @@ const LayoutComponents = {
       <span class="w-5 h-5 flex items-center justify-center font-bold">↻</span>
       <span data-sd-sync-pill data-sync-state="${syncInfo.state}" class="truncate">${syncInfo.label}</span>
     </button>
+    ${canAdminPanel ? `
     <a href="/stockdesk/panel" target="_top"
       class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition w-full text-sm font-medium">
       ${Components.icons.chart}
       <span>Dashboard Administrativo</span>
-    </a>
+    </a>` : ''}
     <button type="button" onclick="LayoutComponents.closeDrawer(); LayoutComponents.openControlsModal('controls')"
       class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-orange-50 hover:border-orange-300 hover:text-orange-700 transition w-full text-left text-sm font-semibold">
       ${Components.icons.settings}
@@ -597,6 +608,7 @@ const LayoutComponents = {
             <option value="mobile" ${currentDevice === 'mobile' ? 'selected' : ''}>Móvil</option>
           </select>
         </div>
+        ${this._canAccessRoute('settings') ? `
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="LayoutComponents.closeControlsModal(); Router.navigate('settings');"
                   class="px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition">
@@ -606,7 +618,7 @@ const LayoutComponents = {
                   class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
             Personalización y Tickets
           </button>
-        </div>
+        </div>` : ''}
       `;
     }
   },
