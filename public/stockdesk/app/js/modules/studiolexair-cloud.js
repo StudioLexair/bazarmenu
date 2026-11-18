@@ -11,8 +11,19 @@ const StudioLexairCloud = {
   AUTH_STORAGE_KEY: 'sb-ywrspyrplgwxkwdboaiz-auth-token',
   LICENSE_KEY: 'stockdesk_licencia',
   MACHINE_AUTH_KEY: 'stockdesk_machine_auth',
+  PENDING_SALES_KEY: 'stockdesk_pending_child_sales',
   WID_KEY: 'stockdesk_wid',
   WHATSAPP: '5352678747',
+
+  _applyingRemoteSync: false,
+  _pushTimer: null,
+  _pollTimer: null,
+  _syncListenersAttached: false,
+  _syncBusy: false,
+  _syncState: 'idle',
+  _syncMessage: 'Listo',
+  _lastSyncAt: null,
+  _lastServerUpdatedAt: null,
 
   _headers(token) {
     return {
@@ -481,7 +492,7 @@ const StudioLexairCloud = {
 
   collectSnapshotData() {
     const out = {};
-    const skip = new Set([Store.KEYS.USER]);
+    const skip = new Set([Store.KEYS.USER, Store.KEYS.DEVICE, Store.KEYS.THEME, Store.KEYS.CUSTOM_COLORS]);
     Object.values(Store.KEYS).forEach((key) => {
       if (skip.has(key)) return;
       const val = Store.get(key);
@@ -492,59 +503,435 @@ const StudioLexairCloud = {
     return out;
   },
 
-  async pushSnapshot() {
-    const session = await this.ensureValidSession();
-    if (!session || !session.user) {
-      throw new Error('En una caja activada por Token SDK el registro es local. Para respaldar en la nube inicia sesión con la cuenta titular.');
+  getRoleScope() {
+    const lic = (typeof Store !== 'undefined' && Store.get(this.LICENSE_KEY)) || {};
+    if (lic.roleScope === 'machine') return 'machine';
+    const session = this.getSessionSync();
+    const machine = this.getMachineAuth();
+    if (!session && machine) return 'machine';
+    return 'owner';
+  },
+
+  isSyncableKey(key) {
+    if (typeof Store === 'undefined' || !key) return false;
+    const localOnly = new Set([
+      Store.KEYS.USER,
+      Store.KEYS.DEVICE,
+      Store.KEYS.THEME,
+      Store.KEYS.CUSTOM_COLORS,
+      Store.KEYS.SECURITY_LOGS,
+      Store.KEYS.AUDIT_LOGS,
+      Store.KEYS.SECURITY_SESSIONS,
+      this.LICENSE_KEY,
+      this.MACHINE_AUTH_KEY,
+      this.PENDING_SALES_KEY,
+    ]);
+    if (localOnly.has(key)) return false;
+    const validKeys = new Set([...Object.values(Store.KEYS), Store.SEQ_KEY]);
+    return validKeys.has(key);
+  },
+
+  _emitSyncStatus(state, msg) {
+    this._syncState = state || this._syncState;
+    if (msg) this._syncMessage = msg;
+    const info = this.getSyncBadgeInfo();
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('[data-sd-sync-pill]').forEach((el) => {
+        el.textContent = info.label;
+        el.title = info.title;
+        el.setAttribute('data-sync-state', info.state);
+      });
     }
-    const lic = Store.get(this.LICENSE_KEY) || {};
-    const targetUid = lic.ownerUserId || session.user.id;
-    const settings = Store.settings.get() || {};
-    const payload = {
-      user_id: targetUid,
-      business_name: String(settings.businessName || 'Mi Negocio').slice(0, 120),
-      app_version: '2026.4.0',
-      data_json: this.collectSnapshotData(),
-      updated_at: new Date().toISOString(),
+  },
+
+  getSyncBadgeInfo() {
+    const scope = this.getRoleScope();
+    const roleText = scope === 'machine' ? 'Caja hija' : 'Madre';
+    const pending = this._getPendingChildSales().length;
+    if (navigator.onLine === false) {
+      return {
+        state: 'offline',
+        label: pending > 0 ? `${roleText} · Sin red (${pending})` : `${roleText} · Offline`,
+        title: 'Trabajando sin conexión; se sincronizará al volver la red.',
+      };
+    }
+    if (this._syncState === 'syncing') {
+      return {
+        state: 'syncing',
+        label: `${roleText} · Sincronizando…`,
+        title: 'Comunicando cambios con Studio Lexair…',
+      };
+    }
+    if (this._syncState === 'error') {
+      return {
+        state: 'error',
+        label: `${roleText} · Reintentar sync`,
+        title: this._syncMessage || 'Error de sincronización; toca para reintentar.',
+      };
+    }
+    if (this._lastSyncAt) {
+      const hhmm = new Date(this._lastSyncAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+      return {
+        state: 'ok',
+        label: pending > 0 ? `${roleText} · ${pending} pendiente` : `${roleText} · Sync ${hhmm}`,
+        title: scope === 'machine'
+          ? `Conectado a la Máquina Madre · Última sync: ${hhmm}`
+          : `Nube Madre activa · Última sync: ${hhmm}`,
+      };
+    }
+    return {
+      state: 'idle',
+      label: `${roleText} · Nube activa`,
+      title: scope === 'machine' ? 'Sincronizar catálogo desde Madre' : 'Sincronizar catálogo con cajas',
     };
-    const r = await fetch(this.SUPABASE_URL + '/rest/v1/web_stockdesk_snapshots?on_conflict=user_id', {
-      method: 'POST',
-      headers: {
-        ...this._headers(session.access_token),
-        Prefer: 'resolution=merge-duplicates,return=representation',
-      },
-      body: JSON.stringify(payload),
-    });
-    const body = await r.json().catch(() => null);
-    if (!r.ok) {
-      throw new Error((body && body.message) || 'No se pudo guardar el respaldo en la nube.');
+  },
+
+  _getPendingChildSales() {
+    try {
+      const raw = localStorage.getItem(this.PENDING_SALES_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
     }
-    return Array.isArray(body) ? body[0] : body;
+  },
+
+  _savePendingChildSales(list) {
+    try {
+      localStorage.setItem(this.PENDING_SALES_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+    } catch (_) {}
+  },
+
+  notifyLocalMutation(key) {
+    if (this._applyingRemoteSync) return;
+    if (!this.isSyncableKey(key)) return;
+    if (!this.hasValidLocalLicense()) return;
+    if (this.getRoleScope() !== 'owner') return;
+    this.scheduleMotherAutoPush(900);
+  },
+
+  scheduleMotherAutoPush(delayMs = 900) {
+    if (this._pushTimer) clearTimeout(this._pushTimer);
+    this._pushTimer = setTimeout(() => {
+      this._pushTimer = null;
+      void this.syncPushFromMother({ silent: true });
+    }, delayMs);
+  },
+
+  _isSafeToAutoRerender() {
+    if (typeof Router === 'undefined' || !Router.currentRoute) return false;
+    if (Router.publicRoutes && Router.publicRoutes.includes(Router.currentRoute)) return false;
+    const active = document.activeElement;
+    if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return false;
+    const modalOpen = document.querySelector('#modal-container > *');
+    if (modalOpen) return false;
+    return true;
+  },
+
+  _applyRemoteSnapshot(dataJson, opts = {}) {
+    if (!dataJson || typeof dataJson !== 'object') return { changed: false };
+    const { preserveLocalPendingCatalog = false, isOwnerMerge = false } = opts;
+    const allowedKeys = new Set([...Object.values(Store.KEYS), Store.SEQ_KEY]);
+    const protectedLocal = new Set([Store.KEYS.USER, Store.KEYS.DEVICE, Store.KEYS.THEME, Store.KEYS.CUSTOM_COLORS, Store.KEYS.SECURITY_LOGS, Store.KEYS.AUDIT_LOGS]);
+    const watchKeys = new Set([
+      Store.KEYS.PRODUCTS,
+      Store.KEYS.CATEGORIES,
+      Store.KEYS.WAREHOUSES,
+      Store.KEYS.SALES,
+      Store.KEYS.KITS,
+      Store.KEYS.SUPPLIERS,
+      Store.KEYS.SETTINGS,
+    ]);
+    let changedWatched = false;
+
+    this._applyingRemoteSync = true;
+    try {
+      Object.entries(dataJson).forEach(([k, v]) => {
+        if (!allowedKeys.has(k) || protectedLocal.has(k)) return;
+        if (isOwnerMerge && k !== Store.KEYS.SALES && k !== Store.KEYS.TRANSACTIONS && k !== Store.KEYS.KARDEX && k !== Store.KEYS.PRODUCTS) {
+          return;
+        }
+        const prevStr = JSON.stringify(Store.get(k));
+        let nextVal = v;
+        if (preserveLocalPendingCatalog && k === Store.KEYS.PRODUCTS && Array.isArray(v)) {
+          nextVal = this._applyPendingDeltasLocally(v);
+        }
+        const nextStr = JSON.stringify(nextVal);
+        if (prevStr !== nextStr) {
+          Store.set(k, nextVal);
+          if (watchKeys.has(k)) changedWatched = true;
+        }
+      });
+    } finally {
+      this._applyingRemoteSync = false;
+    }
+
+    return { changed: changedWatched };
+  },
+
+  _applyPendingDeltasLocally(products) {
+    const pending = this._getPendingChildSales();
+    if (!pending.length) return products;
+    const clone = products.map((p) => ({ ...p }));
+    pending.forEach((entry) => {
+      (entry.items || []).forEach((it) => {
+        const idx = clone.findIndex((p) => String(p.id) === String(it.productId));
+        if (idx !== -1) {
+          clone[idx].stock = Math.max(0, Number(clone[idx].stock || 0) - Number(it.quantity || 0));
+        }
+      });
+    });
+    return clone;
+  },
+
+  async syncPushFromMother({ silent = true } = {}) {
+    if (this.getRoleScope() !== 'owner') {
+      throw new Error('Solo la Máquina Madre puede publicar el catálogo maestro.');
+    }
+    const session = await this.ensureValidSession();
+    if (!session || !session.access_token) {
+      throw new Error('Inicia sesión con tu cuenta titular para sincronizar en la nube.');
+    }
+    if (navigator.onLine === false) {
+      this._emitSyncStatus('offline', 'Sin conexión para subir cambios.');
+      return null;
+    }
+
+    this._emitSyncStatus('syncing');
+    const settings = Store.settings.get() || {};
+    const body = {
+      p_business_name: String(settings.businessName || 'Mi Negocio').slice(0, 120),
+      p_data_json: this.collectSnapshotData(),
+      p_token: null,
+      p_fingerprint: this.getDeviceFingerprint(),
+    };
+    const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_sync_push', {
+      method: 'POST',
+      headers: this._headers(session.access_token),
+      body: JSON.stringify(body),
+    });
+    const res = await r.json().catch(() => null);
+    if (!r.ok) {
+      const msg = (res && res.message) || 'No se pudo subir la sincronización a la nube.';
+      this._emitSyncStatus('error', msg);
+      if (!silent) throw new Error(msg);
+      return null;
+    }
+    this._lastSyncAt = new Date().toISOString();
+    this._lastServerUpdatedAt = res.updated_at || this._lastSyncAt;
+    if (res && res.data_json) {
+      const { changed } = this._applyRemoteSnapshot(res.data_json, { isOwnerMerge: true });
+      if (changed && this._isSafeToAutoRerender() && typeof Router !== 'undefined') {
+        Router.render(Router.currentRoute);
+      }
+    }
+    this._emitSyncStatus('ok', 'Sincronizado');
+    return res;
+  },
+
+  async syncPullFromCloud({ apply = true, silent = true, forceRender = false } = {}) {
+    if (this._syncBusy) return null;
+    if (navigator.onLine === false) {
+      this._emitSyncStatus('offline', 'Sin conexión');
+      return null;
+    }
+    this._syncBusy = true;
+    try {
+      const session = await this.ensureValidSession();
+      const machine = this.getMachineAuth();
+      if (!session && !machine) return null;
+
+      if (this.getRoleScope() === 'machine' && this._getPendingChildSales().length > 0) {
+        await this.flushPendingChildSales({ silent: true });
+      }
+
+      if (!silent) this._emitSyncStatus('syncing');
+      const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_sync_pull', {
+        method: 'POST',
+        headers: this._headers(session ? session.access_token : null),
+        body: JSON.stringify({
+          p_token: machine ? machine.token_used : null,
+          p_fingerprint: (machine && machine.device_fingerprint) || this.getDeviceFingerprint(),
+        }),
+      });
+      const res = await r.json().catch(() => null);
+      if (!r.ok) {
+        const msg = (res && res.message) || 'No se pudo consultar el catálogo en la nube.';
+        this._emitSyncStatus('error', msg);
+        if (!silent) throw new Error(msg);
+        return null;
+      }
+
+      this._lastSyncAt = new Date().toISOString();
+
+      // Si la nube todavía está vacía y este equipo es Madre con datos locales, sembrarla automáticamente
+      if (res && res.empty) {
+        if (this.getRoleScope() === 'owner' && (Store.products.getAll().length > 0 || Store.sales.getAll().length > 0)) {
+          this._syncBusy = false;
+          return await this.syncPushFromMother({ silent });
+        }
+        this._emitSyncStatus('ok', 'Sin datos previos en nube');
+        return res;
+      }
+
+      // Evitar re-aplicar si Mother tiene cambios locales pendientes por subir en 1s
+      const isOwnerDirty = this.getRoleScope() === 'owner' && this._pushTimer !== null;
+      const serverTs = res && res.updated_at ? res.updated_at : null;
+      const isNewServerData = Boolean(serverTs && serverTs !== this._lastServerUpdatedAt);
+
+      if (apply && res && res.data_json && (forceRender || isNewServerData || this.getRoleScope() === 'machine')) {
+        const { changed } = this._applyRemoteSnapshot(res.data_json, {
+          preserveLocalPendingCatalog: this.getRoleScope() === 'machine',
+          isOwnerMerge: isOwnerDirty,
+        });
+        this._lastServerUpdatedAt = serverTs;
+        if (changed && (forceRender || this._isSafeToAutoRerender()) && typeof Router !== 'undefined' && Router.currentRoute) {
+          Router.render(Router.currentRoute);
+          if (silent && typeof Components !== 'undefined' && Components.toast) {
+            Components.toast(
+              this.getRoleScope() === 'machine' ? 'Catálogo actualizado desde la Madre' : 'Ventas sincronizadas desde cajas',
+              'info',
+              2500
+            );
+          }
+        }
+      } else {
+        this._lastServerUpdatedAt = serverTs;
+      }
+
+      this._emitSyncStatus('ok', 'Sincronizado');
+      return res;
+    } finally {
+      this._syncBusy = false;
+    }
+  },
+
+  notifyChildSale({ sale, items = [], transaction = null, kardexEntries = [] } = {}) {
+    if (this._applyingRemoteSync || !sale) return;
+    if (!this.hasValidLocalLicense()) return;
+    if (this.getRoleScope() === 'owner') {
+      this.scheduleMotherAutoPush(400);
+      return;
+    }
+    const queue = this._getPendingChildSales();
+    const mappedItems = items.map((i) => ({
+      productId: i.id,
+      quantity: Number(i.qty ?? i.quantity ?? 0) || 0,
+    }));
+    queue.push({
+      sale,
+      items: mappedItems,
+      transaction,
+      kardexEntries,
+      queuedAt: new Date().toISOString(),
+    });
+    this._savePendingChildSales(queue);
+    this._emitSyncStatus('syncing');
+    void this.flushPendingChildSales({ silent: true });
+  },
+
+  async flushPendingChildSales({ silent = true } = {}) {
+    const queue = this._getPendingChildSales();
+    if (!queue.length) return { sent: 0 };
+    if (navigator.onLine === false) {
+      this._emitSyncStatus('offline');
+      return { sent: 0 };
+    }
+    const session = await this.ensureValidSession();
+    const machine = this.getMachineAuth();
+    if (!session && !machine) return { sent: 0 };
+
+    let sent = 0;
+    const remaining = [];
+    for (let i = 0; i < queue.length; i++) {
+      const entry = queue[i];
+      try {
+        const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_sync_child_sale', {
+          method: 'POST',
+          headers: this._headers(session ? session.access_token : null),
+          body: JSON.stringify({
+            p_token: machine ? machine.token_used : null,
+            p_fingerprint: (machine && machine.device_fingerprint) || this.getDeviceFingerprint(),
+            p_sale: entry.sale || {},
+            p_items: entry.items || [],
+            p_tx: entry.transaction || null,
+            p_kardex: entry.kardexEntries || [],
+          }),
+        });
+        const res = await r.json().catch(() => null);
+        if (!r.ok) {
+          remaining.push(entry);
+          if (!silent) throw new Error((res && res.message) || 'No se pudo enviar la venta a la Madre.');
+        } else {
+          sent++;
+          this._lastSyncAt = new Date().toISOString();
+          this._lastServerUpdatedAt = (res && res.updated_at) || this._lastSyncAt;
+        }
+      } catch (err) {
+        remaining.push(entry);
+        if (!silent) throw err;
+      }
+    }
+    this._savePendingChildSales(remaining);
+    if (remaining.length === 0) {
+      this._emitSyncStatus('ok', 'Ventas enviadas');
+    } else {
+      this._emitSyncStatus('error', 'Ventas pendientes por enviar');
+    }
+    return { sent, remaining: remaining.length };
+  },
+
+  startRealtimeSyncLoop() {
+    if (!this.hasValidLocalLicense()) return;
+    if (!this._syncListenersAttached && typeof window !== 'undefined') {
+      this._syncListenersAttached = true;
+      window.addEventListener('online', () => {
+        void this.manualSyncNow({ silent: true });
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.hasValidLocalLicense()) {
+          void this.syncPullFromCloud({ apply: true, silent: true });
+        }
+      });
+    }
+    if (this._pollTimer) clearInterval(this._pollTimer);
+    this._pollTimer = setInterval(() => {
+      if (!this.hasValidLocalLicense()) return;
+      if (document.visibilityState === 'hidden') return;
+      void this.syncPullFromCloud({ apply: true, silent: true });
+    }, 10000);
+    // Primera sincronización inmediata al entrar
+    void this.syncPullFromCloud({ apply: true, silent: true });
+  },
+
+  async manualSyncNow({ silent = false } = {}) {
+    if (!this.hasValidLocalLicense()) return null;
+    if (this.getRoleScope() === 'owner') {
+      const res = await this.syncPushFromMother({ silent });
+      await this.syncPullFromCloud({ apply: true, silent: true, forceRender: true });
+      if (!silent && typeof Components !== 'undefined' && Components.toast) {
+        Components.toast('Catálogo y ventas sincronizados con la nube.', 'success', 3000);
+      }
+      return res;
+    }
+    await this.flushPendingChildSales({ silent });
+    const pulled = await this.syncPullFromCloud({ apply: true, silent, forceRender: true });
+    if (!silent && typeof Components !== 'undefined' && Components.toast) {
+      Components.toast('Catálogo actualizado desde la Máquina Madre.', 'success', 3000);
+    }
+    return pulled;
+  },
+
+  async pushSnapshot() {
+    const res = await this.syncPushFromMother({ silent: false });
+    return res;
   },
 
   async pullSnapshot() {
-    const session = await this.ensureValidSession();
-    if (!session || !session.user) {
-      throw new Error('Inicia sesión con la cuenta titular para restaurar respaldos desde la nube.');
+    const row = await this.syncPullFromCloud({ apply: true, silent: false, forceRender: true });
+    if (!row || row.empty || !row.data_json) {
+      throw new Error('Todavía no hay datos publicados por la Máquina Madre en la nube.');
     }
-    const lic = Store.get(this.LICENSE_KEY) || {};
-    const targetUid = lic.ownerUserId || session.user.id;
-    const r = await fetch(
-      this.SUPABASE_URL + '/rest/v1/web_stockdesk_snapshots?user_id=eq.' + encodeURIComponent(targetUid) + '&select=business_name,app_version,data_json,updated_at&limit=1',
-      { method: 'GET', headers: this._headers(session.access_token) },
-    );
-    const body = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((body && body.message) || 'No se pudo consultar el respaldo.');
-    const row = Array.isArray(body) ? body[0] : null;
-    if (!row || !row.data_json || typeof row.data_json !== 'object') {
-      throw new Error('Todavía no tienes ningún respaldo guardado en la nube.');
-    }
-    const allowedKeys = new Set([...Object.values(Store.KEYS), Store.SEQ_KEY]);
-    Object.entries(row.data_json).forEach(([k, v]) => {
-      if (allowedKeys.has(k) && k !== Store.KEYS.USER) {
-        Store.set(k, v);
-      }
-    });
     return row;
   },
 };

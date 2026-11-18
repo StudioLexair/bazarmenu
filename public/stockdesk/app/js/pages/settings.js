@@ -194,17 +194,21 @@ const SettingsPage = {
                         <hr class="border-slate-100">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 md:p-4 bg-orange-50 border border-orange-100 rounded-xl">
                             <div>
-                                <h4 class="font-medium text-slate-900 text-sm md:text-base">Respaldo en la nube · Studio Lexair</h4>
-                                <p class="text-xs md:text-sm text-slate-600">Guarda o recupera tus datos en tu cuenta verificada</p>
+                                <h4 class="font-medium text-slate-900 text-sm md:text-base">Sincronización Madre ↔ Cajas · Studio Lexair</h4>
+                                <p class="text-xs md:text-sm text-slate-600">
+                                    ${typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getRoleScope() === 'machine'
+                                        ? 'Caja hija conectada: descarga automáticamente el catálogo de la Madre y envía tus ventas.'
+                                        : 'Máquina Madre: publica automáticamente productos, precios y ajustes hacia todas tus cajas Token SDK.'}
+                                </p>
                             </div>
                             <div class="flex flex-wrap gap-2">
-                                <button onclick="SettingsPage.syncToCloud()"
+                                <button onclick="StudioLexairCloud && StudioLexairCloud.manualSyncNow({ silent: false })"
                                         class="px-3.5 py-2 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-lg transition btn-press text-sm">
-                                    Guardar en nube
+                                    Sincronizar ahora
                                 </button>
                                 <button onclick="SettingsPage.restoreFromCloud()"
                                         class="px-3.5 py-2 border border-orange-300 text-orange-700 hover:bg-orange-100 font-medium rounded-lg transition btn-press text-sm">
-                                    Restaurar
+                                    Descargar de Madre
                                 </button>
                             </div>
                         </div>

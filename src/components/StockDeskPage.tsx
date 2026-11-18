@@ -167,8 +167,8 @@ const STOCKDESK_FAQS = [
     a: 'Quienes colaboran con Studio Lexair y activan su código LEX-XXXX-XXXX reciben 90 días de acceso web limitado a StockDesk Online. Al vencer ese plazo, pueden continuar contratando un plan de StockDesk.',
   },
   {
-    q: '¿Está disponible la sincronización automática?',
-    a: 'Todavía no como servicio publicado. Es parte de la evolución del cliente; antes de habilitarla se comprueban seguridad, recuperación y límites del servicio.',
+    q: '¿Cómo se comunican la Máquina Madre y las cajas adicionales?',
+    a: 'En StockDesk Online (/stockdesk/app/), la cuenta titular (Madre) publica automáticamente productos, precios y existencias en la nube de Studio Lexair. Cada caja o equipo desbloqueado con Token SDK los descarga al instante y envía cada venta de vuelta para actualizar el inventario.',
   },
   {
     q: '¿El servidor privado está incluido en Negocio?',
@@ -183,6 +183,7 @@ const STOCKDESK_FAQS = [
 export function StockDeskPage() {
   const [moduleTab, setModuleTab] = useState<ModuleTab>('inventario');
   const [billingMode, setBillingMode] = useState<'mensual' | 'vitalicia'>('vitalicia');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [ctrlOpen, setCtrlOpen] = useState(false);
   const [user, setUser] = useState<PortalUser | null>(null);
   const [access, setAccess] = useState<StockDeskAccessStatus | null>(null);
@@ -417,20 +418,55 @@ export function StockDeskPage() {
             </span>
             <span>
               StockDesk
-              <small>Producto de Studio Lexair</small>
+              <small>Por Studio Lexair</small>
             </span>
           </a>
           <nav className="sd-nav" aria-label="Navegación de StockDesk">
             <a href="#producto-stockdesk">Producto</a>
             <a href="#descargas-stockdesk">Descargas</a>
             <a href="#planes-stockdesk">Planes</a>
-            <a href="#acceso-stockdesk">3 meses gratis</a>
+            <a href="#acceso-stockdesk">Acceso</a>
             <a href="#preguntas-stockdesk">Preguntas</a>
             <a href="#consulta-stockdesk">Contacto</a>
             <Link to="/" className="btn btn--ghost btn--small">Studio Lexair</Link>
             <a href="#acceso-stockdesk" className="btn btn--primary btn--small">Entrar</a>
           </nav>
+          <div className="sd-header__mobile">
+            <a href="#acceso-stockdesk" className="btn btn--primary btn--small" onClick={() => setMobileMenuOpen(false)}>
+              {access?.allowed ? 'Abrir app' : 'Entrar'}
+            </a>
+            <button
+              type="button"
+              className="sd-menu-btn"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="sd-mobile-drawer"
+              aria-label={mobileMenuOpen ? 'Cerrar menú de StockDesk' : 'Abrir menú de StockDesk'}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              <Icon name={mobileMenuOpen ? 'x' : 'menu'} size={20} />
+            </button>
+          </div>
         </div>
+        {mobileMenuOpen && (
+          <div id="sd-mobile-drawer" className="sd-mobile-drawer">
+            <div className="container sd-mobile-drawer__grid">
+              <a href="#producto-stockdesk" onClick={() => setMobileMenuOpen(false)}>Producto</a>
+              <a href="#descargas-stockdesk" onClick={() => setMobileMenuOpen(false)}>Descargas por dispositivo</a>
+              <a href="#planes-stockdesk" onClick={() => setMobileMenuOpen(false)}>Planes CUP</a>
+              <a href="#acceso-stockdesk" onClick={() => setMobileMenuOpen(false)}>Acceso negocios · 3 meses gratis</a>
+              <a href="#preguntas-stockdesk" onClick={() => setMobileMenuOpen(false)}>Preguntas frecuentes</a>
+              <a href="#consulta-stockdesk" onClick={() => setMobileMenuOpen(false)}>Contacto y WhatsApp</a>
+              <div className="sd-mobile-drawer__actions">
+                <Link to="/" className="btn btn--ghost btn--small" onClick={() => setMobileMenuOpen(false)}>
+                  Volver a Studio Lexair
+                </Link>
+                <a href={STOCKDESK_CUENTA_URL} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small">
+                  Portal .licencia
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
       <main id="contenido" tabIndex={-1}>
@@ -445,12 +481,12 @@ export function StockDeskPage() {
               </p>
             </div>
 
-            <div className="grid grid-2" style={{ alignItems: 'start' }}>
+            <div className="sd-hero__grid">
               <article className="sd-showcase" aria-label="Vista funcional de StockDesk">
                 <div className="sd-showcase__top">
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                    <span className="badge">Android ARM64 y Windows x64</span>
-                    <span className="badge">Planes mensuales y vitalicios en CUP</span>
+                    <span className="badge badge--sd">Sincronización Madre ↔ Cajas</span>
+                    <span className="badge">Android ARM64 · Windows x64 · Web</span>
                   </div>
                   <div className="sd-showcase__tabs" role="tablist" aria-label="Módulos de StockDesk">
                     {(['inventario', 'ventas', 'reportes'] as const).map((tabKey) => {
@@ -497,23 +533,25 @@ export function StockDeskPage() {
                   Las cuentas, firmas y base de datos propias de la aplicación nativa de StockDesk se mantienen independientes e intactas.
                 </p>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
                   <a className="btn btn--primary btn--small" href="#descargas-stockdesk">Descargas por dispositivo</a>
                   <a className="btn btn--ghost btn--small" href="#planes-stockdesk">Consultar planes</a>
                   <a className="btn btn--ghost btn--small" href="#consulta-stockdesk">Consultar disponibilidad</a>
                 </div>
               </article>
 
-              <article id="acceso-stockdesk" className="card" style={{ padding: '1.5rem' }} aria-label="Acceso para negocios y colaboradores">
-                <p className="eyebrow" style={{ marginBottom: '0.35rem' }}>Negocios con plan · 3 meses gratis colaboradores</p>
-                <h2 style={{ marginBottom: '0.6rem' }}>
-                  {access?.allowed ? 'Acceso a StockDesk activo' : 'Entrar a StockDesk Online'}
-                </h2>
+              <article id="acceso-stockdesk" className="card sd-access-card" aria-label="Acceso para negocios y colaboradores">
+                <div>
+                  <p className="eyebrow" style={{ marginBottom: '0.3rem' }}>Negocios con plan · 3 meses gratis colaboradores</p>
+                  <h2 style={{ margin: 0 }}>
+                    {access?.allowed ? 'Acceso a StockDesk activo' : 'Entrar a StockDesk Online'}
+                  </h2>
+                </div>
 
                 {loading ? (
                   <p className="adm-muted">Comprobando estado de tu cuenta…</p>
                 ) : access?.allowed ? (
-                  <div style={{ display: 'grid', gap: '0.9rem' }}>
+                  <div style={{ display: 'grid', gap: '0.85rem' }}>
                     <div className="portal-note portal-note--ok" role="status">
                       {access.role_scope === 'machine' ? (
                         <>
@@ -532,28 +570,36 @@ export function StockDeskPage() {
                       )}
                     </div>
                     <div className="sd-dl-quota" aria-label="Cupo de equipos y tokens">
-                      <span className="badge">
+                      <span className="badge badge--sd">
                         {STOCKDESK_TIERS[(access.stockdesk_plan as StockDeskTier) || 'esencial']?.label ?? 'Plan Esencial'}
                       </span>
                       <span className="badge">
                         Equipos: {devicesOverview?.active_devices ?? access.active_devices ?? 1} / {devicesOverview?.max_devices ?? access.max_devices ?? 2}
                       </span>
                     </div>
+                    <div className="sd-sync-callout">
+                      <strong>Sincronización Madre ↔ Cajas activa:</strong>{' '}
+                      {access.role_scope === 'machine'
+                        ? 'Esta caja descarga automáticamente los productos y precios creados en la Máquina Madre y envía sus ventas para actualizar el inventario.'
+                        : 'Tu cuenta Madre publica automáticamente productos, precios y ajustes en la nube para todas las cajas que actives con Token SDK.'}
+                    </div>
                     {snapshot && (
-                      <p className="adm-small adm-muted">
-                        Último respaldo web guardado: {new Date(snapshot.updated_at).toLocaleString('es-CU')} ({snapshot.business_name || 'Sin nombre'}).
+                      <p className="adm-small adm-muted" style={{ margin: 0 }}>
+                        Última sincronización en nube: {new Date(snapshot.updated_at).toLocaleString('es-CU')} ({snapshot.business_name || 'Sin nombre'}).
                       </p>
                     )}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-                      <a className="btn btn--primary" href="/stockdesk/app/" target="_top">
+                    <div className="sd-access-actions">
+                      <a className="btn btn--primary" href="/stockdesk/app/" target="_top" style={{ justifyContent: 'center' }}>
                         <Icon name="rocket" size={16} /> Abrir StockDesk Online
                       </a>
-                      <Link className="btn btn--ghost" to="/colaboradores/panel">
-                        Mi panel de colaborador
-                      </Link>
-                      <a className="btn btn--ghost" href={STOCKDESK_CUENTA_URL} target="_blank" rel="noopener noreferrer">
-                        Portal .licencia
-                      </a>
+                      <div className="sd-access-actions__secondary">
+                        <Link className="btn btn--ghost btn--small" to="/colaboradores/panel" style={{ justifyContent: 'center' }}>
+                          Mi panel de colaborador
+                        </Link>
+                        <a className="btn btn--ghost btn--small" href={STOCKDESK_CUENTA_URL} target="_blank" rel="noopener noreferrer" style={{ justifyContent: 'center' }}>
+                          Portal .licencia
+                        </a>
+                      </div>
                     </div>
 
                     {(access.role_scope === 'owner' || access.role_scope === 'admin' || access.is_admin || !access.role_scope) && (
@@ -616,15 +662,10 @@ export function StockDeskPage() {
                       </details>
                     )}
 
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                       <button type="button" className="btn btn--ghost btn--small" onClick={() => void signOut()}>
                         Cerrar sesión
                       </button>
-                      <ControlMapButton
-                        onClick={() => setCtrlOpen(true)}
-                        shortcut={stockDeskControls.find((c) => c.id === 'sd.map')?.keyCombo || 'Alt+M'}
-                        label="Controles"
-                      />
                     </div>
                   </div>
                 ) : user ? (
@@ -865,12 +906,14 @@ export function StockDeskPage() {
 
               <div className="grid grid-3">
                 {COMMERCIAL_PLANS.map((p) => (
-                  <article key={p.id} className="card" style={{ padding: '1.5rem', display: 'grid', gap: '0.75rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h3>{p.name}</h3>
-                      <span className="badge">En preparación</span>
+                  <article key={p.id} className={`card sd-plan-card${p.id === 'profesional' ? ' sd-plan-card--featured' : ''}`}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                      <h3 style={{ margin: 0 }}>{p.name}</h3>
+                      <span className={`badge${p.id === 'profesional' ? ' badge--sd' : ''}`}>
+                        {p.id === 'profesional' ? 'Recomendado' : 'En preparación'}
+                      </span>
                     </div>
-                    <p style={{ fontSize: '1.55rem', fontWeight: 700, margin: 0 }}>
+                    <p className="sd-plan-price">
                       {billingMode === 'mensual' ? p.monthlyCup : p.lifetimeCup}
                     </p>
                     <p className="adm-small adm-muted">{p.summary}</p>
@@ -878,11 +921,11 @@ export function StockDeskPage() {
                       <li>{p.usersLabel} (incluido administrador)</li>
                       <li>{p.devicesLabel}</li>
                       <li>{billingMode === 'mensual' ? 'Permiso offline de hasta 30 días' : 'Actualizaciones incluidas y permiso offline hasta 365 días'}</li>
-                      <li>Una instalación lógica y copias manuales</li>
+                      <li>Sincronización Madre ↔ Cajas en StockDesk Online</li>
                     </ul>
                     <a
                       href="#consulta-stockdesk"
-                      className="btn btn--ghost btn--small"
+                      className={p.id === 'profesional' ? 'btn btn--primary btn--small' : 'btn btn--ghost btn--small'}
                       onClick={() => setInqPlan(`${p.name} · ${billingMode === 'mensual' ? p.monthlyCup : `${p.lifetimeCup} vitalicia`}`)}
                     >
                       Consultar disponibilidad
@@ -896,13 +939,12 @@ export function StockDeskPage() {
               </p>
             </section>
 
-            <section style={{ marginBottom: '3rem' }} aria-label="Evolución offline en desarrollo">
+            <section style={{ marginBottom: '3rem' }} aria-label="Sincronización Madre e Hijos">
               <div className="section-head">
-                <p className="eyebrow">En desarrollo · todavía no disponible como servicio</p>
-                <h2>Trabajar ahora. Sincronizar cuando se pueda.</h2>
+                <p className="eyebrow">Operación multi-equipo · Madre ↔ Cajas</p>
+                <h2>Trabajar ahora. Sincronizar entre tus equipos.</h2>
                 <p className="lead">
-                  La sincronización automática y la vinculación del cliente nuevo están en desarrollo; no se anuncian como servicio
-                  activo ni como descargas listas.
+                  En StockDesk Online (/stockdesk/app/), la Máquina Madre publica catálogo y precios en la nube y tus cajas con Token SDK reciben cambios y reportan sus ventas automáticamente (incluso retomando cola si cae la red). En el cliente nativo .licencia la sincronización automática sigue en validación.
                 </p>
               </div>
               <div className="grid grid-3">

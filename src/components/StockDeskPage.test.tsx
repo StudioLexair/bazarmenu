@@ -207,4 +207,31 @@ describe('StockDeskPage producto dedicado y control de acceso', () => {
     await waitFor(() => expect(mocks.activateStockDeskToken).toHaveBeenCalledWith('SDK-ABCD-1234-EFGH', 'Caja 2'));
     expect(await screen.findByText(/Caja desbloqueada para Bodega Central/i)).toBeInTheDocument();
   });
+
+  it('muestra el menú hamburguesa limpio para móvil/estrecho y explica la sincronización Madre ↔ Cajas al estar activo', async () => {
+    mocks.currentUser.mockResolvedValue({ id: 'u-sync', email: 'madre@negocio.cu' });
+    mocks.fetchStockDeskAccess.mockResolvedValue({
+      allowed: true,
+      is_admin: false,
+      reason: 'collaborator',
+      role_scope: 'owner',
+      user_id: 'u-sync',
+      email: 'madre@negocio.cu',
+      business_name: 'Tienda Matriz',
+      plan_slug: 'sistema',
+    });
+
+    render(
+      <MemoryRouter>
+        <StockDeskPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText(/Sincronización Madre ↔ Cajas activa:/i)).toBeInTheDocument());
+    const toggle = screen.getByRole('button', { name: /Abrir menú de StockDesk/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById('sd-mobile-drawer')).toBeInTheDocument();
+  });
 });

@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.17-stockdesk-token-caja",
-  "title": "Desbloqueo directo con Token SDK en caja y planes StockDesk para todo tipo de negocio",
-  "description": "StockDesk ahora muestra claramente en el acceso su oferta para cualquier negocio (Esencial, Profesional y Negocio) junto al beneficio de 3 meses gratis para colaboradores, e incluye pestaña directa para pegar tokens SDK-XXXX-XXXX-XXXX y desbloquear cajas sin contraseña.",
+  "version": "2026.11.18-stockdesk-sync-y-redisenio",
+  "title": "Sincronización automática Madre ↔ Cajas en StockDesk Online y diseño unificado en /stockdesk",
+  "description": "StockDesk Online ahora sincroniza automáticamente el catálogo, precios y existencias creados en la Máquina Madre hacia todas las cajas Token SDK y reporta sus ventas de vuelta en tiempo real, mientras /stockdesk adopta la identidad naranja/pizarra de StockDesk con barra móvil limpia.",
   "features": [
-    "Nueva pestaña Token SDK (Caja) en /stockdesk/app/ y en /stockdesk para pegar SDK-XXXX-XXXX-XXXX y desbloquear una caja o equipo adicional al instante sin pedir correo ni contraseña",
-    "Verificación continua en servidor mediante stockdesk_machine_status y revocación inmediata desde Ajustes o /stockdesk",
-    "Acceso de StockDesk actualizado para mostrar planes Esencial, Profesional y Negocio para todo tipo de negocio y la ventaja de 3 meses gratis para colaboradores Studio Lexair",
-    "Normalización de datos entre Supabase, /stockdesk y Ajustes de StockDesk Online para emitir, copiar y revocar tokens SDK"
+    "Sincronización automática Madre ↔ Cajas (stockdesk_sync_pull, stockdesk_sync_push y stockdesk_sync_child_sale en Supabase): los productos creados en la Máquina Madre aparecen automáticamente en cajas como Caja 2, y cada venta en caja descuenta stock e informa a la Madre",
+    "Cola local de ventas en cajas sin conexión con reenvío automático al recuperar red e indicador directo de sincronización en barra superior/lateral y Ajustes",
+    "Rediseño de /stockdesk unificado con la identidad comercial naranja/pizarra de StockDesk, acceso directo limpio sin botones desalineados y tarjeta clara de planes",
+    "Cabecera responsiva de una sola línea en escritorio y menú desplegable limpio en pantallas estrechas o móviles sin envolver botones en múltiples filas"
   ]
 }

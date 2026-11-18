@@ -263,6 +263,9 @@ const Store = {
   set(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
+      if (typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud.notifyLocalMutation === 'function') {
+        StudioLexairCloud.notifyLocalMutation(key);
+      }
       return true;
     } catch (e) {
       console.error(`Store.set error (${key}):`, e);
@@ -489,10 +492,27 @@ const Store = {
     add(sale) {
       return Store._transact([Store.KEYS.SALES, Store.KEYS.TRANSACTIONS, Store.KEYS.SHIFTS], () => {
         const sales = this.getAll();
-        const newSale = { id: Store._nextId('sales'), date: new Date().toISOString(), ...sale };
+        const fp = (typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getDeviceFingerprint)
+          ? StudioLexairCloud.getDeviceFingerprint().slice(0, 12)
+          : 'local';
+        const lic = (typeof StudioLexairCloud !== 'undefined') ? (Store.get(StudioLexairCloud.LICENSE_KEY) || {}) : {};
+        const syncUid = sale.sync_uid || `${fp}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+        const newSale = {
+          id: Store._nextId('sales'),
+          date: new Date().toISOString(),
+          sync_uid: syncUid,
+          deviceLabel: lic.deviceName || (lic.roleScope === 'machine' ? 'Caja hija' : 'Máquina Madre'),
+          ...sale
+        };
         sales.push(newSale);
         Store.set(Store.KEYS.SALES, sales);
-        Store.transactions.add({ type: 'income', category: 'Ventas', amount: sale.total, description: `Venta #${newSale.id}` });
+        Store.transactions.add({
+          sync_uid: `tx-${syncUid}`,
+          type: 'income',
+          category: 'Ventas',
+          amount: sale.total,
+          description: `Venta #${newSale.id}`
+        });
         const shifts = Store.get(Store.KEYS.SHIFTS) || [];
         const openIdx = shifts.findIndex(s => s.status === 'open');
         if (openIdx !== -1) {
@@ -535,9 +555,11 @@ const Store = {
           throw e;
         }
       }
-      return Store._transact(
+      const regResult = Store._transact(
         [Store.KEYS.PRODUCTS, Store.KEYS.SALES, Store.KEYS.KARDEX, Store.KEYS.TRANSACTIONS, Store.KEYS.SHIFTS],
         () => {
+          const prevKardexLen = (Store.kardex.getAll() || []).length;
+          const prevTxLen = (Store.transactions.getAll() || []).length;
           const sale = Store.sales.add({
             items: items.map(i => ({ id: i.id, name: i.name, qty: Number(i.qty ?? i.quantity) || 0, price: i.price })),
             subtotal, discount, total, customer, paymentMethod, paidAmount, change
@@ -545,9 +567,24 @@ const Store = {
           items.forEach(it => {
             Store.products.updateStock(it.id, Number(it.qty ?? it.quantity) || 0, `Venta #${sale.id}`);
           });
-          return sale;
+          const allKardex = Store.kardex.getAll() || [];
+          const allTx = Store.transactions.getAll() || [];
+          return {
+            sale,
+            transaction: allTx[prevTxLen] || null,
+            kardexEntries: allKardex.slice(prevKardexLen)
+          };
         }
       );
+      if (typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud.notifyChildSale === 'function') {
+        StudioLexairCloud.notifyChildSale({
+          sale: regResult.sale,
+          items,
+          transaction: regResult.transaction,
+          kardexEntries: regResult.kardexEntries
+        });
+      }
+      return regResult.sale;
     }
   },
 

@@ -69,6 +69,9 @@ const App = {
     },
 
     enterAuthorizedRoute() {
+        if (typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud.startRealtimeSyncLoop === 'function') {
+            StudioLexairCloud.startRealtimeSyncLoop();
+        }
         const hash = window.location.hash.slice(1);
         const device = Store.device.get();
         if (!device) {
@@ -108,6 +111,10 @@ const App = {
         if (!status || !status.allowed || !this.hasVerifiedLicense()) {
             Router.navigate('licencia', {}, { push: false });
             return;
+        }
+
+        if (typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud.syncPullFromCloud === 'function') {
+            await StudioLexairCloud.syncPullFromCloud({ apply: true, silent: true }).catch(() => null);
         }
 
         this.enterAuthorizedRoute();

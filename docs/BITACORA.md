@@ -418,6 +418,10 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Aplicada `supabase/migration_stockdesk_machine_unlock.sql` en `ywrspyrplgwxkwdboaiz`: `stockdesk_activate_machine_token()` desbloquea cajas/equipos directamente con `SDK-XXXX-XXXX-XXXX` sin requerir credenciales del titular, y `stockdesk_machine_status()` valida estado activo y revocación en servidor.
 - Añadida pestaña visible **Token SDK (Caja)** en `/stockdesk/app/` (`licencia.js`, `studiolexair-cloud.js`) y en `/stockdesk` (`StockDeskPage.tsx`) para pegar `SDK-XXXX-XXXX-XXXX`, mostrando de forma explícita los planes **Esencial/Profesional/Negocio** para todo tipo de negocio frente a los **3 meses gratis** de colaboradores Studio Lexair; corregida además la lectura de tokens/equipos en `src/lib/stockdesk.ts` y `settings.js`.
 
+### Sincronización automática Madre ↔ Cajas y unificación visual de `/stockdesk` (2026-11-18)
+- Aplicada `supabase/migration_stockdesk_sync.sql` en `ywrspyrplgwxkwdboaiz` (`stockdesk_sync_pull`, `stockdesk_sync_push`, `stockdesk_sync_child_sale` idempotente por `sync_uid`). La Máquina Madre publica catálogo/precios automáticamente y las cajas Token SDK descargan cambios y devuelven ventas al inventario compartido incluso recuperando cola offline.
+- Rediseñado `/stockdesk` (`StockDeskPage.tsx` + `src/styles.css`) con la paleta naranja/pizarra de StockDesk, acceso ordenado sin desbordes y cabecera de una fila en escritorio con menú hamburguesa limpio en pantallas estrechas/móviles (`< 1040px`).
+
 
 
 

@@ -81,14 +81,21 @@ const LayoutComponents = {
     ];
 
     const links = linksAll.filter(l => this._hasAnyPermission(perms, l.perms));
+    const syncInfo = (typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getSyncBadgeInfo)
+      ? StudioLexairCloud.getSyncBadgeInfo()
+      : { label: 'Nube activa', title: 'Sincronizar con Studio Lexair', state: 'idle' };
 
     return `
-<header class="mobile-topbar fixed top-0 left-0 right-0 bg-white border-b border-slate-200 z-40 px-4 py-3 flex items-center justify-between">
+<header class="mobile-topbar fixed top-0 left-0 right-0 bg-white border-b border-slate-200 z-40 px-4 py-3 flex items-center justify-between gap-2">
   <button onclick="LayoutComponents.toggleMobileMenu()" class="p-2 rounded-lg hover:bg-slate-100">
     ${Components.icons.menu}
   </button>
   <h1 class="text-lg font-bold gradient-text">Stock Desk</h1>
-  <div class="w-10"></div>
+  <button type="button" onclick="StudioLexairCloud && StudioLexairCloud.manualSyncNow({ silent: false })"
+          data-sd-sync-pill data-sync-state="${syncInfo.state}" title="${syncInfo.title}"
+          class="px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[11px] font-semibold truncate max-w-[140px]">
+    ${syncInfo.label}
+  </button>
 </header>
 
 <div id="mobile-menu" class="mobile-menu fixed inset-0 z-50 bg-white">
@@ -151,6 +158,12 @@ const LayoutComponents = {
   </nav>
 
   <div class="p-2 border-t border-slate-100 space-y-1">
+    <button type="button" onclick="StudioLexairCloud && StudioLexairCloud.manualSyncNow({ silent: false })"
+      class="flex items-center gap-3 px-3 py-2 rounded-lg text-orange-700 bg-orange-50 hover:bg-orange-100 transition w-full text-left"
+      title="${syncInfo.title}">
+      <span class="flex-shrink-0 w-5 h-5 flex items-center justify-center font-bold text-xs">↻</span>
+      <span data-sd-sync-pill data-sync-state="${syncInfo.state}" class="font-semibold text-xs opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap truncate">${syncInfo.label}</span>
+    </button>
     <a href="/configuracion" target="_top"
       class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-600 hover:bg-orange-50 hover:text-orange-600 transition w-full"
       title="Configuración de controles y plataforma">

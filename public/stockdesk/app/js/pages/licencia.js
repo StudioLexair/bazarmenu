@@ -255,7 +255,8 @@ const LicenciaPage = {
       const status = await StudioLexairCloud.signIn(email, pass);
       this.gateStatus = status;
       if (status && status.allowed) {
-        this.statusMsg = 'Acceso verificado. Abriendo tu sistema…';
+        this.statusMsg = 'Acceso verificado. Sincronizando negocio…';
+        await StudioLexairCloud.syncPullFromCloud({ apply: true, silent: true }).catch(() => null);
         if (typeof Components !== 'undefined' && Components.toast) {
           Components.toast('Acceso verificado: ' + (status.business_name || 'StockDesk'), 'success', 4000);
         }
@@ -287,6 +288,7 @@ const LicenciaPage = {
       const status = await StudioLexairCloud.claimInviteCode(code, devName);
       this.gateStatus = status;
       if (status && status.allowed) {
+        await StudioLexairCloud.syncPullFromCloud({ apply: true, silent: true }).catch(() => null);
         this.busy = false;
         if (typeof Components !== 'undefined' && Components.toast) {
           Components.toast('Caja desbloqueada: ' + (status.business_name || 'Stock Desk'), 'success', 4000);
