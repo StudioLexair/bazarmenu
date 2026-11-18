@@ -437,6 +437,9 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 ### Fin del bucle en pantalla de carga, logotipo incrustado y `POS_CACHE` offline-first (2026-11-18)
 - Tras el despliegue externo `8c1b5c7a` (AVS `2.0.0`) que volvió a omitir `/stockdesk/app/`, `StaticAppBridge` recargaba en bucle impidiendo que cargara el logotipo; corregido `StaticAppBridge` (verificación previa con `manifest.webmanifest` y tope de un intento), incrustado `logo-square-256.webp?inline` en `PageLoader` (omitido sobre `/stockdesk/app*`), añadida caché offline-first aislada `POS_CACHE` en `sw.js` y preservado AVS `2.0.0` completo.
 
+### Restauración junto a AVS `2.1.0` y limpieza de advertencias en consola (2026-11-18)
+- El despliegue externo `809f1b1e` (AVS `2.1.0`) copió los `.js`/`.css` pero volvió a omitir `/stockdesk/app/index.html` y `/stockdesk/app/manifest.webmanifest`. Restaurado `/stockdesk/app/` íntegro junto con AVS `2.1.0`, eliminados los `<link rel="preload">` globales de `index.html` que daban avisos en otras rutas y reforzado `clearOfflineAndOpen` en `src/App.tsx`.
+
 
 
 

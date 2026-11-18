@@ -1,9 +1,9 @@
 {
-  "version": "2026.11.18-offline-loader-stockdesk-fix",
-  "releasedAt": "2026-11-18T20:15:00Z",
-  "title": "Pantalla de carga instantánea sin bucles y caché offline-first aislada para Stock Desk",
+  "version": "2026.11.18-stockdesk-avs210-sync",
+  "releasedAt": "2026-11-18T21:00:00Z",
+  "title": "Restauración de /stockdesk/app/ con AVS 2.1.0 y limpieza de precargas",
   "notes": [
-    "Incrustado el logotipo en la pantalla de carga para mostrarse de inmediato incluso sin red y desactivada la animación sobre /stockdesk/app/.",
-    "Eliminada toda posibilidad de bucle de recarga en el puente de rutas y activada la caché offline-first aislada POS_CACHE en sw.js para los módulos de Stock Desk Online."
+    "Restaurados /stockdesk/app/index.html y /stockdesk/app/manifest.webmanifest junto con AVS 2.1.0 en producción.",
+    "Eliminadas las etiquetas preload globales no usadas en rutas secundarias y reforzado el limpiado completo de Service Worker en el botón de recuperación."
   ]
 }

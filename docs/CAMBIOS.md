@@ -633,3 +633,8 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - `src/App.tsx` (`StaticAppBridge`): eliminado todo bucle automático de recarga; ahora verifica `/stockdesk/app/manifest.webmanifest` con `sessionStorage` de un solo intento y ofrece botón manual **"Limpiar caché offline y abrir"**.
   - `public/sw.js` y `vite.config.ts`: sistema offline-first dual con `CACHE` (Studio Lexair) y `POS_CACHE` (`POS_PRECACHE` con todos los módulos de `/stockdesk/app/` y `/stockdesk/assets/`), validando `<title>Stock Desk</title>` y tipos MIME para no contaminar nunca las cachés entre aplicaciones.
 - **Verificación:** `node --check public/sw.js`, `npx tsc --noEmit`, `npx vitest run` (449 pruebas), `npm run build`, preservación de AVS `2.0.0` + `1.9.0` + `1.8.0` + `1.5.0`, despliegue a Cloudflare Pages y verificación HTTP/SW en vivo.
+
+## 2026-11-18 · Restauración junto a AVS `2.1.0` y limpieza de advertencias de precarga · agente: Arena
+- **Causa (`image-68.png`):** el despliegue externo `809f1b1e` (AVS `2.1.0`, `19:22:58Z`) copió los `.js`/`.css`/imágenes pero omitió `/stockdesk/app/index.html` y `/stockdesk/app/manifest.webmanifest`, activando el puente seguro `StaticAppBridge` (sin bucles).
+- **Cambios:** eliminados `<link rel="preload">` globales de `index.html` (que generaban avisos cuando se abría otra ruta), reforzado `clearOfflineAndOpen()` en `src/App.tsx` para desregistrar SW obsoleto al pulsar el botón de recuperación, y re-desplegados `/stockdesk/app/` junto con **AVS 2.1.0**.
+- **Verificación:** `npx tsc --noEmit`, `npx vitest run`, `npm run build`, preservación de AVS `2.1.0`, despliegue a Cloudflare Pages y comprobación HTTP/MIME en producción.

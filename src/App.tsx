@@ -120,7 +120,16 @@ function StaticAppBridge({ to, label }: { to: string; label: string }) {
       }
       if ('serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.update().catch(() => undefined)));
+        await Promise.all(
+          regs.map(async (r) => {
+            try {
+              if (r.waiting) r.waiting.postMessage({ type: 'SKIP_WAITING' });
+              await r.unregister();
+            } catch {
+              /* ignorar errores al limpiar registro SW */
+            }
+          }),
+        );
       }
     } catch {
       /* ignorar errores de almacenamiento */
