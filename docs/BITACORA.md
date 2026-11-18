@@ -430,6 +430,10 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Corregido el solapamiento del menú lateral en `/stockdesk/app/` sustituyendo la barra `hover:w-52` por una barra superior limpia con botón hamburguesa (`#sd-pos-burger`) y panel deslizante (`#sd-pos-drawer`) disponible en PC, tablet y móvil; mismo panel lateral deslizante añadido a `/stockdesk` y `/stockdesk/panel`.
 - Eliminadas las redirecciones a `/configuracion` desde StockDesk POS (`components-layout.js`, `settings.js`), `/admin`, `/colaboradores/panel` y `/embajadores/panel`; ahora cada aplicación abre su propio modal de Configuración y Controles dentro de sí misma (`ControlMapModal` con pestaña de ajustes propios en React y `#sd-controls-modal` en StockDesk POS), conservando `/configuracion` exclusivamente en la plataforma principal de Studio Lexair (`Más → Configuración`).
 
+### Restauración de `/stockdesk/app/` y preservación de AVS `1.9.0` (2026-11-18)
+- Detectado que el despliegue `353bb444` (publicación directa de AVS `1.9.0`) había omitido `public/stockdesk/app/`, haciendo que `/stockdesk/app/` cayera en el fallback SPA `/* /index.html 200` (`Error 404` / bloqueo de acceso).
+- Blindados `_redirects` (`/stockdesk/app -> /stockdesk/app/ 301`), `_headers` (`no-cache, must-revalidate` para el HTML de `/stockdesk/app/`), `sw.js` (`NAV_TIMEOUT_MS = 8000`, exclusión explícita de apps independientes) y `App.tsx` (`StaticAppBridge`), desplegando conjuntamente `/stockdesk/app/` y `AVS 1.9.0`.
+
 
 
 

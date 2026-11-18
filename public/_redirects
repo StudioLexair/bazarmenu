@@ -1,3 +1,4 @@
 /lexairdownload /lexairdownload/ 301
+/stockdesk/app /stockdesk/app/ 301
 # Aplicación de una sola página: cualquier ruta sin archivo sirve index.html.
 /*    /index.html   200

@@ -1,9 +1,9 @@
 {
-  "version": "2026.11.18-stockdesk-hamburguesa-modal",
-  "releasedAt": "2026-11-18T19:00:00Z",
-  "title": "Menú hamburguesa deslizante en StockDesk y configuración modal por aplicación",
+  "version": "2026.11.18-stockdesk-pos-restore",
+  "releasedAt": "2026-11-18T19:45:00Z",
+  "title": "Restauración de Stock Desk Online (/stockdesk/app/) y blindaje de rutas y caché",
   "notes": [
-    "Botón de hamburguesa con panel lateral deslizante unificado en StockDesk Web, Dashboard Administrativo y POS Web (sin solapar el contenido).",
-    "Eliminada la redirección a /configuracion desde StockDesk y portales privados: cada aplicación abre su propio modal de Configuración y Controles sin abandonar la vista."
+    "Restaurado /stockdesk/app/ junto con la versión 1.9.0 de AVS en producción para evitar el error 404 al abrir Stock Desk Online.",
+    "Añadida redirección 301 de /stockdesk/app a /stockdesk/app/, cabeceras sin caché larga para el HTML de /stockdesk/app/, tolerancia de red de 8 s en sw.js y puente de recarga directa en el router SPA."
   ]
 }

@@ -616,3 +616,12 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - Añadida pestaña local `Configuración de {app}` (apariencia Oscuro/Claro + comprobación de actualizaciones) dentro de `ControlMapModal` y eliminado todo enlace hacia `/configuracion` fuera de la plataforma principal de Studio Lexair.
   - Creado en `/stockdesk/app/` el modal local `#sd-controls-modal` (`LayoutComponents.openControlsModal`) con atajos editables (`Alt+M`, `Alt+B`, `Alt+Y`, `Alt+R`, `Alt+C`, `Alt+P`, `Alt+I`, `Alt+O`, `Alt+S`), paleta de colores StockDesk y selector de dispositivo sin abandonar nunca el punto de venta.
 - **Verificación:** `node --check` en los JS de `/stockdesk/app/`, `npx tsc --noEmit`, `npx vitest run` (pruebas en `ControlMapModal.test.tsx`, `StockDeskPage.test.tsx` y `StockDeskAdminDashboard.test.tsx`), `npm run build`, preservación de `/avs/` `1.8.0`, despliegue a Cloudflare Pages y verificación en vivo.
+
+## 2026-11-18 · Restauración de `/stockdesk/app/` y blindaje de rutas/caché/SW · agente: Arena
+- **Diagnóstico de `Error 404` en `/stockdesk/app/`:** un despliegue externo posterior a `52e2bdbf` (`353bb444`, AVS `1.9.0`) sobrescribió producción sin incluir `public/stockdesk/app/`, provocando que Cloudflare aplicara el fallback SPA `/* /index.html 200` y React mostrara `Página no encontrada`.
+- **Corrección y blindaje (`public/_redirects`, `public/_headers`, `public/sw.js`, `src/App.tsx`, `src/App.test.tsx`, `public/release-notes.json`):**
+  - Añadida redirección `301` `/stockdesk/app /stockdesk/app/` en `_redirects`.
+  - Añadidas cabeceras `Cache-Control: no-cache, must-revalidate` en `/stockdesk/app/` y `/stockdesk/app/index.html` (`max-age=300, must-revalidate` en `js/*` y `css/*`) y `wss://` en `connect-src`.
+  - Aumentado `NAV_TIMEOUT_MS` a `8000` en `sw.js` y reforzado el puente `StaticAppBridge` en `src/App.tsx` (probado en `src/App.test.tsx`) para forzar recarga directa al servidor si un shell SPA antiguo intercepta `/stockdesk/app*`.
+  - Preservada íntegramente la publicación `AVS 1.9.0` (`/avs/`, `/avs/avs.js`, `/avs/version.json`, `/downloads/AVS-1.9.0-release-signed.apk`) junto con `/stockdesk/app/`.
+- **Verificación:** `npx tsc --noEmit`, `npx vitest run`, `npm run build`, preservación de AVS `1.9.0`, despliegue a Cloudflare Pages y comprobación HTTP/CSP en producción sobre `studiolexair.ddns.net/stockdesk/app/` y `/avs/`.

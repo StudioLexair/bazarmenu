@@ -9,9 +9,14 @@
 const BUILD = '__BUILD_ID__';
 const CACHE = `studio-lexair-${BUILD}`;
 const PRECACHE = /*__PRECACHE__*/ [];
-const NAV_TIMEOUT_MS = 3000;
+const NAV_TIMEOUT_MS = 8000;
 const SWR_PATHS = ['/portfolio/', '/brand/', '/docs/', '/icons/'];
 const SWR_FILE = /\.(webp|png|jpe?g|svg|pdf|ico)$/i;
+const INDEPENDENT_APP_PREFIXES = ['/lexairdownload', '/stockdesk/app', '/avs', '/downloads'];
+
+function isIndependentAppPath(pathname) {
+  return INDEPENDENT_APP_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -63,6 +68,10 @@ function withTimeout(promise, ms) {
 }
 
 async function navigate(req) {
+  const url = new URL(req.url);
+  if (isIndependentAppPath(url.pathname)) {
+    return fetch(req, { cache: 'no-cache' });
+  }
   const cache = await caches.open(CACHE);
   try {
     const res = await withTimeout(fetch(req, { cache: 'no-cache' }), NAV_TIMEOUT_MS);
@@ -128,13 +137,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/ads.js' || url.pathname === '/release-notes.json') return;
-  // Lexair Download y Stock Desk Online tienen su propio HTML y recursos: no los guardar como shell de Studio.
-  if (url.pathname === '/lexairdownload' || url.pathname.startsWith('/lexairdownload/')) return;
-  if (url.pathname === '/stockdesk/app' || url.pathname.startsWith('/stockdesk/app/')) return;
-
-  if (url.pathname === '/avs' || url.pathname.startsWith('/avs/') || url.pathname.startsWith('/downloads/')) {
-    return;
-  }
+  // Lexair Download, Stock Desk Online, AVS y descargas tienen su propio HTML y recursos: no interceptarlos ni usar el shell de Studio.
+  if (isIndependentAppPath(url.pathname)) return;
   if (req.mode === 'navigate') {
     event.respondWith(navigate(req));
     return;

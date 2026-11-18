@@ -1,4 +1,4 @@
-import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { ContentGuard } from './components/ContentGuard';
@@ -71,6 +71,33 @@ class ErrorBoundary extends Component<
   }
 }
 
+function StaticAppBridge({ to, label }: { to: string; label: string }) {
+  useEffect(() => {
+    // Si una caché antigua del SPA intercepta /stockdesk/app, forzamos recarga directa desde el servidor.
+    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/assets/')) {
+      try {
+        window.location.replace(to);
+      } catch {
+        /* fallback visual debajo */
+      }
+    }
+  }, [to]);
+
+  return (
+    <main className="page-card-wrap" style={{ minHeight: '70vh', display: 'grid', placeItems: 'center', padding: '2rem' }}>
+      <div style={{ maxWidth: 420, textAlign: 'center', display: 'grid', gap: '0.85rem', justifyItems: 'center' }}>
+        <h1 style={{ fontSize: '1.35rem', fontWeight: 700 }}>Abriendo {label}</h1>
+        <p style={{ color: 'var(--muted)', fontSize: '0.95rem' }}>
+          Estamos cargando la aplicación independiente directamente desde el servidor.
+        </p>
+        <a className="btn btn-primary" href={to}>
+          Abrir {label}
+        </a>
+      </div>
+    </main>
+  );
+}
+
 export function AppRoutes() {
   const { pathname } = useLocation();
   return (
@@ -90,6 +117,8 @@ export function AppRoutes() {
         {/* Página de producto dedicada de StockDesk y su Dashboard administrativo. */}
         <Route path="stockdesk" element={<StockDeskPage />} />
         <Route path="stockdesk/panel" element={<StockDeskAdminDashboard />} />
+        <Route path="stockdesk/app" element={<StaticAppBridge to="/stockdesk/app/" label="Stock Desk Online" />} />
+        <Route path="stockdesk/app/*" element={<StaticAppBridge to="/stockdesk/app/" label="Stock Desk Online" />} />
         {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
         <Route path="editor" element={<EditorPage />} />
         {/* Catálogo temporal de 24 h con nombre propio (enlace compartido, solo lectura). */}
