@@ -120,15 +120,19 @@ const Store = {
 
   _nextId(entidad) {
     const seq = this.get(this.SEQ_KEY) || {};
-    if (typeof seq[entidad] !== 'number') {
-      const origen = {
-        products: this.KEYS.PRODUCTS, sales: this.KEYS.SALES,
-        kardex: this.KEYS.KARDEX, transactions: this.KEYS.TRANSACTIONS
-      }[entidad];
-      const lista = origen ? (this.get(origen) || []) : [];
-      seq[entidad] = lista.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0);
-    }
-    seq[entidad] += 1;
+    const origen = {
+      products: this.KEYS.PRODUCTS,
+      sales: this.KEYS.SALES,
+      kardex: this.KEYS.KARDEX,
+      transactions: this.KEYS.TRANSACTIONS,
+      payroll: this.KEYS.PAYROLL
+    }[entidad];
+    const lista = origen ? (this.get(origen) || []) : [];
+    const maxExistente = Array.isArray(lista)
+      ? lista.reduce((m, x) => Math.max(m, Number(x && x.id) || 0), 0)
+      : 0;
+    const base = Math.max(Number(seq[entidad]) || 0, maxExistente);
+    seq[entidad] = base + 1;
     this.set(this.SEQ_KEY, seq);
     return seq[entidad];
   },
@@ -297,6 +301,7 @@ const Store = {
       return Store._transact([Store.KEYS.PRODUCTS, Store.KEYS.KARDEX], () => {
         const products = this.getAllConBajas();
         const newId = Store._nextId('products');
+        const nowIso = new Date().toISOString();
         const newProduct = {
           ...product,
           id: newId,
@@ -309,7 +314,8 @@ const Store = {
           unitOfMeasure: product.unitOfMeasure || 'unidad',
           minStock: product.minStock || 5,
           active: true,
-          createdAt: new Date().toISOString()
+          stockEditedAt: nowIso,
+          createdAt: nowIso
         };
         products.push(newProduct);
         Store.set(Store.KEYS.PRODUCTS, products);
@@ -326,9 +332,14 @@ const Store = {
         if (data.stock !== undefined && (data.stock < 0 || !Number.isFinite(data.stock))) {
           throw new Error(`Stock inválido para ${products[index].name || id}: ${data.stock}`);
         }
-        products[index] = { ...products[index], ...data };
+        const stockChanged = data.stock !== undefined && data.stock !== oldStock;
+        products[index] = {
+          ...products[index],
+          ...data,
+          ...(stockChanged ? { stockEditedAt: new Date().toISOString() } : {})
+        };
         Store.set(Store.KEYS.PRODUCTS, products);
-        if (data.stock !== undefined && data.stock !== oldStock) {
+        if (stockChanged) {
           const diff = data.stock - oldStock;
           Store.kardex.add(id, diff > 0 ? 'entrada' : 'salida', Math.abs(diff), 'Ajuste manual');
         }
@@ -423,8 +434,12 @@ const Store = {
     add(productId, type, quantity, reason) {
       const entries = this.getAll();
       const product = Store.products.getById(productId);
+      const fp = (typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getDeviceFingerprint)
+        ? StudioLexairCloud.getDeviceFingerprint().slice(0, 12)
+        : 'local';
       entries.push({
         id: Store._nextId('kardex'),
+        sync_uid: `kx-${fp}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         productId,
         productName: product?.name || 'Producto',
         type,
@@ -592,7 +607,12 @@ const Store = {
     getAll() { return Store.get(Store.KEYS.TRANSACTIONS) || []; },
     add(transaction) {
       const transactions = this.getAll();
-      transactions.push({ id: Date.now(), date: new Date().toISOString(), ...transaction });
+      const fp = (typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getDeviceFingerprint)
+        ? StudioLexairCloud.getDeviceFingerprint().slice(0, 12)
+        : 'local';
+      const syncUid = (transaction && transaction.sync_uid)
+        || `tx-${fp}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      transactions.push({ id: Date.now(), date: new Date().toISOString(), sync_uid: syncUid, ...transaction });
       Store.set(Store.KEYS.TRANSACTIONS, transactions);
     },
     getByType(type) { return this.getAll().filter(t => t.type === type); },

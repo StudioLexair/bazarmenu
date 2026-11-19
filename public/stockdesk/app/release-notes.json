@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.20-sd-pos-v1.0.2",
-  "releasedAt": "2026-11-20T02:00:00Z",
-  "title": "Stock Desk App tiene mejoras",
-  "description": "Tu aplicación de punto de venta e inventario ahora cuenta con verificación de actualizaciones e instalación propias.",
+  "version": "2026.11.20-sd-pos-v1.0.3",
+  "releasedAt": "2026-11-20T18:30:00Z",
+  "title": "Sincronización Madre ↔ Cajas mejorada",
+  "description": "Stock Desk POS ahora sincroniza ventas, stock y correlativos en ambos sentidos sin sobreescribir inventario ni repetir folios.",
   "features": [
-    "Instalación independiente con el icono oficial de Stock Desk",
-    "Modal de actualización propio sin mezclar con la web comercial",
-    "Sincronización continua con tus cajas e inventario offline"
+    "Descuento real de inventario en la Máquina Madre y Cajas hijas",
+    "Correlativos de venta únicos sin colisiones de ID (#)",
+    "Actualización automática en tiempo real mientras la caja está abierta"
   ]
 }

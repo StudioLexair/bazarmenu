@@ -1239,6 +1239,25 @@ Deno.serve(async (req) => {
       return json(await buildOverview(actor), 200, origin);
     }
 
+    if (action === 'sync_head') {
+      const { data: snap } = await admin
+        .from('pos_snapshots')
+        .select('updated_at, last_actor_device')
+        .eq('user_id', actor.owner_user_id)
+        .maybeSingle();
+
+      return json(
+        {
+          ok: true,
+          empty: !snap,
+          updated_at: snap?.updated_at ?? null,
+          last_actor_device: snap?.last_actor_device ?? null,
+        },
+        200,
+        origin,
+      );
+    }
+
     if (action === 'sync_pull') {
       const { data: snap } = await admin
         .from('pos_snapshots')
@@ -1297,27 +1316,127 @@ Deno.serve(async (req) => {
         .eq('user_id', actor.owner_user_id)
         .maybeSingle();
 
-      if (existing?.data_json && typeof existing.data_json === 'object') {
-        const exData = existing.data_json as Record<string, unknown>;
-        const incSales = Array.isArray(merged.stockdesk_sales) ? (merged.stockdesk_sales as Array<Record<string, unknown>>) : [];
-        const exSales = Array.isArray(exData.stockdesk_sales) ? (exData.stockdesk_sales as Array<Record<string, unknown>>) : [];
-        const incUids = new Set(incSales.map((s) => s.sync_uid).filter(Boolean));
-        const missingSales = exSales.filter((s) => s.sync_uid && !incUids.has(s.sync_uid));
+      const saleKey = (s: Record<string, unknown>) =>
+        typeof s.sync_uid === 'string' && s.sync_uid.trim()
+          ? s.sync_uid.trim()
+          : `${s.id ?? ''}|${s.date ?? ''}|${s.total ?? ''}`;
 
-        if (missingSales.length > 0) {
-          merged.stockdesk_sales = [...incSales, ...missingSales];
+      const txKey = (t: Record<string, unknown>) =>
+        typeof t.sync_uid === 'string' && t.sync_uid.trim()
+          ? t.sync_uid.trim()
+          : `${t.id ?? ''}|${t.date ?? ''}|${t.amount ?? ''}|${t.description ?? ''}`;
 
-          const incTx = Array.isArray(merged.stockdesk_transactions)
-            ? (merged.stockdesk_transactions as Array<Record<string, unknown>>)
-            : [];
-          const exTx = Array.isArray(exData.stockdesk_transactions)
-            ? (exData.stockdesk_transactions as Array<Record<string, unknown>>)
-            : [];
-          const incTxUids = new Set(incTx.map((t) => t.sync_uid).filter(Boolean));
-          const missingTx = exTx.filter((t) => t.sync_uid && !incTxUids.has(t.sync_uid));
-          if (missingTx.length > 0) merged.stockdesk_transactions = [...incTx, ...missingTx];
-        }
+      const kxKey = (k: Record<string, unknown>) =>
+        typeof k.sync_uid === 'string' && k.sync_uid.trim()
+          ? k.sync_uid.trim()
+          : `${k.id ?? ''}|${k.productId ?? ''}|${k.date ?? ''}|${k.reason ?? ''}`;
+
+      const maxArrId = (arr: unknown): number => {
+        if (!Array.isArray(arr)) return 0;
+        return arr.reduce((m, item) => {
+          const idNum = Number((item as Record<string, unknown>)?.id);
+          return Number.isFinite(idNum) && idNum > m ? idNum : m;
+        }, 0);
+      };
+
+      const exData = (existing?.data_json && typeof existing.data_json === 'object'
+        ? existing.data_json
+        : {}) as Record<string, unknown>;
+
+      // Deduplicar ventas entrantes conservando el orden cronológico
+      const rawIncSales = Array.isArray(merged.stockdesk_sales) ? (merged.stockdesk_sales as Array<Record<string, unknown>>) : [];
+      const seenIncSaleKeys = new Set<string>();
+      const incSales: Array<Record<string, unknown>> = [];
+      for (const s of rawIncSales) {
+        const k = saleKey(s);
+        if (seenIncSaleKeys.has(k)) continue;
+        seenIncSaleKeys.add(k);
+        incSales.push(s);
       }
+
+      const exSales = Array.isArray(exData.stockdesk_sales) ? (exData.stockdesk_sales as Array<Record<string, unknown>>) : [];
+      const missingSales = exSales.filter((s) => !seenIncSaleKeys.has(saleKey(s)));
+
+      if (missingSales.length > 0) {
+        const combinedSales = [...incSales, ...missingSales];
+        combinedSales.sort((a, b) => {
+          const ta = Date.parse(String(a.date ?? '')) || 0;
+          const tb = Date.parse(String(b.date ?? '')) || 0;
+          if (ta !== tb) return ta - tb;
+          return (Number(a.id) || 0) - (Number(b.id) || 0);
+        });
+        merged.stockdesk_sales = combinedSales;
+
+        // Fusionar transacciones de caja hija que la Madre aún no había descargado
+        const incTx = Array.isArray(merged.stockdesk_transactions)
+          ? (merged.stockdesk_transactions as Array<Record<string, unknown>>)
+          : [];
+        const exTx = Array.isArray(exData.stockdesk_transactions)
+          ? (exData.stockdesk_transactions as Array<Record<string, unknown>>)
+          : [];
+        const incTxKeys = new Set(incTx.map(txKey));
+        const missingTx = exTx.filter((t) => !incTxKeys.has(txKey(t)));
+        if (missingTx.length > 0) merged.stockdesk_transactions = [...incTx, ...missingTx];
+
+        // Fusionar kardex de caja hija que la Madre aún no había descargado
+        const incKx = Array.isArray(merged.stockdesk_kardex)
+          ? (merged.stockdesk_kardex as Array<Record<string, unknown>>)
+          : [];
+        const exKx = Array.isArray(exData.stockdesk_kardex)
+          ? (exData.stockdesk_kardex as Array<Record<string, unknown>>)
+          : [];
+        const incKxKeys = new Set(incKx.map(kxKey));
+        const missingKx = exKx.filter((k) => !incKxKeys.has(kxKey(k)));
+        if (missingKx.length > 0) merged.stockdesk_kardex = [...incKx, ...missingKx];
+
+        // CRÍTICO: descontar de stockdesk_products las unidades vendidas en missingSales
+        // (salvo que la Madre haya reabastecido/editado manualmente ese producto después de esa venta).
+        if (Array.isArray(merged.stockdesk_products)) {
+          const products = (merged.stockdesk_products as Array<Record<string, unknown>>).map((p) => ({ ...p }));
+          const byId = new Map<string, Record<string, unknown>>();
+          for (const p of products) byId.set(String(p.id ?? ''), p);
+
+          for (const ms of missingSales) {
+            const saleTimeMs = Date.parse(String(ms.syncedAt || ms.date || '')) || 0;
+            const items = Array.isArray(ms.items) ? (ms.items as Array<Record<string, unknown>>) : [];
+            for (const it of items) {
+              const pid = String(it.id ?? it.productId ?? '');
+              const qty = Number(it.qty ?? it.quantity ?? 0) || 0;
+              if (!pid || qty <= 0) continue;
+              const prod = byId.get(pid);
+              if (!prod) continue;
+              const editedAtMs = prod.stockEditedAt ? (Date.parse(String(prod.stockEditedAt)) || 0) : 0;
+              if (editedAtMs > 0 && saleTimeMs > 0 && editedAtMs > saleTimeMs) continue;
+              prod.stock = Math.max(0, (Number(prod.stock ?? 0) || 0) - qty);
+            }
+          }
+          merged.stockdesk_products = products;
+        }
+      } else {
+        incSales.sort((a, b) => {
+          const ta = Date.parse(String(a.date ?? '')) || 0;
+          const tb = Date.parse(String(b.date ?? '')) || 0;
+          if (ta !== tb) return ta - tb;
+          return (Number(a.id) || 0) - (Number(b.id) || 0);
+        });
+        merged.stockdesk_sales = incSales;
+      }
+
+      // Garantizar contadores monotónicos (nunca retroceden ni duplican #ID)
+      const incSeq = (merged.stockdesk_seq && typeof merged.stockdesk_seq === 'object'
+        ? merged.stockdesk_seq
+        : {}) as Record<string, unknown>;
+      const exSeq = (exData.stockdesk_seq && typeof exData.stockdesk_seq === 'object'
+        ? exData.stockdesk_seq
+        : {}) as Record<string, unknown>;
+      merged.stockdesk_seq = {
+        ...exSeq,
+        ...incSeq,
+        products: Math.max(Number(incSeq.products || 0), Number(exSeq.products || 0), maxArrId(merged.stockdesk_products)),
+        sales: Math.max(Number(incSeq.sales || 0), Number(exSeq.sales || 0), maxArrId(merged.stockdesk_sales)),
+        kardex: Math.max(Number(incSeq.kardex || 0), Number(exSeq.kardex || 0), maxArrId(merged.stockdesk_kardex)),
+        transactions: Math.max(Number(incSeq.transactions || 0), Number(exSeq.transactions || 0), maxArrId(merged.stockdesk_transactions)),
+      };
 
       const nowIso = new Date().toISOString();
       const { error } = await admin.from('pos_snapshots').upsert({
@@ -1387,42 +1506,97 @@ Deno.serve(async (req) => {
         return json({ ok: true, duplicate: true, updated_at: snap?.updated_at ?? nowIso, data_json: dataJson }, 200, origin);
       }
 
-      const maxId = sales.reduce((acc, s) => {
+      const currentSeq = (dataJson.stockdesk_seq && typeof dataJson.stockdesk_seq === 'object'
+        ? { ...(dataJson.stockdesk_seq as Record<string, unknown>) }
+        : {}) as Record<string, unknown>;
+
+      const maxSaleId = sales.reduce((acc, s) => {
         const n = Number(s.id);
         return Number.isFinite(n) && n > acc ? n : acc;
       }, 0);
+      const nextSaleId = Math.max(maxSaleId, Number(currentSeq.sales || 0)) + 1;
 
       const cleanSale = {
         ...pSale,
-        id: maxId + 1,
+        id: nextSaleId,
         syncedFromDevice: actor.device_name || 'Caja SDK',
         syncedAt: nowIso,
       };
       sales.push(cleanSale);
+      sales.sort((a, b) => {
+        const ta = Date.parse(String(a.date ?? '')) || 0;
+        const tb = Date.parse(String(b.date ?? '')) || 0;
+        if (ta !== tb) return ta - tb;
+        return (Number(a.id) || 0) - (Number(b.id) || 0);
+      });
       dataJson.stockdesk_sales = sales;
 
+      const txs = Array.isArray(dataJson.stockdesk_transactions)
+        ? ([...dataJson.stockdesk_transactions] as Array<Record<string, unknown>>)
+        : [];
+      let maxTxId = Math.max(
+        Number(currentSeq.transactions || 0),
+        txs.reduce((acc, t) => Math.max(acc, Number(t.id) || 0), 0),
+      );
       if (pTx) {
-        const txs = Array.isArray(dataJson.stockdesk_transactions) ? [...dataJson.stockdesk_transactions] : [];
-        txs.push(pTx);
+        const txUid = typeof pTx.sync_uid === 'string' && pTx.sync_uid.trim() ? pTx.sync_uid.trim() : (syncUid ? `tx-${syncUid}` : null);
+        if (!txUid || !txs.some((t) => t.sync_uid === txUid)) {
+          maxTxId += 1;
+          txs.push({
+            ...pTx,
+            id: Number(pTx.id) > 1_000_000_000 ? pTx.id : maxTxId,
+            sync_uid: txUid,
+            description: `Venta #${nextSaleId}`,
+          });
+        }
         dataJson.stockdesk_transactions = txs;
       }
+
+      const kx = Array.isArray(dataJson.stockdesk_kardex)
+        ? ([...dataJson.stockdesk_kardex] as Array<Record<string, unknown>>)
+        : [];
+      let maxKxId = Math.max(
+        Number(currentSeq.kardex || 0),
+        kx.reduce((acc, k) => Math.max(acc, Number(k.id) || 0), 0),
+      );
       if (pKardex.length > 0) {
-        const kx = Array.isArray(dataJson.stockdesk_kardex) ? [...dataJson.stockdesk_kardex] : [];
-        dataJson.stockdesk_kardex = [...kx, ...pKardex];
+        for (let idx = 0; idx < pKardex.length; idx++) {
+          const entry = pKardex[idx];
+          const kUid = typeof entry.sync_uid === 'string' && entry.sync_uid.trim()
+            ? entry.sync_uid.trim()
+            : (syncUid ? `kx-${syncUid}-${idx}` : null);
+          if (kUid && kx.some((existingK) => existingK.sync_uid === kUid)) continue;
+          maxKxId += 1;
+          kx.push({
+            ...entry,
+            id: maxKxId,
+            sync_uid: kUid,
+            reason: `Venta #${nextSaleId}`,
+          });
+        }
+        dataJson.stockdesk_kardex = kx;
       }
+
       if (pItems.length > 0 && Array.isArray(dataJson.stockdesk_products)) {
         const qtyMap = new Map<string, number>();
         for (const it of pItems) {
-          const pid = String(it.productId ?? '');
-          const q = Number(it.quantity ?? 0) || 0;
-          qtyMap.set(pid, (qtyMap.get(pid) ?? 0) + q);
+          const pid = String(it.productId ?? it.id ?? '');
+          const q = Number(it.quantity ?? it.qty ?? 0) || 0;
+          if (pid && q > 0) qtyMap.set(pid, (qtyMap.get(pid) ?? 0) + q);
         }
         dataJson.stockdesk_products = (dataJson.stockdesk_products as Array<Record<string, unknown>>).map((p) => {
           const delta = qtyMap.get(String(p.id ?? ''));
           if (!delta) return p;
-          return { ...p, stock: Math.max(0, Number(p.stock ?? 0) - delta) };
+          return { ...p, stock: Math.max(0, (Number(p.stock ?? 0) || 0) - delta) };
         });
       }
+
+      dataJson.stockdesk_seq = {
+        ...currentSeq,
+        sales: nextSaleId,
+        kardex: maxKxId,
+        transactions: maxTxId,
+      };
 
       const { error } = await admin
         .from('pos_snapshots')
@@ -1432,6 +1606,7 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 500, origin);
       await logPosAction(actor.owner_user_id, actor.role_scope, actor.device_name || 'Caja', 'child_sale', {
         sync_uid: syncUid,
+        sale_id: nextSaleId,
         items: pItems.length,
       });
 

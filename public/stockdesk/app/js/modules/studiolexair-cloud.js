@@ -16,6 +16,7 @@ const StudioLexairCloud = {
   MACHINE_AUTH_KEY: 'stockdesk_machine_auth',
   STAFF_AUTH_KEY: 'stockdesk_staff_auth',
   PENDING_SALES_KEY: 'stockdesk_pending_child_sales',
+  OWNER_DIRTY_KEY: 'stockdesk_owner_dirty',
   CATALOG_CACHE_KEY: 'stockdesk_catalog_cache_v2',
   USD_RATE_CACHE_KEY: 'stockdesk_usd_rate_v1',
   DEFAULT_USD_RATE: 950,
@@ -24,13 +25,16 @@ const StudioLexairCloud = {
 
   _applyingRemoteSync: false,
   _pushTimer: null,
+  _headTimer: null,
   _pendingRetryTimer: null,
   _syncListenersAttached: false,
   _syncBusy: false,
+  _headBusy: false,
   _syncState: 'idle',
   _syncMessage: 'Listo',
   _lastSyncAt: null,
   _lastPullAttemptMs: 0,
+  _lastHeadCheckMs: 0,
   _lastServerUpdatedAt: null,
 
   _headers(token) {
@@ -654,6 +658,12 @@ const StudioLexairCloud = {
   },
 
   async signOutCloud() {
+    if (this._pushTimer) { clearTimeout(this._pushTimer); this._pushTimer = null; }
+    if (this._headTimer) { clearInterval(this._headTimer); this._headTimer = null; }
+    if (this._pendingRetryTimer) { clearInterval(this._pendingRetryTimer); this._pendingRetryTimer = null; }
+    this._markOwnerDirty(false);
+    this._lastServerUpdatedAt = null;
+    this._lastSyncAt = null;
     this.saveSession(null);
     this.saveMachineAuth(null);
     this.saveStaffAuth(null);
@@ -776,11 +786,27 @@ const StudioLexairCloud = {
     } catch (_) {}
   },
 
+  _isOwnerDirty() {
+    try {
+      return localStorage.getItem(this.OWNER_DIRTY_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  },
+
+  _markOwnerDirty(dirty) {
+    try {
+      if (dirty) localStorage.setItem(this.OWNER_DIRTY_KEY, '1');
+      else localStorage.removeItem(this.OWNER_DIRTY_KEY);
+    } catch (_) {}
+  },
+
   notifyLocalMutation(key) {
     if (this._applyingRemoteSync) return;
     if (!this.isSyncableKey(key)) return;
     if (!this.hasValidLocalLicense()) return;
     if (this.getRoleScope() !== 'owner') return;
+    this._markOwnerDirty(true);
     this.scheduleMotherAutoPush(900);
   },
 
@@ -812,6 +838,8 @@ const StudioLexairCloud = {
       Store.KEYS.CATEGORIES,
       Store.KEYS.WAREHOUSES,
       Store.KEYS.SALES,
+      Store.KEYS.TRANSACTIONS,
+      Store.KEYS.KARDEX,
       Store.KEYS.KITS,
       Store.KEYS.SUPPLIERS,
       Store.KEYS.SETTINGS,
@@ -822,13 +850,44 @@ const StudioLexairCloud = {
     try {
       Object.entries(dataJson).forEach(([k, v]) => {
         if (!allowedKeys.has(k) || protectedLocal.has(k)) return;
-        if (isOwnerMerge && k !== Store.KEYS.SALES && k !== Store.KEYS.TRANSACTIONS && k !== Store.KEYS.KARDEX && k !== Store.KEYS.PRODUCTS) {
+        if (isOwnerMerge && k !== Store.KEYS.SALES && k !== Store.KEYS.TRANSACTIONS && k !== Store.KEYS.KARDEX && k !== Store.KEYS.PRODUCTS && k !== Store.SEQ_KEY) {
           return;
         }
-        const prevStr = JSON.stringify(Store.get(k));
+        const prevVal = Store.get(k);
+        const prevStr = JSON.stringify(prevVal);
         let nextVal = v;
-        if (preserveLocalPendingCatalog && k === Store.KEYS.PRODUCTS && Array.isArray(v)) {
-          nextVal = this._applyPendingDeltasLocally(v);
+        if (k === Store.SEQ_KEY && v && typeof v === 'object') {
+          const mergedSeq = { ...v };
+          if (isOwnerMerge && prevVal && typeof prevVal === 'object') {
+            Object.keys(prevVal).forEach((seqKey) => {
+              mergedSeq[seqKey] = Math.max(Number(prevVal[seqKey]) || 0, Number(mergedSeq[seqKey]) || 0);
+            });
+          }
+          nextVal = mergedSeq;
+        } else if (preserveLocalPendingCatalog && k === Store.KEYS.PRODUCTS && Array.isArray(v)) {
+          nextVal = this._applyPendingDeltasLocally(v, Array.isArray(dataJson[Store.KEYS.SALES]) ? dataJson[Store.KEYS.SALES] : []);
+        } else if (k === Store.KEYS.SALES && Array.isArray(v)) {
+          const deduped = [];
+          const seen = new Set();
+          const pushSale = (s) => {
+            if (!s || typeof s !== 'object') return;
+            const key = s.sync_uid ? String(s.sync_uid) : `${s.id ?? ''}|${s.date ?? ''}|${s.total ?? ''}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            deduped.push(s);
+          };
+          v.forEach(pushSale);
+          if (preserveLocalPendingCatalog) {
+            const pending = this._getPendingChildSales();
+            pending.forEach((e) => e && e.sale && pushSale(e.sale));
+          }
+          deduped.sort((a, b) => {
+            const ta = Date.parse(String(a.date || '')) || 0;
+            const tb = Date.parse(String(b.date || '')) || 0;
+            if (ta !== tb) return ta - tb;
+            return (Number(a.id) || 0) - (Number(b.id) || 0);
+          });
+          nextVal = deduped;
         }
         const nextStr = JSON.stringify(nextVal);
         if (prevStr !== nextStr) {
@@ -843,11 +902,16 @@ const StudioLexairCloud = {
     return { changed: changedWatched };
   },
 
-  _applyPendingDeltasLocally(products) {
+  _applyPendingDeltasLocally(products, serverSales = []) {
     const pending = this._getPendingChildSales();
     if (!pending.length) return products;
+    const serverUids = new Set(
+      (Array.isArray(serverSales) ? serverSales : []).map((s) => s && s.sync_uid).filter(Boolean)
+    );
     const clone = products.map((p) => ({ ...p }));
     pending.forEach((entry) => {
+      const uid = entry && entry.sale && entry.sale.sync_uid;
+      if (uid && serverUids.has(uid)) return;
       (entry.items || []).forEach((it) => {
         const idx = clone.findIndex((p) => String(p.id) === String(it.productId));
         if (idx !== -1) {
@@ -861,6 +925,10 @@ const StudioLexairCloud = {
   async syncPushFromMother({ silent = true } = {}) {
     if (this.getRoleScope() !== 'owner') {
       throw new Error('Solo la Máquina Madre puede publicar el catálogo maestro.');
+    }
+    if (this._pushTimer) {
+      clearTimeout(this._pushTimer);
+      this._pushTimer = null;
     }
     const session = await this.ensureValidSession();
     if (!session || !session.access_token) {
@@ -891,6 +959,7 @@ const StudioLexairCloud = {
       if (!silent) throw new Error(msg);
       return null;
     }
+    this._markOwnerDirty(false);
     this._lastSyncAt = new Date().toISOString();
     this._lastServerUpdatedAt = res.updated_at || this._lastSyncAt;
     if (res && res.data_json) {
@@ -952,8 +1021,7 @@ const StudioLexairCloud = {
         return res;
       }
 
-      // Evitar re-aplicar si Mother tiene cambios locales pendientes por subir en 1s
-      const isOwnerDirty = this.getRoleScope() === 'owner' && this._pushTimer !== null;
+      const isOwnerDirty = this.getRoleScope() === 'owner' && (this._pushTimer !== null || this._isOwnerDirty());
       const serverTs = res && res.updated_at ? res.updated_at : null;
       const isNewServerData = Boolean(serverTs && serverTs !== this._lastServerUpdatedAt);
 
@@ -967,7 +1035,7 @@ const StudioLexairCloud = {
           Router.render(Router.currentRoute);
           if (silent && typeof Components !== 'undefined' && Components.toast) {
             Components.toast(
-              this.getRoleScope() === 'machine' ? 'Catálogo actualizado desde la Madre' : 'Ventas sincronizadas desde cajas',
+              this.getRoleScope() === 'machine' ? 'Catálogo actualizado desde la Madre' : 'Ventas e inventario sincronizados',
               'info',
               2500
             );
@@ -988,6 +1056,7 @@ const StudioLexairCloud = {
     if (this._applyingRemoteSync || !sale) return;
     if (!this.hasValidLocalLicense()) return;
     if (this.getRoleScope() === 'owner') {
+      this._markOwnerDirty(true);
       this.scheduleMotherAutoPush(600);
       return;
     }
@@ -1026,6 +1095,7 @@ const StudioLexairCloud = {
 
     let sent = 0;
     const remaining = [];
+    let latestServerData = null;
     for (let i = 0; i < queue.length; i++) {
       const entry = queue[i];
       try {
@@ -1045,12 +1115,22 @@ const StudioLexairCloud = {
         sent++;
         this._lastSyncAt = new Date().toISOString();
         this._lastServerUpdatedAt = (res && res.updated_at) || this._lastSyncAt;
+        if (res && res.data_json) latestServerData = res.data_json;
+        this._savePendingChildSales([...remaining, ...queue.slice(i + 1)]);
       } catch (err) {
         remaining.push(entry);
         if (!silent) throw err;
       }
     }
     this._savePendingChildSales(remaining);
+    if (latestServerData) {
+      const { changed } = this._applyRemoteSnapshot(latestServerData, {
+        preserveLocalPendingCatalog: remaining.length > 0,
+      });
+      if (changed && this._isSafeToAutoRerender() && typeof Router !== 'undefined' && Router.currentRoute) {
+        Router.render(Router.currentRoute);
+      }
+    }
     if (remaining.length === 0) {
       this._emitSyncStatus('ok', 'Ventas enviadas');
     } else {
@@ -1059,7 +1139,46 @@ const StudioLexairCloud = {
     return { sent, remaining: remaining.length };
   },
 
-  // Sincronización offline-first por eventos y ráfagas (sin polling constante de 10 s para ahorrar batería y datos).
+  async checkRemoteChanges({ silent = true } = {}) {
+    if (this._syncBusy || this._headBusy) return null;
+    if (!this.hasValidLocalLicense()) return null;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return null;
+    if (navigator.onLine === false) return null;
+    this._headBusy = true;
+    this._lastHeadCheckMs = Date.now();
+    try {
+      const session = await this.ensureValidSession();
+      const machine = this.getMachineAuth();
+      const staff = this.getStaffAuth();
+      if (!session && !machine && !staff) return null;
+
+      const head = await this._posSync(
+        'sync_head',
+        {
+          p_token: machine ? machine.token_used : null,
+          p_staff_token: staff ? staff.staff_token : null,
+          p_fingerprint: (machine && machine.device_fingerprint) || (staff && staff.device_fingerprint) || this.getDeviceFingerprint(),
+        },
+        session ? session.access_token : null,
+      );
+
+      if (!head || head.empty) return head;
+      if (head.updated_at && head.updated_at !== this._lastServerUpdatedAt) {
+        if (this.getRoleScope() === 'owner' && (this._pushTimer !== null || this._isOwnerDirty())) {
+          await this.syncPushFromMother({ silent });
+        } else {
+          await this.syncPullFromCloud({ apply: true, silent });
+        }
+      }
+      return head;
+    } catch (_) {
+      return null;
+    } finally {
+      this._headBusy = false;
+    }
+  },
+
+  // Sincronización en tiempo real liviana: chequeo de cabecera (~100 B) solo mientras la app está visible.
   startRealtimeSyncLoop() {
     if (!this.hasValidLocalLicense()) return;
     if (!this._syncListenersAttached && typeof window !== 'undefined') {
@@ -1069,22 +1188,30 @@ const StudioLexairCloud = {
       });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && this.hasValidLocalLicense()) {
-          const elapsed = Date.now() - (this._lastPullAttemptMs || 0);
-          if (elapsed >= 45000 || this._getPendingChildSales().length > 0) {
+          if (this._getPendingChildSales().length > 0) {
             void this.manualSyncNow({ silent: true });
+          } else {
+            void this.checkRemoteChanges({ silent: true });
           }
         }
       });
     }
+    if (this._headTimer) clearInterval(this._headTimer);
+    this._headTimer = setInterval(() => {
+      if (!this.hasValidLocalLicense()) return;
+      if (document.visibilityState !== 'visible') return;
+      if (navigator.onLine === false) return;
+      void this.checkRemoteChanges({ silent: true });
+    }, 6000);
+
     if (this._pendingRetryTimer) clearInterval(this._pendingRetryTimer);
-    // Solo reintenta en segundo plano si hay ventas pendientes en cola y hay conexión.
     this._pendingRetryTimer = setInterval(() => {
       if (!this.hasValidLocalLicense()) return;
       if (navigator.onLine === false) return;
       if (this._getPendingChildSales().length > 0) {
         void this.flushPendingChildSales({ silent: true });
       }
-    }, 60000);
+    }, 30000);
     // Primera sincronización al iniciar o abrir el negocio
     void this.syncPullFromCloud({ apply: true, silent: true });
   },
@@ -1092,12 +1219,19 @@ const StudioLexairCloud = {
   async manualSyncNow({ silent = false } = {}) {
     if (!this.hasValidLocalLicense()) return null;
     if (this.getRoleScope() === 'owner') {
-      const res = await this.syncPushFromMother({ silent });
-      await this.syncPullFromCloud({ apply: true, silent: true, forceRender: true });
-      if (!silent && typeof Components !== 'undefined' && Components.toast) {
-        Components.toast('Catálogo y ventas sincronizados con la nube.', 'success', 3000);
+      if (this._pushTimer !== null || this._isOwnerDirty()) {
+        const res = await this.syncPushFromMother({ silent });
+        await this.syncPullFromCloud({ apply: true, silent: true, forceRender: true });
+        if (!silent && typeof Components !== 'undefined' && Components.toast) {
+          Components.toast('Catálogo y ventas sincronizados con la nube.', 'success', 3000);
+        }
+        return res;
       }
-      return res;
+      const pulled = await this.syncPullFromCloud({ apply: true, silent, forceRender: true });
+      if (!silent && typeof Components !== 'undefined' && Components.toast) {
+        Components.toast('Catálogo y ventas actualizados desde la nube.', 'success', 3000);
+      }
+      return pulled;
     }
     await this.flushPendingChildSales({ silent });
     const pulled = await this.syncPullFromCloud({ apply: true, silent, forceRender: true });
