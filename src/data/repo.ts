@@ -33,17 +33,45 @@ export type RepoProject = {
   verified_at?: string | null;
 };
 
-export type PlanCode = 'basica' | 'avanzada' | 'bots' | 'sistema';
+export type PlanCode = 'basica' | 'avanzada' | 'bots' | 'sistema' | string;
 export type RepoPlan = {
   code: PlanCode;
   position: number;
   name: string;
   subtitle: string;
   price_cup: number;
+  price_usd?: number | null;
+  discount_percent?: number;
+  discount_cup?: number;
+  discount_starts_at?: string | null;
+  discount_ends_at?: string | null;
+  discount_label?: string | null;
   badge: string | null;
   points: string[];
   active: boolean;
 };
+
+export function effectivePlanPriceCup(plan: RepoPlan, nowMs = Date.now()): {
+  baseCup: number;
+  finalCup: number;
+  savingCup: number;
+  discountPct: number;
+  hasDiscount: boolean;
+} {
+  const baseCup = Math.max(0, Math.round(Number(plan.price_cup) || 0));
+  const startOk = !plan.discount_starts_at || new Date(plan.discount_starts_at).getTime() <= nowMs;
+  const endOk = !plan.discount_ends_at || new Date(plan.discount_ends_at).getTime() > nowMs;
+  if (!startOk || !endOk) {
+    return { baseCup, finalCup: baseCup, savingCup: 0, discountPct: 0, hasDiscount: false };
+  }
+  const pct = Math.max(0, Math.min(95, Number(plan.discount_percent || 0)));
+  const flat = Math.max(0, Math.round(Number(plan.discount_cup || 0)));
+  const pctOff = pct > 0 ? Math.round((baseCup * pct) / 100) : 0;
+  const savingCup = Math.min(baseCup, Math.max(pctOff, flat));
+  const finalCup = Math.max(0, baseCup - savingCup);
+  const discountPct = baseCup > 0 && savingCup > 0 ? Math.round((savingCup / baseCup) * 100) : 0;
+  return { baseCup, finalCup, savingCup, discountPct, hasDiscount: savingCup > 0 };
+}
 
 export const MODULES = [
   { id: 'pwa', label: 'PWA Instalable', icon: 'phone' },

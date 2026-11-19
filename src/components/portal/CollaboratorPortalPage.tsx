@@ -5,6 +5,7 @@ import {
   approveCollabPhase,
   claimCode,
   currentUser,
+  currentUserIsAdmin,
   onAuthChange,
   PHASE_NAMES,
   signOut,
@@ -109,8 +110,44 @@ export function CollaboratorPortalPage() {
   return <CollaboratorShell user={user} />;
 }
 
+const ADMIN_MASTER_PROJECT = (user: PortalUser): CollabProject => ({
+  link_id: `admin-master-${user.id.slice(0, 8)}`,
+  business_name: 'Studio Lexair Admin · Acceso Maestro',
+  project: {
+    slug: 'studio-lexair',
+    title: 'Plataforma Studio Lexair',
+    description: 'Vista de colaborador completa desbloqueada para la administración principal.',
+    project_url: 'https://studiolexair.ddns.net/',
+    image_url: '/brand/panel-central.webp',
+    category: 'Sistema BD / PWA',
+    tags: ['Admin Maestro', 'Ilimitado', 'StockDesk Pro'],
+    note: 'Modo administrador: todas las funciones, analíticas, Kit QR y StockDesk desbloqueados.',
+    embeddable: true,
+    featured: true,
+    active: true,
+  },
+  plan: { code: 'sistema', name: 'Web + Sistema (Admin Infinito)', price_cup: 68500 },
+  phase: 4,
+  phase_name: 'Entrega y cierre',
+  progress_percent: 100,
+  client_approved_phase: 4,
+  client_approved_at: new Date().toISOString(),
+  stockdesk_enabled: true,
+  payment: { status: 'pagado_total', paid_cup: 68500, total_cup: 68500 },
+  maintenance_active: true,
+  revisions: { used: 0, total: 99 },
+  deliverables: {
+    unlocked: true,
+    apk_download_url: 'https://studiolexair.ddns.net/downloads/AVS-2.1.0-release-signed.apk',
+    notes: 'Acceso total habilitado para la cuenta administradora.',
+  },
+  counters: { views: 1, whatsapp_clicks: 0 },
+  updated_at: new Date().toISOString(),
+});
+
 function CollaboratorShell({ user }: { user: PortalUser }) {
   const { data: projects, status, reload } = useCollabProjects(user.id);
+  const [isAdminUser, setIsAdminUser] = useState(false);
   const [active, setActive] = useState(0);
   const [tab, setTab] = useState<CollabPortalTab>('resumen');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -189,8 +226,19 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
     };
   }, [user.id, reload]);
 
-  const project: CollabProject | undefined = projects[Math.min(active, Math.max(projects.length - 1, 0))];
-  const loading = status === 'loading' && projects.length === 0;
+  useEffect(() => {
+    let alive = true;
+    void currentUserIsAdmin().then((ok) => {
+      if (alive) setIsAdminUser(ok);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [user.id]);
+
+  const effectiveProjects = projects.length > 0 ? projects : isAdminUser ? [ADMIN_MASTER_PROJECT(user)] : [];
+  const project: CollabProject | undefined = effectiveProjects[Math.min(active, Math.max(effectiveProjects.length - 1, 0))];
+  const loading = status === 'loading' && projects.length === 0 && !isAdminUser;
   const effectiveSidebarOpen = hoverPc ? sidebarOpen || sidebarHovered : sidebarOpen;
   const hoverFloating = hoverPc && !sidebarOpen && sidebarHovered;
   const shellClass = [
@@ -466,7 +514,7 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
 
             {loading && <PanelSkeleton rows={4} />}
 
-            {!loading && projects.length === 0 && status !== 'error' && (
+            {!loading && effectiveProjects.length === 0 && status !== 'error' && (
               <section className="card portal-card portal-empty">
                 <h1>Aún no tienes proyectos vinculados</h1>
                 <p className="portal-muted">

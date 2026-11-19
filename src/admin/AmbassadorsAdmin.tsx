@@ -2,7 +2,9 @@
 // Solo el administrador puede aprobar comisiones (etapa 4) y registrar la transferencia (etapa 5).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getSupabase } from '../lib/supabase';
+import { Icon } from '../components/Icon';
 import { logAdminAction } from '../lib/audit';
+import { notifyAdminToast } from './AdminToast';
 import { formatCup } from '../data/repo';
 import {
   AMBASSADOR_GOAL_EVENT,
@@ -19,6 +21,7 @@ import {
   ambassadorErrorMessage,
   commissionForNextPayment,
   copyCardForTransfer,
+  deleteAmbassadorAdmin,
   listAmbassadorsAdmin,
   listReferralsAdmin,
   loadPayoutForAdmin,
@@ -49,6 +52,7 @@ export function AmbassadorsAdmin({ initialView = 'gestion', onChanged }: { initi
   const [stageFilter, setStageFilter] = useState<StageFilter>('todas');
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [payout, setPayout] = useState<{ ambassadorId: string; data: PayoutForAdmin | null } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<AmbassadorAdminRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [cardMsg, setCardMsg] = useState<{ ambassadorId: string; kind: 'ok' | 'err'; text: string } | null>(null);
 
@@ -175,11 +179,38 @@ export function AmbassadorsAdmin({ initialView = 'gestion', onChanged }: { initi
     setMsg(null);
     try {
       await setAmbassadorStatus(a.id, next);
-      setMsg({ kind: 'ok', text: `${a.full_name} ahora está ${next}.` });
+      const okText = `${a.full_name} ahora está ${next}.`;
+      setMsg({ kind: 'ok', text: okText });
+      notifyAdminToast('ok', okText);
       await load();
       onChanged?.();
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'No pudimos actualizar el estado.' });
+      const errText = err instanceof Error ? err.message : 'No pudimos actualizar el estado.';
+      setMsg({ kind: 'err', text: errText });
+      notifyAdminToast('err', errText);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteAmbassador = async (a: AmbassadorAdminRow, deleteAccount: boolean) => {
+    setBusyId(a.id);
+    setMsg(null);
+    try {
+      await deleteAmbassadorAdmin(a.id, deleteAccount);
+      void logAdminAction('embajadores', 'eliminar_embajador', `${a.code} (${a.full_name}) · cuenta=${deleteAccount}`);
+      const okText = deleteAccount
+        ? `Embajador ${a.full_name} y su cuenta de acceso eliminados.`
+        : `Embajador ${a.full_name} (${a.code}) eliminado del programa.`;
+      setMsg({ kind: 'ok', text: okText });
+      notifyAdminToast('ok', okText);
+      setConfirmDelete(null);
+      await load();
+      onChanged?.();
+    } catch (err) {
+      const errText = err instanceof Error ? err.message : 'No pudimos eliminar el embajador.';
+      setMsg({ kind: 'err', text: errText });
+      notifyAdminToast('err', errText);
     } finally {
       setBusyId(null);
     }
@@ -244,24 +275,64 @@ export function AmbassadorsAdmin({ initialView = 'gestion', onChanged }: { initi
         </div>
       </div>
 
-      <div className="adm-mini-stats" aria-label="Totales de embajadores">
-        <div className="adm-mini-stat">
-          <span className="adm-small adm-muted">Embajadores activos</span>
-          <strong>{activeAmbassadors} / {ambassadors.length}</strong>
+      <div className="adm-kpi-grid" aria-label="Totales de embajadores" style={{ marginBottom: 16 }}>
+        <div className="adm-kpi adm-kpi--static">
+          <div className="adm-kpi__head">
+            <span className="adm-kpi__icon adm-kpi__icon--blue"><Icon name="users" size={18} /></span>
+            <span className="adm-kpi__tag">Red activa</span>
+          </div>
+          <strong className="adm-kpi__val">{activeAmbassadors} / {ambassadors.length}</strong>
+          <span className="adm-kpi__label">Embajadores registrados</span>
         </div>
-        <div className="adm-mini-stat">
-          <span className="adm-small adm-muted">Clientes pagados</span>
-          <strong>{globalSummary.paid}</strong>
+        <div className="adm-kpi adm-kpi--static">
+          <div className="adm-kpi__head">
+            <span className="adm-kpi__icon adm-kpi__icon--ok"><Icon name="checkCircle" size={18} /></span>
+            <span className="adm-kpi__tag">Confirmados</span>
+          </div>
+          <strong className="adm-kpi__val">{globalSummary.paid}</strong>
+          <span className="adm-kpi__label">Clientes pagados</span>
         </div>
-        <div className="adm-mini-stat">
-          <span className="adm-small adm-muted">Comisiones aprobadas</span>
-          <strong className="adm-cup-inline"><CupMoneyIcon size={16} /> {formatCup(globalSummary.approvedCup)}</strong>
+        <div className="adm-kpi adm-kpi--static">
+          <div className="adm-kpi__head">
+            <span className="adm-kpi__icon adm-kpi__icon--gold"><Icon name="coin" size={18} /></span>
+            <span className="adm-kpi__tag">Acumulado</span>
+          </div>
+          <strong className="adm-kpi__val adm-cup-inline"><CupMoneyIcon size={16} /> {formatCup(globalSummary.approvedCup)}</strong>
+          <span className="adm-kpi__label">Comisiones aprobadas</span>
         </div>
-        <div className="adm-mini-stat">
-          <span className="adm-small adm-muted">Pendiente transferir</span>
-          <strong className="adm-cup-inline"><CupMoneyIcon size={16} /> {formatCup(globalSummary.pendingCup)}</strong>
+        <div className="adm-kpi adm-kpi--static">
+          <div className="adm-kpi__head">
+            <span className="adm-kpi__icon adm-kpi__icon--gold"><Icon name="clock" size={18} /></span>
+            <span className="adm-kpi__tag">Por pagar</span>
+          </div>
+          <strong className="adm-kpi__val adm-cup-inline"><CupMoneyIcon size={16} /> {formatCup(globalSummary.pendingCup)}</strong>
+          <span className="adm-kpi__label">Pendiente de transferir</span>
         </div>
       </div>
+
+      {confirmDelete && (
+        <div className="adm-inline-editor" role="alertdialog" aria-label={`Eliminar a ${confirmDelete.full_name}`}>
+          <div className="adm-section-head">
+            <div>
+              <strong>¿Eliminar a {confirmDelete.full_name} ({confirmDelete.code})?</strong>
+              <p className="adm-small adm-muted">
+                Puedes retirarlo solo del programa de embajadores o eliminar por completo su cuenta de acceso. Esta acción no se puede deshacer.
+              </p>
+            </div>
+            <div className="adm-row-actions">
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => setConfirmDelete(null)} disabled={busyId === confirmDelete.id}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => void handleDeleteAmbassador(confirmDelete, false)} disabled={busyId === confirmDelete.id}>
+                Quitar solo de embajadores
+              </button>
+              <button type="button" className="btn btn--primary btn--small" onClick={() => void handleDeleteAmbassador(confirmDelete, true)} disabled={busyId === confirmDelete.id}>
+                Eliminar embajador y cuenta
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {msg && <p className={msg.kind === 'ok' ? 'adm-ok' : 'config__error'} role={msg.kind === 'err' ? 'alert' : 'status'}>{msg.text}</p>}
 
@@ -360,7 +431,18 @@ export function AmbassadorsAdmin({ initialView = 'gestion', onChanged }: { initi
                           <span className="adm-small adm-muted"><br />{a.status}</span>
                         </td>
                         <td>
-                          <button type="button" className="btn btn--ghost btn--small" onClick={() => void showPayout(a.id)}>Datos de cobro</button>
+                          <div className="adm-row-actions">
+                            <button type="button" className="btn btn--ghost btn--small" onClick={() => void showPayout(a.id)}>Cobro</button>
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--small"
+                              disabled={busyId === a.id}
+                              aria-label={`Eliminar embajador ${a.full_name}`}
+                              onClick={() => setConfirmDelete(a)}
+                            >
+                              <Icon name="trash" size={14} />
+                            </button>
+                          </div>
                           {payout?.ambassadorId === a.id && (
                             <div className="amb-admin-payout" role="region" aria-label={`Datos de cobro de ${a.full_name}`}>
                               {payout.data ? (

@@ -534,6 +534,24 @@ export async function setAmbassadorStatus(id: string, status: 'activo' | 'pausad
   if (error) fail(error);
 }
 
+export async function deleteAmbassadorAdmin(
+  ambassadorId: string,
+  deleteAccount = false,
+): Promise<{ ok: boolean; code: string; account_deleted: boolean }> {
+  const { data, error } = await withAmbTimeout(
+    client().rpc('admin_delete_ambassador', {
+      p_ambassador_id: ambassadorId,
+      p_delete_account: deleteAccount,
+    }),
+  );
+  if (error) fail(error);
+  return (data ?? { ok: true, code: '', account_deleted: false }) as {
+    ok: boolean;
+    code: string;
+    account_deleted: boolean;
+  };
+}
+
 export async function saveAmbassadorTiers(tiers: readonly Tier[]): Promise<Tier[]> {
   const clean = normalizeAmbassadorTiers(tiers);
   if (!isAmbassadorTierList(clean)) {

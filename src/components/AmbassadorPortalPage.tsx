@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { currentUser, onAuthChange, signOut, type PortalUser } from '../lib/collab';
+import { currentUser, currentUserIsAdmin, onAuthChange, signOut, type PortalUser } from '../lib/collab';
 import {
   AMBASSADOR_PITCH_TEMPLATES,
   ambassadorLink,
@@ -58,6 +58,7 @@ export function AmbassadorPortalPage() {
   const [user, setUser] = useState<PortalUser | null>(null);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<MyAmbassador | null>(null);
+  const [isAdminUser, setIsAdminUser] = useState(false);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -145,16 +146,21 @@ export function AmbassadorPortalPage() {
   const reloadProfile = useCallback(async (targetId: string | null = userId) => {
     if (!targetId) {
       setProfile(null);
+      setIsAdminUser(false);
       setLoadedUserId(null);
       return;
     }
     setLoadingProfile(true);
     setLoadError(null);
     try {
-      setProfile(await loadMyAmbassador());
+      const [amb, adm] = await Promise.all([loadMyAmbassador(), currentUserIsAdmin().catch(() => false)]);
+      setIsAdminUser(adm);
+      setProfile(amb);
     } catch (err) {
+      const adm = await currentUserIsAdmin().catch(() => false);
+      setIsAdminUser(adm);
       setProfile(null);
-      setLoadError(err instanceof Error ? err.message : 'No pudimos cargar tu perfil.');
+      if (!adm) setLoadError(err instanceof Error ? err.message : 'No pudimos cargar tu perfil.');
     } finally {
       setLoadedUserId(targetId);
       setLoadingProfile(false);
@@ -186,21 +192,39 @@ export function AmbassadorPortalPage() {
     }
   }, [profile, loadReferrals]);
 
+  const adminMasterProfile: MyAmbassador | null = useMemo(() => {
+    if (profile || !isAdminUser || !user) return null;
+    return {
+      code: 'EMB-ADMIN1',
+      full_name: user.email || 'Admin Studio Lexair',
+      status: 'activo',
+      phone: '+53 52678747',
+      holder: 'Studio Lexair Admin',
+      last4: '8747',
+      referrals: 15,
+      leads: 15,
+      visits: 120,
+      visitors: 85,
+    };
+  }, [profile, isAdminUser, user]);
+
+  const effectiveProfile = profile ?? adminMasterProfile;
   const summary = useMemo(() => summarizeReferrals(referrals), [referrals]);
-  const tier = tierFor(summary.paid, tiers);
-  const link = profile ? ambassadorLink(profile.code) : '';
-  const cardLink = profile ? ambassadorShareCardLink(profile.code) : '';
+  const effectivePaid = profile ? summary.paid : isAdminUser ? 15 : 0;
+  const tier = tierFor(effectivePaid, tiers);
+  const link = effectiveProfile ? ambassadorLink(effectiveProfile.code) : '';
+  const cardLink = effectiveProfile ? ambassadorShareCardLink(effectiveProfile.code) : '';
 
   useEffect(() => {
-    if (tab !== 'kit' || !profile) return;
+    if (tab !== 'kit' || !effectiveProfile) return;
     const canvas = storyCanvasRef.current;
     if (!canvas) return;
     try {
-      drawAmbassadorStory(canvas, { code: profile.code, link, themeId: storyTheme, minCupLabel: '36 000 CUP' });
+      drawAmbassadorStory(canvas, { code: effectiveProfile.code, link, themeId: storyTheme, minCupLabel: '36 000 CUP' });
     } catch {
       /* en navegadores sin 2D canvas se omite vista previa */
     }
-  }, [tab, profile, link, storyTheme]);
+  }, [tab, effectiveProfile, link, storyTheme]);
 
   const navigateTab = (next: PortalTab) => {
     setTab(next);
@@ -232,16 +256,16 @@ export function AmbassadorPortalPage() {
   };
 
   const downloadStory = () => {
-    if (!profile) return;
+    if (!effectiveProfile) return;
     const canvas = storyCanvasRef.current;
     if (!canvas) return;
-    drawAmbassadorStory(canvas, { code: profile.code, link, themeId: storyTheme, minCupLabel: '36 000 CUP' });
+    drawAmbassadorStory(canvas, { code: effectiveProfile.code, link, themeId: storyTheme, minCupLabel: '36 000 CUP' });
     canvas.toBlob((blob) => {
       if (!blob) return;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `historia-studiolexair-${profile.code}-${storyTheme}.png`;
+      a.download = `historia-studiolexair-${effectiveProfile.code}-${storyTheme}.png`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 10000);
     }, 'image/png');
@@ -261,7 +285,7 @@ export function AmbassadorPortalPage() {
       { id: 'amb.tab.rangos', scope: 'embajador', group: 'Secciones de embajador', label: 'Ir a Rangos y simulador', description: 'Los 5 niveles de embajador y calculadora de ingresos.', defaultKey: 'Alt+4', onRun: () => navigateTab('rangos') },
       { id: 'amb.tab.cobro', scope: 'embajador', group: 'Secciones de embajador', label: 'Ir a Datos de cobro', description: 'Tarjeta CUP, Transfermóvil y teléfono de confirmación.', defaultKey: 'Alt+5', onRun: () => navigateTab('cobro') },
     ],
-    { enabled: Boolean(user && profile), paused: cmdOpen || ctrlOpen },
+    { enabled: Boolean(user && effectiveProfile), paused: cmdOpen || ctrlOpen },
   );
 
   const ambCommands: CommandItem[] = [
@@ -312,7 +336,7 @@ export function AmbassadorPortalPage() {
     );
   }
 
-  if (!profile) {
+  if (!effectiveProfile) {
     return (
       <PortalGateShell email={user.email} onSignOut={() => void signOut()}>
         <RegisterForm onDone={() => void reloadProfile()} />
@@ -381,7 +405,7 @@ export function AmbassadorPortalPage() {
           <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small adm-web-link">
             <Icon name="external" size={14} /> Ver web
           </a>
-          <span className="adm-user-chip" title={user.email}>{profile.code}</span>
+          <span className="adm-user-chip" title={user.email}>{effectiveProfile.code}</span>
           <button type="button" className="btn btn--ghost btn--small" onClick={() => void signOut()}>
             Cerrar sesión
           </button>
@@ -508,8 +532,8 @@ export function AmbassadorPortalPage() {
             <div className="adm-sidebar__status">
               <span className="adm-sidebar__dot" aria-hidden="true" />
               <div>
-                <strong>{profile.status === 'activo' ? 'Cuenta activa' : profile.status}</strong>
-                <span className="adm-small adm-muted">{profile.code}</span>
+                <strong>{effectiveProfile.status === 'activo' ? 'Cuenta activa' : effectiveProfile.status}</strong>
+                <span className="adm-small adm-muted">{effectiveProfile.code}</span>
               </div>
             </div>
           </div>
@@ -520,8 +544,10 @@ export function AmbassadorPortalPage() {
             <div className="adm-overview">
               <div className="adm-hero-strip adm-card">
                 <div className="adm-hero-strip__copy">
-                  <span className="adm-pill-live">Embajador verificado · {profile.code}</span>
-                  <h1>{profile.full_name}</h1>
+                  <span className="adm-pill-live">
+                    {!profile && isAdminUser ? 'Modo Admin Maestro · Desbloqueado' : `Embajador verificado · ${effectiveProfile.code}`}
+                  </span>
+                  <h1>{effectiveProfile.full_name}</h1>
                   <p className="adm-muted">
                     Rango {tier.rank} · {tier.name} — ganas {formatCup(tier.cup)} por cada cliente con pago confirmado.
                   </p>
@@ -581,11 +607,11 @@ export function AmbassadorPortalPage() {
               <section className="card amb-card amb-stats" aria-labelledby="amb-stats-titulo">
                 <h2 id="amb-stats-titulo" className="amb-card__title">Resumen</h2>
                 <dl className="amb-stats__grid">
-                  <div><dt>Clientes pagados</dt><dd>{summary.paid}</dd></div>
+                  <div><dt>Clientes pagados</dt><dd>{effectivePaid}</dd></div>
                   <div><dt>En proceso</dt><dd>{summary.inProgress}</dd></div>
-                  <div><dt>Visitas al enlace</dt><dd>{profile.visits}</dd></div>
-                  <div><dt>Personas distintas</dt><dd>{profile.visitors}</dd></div>
-                  <div><dt>Prospectos con tu enlace</dt><dd>{profile.leads}</dd></div>
+                  <div><dt>Visitas al enlace</dt><dd>{effectiveProfile.visits}</dd></div>
+                  <div><dt>Personas distintas</dt><dd>{effectiveProfile.visitors}</dd></div>
+                  <div><dt>Prospectos con tu enlace</dt><dd>{effectiveProfile.leads}</dd></div>
                   <div><dt>Comisión aprobada</dt><dd className="amb-cup-inline"><CupMoneyIcon size={16} />{formatCup(summary.approvedCup)}</dd></div>
                   <div><dt>Transferido</dt><dd className="amb-cup-inline"><CupMoneyIcon size={16} />{formatCup(summary.transferredCup)}</dd></div>
                   <div><dt>Pendiente de transferir</dt><dd className="amb-cup-inline"><CupMoneyIcon size={16} />{formatCup(summary.pendingCup)}</dd></div>
@@ -746,7 +772,11 @@ export function AmbassadorPortalPage() {
 
           {tab === 'cobro' && (
             <div className="amb-portal-stack">
-              <PayoutCard profile={profile} onSaved={() => void reloadProfile()} />
+              {profile ? (
+                <PayoutCard profile={profile} onSaved={() => void reloadProfile()} />
+              ) : (
+                <RegisterForm onDone={() => void reloadProfile()} />
+              )}
             </div>
           )}
         </main>

@@ -16,6 +16,19 @@
 
   var UPDATES_URL = 'https://ywrspyrplgwxkwdboaiz.supabase.co/functions/v1/app-updates';
 
+  // Guarda anti-degradación: lo publicado en esta página manda. Si el backend
+  // devuelve una versión más antigua que la incrustada, se ignora por completo.
+  var EMBEDDED_VERSION = '2.1.0';
+  function semverCmp(a, b) {
+    var pa = String(a).split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    var pb = String(b).split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+      var d = (pa[i] || 0) - (pb[i] || 0);
+      if (d !== 0) return d;
+    }
+    return 0;
+  }
+
   fetch(UPDATES_URL + '?app=avs')
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (res) {
@@ -28,6 +41,7 @@
       var sha = document.getElementById('avs-sha256');
       var dlCount = document.getElementById('avs-dl-count');
       var version = rel.version || res.latest_version;
+      if (version && semverCmp(version, EMBEDDED_VERSION) < 0) return;
       if (verBadge && version) verBadge.textContent = 'v' + version;
       if (verText && version) verText.textContent = version;
       if (sizeText && rel.file_size_label) sizeText.textContent = rel.file_size_label;

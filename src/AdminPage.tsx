@@ -3,10 +3,11 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Icon } from './components/Icon';
 import { ClientsAdmin, slugifyLocal, type ProposalPrefill } from './admin/ClientsAdmin';
 import { AmbassadorsAdmin } from './admin/AmbassadorsAdmin';
-import { RateEditor } from './admin/RateEditor';
+import { AdminToastHost, notifyAdminToast } from './admin/AdminToast';
 import { ContractsAdmin, type ContractPrefill } from './admin/ContractsAdmin';
 import { InfraAdmin } from './admin/InfraAdmin';
 import { AdsAdmin, type AdPrefill } from './admin/AdsAdmin';
+import { PlansAdmin } from './admin/PlansAdmin';
 import { StockDeskAppAdmin, type StockDeskAdminSubTab } from './admin/StockDeskAppAdmin';
 import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
 import { CommandPalette, type CommandItem } from './components/CommandPalette';
@@ -17,14 +18,12 @@ import { exportCsv as downloadTableCsv, exportJson } from './lib/exportData';
 import { RepoViewer } from './components/RepoViewer';
 import { logAdminAction } from './lib/audit';
 import { getSupabase, SUPABASE_URL } from './lib/supabase';
-import { writeCache } from './lib/cache';
 import { selloHtml } from './lib/viral';
 import { formatQuoteDate, type QuoteRecord } from './lib/quotes';
 import {
   PROJECT_CATEGORIES,
   formatCup,
   type ProjectCategory,
-  type RepoPlan,
   type RepoProject,
 } from './data/repo';
 
@@ -134,13 +133,13 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     ],
   },
   {
-    title: 'Apps conectadas (DB aparte)',
+    title: 'Apps conectadas',
     items: [
       {
         id: 'stockdesk',
-        label: 'StockDesk · App y planes',
+        label: 'StockDesk POS',
         icon: 'layers',
-        badge: () => 'DB propia',
+        badge: () => 'Activa',
       },
     ],
   },
@@ -159,7 +158,7 @@ const TAB_LABELS: Record<AdminTab, string> = {
   proyectos: 'Proyectos publicados',
   anuncios: 'Anuncios multi-proyecto',
   planes: 'Planes y tasas',
-  stockdesk: 'App StockDesk (DB separada)',
+  stockdesk: 'StockDesk POS · Administración',
   prospectos: 'Prospectos y folios',
   clientes: 'Clientes y enlaces',
   embajadores: 'Embajadores y rangos',
@@ -727,7 +726,7 @@ export function AdminPage() {
             />
           )}
           {tab === 'planes' && (
-            <PlansEditor
+            <PlansAdmin
               onChanged={() => void refreshCounts()}
               onOpenStockDesk={(sub) => navigate('stockdesk', sub)}
             />
@@ -770,6 +769,7 @@ export function AdminPage() {
         </main>
       </div>
       <ControlMapModal open={ctrlOpen} onClose={() => setCtrlOpen(false)} scopeTitle="Panel Admin" initialTab={ctrlTab} controls={adminControls} />
+      <AdminToastHost />
     </div>
   );
 }
@@ -834,13 +834,30 @@ function LoginForm({ error, onSignedIn }: { error: string | null; onSignedIn: ()
   );
 }
 
+const CURATED_PROJECT_TAGS = [
+  'PWA',
+  'Catálogo',
+  'WhatsApp',
+  'Bot IA',
+  'Sistema BD',
+  'Inventario',
+  'Pagos CUP/USD',
+  'Código QR',
+  'Delivery',
+  'Sin conexión',
+  'Tienda Online',
+  'Reservas',
+];
+
 function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; onCreateAd?: (prefill: AdPrefill) => void }) {
   const sb = getSupabase();
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
   const [category, setCategory] = useState<ProjectCategory>('Catálogo Avanzado');
   const [description, setDescription] = useState('');
-  const [tags, setTags] = useState('');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [tagSearch, setTagSearch] = useState('');
+  const [availableTags, setAvailableTags] = useState<string[]>(CURATED_PROJECT_TAGS);
   const [image, setImage] = useState('');
   const [note, setNote] = useState('');
   const [embeddable, setEmbeddable] = useState(true);
@@ -850,13 +867,61 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
   const [justPublished, setJustPublished] = useState<AdPrefill | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (!sb) return;
+    void sb.from('web_projects').select('tags').limit(100).then(({ data }) => {
+      if (!Array.isArray(data)) return;
+      const seen = new Set<string>(CURATED_PROJECT_TAGS);
+      for (const row of data as Array<{ tags?: string[] }>) {
+        for (const t of row.tags ?? []) {
+          const clean = String(t || '').trim();
+          if (clean) seen.add(clean);
+        }
+      }
+      setAvailableTags(Array.from(seen));
+    });
+  }, [sb]);
+
+  const toggleTag = (tag: string) => {
+    setSelectedTags((cur) => (cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag]));
+  };
+
+  const createCustomTag = () => {
+    const clean = tagSearch.trim().slice(0, 32);
+    if (!clean) return;
+    if (!availableTags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+      setAvailableTags((cur) => [clean, ...cur]);
+    }
+    if (!selectedTags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+      setSelectedTags((cur) => [...cur, clean]);
+    }
+    setTagSearch('');
+    notifyAdminToast('info', `Etiqueta «${clean}» agregada.`);
+  };
+
+  const filteredTags = useMemo(() => {
+    const q = tagSearch.trim().toLowerCase();
+    if (!q) return availableTags;
+    return availableTags.filter((t) => t.toLowerCase().includes(q));
+  }, [availableTags, tagSearch]);
+
   const draft: RepoProject = useMemo(
     () => ({
-      id: 'draft', slug: slugify(title), title: title || 'Vista previa', description, project_url: url,
-      image_url: image || null, category, tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
-      note: note || null, embeddable, featured, active: true, sort_order: 0,
+      id: 'draft',
+      slug: slugify(title),
+      title: title || 'Nombre de tu negocio',
+      description: description || 'Descripción breve de la solución publicada y sus ventajas principales.',
+      project_url: url,
+      image_url: image || null,
+      category,
+      tags: selectedTags,
+      note: note || null,
+      embeddable,
+      featured,
+      active: true,
+      sort_order: 0,
     }),
-    [title, url, category, description, tags, image, note, embeddable, featured],
+    [title, url, category, description, selectedTags, image, note, embeddable, featured],
   );
 
   const validate = (): string | null => {
@@ -873,6 +938,7 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
     const problem = validate();
     if (problem) {
       setStatus({ kind: 'err', text: problem });
+      notifyAdminToast('err', problem);
       return;
     }
     setBusy(true);
@@ -880,13 +946,23 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
     const base = slugify(title);
     const slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
     const { error } = await sb.from('web_projects').insert({
-      slug, title: title.trim(), description: description.trim(), project_url: url.trim(),
-      image_url: image.trim() || null, category, tags: draft.tags, note: note.trim() || null,
-      embeddable, featured, active: true, sort_order: 100,
+      slug,
+      title: title.trim(),
+      description: description.trim(),
+      project_url: url.trim(),
+      image_url: image.trim() || null,
+      category,
+      tags: selectedTags,
+      note: note.trim() || null,
+      embeddable,
+      featured,
+      active: true,
+      sort_order: 100,
     });
     setBusy(false);
     if (error) {
       setStatus({ kind: 'err', text: `No se pudo publicar: ${error.message}` });
+      notifyAdminToast('err', error.message);
       return;
     }
     const cleanTitle = title.trim();
@@ -894,7 +970,9 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
     const cleanUrl = url.trim();
     const cleanImg = image.trim();
     void logAdminAction('proyectos', 'publicar_proyecto', `${cleanTitle} (${slug})`);
-    setStatus({ kind: 'ok', text: `«${cleanTitle}» ya está en el repositorio.` });
+    const okMsg = `«${cleanTitle}» ya está en el repositorio.`;
+    setStatus({ kind: 'ok', text: okMsg });
+    notifyAdminToast('ok', okMsg);
     setJustPublished({
       title: cleanTitle,
       subtitle: cleanDesc || 'Nuevo proyecto publicado en Studio Lexair',
@@ -903,15 +981,28 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
       target_url: cleanUrl || `/portafolio?ver=${slug}`,
       project_slug: slug,
     });
-    setTitle(''); setUrl(''); setDescription(''); setTags(''); setImage(''); setNote(''); setFeatured(false); setEmbeddable(true);
+    setTitle('');
+    setUrl('');
+    setDescription('');
+    setSelectedTags([]);
+    setTagSearch('');
+    setImage('');
+    setNote('');
+    setFeatured(false);
+    setEmbeddable(true);
     onPublished?.();
   };
 
   return (
     <section className="adm-grid">
       <form className="adm-card" onSubmit={submit}>
-        <h2>Publicar en el repositorio</h2>
-        <p className="adm-muted">Pega el enlace del sitio terminado, pon el nombre y la categoría. Aparecerá en la web al instante.</p>
+        <div className="adm-section-head">
+          <div>
+            <span className="adm-pill-live">Publicación instantánea</span>
+            <h2>Publicar en el repositorio</h2>
+            <p className="adm-muted">Completa los datos, elige etiquetas y comprueba la tarjeta en vivo a la derecha.</p>
+          </div>
+        </div>
 
         <label className="field">
           <span>Enlace del proyecto (https)</span>
@@ -920,7 +1011,7 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
         <div className="adm-row">
           <label className="field">
             <span>Nombre del negocio</span>
-            <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
+            <input value={title} maxLength={80} placeholder="Ej. Boutique Aurora" onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label className="field">
             <span>Categoría</span>
@@ -933,22 +1024,56 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
         </div>
         <label className="field">
           <span>Descripción corta</span>
-          <textarea rows={3} maxLength={400} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <textarea rows={3} maxLength={400} placeholder="Qué hace el sitio y qué resultados ofrece..." value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
+
+        {/* Buscador y creador interactivo de etiquetas */}
+        <div className="adm-inline-editor">
+          <div className="adm-section-head">
+            <strong>Etiquetas del proyecto</strong>
+            <span className="adm-small adm-muted">{selectedTags.length} elegidas</span>
+          </div>
+          <div className="adm-input-with-btn" style={{ marginTop: 6 }}>
+            <input
+              type="search"
+              value={tagSearch}
+              placeholder="Buscar o crear etiqueta (ej. Delivery)..."
+              onChange={(e) => setTagSearch(e.target.value)}
+            />
+            {tagSearch.trim() && (
+              <button type="button" className="btn btn--primary btn--small" onClick={createCustomTag}>
+                + Crear «{tagSearch.trim()}»
+              </button>
+            )}
+          </div>
+          <div className="adm-chip-row" style={{ marginTop: 8 }}>
+            {filteredTags.map((tag) => {
+              const on = selectedTags.includes(tag);
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  className={`adm-tag-chip${on ? ' is-selected' : ''}`}
+                  onClick={() => toggleTag(tag)}
+                >
+                  {on ? '✓ ' : '+ '}
+                  {tag}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="adm-row">
-          <label className="field">
-            <span>Etiquetas (separadas por coma)</span>
-            <input placeholder="PWA, Catálogo, Bot IA" value={tags} onChange={(e) => setTags(e.target.value)} />
-          </label>
           <label className="field">
             <span>Imagen (opcional)</span>
             <input placeholder="https://... o /portfolio/archivo.webp" value={image} onChange={(e) => setImage(e.target.value)} />
           </label>
+          <label className="field">
+            <span>Nota visible (opcional)</span>
+            <input value={note} maxLength={300} placeholder="Ej. Incluye catálogo WhatsApp" onChange={(e) => setNote(e.target.value)} />
+          </label>
         </div>
-        <label className="field">
-          <span>Nota visible (opcional)</span>
-          <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-        </label>
 
         <div className="adm-checks">
           <label className="check">
@@ -960,9 +1085,6 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
             Destacado
           </label>
         </div>
-        <p className="adm-muted adm-small">
-          Desactívalo si el sitio muestra un error al abrirse dentro de otra página. En ese caso el visor muestra la vista previa y un botón para abrirlo aparte.
-        </p>
 
         {status && <p className={status.kind === 'ok' ? 'adm-ok' : 'config__error'} role="status">{status.text}</p>}
         {justPublished && onCreateAd && (
@@ -981,7 +1103,7 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
 
         <div className="adm-actions">
           <button type="button" className="btn btn--ghost" onClick={() => setPreview(true)} disabled={!isValidUrl(url.trim())}>
-            Vista previa en vivo
+            Vista previa interactiva
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {busy ? 'Publicando...' : 'Publicar en repositorio'}
@@ -989,12 +1111,43 @@ function PublishForm({ onPublished, onCreateAd }: { onPublished?: () => void; on
         </div>
       </form>
 
-      <aside className="adm-card adm-tips">
-        <h3>Antes de publicar</h3>
-        <ul>
-          <li>Revisa que el sitio abre en https y se ve bien en celular.</li>
-          <li>Usa la vista previa para comprobar si se puede ver dentro de la web.</li>
-          <li>Los datos de contacto de terceros no deben aparecer en la captura.</li>
+      {/* Vista previa en vivo de la tarjeta del portafolio */}
+      <aside className="adm-card adm-live-card-aside">
+        <div className="adm-section-head">
+          <div>
+            <span className="adm-pill-live">En vivo</span>
+            <h3>Vista previa de la tarjeta</h3>
+          </div>
+        </div>
+        <article className="adm-preview-card">
+          <div className="adm-preview-card__media">
+            {draft.image_url && isValidImage(draft.image_url) ? (
+              <img src={draft.image_url} alt={draft.title} />
+            ) : (
+              <div className="adm-preview-card__placeholder">
+                <Icon name="globe" size={28} />
+                <span>{draft.category}</span>
+              </div>
+            )}
+            {draft.featured && <span className="adm-preview-card__badge">Destacado</span>}
+          </div>
+          <div className="adm-preview-card__body">
+            <span className="adm-small adm-muted">{draft.category}</span>
+            <h4>{draft.title}</h4>
+            <p className="adm-small adm-muted">{draft.description}</p>
+            {draft.tags.length > 0 && (
+              <div className="adm-chip-row">
+                {draft.tags.slice(0, 5).map((t) => (
+                  <span key={t} className="adm-tag-chip is-selected">{t}</span>
+                ))}
+              </div>
+            )}
+            {draft.note && <p className="adm-small"><strong>Nota:</strong> {draft.note}</p>}
+          </div>
+        </article>
+        <ul className="adm-tips-list">
+          <li>Comprueba que abre en HTTPS y se adapta bien al móvil.</li>
+          <li>Usa etiquetas claras para ayudar a los clientes a filtrar.</li>
         </ul>
       </aside>
 
@@ -1047,11 +1200,14 @@ function ProjectsList({ onChanged }: { onChanged?: () => void }) {
     });
   }, [rows, query, filter]);
 
-  const patch = async (id: string, fields: Partial<RepoProject>) => {
+  const patch = async (id: string, fields: Partial<RepoProject>, feedbackText?: string) => {
     if (!sb) return;
     const { error } = await sb.from('web_projects').update(fields).eq('id', id);
-    if (error) setMsg({ kind: 'err', text: error.message });
-    else {
+    if (error) {
+      setMsg({ kind: 'err', text: error.message });
+      notifyAdminToast('err', error.message);
+    } else {
+      notifyAdminToast('ok', feedbackText || 'Proyecto actualizado.');
       await load();
       onChanged?.();
     }
@@ -1083,22 +1239,29 @@ function ProjectsList({ onChanged }: { onChanged?: () => void }) {
 
     if (error) {
       setMsg({ kind: 'err', text: error.message });
+      notifyAdminToast('err', error.message);
       return;
     }
-    setMsg({ kind: 'ok', text: `«${editing.title.trim()}» actualizado.` });
+    const okMsg = `«${editing.title.trim()}» actualizado.`;
+    setMsg({ kind: 'ok', text: okMsg });
+    notifyAdminToast('ok', okMsg);
     setEditing(null);
     await load();
     onChanged?.();
   };
 
   const setConsent = (p: RepoProject, on: boolean) =>
-    void patch(p.id, on
-      ? { directory_consent_at: new Date().toISOString() }
-      : { directory_consent_at: null, listed_in_directory: false });
+    void patch(
+      p.id,
+      on ? { directory_consent_at: new Date().toISOString() } : { directory_consent_at: null, listed_in_directory: false },
+      `${p.title}: consentimiento ${on ? 'marcado' : 'retirado'}.`,
+    );
   const setVerified = (p: RepoProject, on: boolean) =>
-    void patch(p.id, on
-      ? { verified_at: new Date().toISOString() }
-      : { verified_at: null, listed_in_directory: false });
+    void patch(
+      p.id,
+      on ? { verified_at: new Date().toISOString() } : { verified_at: null, listed_in_directory: false },
+      `${p.title}: verificación ${on ? 'confirmada' : 'retirada'}.`,
+    );
 
   const copySello = async (p: RepoProject) => {
     const html = selloHtml(p.slug);
@@ -1107,6 +1270,7 @@ function ProjectsList({ onChanged }: { onChanged?: () => void }) {
       await navigator.clipboard.writeText(html);
       setCopied(p.id);
       setMsg(null);
+      notifyAdminToast('ok', `Sello de ${p.title} copiado al portapapeles.`);
     } catch {
       setMsg({ kind: 'err', text: 'No se pudo copiar automáticamente. Revisa que el navegador permita el portapapeles.' });
     }
@@ -1115,8 +1279,11 @@ function ProjectsList({ onChanged }: { onChanged?: () => void }) {
   const remove = async (p: RepoProject) => {
     if (!sb || !window.confirm(`¿Eliminar «${p.title}» del repositorio?`)) return;
     const { error } = await sb.from('web_projects').delete().eq('id', p.id);
-    if (error) setMsg({ kind: 'err', text: error.message });
-    else {
+    if (error) {
+      setMsg({ kind: 'err', text: error.message });
+      notifyAdminToast('err', error.message);
+    } else {
+      notifyAdminToast('ok', `Proyecto «${p.title}» eliminado.`);
       await load();
       onChanged?.();
     }
@@ -1205,18 +1372,47 @@ function ProjectsList({ onChanged }: { onChanged?: () => void }) {
       )}
 
       <div className="adm-table-wrap">
-        <table className="adm-table">
+        <table className="adm-table adm-projects-table">
           <thead>
-            <tr><th>Orden</th><th>Proyecto</th><th>Categoría</th><th>Activo</th><th>Destacado</th><th>Visor</th><th>Consentimiento</th><th>Verificado</th><th>Directorio</th><th>Prospectos</th><th>Sello</th><th>Acciones</th></tr>
+            <tr>
+              <th>#</th>
+              <th>Vista y proyecto</th>
+              <th>Categoría</th>
+              <th>Activo</th>
+              <th>Dest.</th>
+              <th>Visor</th>
+              <th>Consent.</th>
+              <th>Verif.</th>
+              <th>Direct.</th>
+              <th>Prosp.</th>
+              <th>Sello</th>
+              <th>Acciones</th>
+            </tr>
           </thead>
           <tbody>
             {filtered.map((p) => (
               <tr key={p.id}>
-                <td className="adm-small"><strong>#{p.sort_order}</strong></td>
-                <td><strong>{p.title}</strong><br /><a className="adm-small" href={p.project_url} target="_blank" rel="noopener noreferrer">{p.project_url}</a></td>
+                <td className="adm-small"><strong>{p.sort_order}</strong></td>
+                <td>
+                  <div className="adm-proj-cell">
+                    <div className="adm-proj-thumb" aria-hidden="true">
+                      {p.image_url ? (
+                        <img src={p.image_url} alt="" loading="lazy" />
+                      ) : (
+                        <Icon name="globe" size={16} />
+                      )}
+                    </div>
+                    <div className="adm-proj-info">
+                      <strong>{p.title}</strong>
+                      <a className="adm-small" href={p.project_url} target="_blank" rel="noopener noreferrer">
+                        {p.project_url.replace(/^https?:\/\//, '').slice(0, 32)}
+                      </a>
+                    </div>
+                  </div>
+                </td>
                 <td className="adm-small">{p.category}</td>
-                <td><input type="checkbox" aria-label={`Activo: ${p.title}`} checked={p.active} onChange={(e) => void patch(p.id, { active: e.target.checked })} /></td>
-                <td><input type="checkbox" aria-label={`Destacado: ${p.title}`} checked={p.featured} onChange={(e) => void patch(p.id, { featured: e.target.checked })} /></td>
+                <td><input type="checkbox" aria-label={`Activo: ${p.title}`} checked={p.active} onChange={(e) => void patch(p.id, { active: e.target.checked }, `${p.title}: ${e.target.checked ? 'activo' : 'oculto'}.`)} /></td>
+                <td><input type="checkbox" aria-label={`Destacado: ${p.title}`} checked={p.featured} onChange={(e) => void patch(p.id, { featured: e.target.checked }, `${p.title}: destacado ${e.target.checked ? 'sí' : 'no'}.`)} /></td>
                 <td><input type="checkbox" aria-label={`Se puede ver dentro: ${p.title}`} checked={p.embeddable} onChange={(e) => void patch(p.id, { embeddable: e.target.checked })} /></td>
                 <td><input type="checkbox" aria-label={`Consentimiento escrito: ${p.title}`} checked={!!p.directory_consent_at} onChange={(e) => setConsent(p, e.target.checked)} /></td>
                 <td><input type="checkbox" aria-label={`Verificado por Studio Lexair: ${p.title}`} checked={!!p.verified_at} onChange={(e) => setVerified(p, e.target.checked)} /></td>
@@ -1243,101 +1439,6 @@ function ProjectsList({ onChanged }: { onChanged?: () => void }) {
           </tbody>
         </table>
       </div>
-    </section>
-  );
-}
-
-function PlansEditor({
-  onChanged,
-  onOpenStockDesk,
-}: {
-  onChanged?: () => void;
-  onOpenStockDesk?: (sub: StockDeskAdminSubTab) => void;
-}) {
-  const sb = getSupabase();
-  const [plans, setPlans] = useState<RepoPlan[]>([]);
-  const [msg, setMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!sb) return;
-    void sb.from('web_plans').select('*').order('position').then(({ data, error }) => {
-      if (error) setMsg(error.message);
-      else setPlans((data ?? []) as RepoPlan[]);
-    });
-  }, [sb]);
-
-  const update = (code: string, fields: Partial<RepoPlan>) =>
-    setPlans((cur) => cur.map((p) => (p.code === code ? { ...p, ...fields } : p)));
-
-  const save = async (p: RepoPlan) => {
-    if (!sb) return;
-    const price = Math.round(Number(p.price_cup));
-    if (!Number.isFinite(price) || price < 0) {
-      setMsg('El precio debe ser un número positivo.');
-      return;
-    }
-    const cleanBadge = p.badge?.trim() || null;
-    const { error } = await sb
-      .from('web_plans')
-      .update({ name: p.name, subtitle: p.subtitle, price_cup: price, badge: cleanBadge, points: p.points.filter(Boolean).slice(0, 3), active: p.active })
-      .eq('code', p.code);
-    if (error) {
-      setMsg(error.message);
-      return;
-    }
-    const nextPlans = plans.map((item) => (item.code === p.code ? { ...p, price_cup: price, badge: cleanBadge } : item));
-    writeCache('web_plans', nextPlans.filter((item) => item.active));
-    void logAdminAction('planes', 'actualizar_plan', `${p.name}: ${price} CUP`);
-    setMsg(`${p.name} guardado. Precio: ${formatCup(price)}.`);
-    onChanged?.();
-  };
-
-  return (
-    <section className="adm-plans">
-      <RateEditor />
-      {onOpenStockDesk && (
-        <article className="adm-card sd-admin__shortcut">
-          <div className="adm-section-head">
-            <div>
-              <span className="eyebrow">App separada · Base propia stockdesk-licencias</span>
-              <h2>Editar planes de app StockDesk</h2>
-              <p className="adm-muted adm-small">
-                Modifica los precios CUP/USD de StockDesk, publica eventos de descuento con contador y gestiona pedidos/POS en su propia base aislada.
-              </p>
-            </div>
-            <div className="adm-row-actions">
-              <button type="button" className="btn btn--primary" onClick={() => onOpenStockDesk('planes')}>
-                Editar planes de app StockDesk
-              </button>
-              <button type="button" className="btn btn--ghost" onClick={() => onOpenStockDesk('descuentos')}>
-                Eventos de descuento
-              </button>
-              <button type="button" className="btn btn--ghost" onClick={() => onOpenStockDesk('datos')}>
-                Cargar datos app
-              </button>
-            </div>
-          </div>
-        </article>
-      )}
-      {msg && <p className="adm-ok" role="status">{msg}</p>}
-      {plans.map((p) => (
-        <article key={p.code} className="adm-card">
-          <h2>Plan {p.position}</h2>
-          <label className="field"><span>Nombre</span><input value={p.name} onChange={(e) => update(p.code, { name: e.target.value })} /></label>
-          <label className="field"><span>Frase corta</span><input value={p.subtitle} onChange={(e) => update(p.code, { subtitle: e.target.value })} /></label>
-          <div className="adm-row">
-            <label className="field"><span>Precio (CUP)</span><input type="number" min={0} step={1000} value={p.price_cup} onChange={(e) => update(p.code, { price_cup: Number(e.target.value) })} /></label>
-            <label className="field"><span>Etiqueta</span><input value={p.badge ?? ''} placeholder="Más popular" onChange={(e) => update(p.code, { badge: e.target.value })} /></label>
-          </div>
-          {[0, 1, 2].map((i) => (
-            <label key={i} className="field"><span>Punto {i + 1}</span><input value={p.points[i] ?? ''} onChange={(e) => {
-              const next = [...p.points]; next[i] = e.target.value; update(p.code, { points: next });
-            }} /></label>
-          ))}
-          <label className="check"><input type="checkbox" checked={p.active} onChange={(e) => update(p.code, { active: e.target.checked })} /> Visible en la web</label>
-          <div className="adm-actions"><button type="button" className="btn btn--primary" onClick={() => void save(p)}>Guardar plan</button></div>
-        </article>
-      ))}
     </section>
   );
 }

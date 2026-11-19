@@ -2,7 +2,16 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, useNavigate } from 'react-router-dom';
 import { whatsappLink } from '../content';
 import { formatCup } from '../data/repo';
-import { authMessage, claimCode, currentUser, normalizeInviteCode, onAuthChange, signOut, type PortalUser } from '../lib/collab';
+import {
+  authMessage,
+  claimCode,
+  currentUser,
+  currentUserIsAdmin,
+  normalizeInviteCode,
+  onAuthChange,
+  signOut,
+  type PortalUser,
+} from '../lib/collab';
 import {
   activateStockDeskToken,
   fetchStockDeskAccess,
@@ -204,6 +213,28 @@ export function StockDeskPage() {
       st = (await fetchStockDeskAccess()) ?? null;
     } catch {
       st = null;
+    }
+    if (u && (!st || !st.allowed)) {
+      const isAdm = await currentUserIsAdmin().catch(() => false);
+      if (isAdm) {
+        st = {
+          allowed: true,
+          is_admin: true,
+          is_trial: false,
+          reason: 'admin',
+          role_scope: 'admin',
+          user_id: u.id,
+          owner_user_id: u.id,
+          email: u.email,
+          business_name: 'Studio Lexair Admin',
+          plan_slug: 'sistema',
+          stockdesk_plan: 'negocio',
+          max_devices: 999,
+          active_devices: st?.active_devices ?? 1,
+          expires_at: null,
+          days_remaining: null,
+        };
+      }
     }
     setAccess(!u && !st?.allowed ? null : st);
     setLoading(false);

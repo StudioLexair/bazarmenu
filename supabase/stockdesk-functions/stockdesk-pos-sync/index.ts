@@ -99,10 +99,51 @@ async function verifyStudioUserAccess(jwt: string): Promise<Record<string, unkno
     },
     body: '{}',
     signal: AbortSignal.timeout(10_000),
-  });
-  if (!res.ok) return null;
-  const data = await res.json().catch(() => null);
-  return data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+  }).catch(() => null);
+  if (res && res.ok) {
+    const data = await res.json().catch(() => null);
+    if (data && typeof data === 'object') return data as Record<string, unknown>;
+  }
+
+  // Fallback robusto: verificar usuario autenticado y perfil ADMIN en Studio Lexair Auth
+  const uRes = await fetch(`${STUDIO_URL}/auth/v1/user`, {
+    headers: {
+      apikey: STUDIO_PUB_KEY,
+      Authorization: `Bearer ${jwt}`,
+    },
+    signal: AbortSignal.timeout(8_000),
+  }).catch(() => null);
+  if (!uRes || !uRes.ok) return null;
+  const uData = (await uRes.json().catch(() => null)) as { id?: string; email?: string } | null;
+  if (!uData?.id) return null;
+
+  const pRes = await fetch(`${STUDIO_URL}/rest/v1/profiles?select=role,full_name&id=eq.${encodeURIComponent(uData.id)}`, {
+    headers: {
+      apikey: STUDIO_PUB_KEY,
+      Authorization: `Bearer ${jwt}`,
+    },
+    signal: AbortSignal.timeout(8_000),
+  }).catch(() => null);
+  const pRows = pRes && pRes.ok ? ((await pRes.json().catch(() => [])) as Array<{ role?: string; full_name?: string }>) : [];
+  if (pRows[0]?.role === 'ADMIN') {
+    return {
+      allowed: true,
+      is_admin: true,
+      is_trial: false,
+      reason: 'admin',
+      role_scope: 'admin',
+      user_id: uData.id,
+      owner_user_id: uData.id,
+      email: uData.email ?? '',
+      business_name: 'Studio Lexair Admin',
+      plan_slug: 'sistema',
+      stockdesk_plan: 'negocio',
+      max_devices: 999,
+      expires_at: null,
+      days_remaining: null,
+    };
+  }
+  return null;
 }
 
 async function countActiveDevices(ownerUid: string): Promise<number> {
@@ -253,8 +294,8 @@ async function resolveActor(req: Request, body: Record<string, unknown>): Promis
     if (st && st.allowed === true && typeof st.user_id === 'string') {
       const ownerUid = String(st.owner_user_id || st.user_id);
       const isAdmin = Boolean(st.is_admin);
-      const maxDev = Math.max(Number(st.max_devices ?? 2), isAdmin ? 50 : 2);
-      const plan = String(st.stockdesk_plan || (isAdmin ? 'negocio' : 'esencial'));
+      const maxDev = isAdmin ? Math.max(Number(st.max_devices ?? 999), 999) : Math.max(Number(st.max_devices ?? 2), 2);
+      const plan = isAdmin ? 'negocio' : String(st.stockdesk_plan || 'esencial');
       const bizName = String(st.business_name || (isAdmin ? 'Studio Lexair Admin' : 'Mi Negocio'));
 
       await admin.from('pos_accounts_cache').upsert({
@@ -265,18 +306,18 @@ async function resolveActor(req: Request, body: Record<string, unknown>): Promis
         stockdesk_plan: plan,
         max_devices: maxDev,
         is_admin: isAdmin,
-        is_trial: Boolean(st.is_trial),
-        expires_at: typeof st.expires_at === 'string' ? st.expires_at : null,
+        is_trial: isAdmin ? false : Boolean(st.is_trial),
+        expires_at: isAdmin ? null : typeof st.expires_at === 'string' ? st.expires_at : null,
         updated_at: new Date().toISOString(),
       });
 
       const activeCount = await countActiveDevices(ownerUid);
       return {
         allowed: true,
-        reason: String(st.reason || (isAdmin ? 'admin' : 'collaborator')),
+        reason: isAdmin ? 'admin' : String(st.reason || 'collaborator'),
         user_id: String(st.user_id),
         owner_user_id: ownerUid,
-        role_scope: st.role_scope === 'machine' ? 'machine' : 'owner',
+        role_scope: isAdmin ? 'owner' : st.role_scope === 'machine' ? 'machine' : 'owner',
         email: String(st.email || ''),
         business_name: bizName,
         plan_slug: String(st.plan_slug || 'sistema'),
@@ -284,9 +325,9 @@ async function resolveActor(req: Request, body: Record<string, unknown>): Promis
         max_devices: maxDev,
         active_devices: activeCount,
         is_admin: isAdmin,
-        is_trial: Boolean(st.is_trial),
-        expires_at: typeof st.expires_at === 'string' ? st.expires_at : null,
-        days_remaining: typeof st.days_remaining === 'number' ? st.days_remaining : null,
+        is_trial: isAdmin ? false : Boolean(st.is_trial),
+        expires_at: isAdmin ? null : typeof st.expires_at === 'string' ? st.expires_at : null,
+        days_remaining: isAdmin ? null : typeof st.days_remaining === 'number' ? st.days_remaining : null,
         device_name: typeof st.device_name === 'string' ? st.device_name : 'Máquina Madre',
       };
     }

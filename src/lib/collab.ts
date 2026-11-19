@@ -383,6 +383,23 @@ export async function currentUser(): Promise<PortalUser | null> {
   return session?.user ? { id: session.user.id, email: session.user.email ?? '' } : null;
 }
 
+/** Devuelve true cuando la cuenta actual tiene rol ADMIN en Studio Lexair. */
+export async function currentUserIsAdmin(): Promise<boolean> {
+  const sb = getSupabase();
+  if (!sb) return false;
+  try {
+    const session = await getSession();
+    if (!session?.user) return false;
+    const { data } = await withTimeout(
+      sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle(),
+      4500,
+    );
+    return (data as { role?: string } | null)?.role === 'ADMIN';
+  } catch {
+    return false;
+  }
+}
+
 /** Guarda un código para canjearlo cuando haya sesión (p. ej. tras confirmar el correo). */
 export function savePendingClaim(code: string): void {
   try {

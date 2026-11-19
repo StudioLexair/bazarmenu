@@ -1,0 +1,8 @@
+{
+  "versionCode": 210,
+  "versionName": "2.1.0",
+  "apkUrl": "https://studiolexair.ddns.net/downloads/AVS-2.1.0-release-signed.apk",
+  "sha256": "6c5137659606114c52e462ed8402247de503b8c86f79b9bc533e1efbafafc042",
+  "fileSizeLabel": "9.4 MB",
+  "changelogEs": "Motor Android completo (máquina virtual) integrado y seleccionable por espacio, con diagnóstico real de virtualización de tu teléfono; el motor contenedor sigue ejecutando tus apps y AVS avisa con el motivo si la VM no es posible."
+}

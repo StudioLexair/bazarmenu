@@ -170,6 +170,60 @@ export interface NewContract {
   warranty: string;
 }
 
+export interface DiscountTokenValidation {
+  valid: boolean;
+  reason?: string;
+  message?: string;
+  id?: string;
+  code?: string;
+  title?: string;
+  platform?: 'studiolexair' | 'stockdesk' | 'all' | string;
+  discount_type?: 'porcentaje' | 'monto_fijo';
+  discount_value?: number;
+  usage_mode?: 'single' | 'multi' | 'unlimited';
+  max_uses?: number | null;
+  uses_count?: number;
+  expires_at?: string | null;
+  applies_to_plans?: string[];
+}
+
+export async function validateDiscountToken(
+  code: string,
+  platform: 'studiolexair' | 'stockdesk' | 'all' | null = 'studiolexair',
+  planCode: string | null = null,
+): Promise<DiscountTokenValidation> {
+  const { data, error } = await client().rpc('validate_discount_token', {
+    p_code: code.trim().toUpperCase(),
+    p_platform: platform,
+    p_plan_code: planCode,
+  });
+  if (error) throw error;
+  return (data ?? { valid: false, message: 'No pudimos validar el token.' }) as DiscountTokenValidation;
+}
+
+export async function redeemDiscountToken(code: string): Promise<void> {
+  await client().rpc('redeem_discount_token', { p_code: code.trim().toUpperCase() });
+}
+
+export async function setContractMeta(input: {
+  contractId: string;
+  projectName?: string;
+  planCode?: string;
+  discountToken?: string;
+  discountCup?: number;
+  originalTotalCup?: number;
+}): Promise<void> {
+  const { error } = await client().rpc('admin_set_contract_meta', {
+    p_contract_id: input.contractId,
+    p_project_name: input.projectName ?? null,
+    p_plan_code: input.planCode ?? null,
+    p_discount_token: input.discountToken ?? null,
+    p_discount_cup: input.discountCup ?? 0,
+    p_original_total_cup: input.originalTotalCup ?? null,
+  });
+  if (error) throw error;
+}
+
 export async function createContract(input: NewContract): Promise<{ id: string; contractNumber: string }> {
   const { data, error } = await client().rpc('admin_create_contract', {
     p_client_name: input.clientName,

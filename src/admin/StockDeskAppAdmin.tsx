@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormE
 import { Icon } from '../components/Icon';
 import { formatCup } from '../data/repo';
 import { logAdminAction } from '../lib/audit';
+import { notifyAdminToast } from './AdminToast';
 import {
   batchSetStockDeskCatalogState,
   deleteStockDeskDiscountEvent,
@@ -140,9 +141,13 @@ export function StockDeskAppAdmin({
       const res = await updateStockDeskCupPlan(plan);
       applyOverview(res.overview);
       void logAdminAction('stockdesk', 'editar_plan_cup', `${plan.code}: ${plan.precio_cup} CUP (${plan.estado})`);
-      setMsg({ kind: 'ok', text: `Plan «${plan.nombre} (${plan.modalidad})» guardado en StockDesk DB: ${formatCup(plan.precio_cup)}.` });
+      const okMsg = `Plan «${plan.nombre} (${plan.modalidad})» guardado en StockDesk DB: ${formatCup(plan.precio_cup)}.`;
+      setMsg({ kind: 'ok', text: okMsg });
+      notifyAdminToast('ok', okMsg);
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Error guardando plan CUP.' });
+      const errMsg = err instanceof Error ? err.message : 'Error guardando plan CUP.';
+      setMsg({ kind: 'err', text: errMsg });
+      notifyAdminToast('err', errMsg);
     } finally {
       setBusyKey(null);
     }
@@ -155,14 +160,15 @@ export function StockDeskAppAdmin({
       const res = await batchSetStockDeskCatalogState(estado);
       applyOverview(res.overview);
       void logAdminAction('stockdesk', 'estado_catalogo_lote', estado);
-      setMsg({
-        kind: 'ok',
-        text: estado === 'disponible'
-          ? 'Todos los planes CUP marcados como DISPONIBLES para compra directa.'
-          : 'Todos los planes CUP marcados como EN PREPARACIÓN.',
-      });
+      const okMsg = estado === 'disponible'
+        ? 'Todos los planes CUP marcados como DISPONIBLES para compra directa.'
+        : 'Todos los planes CUP marcados como EN PREPARACIÓN.';
+      setMsg({ kind: 'ok', text: okMsg });
+      notifyAdminToast('ok', okMsg);
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo actualizar el lote.' });
+      const errMsg = err instanceof Error ? err.message : 'No se pudo actualizar el lote.';
+      setMsg({ kind: 'err', text: errMsg });
+      notifyAdminToast('err', errMsg);
     } finally {
       setBusyKey(null);
     }
@@ -175,9 +181,13 @@ export function StockDeskAppAdmin({
       const res = await updateStockDeskUsdPlan(plan);
       applyOverview(res.overview);
       void logAdminAction('stockdesk', 'editar_plan_usd', `${plan.code}: $${plan.precio_usd}`);
-      setMsg({ kind: 'ok', text: `Plan USD «${plan.nombre}» actualizado ($${plan.precio_usd} USD).` });
+      const okMsg = `Plan USD «${plan.nombre}» actualizado ($${plan.precio_usd} USD).`;
+      setMsg({ kind: 'ok', text: okMsg });
+      notifyAdminToast('ok', okMsg);
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Error guardando plan USD.' });
+      const errMsg = err instanceof Error ? err.message : 'Error guardando plan USD.';
+      setMsg({ kind: 'err', text: errMsg });
+      notifyAdminToast('err', errMsg);
     } finally {
       setBusyKey(null);
     }
@@ -247,15 +257,16 @@ export function StockDeskAppAdmin({
       });
       applyOverview(res.overview);
       void logAdminAction('stockdesk', editingEvId ? 'editar_evento_descuento' : 'crear_evento_descuento', evTitulo);
-      setMsg({
-        kind: 'ok',
-        text: editingEvId
-          ? `Evento «${evTitulo}» actualizado en la base de StockDesk.`
-          : `Evento «${evTitulo}» publicado en /stockdesk y en la app StockDesk.`,
-      });
+      const okMsg = editingEvId
+        ? `Evento «${evTitulo}» actualizado.`
+        : `Evento «${evTitulo}» publicado en StockDesk.`;
+      setMsg({ kind: 'ok', text: okMsg });
+      notifyAdminToast('ok', okMsg);
       resetEventForm();
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo guardar el evento.' });
+      const errMsg = err instanceof Error ? err.message : 'No se pudo guardar el evento.';
+      setMsg({ kind: 'err', text: errMsg });
+      notifyAdminToast('err', errMsg);
     } finally {
       setBusyKey(null);
     }
@@ -382,15 +393,15 @@ export function StockDeskAppAdmin({
 
   return (
     <div className="sd-admin">
-      {/* Banner de aislamiento explícito de base de datos */}
+      {/* Banner limpio de app conectada */}
       <section className="adm-card sd-admin__banner">
         <div className="sd-admin__banner-top">
           <div>
-            <span className="eyebrow">App conectada · Base de datos separada</span>
+            <span className="adm-pill-live">App conectada · Activa</span>
             <h2 style={{ margin: '0.2rem 0 0.25rem' }}>App StockDesk ({data?.database.name || 'stockdesk-licencias'})</h2>
             <p className="adm-muted adm-small">
-              Ref aislada: <code>{data?.database.ref || 'bfuywgwaabzigghhonyq'}</code> · Sin unión con la plataforma Studio Lexair (
-              <code>{data?.database.studioLexairHost?.split('.')[0] || 'ywrspyrplgwxkwdboaiz'}</code>). Toda edición de planes, eventos de descuento y carga POS se escribe directo en StockDesk DB.
+              Administra planes CUP/USD, eventos promocionales con contador, licencias y sincronización POS ·{' '}
+              <code>{data?.database.ref || 'bfuywgwaabzigghhonyq'}</code>.
             </p>
           </div>
           <div className="adm-row-actions">

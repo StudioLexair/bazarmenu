@@ -67,6 +67,7 @@ export interface InfraSummary {
       inactivityPauseDays: number;
     };
   };
+  stockdeskDb?: InfraSummary['supabase'] | null;
   cloudflare: {
     ok: boolean;
     error: string | null;
@@ -187,6 +188,7 @@ function Meter({ used, limit, label, rightText }: { used: number; limit: number;
 export function InfraAdmin() {
   const sb = getSupabase();
   const [subTab, setSubTab] = useState<InfraSubTab>('todo');
+  const [managedDb, setManagedDb] = useState<null | 'studiolexair' | 'stockdesk'>(null);
   const [data, setData] = useState<InfraSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -244,19 +246,33 @@ export function InfraAdmin() {
     }
   };
 
+  const activeDbSection = useMemo(() => {
+    if (!data) return null;
+    if (managedDb === 'stockdesk' && data.stockdeskDb) return { db: data.stockdeskDb, prefix: 'sd:', title: 'BD · StockDesk' };
+    return { db: data.supabase, prefix: 'pg:', title: 'BD · Studio Lexair' };
+  }, [data, managedDb]);
+
   const pgTablesFiltered = useMemo(() => {
-    if (!data) return [];
+    if (!activeDbSection) return [];
     const q = tableQuery.trim().toLowerCase();
-    return data.supabase.database.tables.filter((t) => {
+    return activeDbSection.db.database.tables.filter((t) => {
       if (schemaFilter !== 'todos' && t.schema !== schemaFilter) return false;
       if (!q) return true;
       return `${t.schema}.${t.name}`.toLowerCase().includes(q);
     });
-  }, [data, schemaFilter, tableQuery]);
+  }, [activeDbSection, schemaFilter, tableQuery]);
 
-  const showSb = subTab === 'todo' || subTab === 'supabase';
-  const showCf = subTab === 'todo' || subTab === 'cloudflare';
+  const showSb = subTab === 'supabase' || managedDb !== null;
+  const showCf = subTab === 'cloudflare';
   const showLimits = subTab === 'todo' || subTab === 'limites';
+
+  const sdUsed = data?.stockdeskDb?.database.usedBytes ?? 0;
+  const lexUsed = data?.supabase.database.usedBytes ?? 0;
+  const d1Used = data?.cloudflare.d1.totalBytes ?? 0;
+  const totalUsedVisual = Math.max(1, lexUsed + sdUsed + d1Used);
+  const lexShare = Math.round((lexUsed / totalUsedVisual) * 100);
+  const sdShare = Math.round((sdUsed / totalUsedVisual) * 100);
+  const d1Share = Math.max(0, 100 - lexShare - sdShare);
 
   return (
     <div className="adm-infra">
@@ -352,18 +368,178 @@ export function InfraAdmin() {
 
             <div className="adm-kpi adm-kpi--static">
               <div className="adm-kpi__head">
-                <span className="adm-kpi__icon adm-kpi__icon--sky"><Icon name="globe" size={19} /></span>
-                <span className="adm-kpi__tag">Cloudflare Pages</span>
+                <span className="adm-kpi__icon adm-kpi__icon--sky"><Icon name="layers" size={19} /></span>
+                <span className="adm-kpi__tag">{data.stockdeskDb ? 'StockDesk POS' : 'Cloudflare Pages'}</span>
               </div>
               <strong className="adm-kpi__val">
-                {data.cloudflare.pages.buildsThisMonth} / {data.cloudflare.pages.buildsMonthlyLimit}
+                {data.stockdeskDb
+                  ? `${formatBytes(data.stockdeskDb.database.usedBytes)} / 500 MB`
+                  : `${data.cloudflare.pages.buildsThisMonth} / ${data.cloudflare.pages.buildsMonthlyLimit}`}
               </strong>
-              <span className="adm-kpi__label">Despliegues del mes</span>
+              <span className="adm-kpi__label">{data.stockdeskDb ? 'BD · StockDesk' : 'Despliegues del mes'}</span>
               <span className="adm-kpi__sub">
-                Tráfico estático ilimitado · {data.cloudflare.pages.domains[0]?.name ?? data.cloudflare.pages.subdomain}
+                {data.stockdeskDb
+                  ? `${data.stockdeskDb.auth.users} usuarios · Caché ${data.stockdeskDb.database.cacheHitPct}%`
+                  : `Tráfico estático ilimitado · ${data.cloudflare.pages.domains[0]?.name ?? data.cloudflare.pages.subdomain}`}
               </span>
             </div>
           </div>
+
+          {/* Gráficas visuales Kardex + Pastel + Selector limpio de BD a administrar */}
+          {subTab === 'todo' && (
+            <>
+              <div className="adm-overview-grid">
+                <section className="adm-card">
+                  <div className="adm-section-head">
+                    <div>
+                      <h3>Consumo visual por base (Kardex)</h3>
+                      <p className="adm-small adm-muted">Comparativa rápida del espacio usado frente al tope disponible.</p>
+                    </div>
+                  </div>
+                  <svg viewBox="0 0 380 120" className="adm-svg-chart" role="img" aria-label="Gráfica Kardex de bases de datos">
+                    {[
+                      { label: 'BD Studio Lexair', used: lexUsed, limit: data.supabase.database.limitBytes, color: '#e65a2b' },
+                      { label: 'BD StockDesk POS', used: sdUsed, limit: data.stockdeskDb?.database.limitBytes || 524288000, color: '#f59e0b' },
+                      { label: 'Red D1 (10 bases)', used: d1Used, limit: data.cloudflare.d1.accountLimitBytes, color: '#38bdf8' },
+                    ].map((row, idx) => {
+                      const ratio = Math.max(0.03, Math.min(1, row.used / Math.max(1, row.limit)));
+                      const y = 14 + idx * 36;
+                      return (
+                        <g key={row.label}>
+                          <text x="2" y={y + 13} className="adm-svg-label">{row.label}</text>
+                          <rect x="132" y={y + 2} width="180" height="14" rx="7" className="adm-svg-track" />
+                          <rect x="132" y={y + 2} width={Math.round(ratio * 180)} height="14" rx="7" style={{ fill: row.color }} />
+                          <text x="320" y={y + 13} className="adm-svg-val">{formatBytes(row.used)}</text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </section>
+
+                <section className="adm-card">
+                  <div className="adm-section-head">
+                    <div>
+                      <h3>Distribución de datos (Pastel)</h3>
+                      <p className="adm-small adm-muted">Proporción del almacenamiento total entre plataformas.</p>
+                    </div>
+                  </div>
+                  <div className="adm-pie-row">
+                    <svg viewBox="0 0 100 100" className="adm-pie-svg" role="img" aria-label="Gráfica circular de almacenamiento">
+                      <circle r="32" cx="50" cy="50" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="18" />
+                      <circle
+                        r="32"
+                        cx="50"
+                        cy="50"
+                        fill="none"
+                        stroke="#e65a2b"
+                        strokeWidth="18"
+                        strokeDasharray={`${(lexShare / 100) * 201} 201`}
+                        transform="rotate(-90 50 50)"
+                      />
+                      {sdShare > 0 && (
+                        <circle
+                          r="32"
+                          cx="50"
+                          cy="50"
+                          fill="none"
+                          stroke="#f59e0b"
+                          strokeWidth="18"
+                          strokeDasharray={`${(sdShare / 100) * 201} 201`}
+                          strokeDashoffset={-((lexShare / 100) * 201)}
+                          transform="rotate(-90 50 50)"
+                        />
+                      )}
+                      {d1Share > 0 && (
+                        <circle
+                          r="32"
+                          cx="50"
+                          cy="50"
+                          fill="none"
+                          stroke="#38bdf8"
+                          strokeWidth="18"
+                          strokeDasharray={`${(d1Share / 100) * 201} 201`}
+                          strokeDashoffset={-(((lexShare + sdShare) / 100) * 201)}
+                          transform="rotate(-90 50 50)"
+                        />
+                      )}
+                    </svg>
+                    <ul className="adm-pie-legend">
+                      <li><span className="adm-dot" style={{ background: '#e65a2b' }} /> Studio Lexair <strong>{lexShare}%</strong></li>
+                      <li><span className="adm-dot" style={{ background: '#f59e0b' }} /> StockDesk POS <strong>{sdShare}%</strong></li>
+                      <li><span className="adm-dot" style={{ background: '#38bdf8' }} /> Cloudflare D1 <strong>{d1Share}%</strong></li>
+                    </ul>
+                  </div>
+                </section>
+              </div>
+
+              <div className="adm-platform-cards">
+                <article className={`adm-card adm-platform-card${managedDb === 'studiolexair' ? ' is-selected' : ''}`}>
+                  <div className="adm-platform-card__head">
+                    <span className="adm-platform-icon adm-platform-icon--lex"><Icon name="database" size={22} /></span>
+                    <div>
+                      <span className="adm-pill-live">Principal · Activa</span>
+                      <h3>BD · Studio Lexair</h3>
+                    </div>
+                  </div>
+                  <p className="adm-small adm-muted">
+                    {formatBytes(lexUsed)} usados · {data.supabase.database.tables.length} colecciones de la web, contratos y clientes.
+                  </p>
+                  <div className="adm-actions">
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--small"
+                      onClick={() => setManagedDb(managedDb === 'studiolexair' ? null : 'studiolexair')}
+                    >
+                      <Icon name="sliders" size={14} /> {managedDb === 'studiolexair' ? 'Ocultar detalle' : 'Administrar'}
+                    </button>
+                  </div>
+                </article>
+
+                <article className={`adm-card adm-platform-card${managedDb === 'stockdesk' ? ' is-selected' : ''}`}>
+                  <div className="adm-platform-card__head">
+                    <span className="adm-platform-icon adm-platform-icon--sd"><Icon name="layers" size={22} /></span>
+                    <div>
+                      <span className="adm-pill-live">Aislada · Activa</span>
+                      <h3>BD · StockDesk</h3>
+                    </div>
+                  </div>
+                  <p className="adm-small adm-muted">
+                    {data.stockdeskDb
+                      ? `${formatBytes(sdUsed)} usados · ${data.stockdeskDb.database.tables.length} colecciones POS, licencias y pedidos.`
+                      : 'Base independiente conectada para ventas, inventario y licencias StockDesk.'}
+                  </p>
+                  <div className="adm-actions">
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--small"
+                      disabled={!data.stockdeskDb}
+                      onClick={() => setManagedDb(managedDb === 'stockdesk' ? null : 'stockdesk')}
+                    >
+                      <Icon name="sliders" size={14} /> {managedDb === 'stockdesk' ? 'Ocultar detalle' : 'Administrar'}
+                    </button>
+                  </div>
+                </article>
+
+                <article className="adm-card adm-platform-card">
+                  <div className="adm-platform-card__head">
+                    <span className="adm-platform-icon adm-platform-icon--tok"><Icon name="cloud" size={22} /></span>
+                    <div>
+                      <span className="adm-pill-live">Red rápida</span>
+                      <h3>Cloudflare D1 / Pages</h3>
+                    </div>
+                  </div>
+                  <p className="adm-small adm-muted">
+                    {data.cloudflare.d1.count} nodos rápidos y {data.cloudflare.pages.buildsThisMonth} despliegues web este mes.
+                  </p>
+                  <div className="adm-actions">
+                    <button type="button" className="btn btn--ghost btn--small" onClick={() => setSubTab('cloudflare')}>
+                      <Icon name="sliders" size={14} /> Administrar
+                    </button>
+                  </div>
+                </article>
+              </div>
+            </>
+          )}
 
           {/* Detalle interactivo al pulsar "Ver detalle" sobre cualquier tabla Postgres o shard D1 */}
           {(detailLoading || detailError || detail) && (
@@ -582,28 +758,35 @@ export function InfraAdmin() {
           )}
 
           {/* SECCIÓN SUPABASE POSTGRES + STORAGE + FUNCTIONS */}
-          {showSb && (
+          {showSb && activeDbSection && (
             <section className="adm-card">
               <div className="adm-section-head">
                 <div>
-                  <h2>Supabase PostgreSQL ({data.supabase.project.name} · v{data.supabase.project.postgresVersion})</h2>
+                  <h2>{activeDbSection.title} ({activeDbSection.db.project.name} · v{activeDbSection.db.project.postgresVersion})</h2>
                   <p className="adm-small adm-muted">
-                    Región {data.supabase.project.region} · Estado {data.supabase.project.status} · Tamaño total BD: {formatBytes(data.supabase.database.usedBytes)}
+                    Región {activeDbSection.db.project.region} · Estado {activeDbSection.db.project.status} · Tamaño total BD: {formatBytes(activeDbSection.db.database.usedBytes)}
                   </p>
                 </div>
-                <span className="adm-pill-live">
-                  {data.supabase.database.tables.length} tablas principales
-                </span>
+                <div className="btn-row">
+                  <span className="adm-pill-live">
+                    {activeDbSection.db.database.tables.length} colecciones
+                  </span>
+                  {managedDb && (
+                    <button type="button" className="btn btn--ghost btn--small" onClick={() => setManagedDb(null)}>
+                      Cerrar vista
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="adm-overview-grid">
                 <div>
-                  <h3>Buckets de Storage ({formatBytes(data.supabase.storage.usedBytes)} / 1 GB)</h3>
+                  <h3>Buckets de Storage ({formatBytes(activeDbSection.db.storage.usedBytes)} / 1 GB)</h3>
                   <div className="adm-table-wrap">
                     <table className="adm-table">
                       <thead><tr><th>Bucket</th><th>Acceso</th><th>Objetos</th><th>Espacio</th></tr></thead>
                       <tbody>
-                        {data.supabase.storage.buckets.map((b) => (
+                        {activeDbSection.db.storage.buckets.map((b) => (
                           <tr key={b.id}>
                             <td><strong>{b.name}</strong></td>
                             <td className="adm-small">{b.public ? 'Público' : 'Privado'}</td>
@@ -617,12 +800,12 @@ export function InfraAdmin() {
                 </div>
 
                 <div>
-                  <h3>Edge Functions y Auth ({data.supabase.auth.users} usuarios · {data.supabase.auth.activeSessions} sesiones)</h3>
+                  <h3>Funciones y Auth ({activeDbSection.db.auth.users} usuarios · {activeDbSection.db.auth.activeSessions} sesiones)</h3>
                   <div className="adm-table-wrap">
                     <table className="adm-table">
                       <thead><tr><th>Función</th><th>Versión</th><th>Estado</th></tr></thead>
                       <tbody>
-                        {data.supabase.functions.map((f) => (
+                        {activeDbSection.db.functions.map((f) => (
                           <tr key={f.slug}>
                             <td><code>{f.slug}</code></td>
                             <td>v{f.version}</td>
@@ -641,7 +824,7 @@ export function InfraAdmin() {
                   <input
                     type="search"
                     value={tableQuery}
-                    placeholder="Buscar tabla por nombre o esquema..."
+                    placeholder="Buscar colección por nombre..."
                     onChange={(e) => setTableQuery(e.target.value)}
                   />
                 </label>
@@ -668,8 +851,8 @@ export function InfraAdmin() {
                 <table className="adm-table">
                   <thead>
                     <tr>
-                      <th>Esquema · Tabla</th>
-                      <th>Filas estimadas</th>
+                      <th>Esquema · Colección</th>
+                      <th>Registros</th>
                       <th>Datos</th>
                       <th>Índices</th>
                       <th>Espacio total</th>
@@ -688,10 +871,10 @@ export function InfraAdmin() {
                         <td className="adm-small">{formatBytes(t.indexBytes)}</td>
                         <td>
                           <strong>{formatBytes(t.totalBytes)}</strong>
-                          <div className="adm-bar-mini"><span style={{ width: `${Math.max(2, pct(t.totalBytes, data.supabase.database.usedBytes))}%` }} /></div>
+                          <div className="adm-bar-mini"><span style={{ width: `${Math.max(2, pct(t.totalBytes, activeDbSection.db.database.usedBytes))}%` }} /></div>
                         </td>
                         <td>
-                          <button type="button" className="btn btn--ghost btn--small" onClick={() => void openDetail(`pg:${t.schema}.${t.name}`)}>
+                          <button type="button" className="btn btn--ghost btn--small" onClick={() => void openDetail(`${activeDbSection.prefix}${t.schema}.${t.name}`)}>
                             Ver detalle
                           </button>
                         </td>

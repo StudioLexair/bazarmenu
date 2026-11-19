@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { logAdminAction } from '../lib/audit';
+import { notifyAdminToast } from './AdminToast';
 import {
   ADS_MEDIA_MAX_BYTES,
   ADS_MEDIA_WARN_BYTES,
@@ -657,12 +658,15 @@ export function AdsAdmin({
 
     if (error) {
       setMsg({ kind: 'err', text: `Error al guardar: ${error.message}` });
+      notifyAdminToast('err', error.message);
       return;
     }
 
     void logAdminAction('anuncios', draft.id ? 'editar_anuncio' : 'crear_anuncio', draft.title.trim());
     onPrefillConsumed?.();
-    setMsg({ kind: 'ok', text: draft.id ? 'Anuncio actualizado.' : 'Anuncio creado.' });
+    const okMsg = draft.id ? 'Anuncio actualizado.' : 'Anuncio creado.';
+    setMsg({ kind: 'ok', text: okMsg });
+    notifyAdminToast('ok', draft.id ? `Campaña «${draft.title.trim()}» actualizada.` : `Campaña «${draft.title.trim()}» publicada.`);
     setFormOpen(false);
     setDraft(EMPTY_DRAFT);
     await loadAds();
@@ -675,10 +679,12 @@ export function AdsAdmin({
     const { error } = await sb.from('web_ads').update({ active: !ad.active }).eq('id', ad.id);
     if (error) {
       setMsg({ kind: 'err', text: error.message });
+      notifyAdminToast('err', error.message);
       return;
     }
     setAds((prev) => prev.map((item) => (item.id === ad.id ? { ...item, active: !item.active } : item)));
     void logAdminAction('anuncios', !ad.active ? 'activar_anuncio' : 'pausar_anuncio', ad.title);
+    notifyAdminToast('ok', `${ad.title}: ${!ad.active ? 'activado' : 'pausado'}.`);
     onChanged?.();
   }
 
@@ -689,11 +695,13 @@ export function AdsAdmin({
     const { error } = await sb.from('web_ads').delete().eq('id', ad.id);
     if (error) {
       setMsg({ kind: 'err', text: error.message });
+      notifyAdminToast('err', error.message);
       return;
     }
     setAds((prev) => prev.filter((item) => item.id !== ad.id));
     void logAdminAction('anuncios', 'eliminar_anuncio', ad.title);
     setMsg({ kind: 'ok', text: 'Anuncio eliminado.' });
+    notifyAdminToast('ok', `Anuncio «${ad.title}» eliminado.`);
     onChanged?.();
   }
 
@@ -705,6 +713,7 @@ export function AdsAdmin({
     try {
       await navigator.clipboard.writeText(snippetToCopy);
       setCopiedCode(true);
+      notifyAdminToast('ok', 'Código de integración copiado.');
       window.setTimeout(() => setCopiedCode(false), 1800);
     } catch {
       /* fallback */

@@ -359,7 +359,22 @@ const StudioLexairCloud = {
     if (!token) {
       return { allowed: false, reason: 'unauthenticated', email: '', business_name: '', plan_slug: '' };
     }
-    return await this._posSync('access_status', { p_fingerprint: this.getDeviceFingerprint() }, token);
+    try {
+      const res = await this._posSync('access_status', { p_fingerprint: this.getDeviceFingerprint() }, token);
+      if (res && res.allowed) return res;
+    } catch (_) {}
+    try {
+      const r = await fetch(this.SUPABASE_URL + '/rest/v1/rpc/stockdesk_access_status', {
+        method: 'POST',
+        headers: this._headers(token),
+        body: '{}',
+      });
+      if (r.ok) {
+        const rpcData = await r.json();
+        if (rpcData) return rpcData;
+      }
+    } catch (_) {}
+    return { allowed: false, reason: 'unauthenticated', email: '', business_name: '', plan_slug: '' };
   },
 
   async checkMachineAccess(creds) {
@@ -377,30 +392,31 @@ const StudioLexairCloud = {
   },
 
   _saveLicenseFromStatus(status, emailFallback) {
+    const isAdmin = Boolean(status.is_admin);
     const sevenDaysMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
     const serverExpMs = status.expires_at ? new Date(status.expires_at).getTime() : NaN;
-    const expMs = Number.isFinite(serverExpMs) ? Math.min(sevenDaysMs, serverExpMs) : sevenDaysMs;
+    const expMs = isAdmin ? Date.now() + 365 * 24 * 60 * 60 * 1000 : (Number.isFinite(serverExpMs) ? Math.min(sevenDaysMs, serverExpMs) : sevenDaysMs);
     const expira = new Date(expMs).toISOString();
     const uid = status.user_id || status.device_id || status.owner_user_id;
     const lic = {
       verifiedBy: 'studiolexair',
-      codigo: status.token_used || ('COLAB-' + String(uid).slice(0, 8).toUpperCase()),
+      codigo: status.token_used || (isAdmin ? 'ADMIN-INFINITO' : 'COLAB-' + String(uid).slice(0, 8).toUpperCase()),
       tokenUsed: status.token_used || null,
       userId: uid,
       ownerUserId: status.owner_user_id || uid,
       email: status.email || emailFallback || '',
-      plan: status.plan_slug || 'sistema',
-      stockdeskPlan: status.stockdesk_plan || 'esencial',
-      maxDevices: Number(status.max_devices || 2),
+      plan: isAdmin ? 'sistema' : (status.plan_slug || 'sistema'),
+      stockdeskPlan: isAdmin ? 'negocio' : (status.stockdesk_plan || 'esencial'),
+      maxDevices: isAdmin ? 999 : Number(status.max_devices || 2),
       activeDevices: Number(status.active_devices || 1),
-      roleScope: status.role_scope || 'owner',
+      roleScope: isAdmin ? 'owner' : (status.role_scope || 'owner'),
       deviceFingerprint: status.device_fingerprint || this.getDeviceFingerprint(),
       deviceName: status.device_name || this.getDefaultDeviceName(),
-      planNombre: status.business_name || 'StockDesk Negocio',
-      isAdmin: Boolean(status.is_admin),
-      isTrial: Boolean(status.is_trial),
-      daysRemaining: typeof status.days_remaining === 'number' ? status.days_remaining : null,
-      serverExpiresAt: status.expires_at || null,
+      planNombre: isAdmin ? 'Studio Lexair Admin · Plan Infinito' : (status.business_name || 'StockDesk Negocio'),
+      isAdmin: isAdmin,
+      isTrial: isAdmin ? false : Boolean(status.is_trial),
+      daysRemaining: isAdmin ? null : (typeof status.days_remaining === 'number' ? status.days_remaining : null),
+      serverExpiresAt: isAdmin ? null : (status.expires_at || null),
       activadaEn: new Date().toISOString(),
       lease: { expira },
     };

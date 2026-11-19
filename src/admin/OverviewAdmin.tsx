@@ -9,6 +9,7 @@ import { useAmbassadorTiers } from '../data/settings';
 import { tiersCupRange } from '../lib/ambassadors';
 import { logAdminAction, type AdminAuditRow } from '../lib/audit';
 import { getSupabase } from '../lib/supabase';
+import { notifyAdminToast } from './AdminToast';
 
 export type AdminTab =
   | 'resumen'
@@ -155,6 +156,7 @@ export function OverviewAdmin({ counts, loading, onNavigate, onRefresh }: Overvi
     if (!sb) return;
     await sb.from('web_leads').update({ follow_up_at: null, status: 'contactado' }).eq('id', id);
     void logAdminAction('prospectos', 'seguimiento_completado', id);
+    notifyAdminToast('ok', 'Seguimiento marcado como completado.');
     await loadRecent();
     onRefresh();
   };
@@ -179,9 +181,14 @@ export function OverviewAdmin({ counts, loading, onNavigate, onRefresh }: Overvi
         changelog: notes,
       })
       .eq('id', editingRelease.id);
-    if (error) return setRelMsg(error.message);
+    if (error) {
+      notifyAdminToast('err', error.message);
+      return setRelMsg(error.message);
+    }
     void logAdminAction('apps', 'actualizar_release', `${editingRelease.app_slug} v${editingRelease.version.trim()}`);
-    setRelMsg(`${editingRelease.app_name} actualizado en vivo (JSON feed + landing).`);
+    const okMsg = `${editingRelease.app_name} actualizado en vivo (JSON feed + landing).`;
+    setRelMsg(okMsg);
+    notifyAdminToast('ok', okMsg);
     setEditingRelease(null);
     await loadRecent();
   };
@@ -265,6 +272,56 @@ export function OverviewAdmin({ counts, loading, onNavigate, onRefresh }: Overvi
           <span className="adm-kpi__sub">{counts.plansActive} planes activos en catálogo</span>
         </button>
       </div>
+
+      {/* Pulso comercial visual + accesos por plataforma */}
+      <section className="adm-card adm-overview-funnel">
+        <div className="adm-section-head">
+          <div>
+            <h2>Pulso del ecosistema Studio Lexair</h2>
+            <p className="adm-small adm-muted">Embudo comercial y acceso directo a tus plataformas activas.</p>
+          </div>
+          <span className="adm-pill-live">4 plataformas sincronizadas</span>
+        </div>
+        <div className="adm-funnel-grid">
+          <div className="adm-funnel-bars">
+            {[
+              { label: 'Prospectos', val: counts.leadsTotal, max: Math.max(1, counts.leadsTotal), color: '#38bdf8' },
+              { label: 'Cotizaciones', val: counts.quotesTotal, max: Math.max(1, counts.leadsTotal), color: '#f59e0b' },
+              { label: 'Contratos', val: counts.contractsTotal, max: Math.max(1, counts.leadsTotal), color: '#e65a2b' },
+              { label: 'Firmados', val: counts.contractsSigned, max: Math.max(1, counts.leadsTotal), color: '#22c55e' },
+            ].map((row) => {
+              const wPct = Math.min(100, Math.max(6, Math.round((row.val / row.max) * 100)));
+              return (
+                <div key={row.label} className="adm-funnel-row">
+                  <span className="adm-small">{row.label}</span>
+                  <div className="adm-funnel-track">
+                    <span className="adm-funnel-fill" style={{ width: `${wPct}%`, background: row.color }} />
+                  </div>
+                  <strong>{row.val}</strong>
+                </div>
+              );
+            })}
+          </div>
+          <div className="adm-ecosystem-shortcuts">
+            <button type="button" className="adm-eco-btn" onClick={() => onNavigate('stockdesk', 'planes')}>
+              <Icon name="layers" size={18} />
+              <span><strong>StockDesk POS</strong><small>Planes, eventos y licencias</small></span>
+            </button>
+            <button type="button" className="adm-eco-btn" onClick={() => onNavigate('planes')}>
+              <Icon name="cart" size={18} />
+              <span><strong>Planes y tasas</strong><small>Ingresos, CUP/USD y tokens</small></span>
+            </button>
+            <button type="button" className="adm-eco-btn" onClick={() => onNavigate('infra')}>
+              <Icon name="database" size={18} />
+              <span><strong>Bases y límites</strong><small>Kardex visual de tus DB</small></span>
+            </button>
+            <button type="button" className="adm-eco-btn" onClick={() => onNavigate('estado')}>
+              <Icon name="pulse" size={18} />
+              <span><strong>Estado del sitio</strong><small>Diagnóstico multiplataforma</small></span>
+            </button>
+          </div>
+        </div>
+      </section>
 
       <div className="adm-overview-grid">
         <section className="adm-card">

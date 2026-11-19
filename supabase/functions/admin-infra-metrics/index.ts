@@ -6,6 +6,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const SB_MGMT_TOKEN = Deno.env.get('INFRA_SB_PAT') ?? '';
+const STOCKDESK_SB_PAT = Deno.env.get('STOCKDESK_SB_PAT') ?? '';
+const STOCKDESK_REF = Deno.env.get('STOCKDESK_REF') ?? 'bfuywgwaabzigghhonyq';
 const CF_TOKEN = Deno.env.get('CLOUDFLARE_API_TOKEN') ?? '';
 const CF_ACCOUNT = Deno.env.get('CLOUDFLARE_ACCOUNT_ID') ?? '';
 
@@ -51,12 +53,12 @@ function json(body: unknown, status: number, origin: string | null): Response {
   });
 }
 
-async function sbMgmt<T>(path: string, init?: RequestInit): Promise<T> {
-  if (!SB_MGMT_TOKEN || !PROJECT_REF) throw new Error('INFRA_SB_PAT no configurado');
+async function sbMgmt<T>(path: string, init?: RequestInit, token = SB_MGMT_TOKEN): Promise<T> {
+  if (!token) throw new Error('PAT de Supabase no configurado');
   const res = await fetch(`https://api.supabase.com/v1${path}`, {
     ...init,
     headers: {
-      Authorization: `Bearer ${SB_MGMT_TOKEN}`,
+      Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       ...(init?.headers ?? {}),
     },
@@ -67,11 +69,16 @@ async function sbMgmt<T>(path: string, init?: RequestInit): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-async function sbSql<T = Record<string, unknown>>(query: string): Promise<T[]> {
-  return sbMgmt<T[]>(`/projects/${PROJECT_REF}/database/query`, {
-    method: 'POST',
-    body: JSON.stringify({ query }),
-  });
+async function sbSql<T = Record<string, unknown>>(query: string, ref = PROJECT_REF, token = SB_MGMT_TOKEN): Promise<T[]> {
+  if (!ref) throw new Error('Project ref no configurado');
+  return sbMgmt<T[]>(
+    `/projects/${ref}/database/query`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    },
+    token,
+  );
 }
 
 async function cfRest<T>(path: string, init?: RequestInit): Promise<T> {
@@ -125,7 +132,7 @@ async function verifyAdmin(req: Request): Promise<{ ok: true; email: string } | 
   return { ok: true, email: userData.user.email ?? '' };
 }
 
-async function handlePgDetail(target: string) {
+async function handlePgDetail(target: string, ref = PROJECT_REF, token = SB_MGMT_TOKEN) {
   const m = PG_TABLE_RE.exec(target);
   if (!m) throw new Error('Tabla inválida.');
   const [, schemaName, tableName] = m;
@@ -143,28 +150,36 @@ async function handlePgDetail(target: string) {
      LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
      WHERE n.nspname = '${safeSchema}' AND c.relname = '${safeTable}' AND c.relkind = 'r'
      LIMIT 1;`,
+    ref,
+    token,
   );
   if (exists.length === 0) throw new Error('La tabla solicitada no existe.');
 
   const [exactRow, columns, indexes, policies] = await Promise.all([
-    sbSql<{ exact_rows: number }>(`SELECT count(*)::bigint AS exact_rows FROM "${safeSchema}"."${safeTable}";`),
+    sbSql<{ exact_rows: number }>(`SELECT count(*)::bigint AS exact_rows FROM "${safeSchema}"."${safeTable}";`, ref, token),
     sbSql<{ column_name: string; data_type: string; is_nullable: string }>(
       `SELECT column_name, data_type, is_nullable
        FROM information_schema.columns
        WHERE table_schema = '${safeSchema}' AND table_name = '${safeTable}'
        ORDER BY ordinal_position;`,
+      ref,
+      token,
     ),
     sbSql<{ indexname: string; indexdef: string }>(
       `SELECT indexname, indexdef
        FROM pg_indexes
        WHERE schemaname = '${safeSchema}' AND tablename = '${safeTable}'
        ORDER BY indexname;`,
+      ref,
+      token,
     ),
     sbSql<{ policyname: string; cmd: string }>(
       `SELECT policyname, cmd
        FROM pg_policies
        WHERE schemaname = '${safeSchema}' AND tablename = '${safeTable}'
        ORDER BY policyname;`,
+      ref,
+      token,
     ),
   ]);
 
@@ -245,15 +260,32 @@ async function handleD1Detail(uuid: string) {
   };
 }
 
-async function buildSummary() {
-  const now = new Date();
-  const dayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const monthStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const today = now.toISOString().slice(0, 10);
-  const dt24h = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
-  const dtNow = now.toISOString();
+async function fetchSupabaseSection(ref: string, token: string, fallbackName: string, fallbackRegion: string) {
+  if (!ref || !token) {
+    return {
+      ok: false,
+      error: 'Credenciales de proyecto no configuradas.',
+      plan: 'free',
+      project: { ref, name: fallbackName, region: fallbackRegion, status: 'UNKNOWN', postgresVersion: '17' },
+      database: { usedBytes: 0, limitBytes: 500 * 1024 * 1024, connections: 0, cacheHitPct: 100, tables: [] },
+      storage: { usedBytes: 0, limitBytes: 1024 * 1024 * 1024, objectsCount: 0, buckets: [] },
+      auth: { users: 0, activeSessions: 0, mauLimit: 50_000 },
+      requests: { totalWindow: null, last24h: { rest: 0, auth: 0, realtime: 0, storage: 0 }, last24hTotal: 0 },
+      functions: [],
+      limits: {
+        plan: 'Free ($0/mes)',
+        databaseMb: 500,
+        storageGb: 1,
+        egressGb: 5,
+        cachedEgressGb: 5,
+        authMau: 50_000,
+        edgeFunctionInvocationsMonth: 500_000,
+        realtimeConcurrent: 200,
+        inactivityPauseDays: 7,
+      },
+    };
+  }
 
-  // 1) Supabase (en paralelo)
   const [
     sbProjectRes,
     sbDbSummaryRes,
@@ -263,7 +295,7 @@ async function buildSummary() {
     sbApiTotalRes,
     sbFunctionsRes,
   ] = await Promise.allSettled([
-    sbMgmt<{ id: string; ref?: string; name: string; organization_id: string; region: string; status: string; database?: { version?: string } }>(`/projects/${PROJECT_REF}`),
+    sbMgmt<{ id: string; ref?: string; name: string; organization_id: string; region: string; status: string; database?: { version?: string } }>(`/projects/${ref}`, undefined, token),
     sbSql<{ db_bytes: number; db_pretty: string; connections: number; cache_hit_pct: number; auth_users: number; active_sessions: number; storage_objects: number; storage_bytes: number }>(`
       SELECT
         pg_database_size(current_database())::bigint AS db_bytes,
@@ -274,7 +306,7 @@ async function buildSummary() {
         (SELECT count(*)::int FROM auth.sessions WHERE not_after IS NULL OR not_after > now()) AS active_sessions,
         (SELECT count(*)::int FROM storage.objects) AS storage_objects,
         (SELECT coalesce(sum((metadata->>'size')::bigint), 0)::bigint FROM storage.objects) AS storage_bytes;
-    `),
+    `, ref, token),
     sbSql<{ schema_name: string; table_name: string; total_bytes: number; data_bytes: number; index_bytes: number; row_estimate: number }>(`
       SELECT
         n.nspname AS schema_name,
@@ -289,25 +321,24 @@ async function buildSummary() {
       WHERE n.nspname IN ('public', 'auth', 'storage') AND c.relkind = 'r'
       ORDER BY pg_total_relation_size(c.oid) DESC
       LIMIT 250;
-    `),
-    sbMgmt<Array<{ id: string; name: string; public: boolean; created_at: string }>>(`/projects/${PROJECT_REF}/storage/buckets`),
-    sbMgmt<{ result?: Array<{ timestamp: string; total_auth_requests: number; total_realtime_requests: number; total_rest_requests: number; total_storage_requests: number }> }>(`/projects/${PROJECT_REF}/analytics/endpoints/usage.api-counts?interval=1day`),
-    sbMgmt<{ result?: Array<{ count: number }> }>(`/projects/${PROJECT_REF}/analytics/endpoints/usage.api-requests-count`),
-    sbMgmt<Array<{ slug: string; name: string; status: string; version: number; updated_at: number }>>(`/projects/${PROJECT_REF}/functions`),
+    `, ref, token),
+    sbMgmt<Array<{ id: string; name: string; public: boolean; created_at: string }>>(`/projects/${ref}/storage/buckets`, undefined, token),
+    sbMgmt<{ result?: Array<{ timestamp: string; total_auth_requests: number; total_realtime_requests: number; total_rest_requests: number; total_storage_requests: number }> }>(`/projects/${ref}/analytics/endpoints/usage.api-counts?interval=1day`, undefined, token),
+    sbMgmt<{ result?: Array<{ count: number }> }>(`/projects/${ref}/analytics/endpoints/usage.api-requests-count`, undefined, token),
+    sbMgmt<Array<{ slug: string; name: string; status: string; version: number; updated_at: number }>>(`/projects/${ref}/functions`, undefined, token),
   ]);
 
   let sbPlan = 'free';
   if (sbProjectRes.status === 'fulfilled' && sbProjectRes.value.organization_id) {
-    const org = await sbMgmt<{ plan?: string; name?: string }>(`/organizations/${sbProjectRes.value.organization_id}`).catch(() => null);
+    const org = await sbMgmt<{ plan?: string; name?: string }>(`/organizations/${sbProjectRes.value.organization_id}`, undefined, token).catch(() => null);
     if (org?.plan) sbPlan = org.plan;
   }
 
-  // Exact counts for Storage objects per bucket
   const storagePerBucket = await sbSql<{ bucket_id: string; object_count: number; total_bytes: number }>(`
     SELECT bucket_id, count(*)::int AS object_count, coalesce(sum((metadata->>'size')::bigint), 0)::bigint AS total_bytes
     FROM storage.objects
     GROUP BY bucket_id;
-  `).catch(() => []);
+  `, ref, token).catch(() => []);
   const bucketUsageMap = new Map(storagePerBucket.map((b) => [b.bucket_id, b]));
 
   const apiSeries = sbApiCountsRes.status === 'fulfilled' ? sbApiCountsRes.value.result ?? [] : [];
@@ -322,22 +353,22 @@ async function buildSummary() {
   );
 
   const dbSummary = sbDbSummaryRes.status === 'fulfilled' ? sbDbSummaryRes.value[0] : null;
-  const supabaseSection = {
+  return {
     ok: sbDbSummaryRes.status === 'fulfilled',
     error: sbDbSummaryRes.status === 'rejected' ? String(sbDbSummaryRes.reason) : null,
     plan: sbPlan,
     project: sbProjectRes.status === 'fulfilled'
       ? {
-          ref: sbProjectRes.value.ref ?? PROJECT_REF,
+          ref: sbProjectRes.value.ref ?? ref,
           name: sbProjectRes.value.name,
           region: sbProjectRes.value.region,
           status: sbProjectRes.value.status,
           postgresVersion: sbProjectRes.value.database?.version ?? '17',
         }
-      : { ref: PROJECT_REF, name: 'Studio Lexair', region: 'us-west-2', status: 'UNKNOWN', postgresVersion: '17' },
+      : { ref, name: fallbackName, region: fallbackRegion, status: 'UNKNOWN', postgresVersion: '17' },
     database: {
       usedBytes: Number(dbSummary?.db_bytes ?? 0),
-      limitBytes: 500 * 1024 * 1024, // 500 MB Free plan
+      limitBytes: 500 * 1024 * 1024,
       connections: Number(dbSummary?.connections ?? 0),
       cacheHitPct: Number(dbSummary?.cache_hit_pct ?? 0),
       tables: sbTablesRes.status === 'fulfilled'
@@ -353,7 +384,7 @@ async function buildSummary() {
     },
     storage: {
       usedBytes: Number(dbSummary?.storage_bytes ?? 0),
-      limitBytes: 1024 * 1024 * 1024, // 1 GB Free plan
+      limitBytes: 1024 * 1024 * 1024,
       objectsCount: Number(dbSummary?.storage_objects ?? 0),
       buckets: sbBucketsRes.status === 'fulfilled'
         ? sbBucketsRes.value.map((b) => {
@@ -398,6 +429,21 @@ async function buildSummary() {
       inactivityPauseDays: 7,
     },
   };
+}
+
+async function buildSummary() {
+  const now = new Date();
+  const dayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const monthStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const today = now.toISOString().slice(0, 10);
+  const dt24h = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const dtNow = now.toISOString();
+
+  // 1) Supabase principal (Studio Lexair) + Supabase aislada (StockDesk) en paralelo
+  const [supabaseSection, stockdeskSection] = await Promise.all([
+    fetchSupabaseSection(PROJECT_REF, SB_MGMT_TOKEN, 'Studio Lexair', 'us-west-2'),
+    fetchSupabaseSection(STOCKDESK_REF, STOCKDESK_SB_PAT, 'StockDesk Licencias', 'us-east-1'),
+  ]);
 
   // 2) Cloudflare (en paralelo)
   const [cfAccountRes, cfPagesRes, cfDeploysP1Res, cfDeploysP2Res, cfDomainsRes, cfD1ListRes, cfGqlRes] = await Promise.allSettled([
@@ -555,6 +601,7 @@ async function buildSummary() {
   return {
     generatedAt: now.toISOString(),
     supabase: supabaseSection,
+    stockdeskDb: stockdeskSection,
     cloudflare: cloudflareSection,
   };
 }
@@ -573,6 +620,7 @@ Deno.serve(async (req) => {
   try {
     if (detail) {
       if (detail.startsWith('pg:')) return json(await handlePgDetail(detail.slice(3)), 200, origin);
+      if (detail.startsWith('sd:')) return json(await handlePgDetail(detail.slice(3), STOCKDESK_REF, STOCKDESK_SB_PAT), 200, origin);
       if (detail.startsWith('d1:')) return json(await handleD1Detail(detail.slice(3)), 200, origin);
       return json({ error: 'Detalle no soportado' }, 400, origin);
     }

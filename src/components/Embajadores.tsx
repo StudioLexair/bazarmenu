@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import { Honeypot } from './Honeypot';
 import { looksAutomated } from '../lib/guard';
-import { currentUser, onAuthChange, signIn, signOut, signUp, type PortalUser } from '../lib/collab';
+import { currentUser, currentUserIsAdmin, onAuthChange, signIn, signOut, signUp, type PortalUser } from '../lib/collab';
 import {
   AMBASSADOR_STAGES,
   PAYOUT_METHODS,
@@ -542,6 +542,7 @@ function ProgramDocs() {
 
 function AmbassadorArea({ user, ready, onGoPanel, currentHash }: { user: PortalUser | null; ready: boolean; onGoPanel: () => void; currentHash: string }) {
   const [profile, setProfile] = useState<MyAmbassador | null>(null);
+  const [isAdminUser, setIsAdminUser] = useState(false);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -551,16 +552,21 @@ function AmbassadorArea({ user, ready, onGoPanel, currentHash }: { user: PortalU
   const reloadProfile = useCallback(async (uid: string | null) => {
     if (!uid) {
       setProfile(null);
+      setIsAdminUser(false);
       setLoadedUserId(null);
       return;
     }
     setLoadingProfile(true);
     setLoadError(null);
     try {
-      setProfile(await loadMyAmbassador());
+      const [amb, adm] = await Promise.all([loadMyAmbassador(), currentUserIsAdmin().catch(() => false)]);
+      setIsAdminUser(adm);
+      setProfile(amb);
     } catch (err) {
+      const adm = await currentUserIsAdmin().catch(() => false);
+      setIsAdminUser(adm);
       setProfile(null);
-      setLoadError(err instanceof Error ? err.message : 'No pudimos cargar tu perfil.');
+      if (!adm) setLoadError(err instanceof Error ? err.message : 'No pudimos cargar tu perfil.');
     } finally {
       setLoadedUserId(uid);
       setLoadingProfile(false);
@@ -574,10 +580,10 @@ function AmbassadorArea({ user, ready, onGoPanel, currentHash }: { user: PortalU
   const waitingProfile = loadingProfile || (Boolean(userId) && loadedUserId !== userId);
 
   useEffect(() => {
-    if (user && !waitingProfile && profile && currentHash === '#acceso') {
+    if (user && !waitingProfile && (profile || isAdminUser) && currentHash === '#acceso') {
       onGoPanel();
     }
-  }, [user, waitingProfile, profile, currentHash, onGoPanel]);
+  }, [user, waitingProfile, profile, isAdminUser, currentHash, onGoPanel]);
 
   if (!ready) return <p className="portal-muted">Cargando…</p>;
   if (!user) return <AmbassadorAccess onSignedIn={onGoPanel} />;
@@ -595,12 +601,15 @@ function AmbassadorArea({ user, ready, onGoPanel, currentHash }: { user: PortalU
           <button type="button" className="btn btn--ghost btn--small" onClick={() => void reloadProfile(userId)}>Intentar de nuevo</button>
         </div>
       )}
-      {!waitingProfile && !loadError && !profile && <RegisterForm onDone={onGoPanel} />}
-      {!waitingProfile && !loadError && profile && (
+      {!waitingProfile && !loadError && !profile && !isAdminUser && <RegisterForm onDone={onGoPanel} />}
+      {!waitingProfile && !loadError && (profile || isAdminUser) && (
         <section className="card amb-card amb-session-bridge" aria-labelledby="amb-panel-bridge-titulo">
           <div className="amb-session-bridge__copy">
-            <span className="eyebrow">Panel activo</span>
-            <h2 id="amb-panel-bridge-titulo">{profile.full_name} <span className="amb-code">{profile.code}</span></h2>
+            <span className="eyebrow">{profile ? 'Panel activo' : 'Modo Admin Maestro'}</span>
+            <h2 id="amb-panel-bridge-titulo">
+              {profile ? profile.full_name : user.email}{' '}
+              <span className="amb-code">{profile ? profile.code : 'Rango 5 · Desbloqueado'}</span>
+            </h2>
             <p className="portal-muted">Tu panel de embajador tiene espacio propio para tu enlace, kit 9:16, referidos y cobros.</p>
           </div>
           <div className="amb-session-bridge__actions">

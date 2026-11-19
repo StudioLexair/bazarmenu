@@ -1,10 +1,10 @@
 {
-  "version": "2026.11.18-stockdesk-db-aislada-descuentos",
-  "releasedAt": "2026-11-18T21:45:00Z",
-  "title": "App StockDesk aislada en su propia BD + Gestor de planes y eventos de descuento",
+  "version": "2026.11.19-admin-upgrade-v4",
+  "releasedAt": "2026-11-19T15:45:00Z",
+  "title": "Acceso Maestro Admin unificado + Rediseño completo de /admin",
   "notes": [
-    "Separada por completo la base de datos operativa y comercial de StockDesk (bfuywgwaabzigghhonyq · stockdesk-licencias) de Studio Lexair.",
-    "Nuevo gestor dedicado en /admin → App StockDesk con edición en vivo de los 6 planes CUP, precios USD, campañas/cupones de descuento con contador regresivo, pedidos/licencias e importador aislado de snapshots POS.",
-    "Añadidos banners promocionales en vivo, precios tachados, barra de cupones, calculador de conveniencia mensual vs. vitalicia en /stockdesk y sincronización directa del POS en /stockdesk/app/."
+    "Acceso maestro desbloqueado para administradores en StockDesk (Negocio ilimitado), Colaboradores y Embajadores sin solicitud de códigos ni restricciones de CSP.",
+    "Nuevo módulo Planes, ingresos y tasas con métricas mensuales/anuales, gráficas SVG, separación por plataforma (Studio Lexair / StockDesk), descuentos por fechas y gestor completo de tokens personalizables.",
+    "Nuevo monitor Bases y límites con gráficas Kardex/Pastel y tarjetas seleccionables por base de datos, gestor de Contratos con selector real de planes y descuentos inline, baja de Embajadores, vista previa en vivo en Publicar proyecto con creador de etiquetas, miniaturas en Proyectos y notificaciones toast globales."
   ]
 }

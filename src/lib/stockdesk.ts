@@ -182,8 +182,30 @@ export async function fetchStockDeskAccess(): Promise<StockDeskAccessStatus | nu
         /* sin almacenamiento */
       }
     }
+    if (data && !jwt) return data;
+    if (data && !data.is_admin && jwt) {
+      const sb = getSupabase();
+      if (sb) {
+        try {
+          const rpcRes = await sb.rpc('stockdesk_access_status');
+          const rpcData = rpcRes?.data as StockDeskAccessStatus | null | undefined;
+          if (rpcData?.allowed) return rpcData;
+        } catch {
+          /* sin acceso de respaldo */
+        }
+      }
+    }
     return data ?? null;
   } catch {
+    const sb = getSupabase();
+    if (sb && jwt) {
+      try {
+        const { data } = await sb.rpc('stockdesk_access_status');
+        if (data) return data as StockDeskAccessStatus;
+      } catch {
+        /* sin acceso de respaldo */
+      }
+    }
     return null;
   }
 }
