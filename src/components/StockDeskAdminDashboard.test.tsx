@@ -141,7 +141,7 @@ describe('StockDeskAdminDashboard árbol Madre-Hijos, Kardex y tokens con ojo', 
     expect(screen.getByRole('button', { name: 'Equipo Caja 2' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Token pendiente Caja 3' })).toBeInTheDocument();
     expect(screen.getByText('Café Cubano')).toBeInTheDocument();
-    expect(screen.getByText(/-2/)).toBeInTheDocument();
+    expect(screen.getByText(/^-2$/)).toBeInTheDocument();
 
     // Seleccionar Caja 2 y guardar soga
     fireEvent.click(screen.getByRole('button', { name: 'Equipo Caja 2' }));

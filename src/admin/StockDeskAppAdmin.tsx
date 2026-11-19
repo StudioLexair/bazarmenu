@@ -422,8 +422,8 @@ export function StockDeskAppAdmin({
             <a className="btn btn--ghost btn--small" href="/stockdesk" target="_blank" rel="noopener noreferrer">
               <Icon name="external" size={14} /> Ver /stockdesk
             </a>
-            <a className="btn btn--ghost btn--small" href="https://stockdesk-cuenta-lexair.vercel.app/cuenta" target="_blank" rel="noopener noreferrer">
-              <Icon name="key" size={14} /> Portal .licencia
+            <a className="btn btn--ghost btn--small" href="/stockdesk/panel" target="_blank" rel="noopener noreferrer">
+              <Icon name="key" size={14} /> Panel de clientes
             </a>
             <button type="button" className="btn btn--primary btn--small" onClick={() => void load()} disabled={loading}>
               <Icon name="refresh" size={14} /> {loading ? 'Cargando...' : 'Recargar DB StockDesk'}

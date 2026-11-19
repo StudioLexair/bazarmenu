@@ -38,7 +38,7 @@ import {
   type StockDeskCatalogResponse,
   type StockDeskModality,
 } from '../lib/stockdeskCatalog';
-import { STOCKDESK_CUENTA_URL, STOCKDESK_DEVICE_BUILDS } from '../data/stockdeskReleases';
+import { STOCKDESK_CUENTA_URL, STOCKDESK_DEVICE_BUILDS, STOCKDESK_SHA256_SUMS_URL } from '../data/stockdeskReleases';
 import { getSupabase } from '../lib/supabase';
 import { Icon } from './Icon';
 import { ControlMapButton, ControlMapModal, type ControlModalTab } from './ControlMapModal';
@@ -826,6 +826,11 @@ export function StockDeskPage() {
                   </div>
                   <h3>{b.title}</h3>
                   <p className="adm-small adm-muted" style={{ margin: 0 }}>{b.subtitle}</p>
+                  {b.sha256 && (
+                    <p className="adm-small adm-muted" style={{ margin: 0, fontFamily: 'monospace', fontSize: '0.73rem', wordBreak: 'break-all' }}>
+                      SHA-256: {b.sha256.slice(0, 16)}…
+                    </p>
+                  )}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', marginTop: 'auto' }}>
                     {b.url && b.external ? (
                       <a className="btn btn--primary btn--small" href={b.url} target="_blank" rel="noopener noreferrer" download={b.fileName}>
@@ -836,9 +841,14 @@ export function StockDeskPage() {
                         Abrir Web / PWA
                       </a>
                     ) : null}
+                    {b.portableUrl && (
+                      <a className="btn btn--ghost btn--small" href={b.portableUrl} target="_blank" rel="noopener noreferrer" download={b.portableFileName}>
+                        Portátil .zip
+                      </a>
+                    )}
                     {b.id !== 'web' && (
-                      <a className="btn btn--ghost btn--small" href={STOCKDESK_CUENTA_URL} target="_blank" rel="noopener noreferrer">
-                        Portal .licencia
+                      <a className="btn btn--ghost btn--small" href={STOCKDESK_SHA256_SUMS_URL} target="_blank" rel="noopener noreferrer">
+                        SHA-256
                       </a>
                     )}
                   </div>
@@ -1260,7 +1270,7 @@ export function StockDeskPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', alignItems: 'center' }}>
             <ControlMapButton onClick={() => setCtrlOpen(true)} shortcut={stockDeskControls.find((c) => c.id === 'sd.map')?.keyCombo || 'Alt+M'} label="Controles" />
             <Link to="/stockdesk/panel">Dashboard StockDesk</Link>
-            <a href={STOCKDESK_CUENTA_URL} target="_blank" rel="noopener noreferrer">Portal .licencia</a>
+            <Link to={STOCKDESK_CUENTA_URL}>Panel de licencias</Link>
             <Link to="/">Studio Lexair</Link>
           </div>
         </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { whatsappLink } from '../content';
-import { STOCKDESK_CUENTA_URL, STOCKDESK_DEVICE_BUILDS } from '../data/stockdeskReleases';
+import { STOCKDESK_DEVICE_BUILDS, STOCKDESK_SHA256_SUMS_URL } from '../data/stockdeskReleases';
 import { authMessage, claimCode, currentUser, normalizeInviteCode, onAuthChange, signOut, type PortalUser } from '../lib/collab';
 import { useControlBindings } from '../lib/controlMap';
 import {
@@ -755,8 +755,8 @@ export function StockDeskAdminDashboard() {
                 <button type="button" className="btn btn--ghost btn--small" onClick={() => void onRefreshCloud()} disabled={busy}>
                   <Icon name="refresh" size={15} /> Sincronizar vista
                 </button>
-                <a href={STOCKDESK_CUENTA_URL} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small">
-                  Portal .licencia
+                <a href={STOCKDESK_SHA256_SUMS_URL} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small">
+                  Verificar SHA-256
                 </a>
                 <a href="/stockdesk/app/" target="_top" className="btn btn--primary btn--small">
                   <Icon name="rocket" size={15} /> Abrir aplicación POS
@@ -1264,6 +1264,11 @@ export function StockDeskAdminDashboard() {
                             Abrir POS Web
                           </a>
                         ) : null}
+                        {b.portableUrl && (
+                          <a className="btn btn--ghost btn--small" href={b.portableUrl} target="_blank" rel="noopener noreferrer" download={b.portableFileName}>
+                            Portátil .zip
+                          </a>
+                        )}
                       </div>
                     </article>
                   ))}

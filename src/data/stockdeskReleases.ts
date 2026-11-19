@@ -1,5 +1,5 @@
-// Metadatos reales de las compilaciones de evaluación (ensayo) generadas por GitHub Actions en StudioLexair/stockdesk-flutter
-// (ejecución #44077849300) y publicadas para descarga pública sin modificar el código fuente de stockdesk-flutter.
+// Metadatos reales del lanzamiento oficial v1.0.0 compilado y verificado en GitHub Actions
+// sobre StudioLexair/stockdesk-flutter (commit 191d02704d3fa54be604a97f05f265efbd08734c, run #44580191874).
 
 export interface StockDeskDeviceBuild {
   id: 'android' | 'windows' | 'web';
@@ -13,49 +13,57 @@ export interface StockDeskDeviceBuild {
   fileName?: string;
   sizeLabel?: string;
   sha256?: string;
+  portableUrl?: string;
+  portableFileName?: string;
+  portableSizeLabel?: string;
+  portableSha256?: string;
   workflowRun?: string;
   licenseNote: string;
 }
 
-export const STOCKDESK_WORKFLOW_RUN = 'https://github.com/StudioLexair/stockdesk-flutter/actions/runs/44077849300';
+export const STOCKDESK_WORKFLOW_RUN = 'https://github.com/StudioLexair/stockdesk-flutter/actions/runs/44580191874';
 
-export const STOCKDESK_RELEASE_TAG = 'ensayo-2026-11-17';
+export const STOCKDESK_RELEASE_TAG = 'v1.0.0';
 
 export const STOCKDESK_SHA256_SUMS_URL =
-  'https://github.com/StudioLexair/stockdesk-releases/releases/download/ensayo-2026-11-17/SHA256SUMS.txt';
+  'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/SHA256SUMS.txt';
 
-export const STOCKDESK_CUENTA_URL = 'https://stockdesk-cuenta-lexair.vercel.app/cuenta';
+export const STOCKDESK_CUENTA_URL = '/stockdesk/panel';
 
 export const STOCKDESK_DEVICE_BUILDS: StockDeskDeviceBuild[] = [
   {
     id: 'android',
     platform: 'Android (.apk)',
-    badge: 'Ensayo · 41,56 MB',
+    badge: 'v1.0.0 · 29,00 MB',
     title: 'App móvil Android',
-    subtitle: 'Lleva tu inventario y caja en el teléfono o tablet Android con trabajo offline fluido.',
+    subtitle: 'POS oficial firmado con trabajo offline SHA-256, Keystore seguro y proxy integrado para teléfono o tablet.',
     status: 'ready',
-    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/ensayo-2026-11-17/stockdesk-cliente-arm64-ensayo.apk',
+    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/StockDesk-arm64.apk',
     external: true,
-    fileName: 'stockdesk-cliente-arm64-ensayo.apk',
-    sizeLabel: '41,56 MB',
-    sha256: '4945b08f73ac4bfe556007b92bf9fd38c727cb75323de7ad353cc7e645745a28',
+    fileName: 'StockDesk-arm64.apk',
+    sizeLabel: '29,00 MB',
+    sha256: 'c84ddb22c21b20fac02bcd484d29349b00c37e3ddbd037a6d52770b6a9598285',
     workflowRun: STOCKDESK_WORKFLOW_RUN,
-    licenseNote: 'Instalador de prueba. Se activa con tu archivo .licencia desde el portal.',
+    licenseNote: 'APK ARM64 firmado oficialmente. Actívalo con tu cuenta, código LEX o Token SDK y funciona offline.',
   },
   {
     id: 'windows',
-    platform: 'Windows (.zip)',
-    badge: 'Ensayo · 15,26 MB',
+    platform: 'Windows x64 (.exe)',
+    badge: 'v1.0.0 · 13,45 MB',
     title: 'App escritorio Windows',
-    subtitle: 'Instalación portátil para PC de mostrador con caja rápida, tickets e historial.',
+    subtitle: 'Instalador oficial Inno Setup para Windows 10/11 x64 con túnel proxy DPAPI y bundle offline verificado.',
     status: 'ready',
-    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/ensayo-2026-11-17/stockdesk-cliente-windows-x64-ensayo.zip',
+    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/StockDesk-Setup-x64.exe',
     external: true,
-    fileName: 'stockdesk-cliente-windows-x64-ensayo.zip',
-    sizeLabel: '15,26 MB',
-    sha256: 'daab6cb4aa000b1fdf3d18b9964f597c840d6b4cf622aa0f65c67fe7c02beb07',
+    fileName: 'StockDesk-Setup-x64.exe',
+    sizeLabel: '13,45 MB',
+    sha256: '5717d3b106aa2d48628ba2477543d93bb79dc1fb2c68dcda0450ab931f574c15',
+    portableUrl: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/StockDesk-Windows-x64.zip',
+    portableFileName: 'StockDesk-Windows-x64.zip',
+    portableSizeLabel: '16,26 MB',
+    portableSha256: '90da1dd56d194feb482aefa030c10114d101453a5ad119778ba3ea26d6bbf203',
     workflowRun: STOCKDESK_WORKFLOW_RUN,
-    licenseNote: 'Descomprime y ejecuta stockdesk_cliente.exe con tu .licencia.',
+    licenseNote: 'Ejecuta StockDesk-Setup-x64.exe o usa la versión portátil ZIP (StockDesk.exe) sin certificado Authenticode comercial.',
   },
   {
     id: 'web',
@@ -66,6 +74,6 @@ export const STOCKDESK_DEVICE_BUILDS: StockDeskDeviceBuild[] = [
     status: 'live_web',
     url: '/stockdesk/app/',
     external: false,
-    licenseNote: 'Planes CUP, 3 meses gratis para colaboradores o desbloqueo directo con Token SDK.',
+    licenseNote: 'Planes USD/CUP, 3 meses gratis para colaboradores o desbloqueo directo con Token SDK.',
   },
 ];

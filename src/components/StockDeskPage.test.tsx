@@ -223,8 +223,9 @@ describe('StockDeskPage producto visual e interactivo', () => {
     expect(screen.getAllByText(/Tienda La Rosa/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/84 días vigentes/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Abrir Web \/ PWA/i })).toHaveAttribute('href', '/stockdesk/app/');
-    expect(screen.getByRole('link', { name: /Descargar APK ARM64/i })).toHaveAttribute('href', expect.stringContaining('stockdesk-cliente-arm64-ensayo.apk'));
-    expect(screen.getByRole('link', { name: /Descargar Windows x64/i })).toHaveAttribute('href', expect.stringContaining('stockdesk-cliente-windows-x64-ensayo.zip'));
+    expect(screen.getByRole('link', { name: /Descargar APK ARM64/i })).toHaveAttribute('href', expect.stringContaining('StockDesk-arm64.apk'));
+    expect(screen.getByRole('link', { name: /Descargar Windows x64/i })).toHaveAttribute('href', expect.stringContaining('StockDesk-Setup-x64.exe'));
+    expect(screen.getByRole('link', { name: /Portátil \.zip/i })).toHaveAttribute('href', expect.stringContaining('StockDesk-Windows-x64.zip'));
     const topHeader = document.querySelector('.sd-nav');
     expect(topHeader).toBeInTheDocument();
     expect(topHeader?.textContent).not.toMatch(/Controles/);
