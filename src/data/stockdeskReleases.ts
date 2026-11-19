@@ -1,5 +1,5 @@
-// Metadatos reales del lanzamiento oficial v1.0.0 compilado y verificado en GitHub Actions
-// sobre StudioLexair/stockdesk-flutter (commit 191d02704d3fa54be604a97f05f265efbd08734c, run #44580191874).
+// Metadatos reales del lanzamiento oficial v1.0.1 compilado y verificado en GitHub Actions
+// sobre StudioLexair/stockdesk-flutter (commit e9364123f04dd18f7806220f3446dd16a3c55407, run #44587543064).
 
 export type DetectedClientPlatform = 'windows' | 'android' | 'web';
 
@@ -37,12 +37,12 @@ export interface StockDeskDownloadVariant {
   actionLabel: string;
 }
 
-export const STOCKDESK_WORKFLOW_RUN = 'https://github.com/StudioLexair/stockdesk-flutter/actions/runs/44580191874';
+export const STOCKDESK_WORKFLOW_RUN = 'https://github.com/StudioLexair/stockdesk-flutter/actions/runs/44587543064';
 
-export const STOCKDESK_RELEASE_TAG = 'v1.0.0';
+export const STOCKDESK_RELEASE_TAG = 'v1.0.1';
 
 export const STOCKDESK_SHA256_SUMS_URL =
-  'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/SHA256SUMS.txt';
+  'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.1/SHA256SUMS.txt';
 
 export const STOCKDESK_CUENTA_URL = '/stockdesk/panel';
 
@@ -50,36 +50,36 @@ export const STOCKDESK_DEVICE_BUILDS: StockDeskDeviceBuild[] = [
   {
     id: 'android',
     platform: 'Android',
-    badge: 'v1.0.0 · 29,0 MB',
+    badge: 'v1.0.1 · 29,0 MB',
     title: 'App móvil oficial',
     subtitle: 'Lleva tu inventario, caja y ventas desde tu teléfono o tablet, incluso sin conexión.',
     actionLabel: 'Descargar',
     status: 'ready',
-    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/StockDesk-arm64.apk',
+    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.1/StockDesk-arm64.apk',
     external: true,
     fileName: 'StockDesk-arm64.apk',
     sizeLabel: '29,0 MB',
-    sha256: 'c84ddb22c21b20fac02bcd484d29349b00c37e3ddbd037a6d52770b6a9598285',
+    sha256: 'd57477281a0f83c4489ae9c7f61eb9eef4d6e9586f7b4eea3632e65f81c2d303',
     workflowRun: STOCKDESK_WORKFLOW_RUN,
     licenseNote: 'Actívala con tu cuenta, código LEX o Token SDK y trabaja con o sin internet.',
   },
   {
     id: 'windows',
     platform: 'Windows',
-    badge: 'v1.0.0 · 13,5 MB',
+    badge: 'v1.0.1 · 13,5 MB',
     title: 'App oficial para PC',
     subtitle: 'Instala StockDesk en tu computadora para cobrar rápido, imprimir tickets y controlar tu negocio.',
     actionLabel: 'Descargar',
     status: 'ready',
-    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/StockDesk-Setup-x64.exe',
+    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.1/StockDesk-Setup-x64.exe',
     external: true,
     fileName: 'StockDesk-Setup-x64.exe',
     sizeLabel: '13,5 MB',
-    sha256: '5717d3b106aa2d48628ba2477543d93bb79dc1fb2c68dcda0450ab931f574c15',
-    portableUrl: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/StockDesk-Windows-x64.zip',
+    sha256: '7fc1ebec36394004e8fae7aa22013940c2b36240005cd07490f840c256be4277',
+    portableUrl: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.1/StockDesk-Windows-x64.zip',
     portableFileName: 'StockDesk-Windows-x64.zip',
     portableSizeLabel: '16,3 MB',
-    portableSha256: '90da1dd56d194feb482aefa030c10114d101453a5ad119778ba3ea26d6bbf203',
+    portableSha256: '3a095cb8413ba8cd6a9bf4a1b4279fa0f012b099d7e269cd5cab798f816f46fe',
     workflowRun: STOCKDESK_WORKFLOW_RUN,
     licenseNote: 'Compatible con Windows 10 y Windows 11. Disponible como instalador o versión portátil.',
   },
@@ -105,7 +105,7 @@ export const STOCKDESK_DOWNLOAD_VARIANTS: StockDeskDownloadVariant[] = [
     description: 'Instalación rápida recomendada para computadoras con Windows 10 u 11.',
     sizeLabel: '13,5 MB',
     badge: 'Recomendada para PC',
-    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/StockDesk-Setup-x64.exe',
+    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.1/StockDesk-Setup-x64.exe',
     external: true,
     fileName: 'StockDesk-Setup-x64.exe',
     actionLabel: 'Descargar',
@@ -117,7 +117,7 @@ export const STOCKDESK_DOWNLOAD_VARIANTS: StockDeskDownloadVariant[] = [
     description: 'Descomprime la carpeta y abre el programa sin instalar nada en el sistema.',
     sizeLabel: '16,3 MB',
     badge: 'Sin instalación',
-    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/StockDesk-Windows-x64.zip',
+    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.1/StockDesk-Windows-x64.zip',
     external: true,
     fileName: 'StockDesk-Windows-x64.zip',
     actionLabel: 'Descargar',
@@ -129,7 +129,7 @@ export const STOCKDESK_DOWNLOAD_VARIANTS: StockDeskDownloadVariant[] = [
     description: 'Archivo de instalación directo para teléfonos y tablets Android.',
     sizeLabel: '29,0 MB',
     badge: 'Móvil y tablet',
-    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.0/StockDesk-arm64.apk',
+    url: 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.1/StockDesk-arm64.apk',
     external: true,
     fileName: 'StockDesk-arm64.apk',
     actionLabel: 'Descargar',

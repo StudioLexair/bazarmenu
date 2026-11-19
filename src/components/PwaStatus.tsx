@@ -12,7 +12,7 @@ interface ReleaseNotes {
 }
 
 export const DEFAULT_RELEASE_NOTES: ReleaseNotes = {
-  version: '2026.11.20-stockdesk-ux-v5',
+  version: '2026.11.20-stockdesk-v1.0.1',
   title: 'Studio Lexair tiene novedades',
   description: 'Simplificamos las descargas para cada dispositivo, activamos la pantalla de carga en Stock Desk y mejoramos el panel de actualización.',
   features: [
