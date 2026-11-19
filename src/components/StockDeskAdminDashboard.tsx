@@ -6,6 +6,7 @@ import { authMessage, claimCode, currentUser, normalizeInviteCode, onAuthChange,
 import { useControlBindings } from '../lib/controlMap';
 import {
   activateStockDeskToken,
+  allowStockDeskTokenRelink,
   fetchStockDeskAccess,
   fetchStockDeskCloudSnapshot,
   fetchStockDeskDevicesOverview,
@@ -391,6 +392,25 @@ export function StockDeskAdminDashboard() {
     }
   };
 
+  const onToggleTokenRelink = async (tokenId: string, nextAllow: boolean) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const ov = await allowStockDeskTokenRelink(tokenId, nextAllow);
+      if (ov) setOverview(ov);
+      setNotice({
+        kind: 'ok',
+        text: nextAllow
+          ? 'Re-enlace autorizado en la misma caja (no crea un equipo nuevo).'
+          : 'Re-enlace bloqueado nuevamente.',
+      });
+    } catch (err) {
+      setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'No se pudo actualizar re-enlace.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const onRevokeDevice = async (deviceId: string) => {
     setBusy(true);
     setNotice(null);
@@ -717,6 +737,11 @@ export function StockDeskAdminDashboard() {
                   <span className="badge">
                     Equipos: {activeDevicesCount} / {maxDevices}
                   </span>
+                  {(overview?.business_code || access.business_code) && (
+                    <span className="badge" data-copiable="true">
+                      Código negocio: {overview?.business_code || access.business_code}
+                    </span>
+                  )}
                   {access.days_remaining != null && (
                     <span className="badge">{access.days_remaining} días vigentes</span>
                   )}
@@ -1169,6 +1194,17 @@ export function StockDeskAdminDashboard() {
                               >
                                 <Icon name={copiedId === t.id ? 'check' : 'copy'} size={14} />{' '}
                                 {copiedId === t.id ? 'Copiado' : 'Copiar'}
+                              </button>
+                            )}
+                            {!t.revoked_at && Boolean(t.used_at || t.status === 'activated') && (
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--small"
+                                onClick={() => void onToggleTokenRelink(t.id, !t.relink_allowed)}
+                                disabled={busy}
+                                title="Autoriza o bloquea re-vincular esta misma caja sin ocupar un nuevo cupo"
+                              >
+                                {t.relink_allowed ? 'Re-enlace activo' : 'Autorizar re-enlace'}
                               </button>
                             )}
                             {!t.revoked_at && (

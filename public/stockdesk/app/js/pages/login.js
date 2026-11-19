@@ -23,9 +23,7 @@ const LoginPage = {
 
       <div class="relative z-10">
         <div class="flex items-center gap-3 mb-6">
-          <div class="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/30">
-            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
-          </div>
+          <img src="/stockdesk/assets/icon-192.png" alt="Stock Desk" class="w-10 h-10 rounded-xl shadow-lg shadow-orange-500/30 object-cover">
           <span class="text-xl font-bold tracking-tight">Stock Desk</span>
         </div>
 
@@ -33,7 +31,12 @@ const LoginPage = {
         <p class="text-slate-400">${this.getLeftDescription()}</p>
       </div>
 
-      <div class="relative z-10 text-xs text-slate-500">System v2026.4 • Local Mode</div>
+      <div class="relative z-10 flex items-center justify-between text-xs text-slate-500 gap-2">
+        <span>Stock Desk v2026.5 • Sincronización segura</span>
+        <button type="button" onclick="Router.navigate('licencia')" class="text-orange-400 hover:text-orange-300 font-semibold underline">
+          Cambiar cuenta / licencia
+        </button>
+      </div>
     </div>
 
     <!-- Right Panel -->

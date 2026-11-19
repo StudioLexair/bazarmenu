@@ -73,7 +73,12 @@ const App = {
             StudioLexairCloud.startRealtimeSyncLoop();
         }
         const hash = window.location.hash.slice(1);
-        const device = Store.device.get();
+        let device = Store.device.get();
+        const user = Store.get(Store.KEYS.USER);
+        if (!device && user && user.loggedIn && user.remoteStaff) {
+            device = window.innerWidth < 769 ? 'mobile' : 'desktop';
+            Store.device.set(device);
+        }
         if (!device) {
             Router.navigate('device-setup');
             return;
@@ -83,9 +88,12 @@ const App = {
             return;
         }
         const users = Store.get(Store.KEYS.USERS) || [];
-        const user = Store.get(Store.KEYS.USER);
         if (user && user.loggedIn) {
-            Router.navigate('dashboard');
+            if (user.role === 'Cajero' || user.role === 'Vendedor') {
+                Router.navigate('sales');
+            } else {
+                Router.navigate('dashboard');
+            }
         } else if (users.length === 0) {
             Router.navigate('login');
         } else {
@@ -94,6 +102,10 @@ const App = {
     },
 
     async start() {
+        if (typeof window.__verifyStockDeskContainer === 'function') {
+            const containerOk = await window.__verifyStockDeskContainer();
+            if (!containerOk) return;
+        }
         // Mostrar pantalla de verificación limpia mientras validamos sesión Studio Lexair
         const appEl = document.getElementById('app');
         if (appEl && !this.hasVerifiedLicense()) {

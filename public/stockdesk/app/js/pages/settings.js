@@ -234,34 +234,25 @@ const SettingsPage = {
                     </div>
                 </div>
 
-                <!-- Donation Section -->
-                <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl shadow-lg p-6 mb-6 text-white relative overflow-hidden">
-                    <div class="absolute top-0 right-0 w-32 h-32 bg-orange-500 rounded-full blur-3xl opacity-20 -translate-y-1/2 translate-x-1/2"></div>
-                    
-                    <div class="relative z-10">
-                        <h3 class="font-bold text-xl mb-3 flex items-center gap-2">
-                            <span class="text-orange-400">🚀</span> El Futuro de Stock Desk
-                        </h3>
-                        <div class="space-y-3 text-slate-300 text-sm leading-relaxed mb-6">
-                            <p>
-                                Stock Desk es un proyecto independiente desarrollado en Cuba 🇨🇺. Mi objetivo es mantener esta herramienta accesible para todos los emprendedores.
-                            </p>
-                            <p>
-                                <strong class="text-white">Transparencia Total:</strong> Actualmente, la app funciona 100% en tu dispositivo. Sin embargo, sostener el desarrollo requiere tiempo y recursos.
-                            </p>
+                <!-- Native Container & Proxy Settings (visible inside official Stock Desk app) -->
+                ${typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getNativeContainerInfo && StudioLexairCloud.getNativeContainerInfo() ? `
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-6">
+                    <div class="px-4 md:px-6 py-3 md:py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-semibold text-slate-900">Red y Proxy del Contenedor Oficial</h3>
+                            <p class="text-xs text-slate-500">Detección automática del proxy del sistema o configuración manual con usuario y contraseña.</p>
                         </div>
-                        
-                        <button onclick="DonationsModule.openModal()" 
-                                class="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-500/20 transition transform hover:scale-[1.02] flex items-center justify-center gap-2">
-                            Apoyar el Proyecto
+                        <button type="button" onclick="window.StockDeskNative && window.StockDeskNative.openProxySettings && window.StockDeskNative.openProxySettings()"
+                                class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                            Configurar Proxy
                         </button>
                     </div>
-                </div>
+                </div>` : ''}
 
                 <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-4 md:p-6 text-center">
-                    <h3 class="font-semibold text-slate-900 mb-3 md:mb-4">Créditos</h3>
-                    <p class="text-slate-600 mb-2 text-sm md:text-base">Desarrollado para emprendedores</p>
-                    <p class="text-xs md:text-sm text-slate-400">© 2026 Stock Desk. Todos los derechos reservados.</p>
+                    <h3 class="font-semibold text-slate-900 mb-3 md:mb-4">Stock Desk</h3>
+                    <p class="text-slate-600 mb-2 text-sm md:text-base">Sistema comercial de punto de venta, inventario y sincronización multi-caja.</p>
+                    <p class="text-xs md:text-sm text-slate-400">© 2026 Stock Desk · Producción.</p>
                 </div>
             </div>
         `;
@@ -325,6 +316,7 @@ const SettingsPage = {
         const roleScope = (ov && ov.role_scope) || lic.roleScope || 'owner';
         const canManage = roleScope === 'owner' || roleScope === 'admin';
         const daysRem = typeof lic.daysRemaining === 'number' ? lic.daysRemaining : null;
+        const bizCode = (ov && ov.business_code) || lic.businessCode || '';
         const canInstallPwa = typeof window !== 'undefined' && Boolean(window.__sdInstallPrompt);
 
         const devicesHtml = devices.length === 0
@@ -386,6 +378,11 @@ const SettingsPage = {
                                 class="px-2.5 py-1 rounded-lg bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold transition">
                             Copiar
                         </button>` : ''}
+                        ${canManage && used && !rev && !exp ? `
+                        <button type="button" onclick="SettingsPage.toggleTokenRelink('${this._esc(t.id)}', ${!t.relink_allowed})"
+                                class="px-2.5 py-1 rounded-lg border ${t.relink_allowed ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-slate-200 text-slate-700 hover:bg-slate-50'} text-xs font-semibold transition">
+                            ${t.relink_allowed ? 'Re-enlace activo' : 'Autorizar re-enlace'}
+                        </button>` : ''}
                         ${canManage && !rev ? `
                         <button type="button" onclick="SettingsPage.revokeToken('${this._esc(t.id)}')"
                                 class="px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold transition">
@@ -409,8 +406,9 @@ const SettingsPage = {
                         <p class="text-xs text-slate-500 mt-0.5">Rol: ${this._esc(roleScope === 'owner' ? 'Titular' : roleScope === 'admin' ? 'Admin' : 'Máquina')}</p>
                     </div>
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                        <p class="text-[11px] font-bold uppercase text-slate-500">Huella de este equipo</p>
-                        <p class="text-xs font-mono font-semibold text-slate-800 mt-1 truncate" data-copiable>${this._esc(wid)}</p>
+                        <p class="text-[11px] font-bold uppercase text-slate-500">Código corto negocio</p>
+                        <p class="text-sm font-mono font-bold text-slate-900 mt-0.5" data-copiable>${this._esc(bizCode || 'Se genera al sincronizar')}</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Para login de empleados en otro dispositivo</p>
                     </div>
                 </div>
 
@@ -470,10 +468,6 @@ const SettingsPage = {
                        class="px-3.5 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
                         Descargas Android / Windows
                     </a>
-                    <a href="https://stockdesk-cuenta-lexair.vercel.app/cuenta" target="_blank" rel="noopener noreferrer"
-                       class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
-                        Portal nativo .licencia (ES256 / SDL1)
-                    </a>
                 </div>
             </div>
         `;
@@ -531,6 +525,20 @@ const SettingsPage = {
             await this.refreshDevicesPanel();
         } catch (err) {
             Components.toast((err && err.message) || 'No se pudo revocar.', 'error', 4000);
+        }
+    },
+
+    async toggleTokenRelink(id, allow) {
+        try {
+            await StudioLexairCloud.allowTokenRelink(id, allow);
+            Components.toast(
+                allow ? 'Re-enlace temporal habilitado en la misma caja (no crea otro equipo).' : 'Re-enlace deshabilitado.',
+                'success',
+                3500
+            );
+            await this.refreshDevicesPanel();
+        } catch (err) {
+            Components.toast((err && err.message) || 'No se pudo actualizar el re-enlace.', 'error', 4000);
         }
     },
 

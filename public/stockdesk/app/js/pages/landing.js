@@ -26,9 +26,7 @@ const LandingPage = {
             <nav class="fixed top-0 left-0 right-0 bg-white/90 backdrop-blur-lg border-b border-slate-100 z-40">
                 <div class="max-w-6xl mx-auto px-4 md:px-6 py-4 flex items-center justify-between">
                     <div class="flex items-center gap-2">
-                        <div class="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center">
-                            ${Components.icons.package.replace('w-5 h-5', 'w-5 h-5 text-white')}
-                        </div>
+                        <img src="/stockdesk/assets/icon-192.png" alt="Stock Desk" class="w-8 h-8 rounded-lg object-cover">
                         <span class="text-xl font-bold gradient-text">Stock Desk</span>
                     </div>
                     <div class="hidden md:flex items-center gap-6">
@@ -131,7 +129,7 @@ const LandingPage = {
             { icon: 'package', title: 'Control de Inventario', desc: 'Administra productos, precios y existencias en tiempo real con alertas de stock bajo.' },
             { icon: 'cart', title: 'Punto de Venta', desc: 'Interfaz rápida e intuitiva para procesar ventas en segundos.' },
             { icon: 'chart', title: 'Reportes Detallados', desc: 'Visualiza ventas, productos más vendidos y tendencias de tu negocio.' },
-            { icon: 'dollar', title: 'Sin Costos Ocultos', desc: '100% gratuito. Tus datos se guardan localmente en tu dispositivo.' },
+            { icon: 'dollar', title: 'Madre e Hijos en la Nube', desc: 'Sincroniza inventario, precios, personal y ventas entre la Máquina Madre y tus cajas adicionales.' },
             { icon: 'clipboard', title: 'Multiplataforma', desc: 'Funciona en escritorio, tablet y móvil. Lleva tu negocio donde vayas.' },
             { icon: 'star', title: 'Fácil de Usar', desc: 'Diseño intuitivo que no requiere capacitación. Empieza en minutos.' }
         ];

@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Stock Desk</title>
 
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="icon" type="image/png" sizes="192x192" href="/stockdesk/assets/icon-192.png">
+  <link rel="icon" type="image/x-icon" href="/stockdesk/assets/favicon.ico">
+  <link rel="apple-touch-icon" sizes="512x512" href="/stockdesk/assets/icon-512.png">
+
+  <script src="vendor/tailwindcss-browser.js?v=1005"></script>
 
   <script>
     window.addEventListener('error', function(e){
@@ -13,22 +17,20 @@
       const app = document.getElementById('app');
       if(app && app.innerHTML.trim() === ''){
         app.innerHTML = `<div style="padding:2rem;font-family:sans-serif;max-width:800px;margin:auto">
-          <h1 style="color:#ef4444;font-size:1.5rem;font-weight:bold">Error al cargar StockDesk</h1>
+          <h1 style="color:#ef4444;font-size:1.5rem;font-weight:bold">Error al cargar Stock Desk</h1>
           <p style="margin:1rem 0;color:#64748b">Se detectó un error en JavaScript:</p>
           <pre style="background:#f1f5f9;padding:1rem;border-radius:0.5rem;overflow:auto">${e.message} en ${e.filename}:${e.lineno}:${e.colno}</pre>
-          <p style="margin-top:1rem">Revisa la consola (F12) para más detalles.</p>
           <button onclick="localStorage.clear(); location.reload()" style="margin-top:1rem;background:#f97316;color:white;padding:0.5rem 1rem;border-radius:0.5rem;border:none;cursor:pointer">Limpiar caché y recargar</button>
         </div>`;
       }
     });
   </script>
 
-
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/styles.css?v=1003">
+  <link rel="stylesheet" href="css/styles.css?v=1005">
   <link rel="manifest" href="/stockdesk/app/manifest.webmanifest">
   <meta name="theme-color" content="#f97316">
   <meta name="robots" content="noindex, nofollow">
@@ -39,13 +41,87 @@
   </style>
   <script>
     (function () {
-      var h = (location.hostname || '').toLowerCase();
-      var ok = location.protocol === 'https:' && (h === 'studiolexair.ddns.net' || h === 'studiolexair.pages.dev' || /^[a-z0-9-]+\.studiolexair\.pages\.dev$/.test(h));
-      if (!ok && h !== 'localhost' && h !== '127.0.0.1') {
+      function blockContainer(title, detail) {
         try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
-        document.documentElement.innerHTML = '<body style="background:#0f172a;color:#fff;font-family:sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center"><div><h1>Copia no autorizada</h1><p>Accede desde <a style="color:#60a5fa" href="https://studiolexair.ddns.net/stockdesk">studiolexair.ddns.net/stockdesk</a></p></div></body>';
+        document.documentElement.innerHTML =
+          '<body style="background:#0f172a;color:#fff;font-family:system-ui,-apple-system,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center;margin:0;padding:24px">' +
+          '<div style="max-width:460px;background:#1e293b;border:1px solid rgba(251,146,60,0.35);border-radius:20px;padding:28px">' +
+          '<h1 style="margin:0 0 10px;font-size:1.35rem">' + title + '</h1>' +
+          '<p style="color:#cbd5e1;font-size:0.95rem;line-height:1.5;margin:0 0 18px">' + detail + '</p>' +
+          '<a style="display:inline-block;padding:10px 18px;border-radius:10px;background:#f97316;color:#fff;font-weight:700;text-decoration:none" href="https://studiolexair.ddns.net/stockdesk">Descargar Stock Desk oficial</a>' +
+          '</div></body>';
+      }
+
+      var h = (location.hostname || '').toLowerCase();
+      var isLoopback = h === 'localhost' || h === '127.0.0.1';
+      var isOfficialHost = location.protocol === 'https:' && (
+        h === 'studiolexair.ddns.net' ||
+        h === 'studiolexair.pages.dev' ||
+        /^[a-z0-9-]+\.studiolexair\.pages\.dev$/.test(h)
+      );
+      if (!isOfficialHost && !isLoopback) {
+        blockContainer('Copia no autorizada', 'Accede únicamente desde la aplicación oficial Stock Desk o desde studiolexair.ddns.net/stockdesk.');
         return;
       }
+
+      var isFramed = false;
+      try { isFramed = window.top !== window.self; } catch (_) { isFramed = true; }
+      if (isFramed) {
+        blockContainer('Contenedor no autorizado', 'Stock Desk no puede abrirse dentro de marcos o páginas de terceros.');
+        return;
+      }
+
+      var ua = (navigator.userAgent || '');
+      var hasNativeBridge = Boolean(window.StockDeskNative && typeof window.StockDeskNative.attest === 'function');
+      var hasOfficialUa = /StockDeskNative\/1\./i.test(ua);
+      var isGenericWrapper =
+        /\bwv\b|; wv\)|crosswalk|cordova|phonegap|capacitor|appinventor|kodular|thunkable|web2apk|androidhttp|electron\/|nwjs\//i.test(ua) ||
+        Boolean(window.ReactNativeWebView) ||
+        Boolean(window.__wxjs_environment) ||
+        Boolean(window.chrome && window.chrome.webview && !hasNativeBridge);
+
+      // Si está en loopback 127.0.0.1 de compilación o en un WebView/wrapper genérico, exigir puente oficial StockDeskNative
+      if (isGenericWrapper && !(hasNativeBridge && hasOfficialUa)) {
+        blockContainer('Contenedor o APK no autorizado', 'Los contenedores genéricos, web2apk o wrappers de terceros están bloqueados. Descarga la app oficial Stock Desk.');
+        return;
+      }
+
+      window.__STOCKDESK_NEEDS_NATIVE_ATTEST__ = Boolean(hasNativeBridge || hasOfficialUa || (h === '127.0.0.1' && location.protocol === 'http:'));
+      window.__verifyStockDeskContainer = async function () {
+        if (!window.__STOCKDESK_NEEDS_NATIVE_ATTEST__) return true;
+        if (!window.StockDeskNative || typeof window.StockDeskNative.attest !== 'function' || !hasOfficialUa) {
+          blockContainer('Contenedor nativo no verificado', 'Esta instancia no pertenece a una compilación oficial verificada de Stock Desk.');
+          return false;
+        }
+        try {
+          var bytes = new Uint8Array(16);
+          crypto.getRandomValues(bytes);
+          var nonce = Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+          var platform = String(window.StockDeskNative.platform || '').toLowerCase();
+          if (platform !== 'windows' && platform !== 'android') {
+            blockContainer('Contenedor nativo inválido', 'Plataforma nativa no reconocida por Stock Desk.');
+            return false;
+          }
+          var proof = await Promise.resolve(window.StockDeskNative.attest(nonce, location.origin));
+          var expectedMsg = 'StockDesk::OfficialContainer::v1|' + platform + '|' + nonce + '|' + location.origin;
+          var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(expectedMsg));
+          var expectedHex = Array.from(new Uint8Array(digest), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+          if (!proof || String(proof).toLowerCase() !== expectedHex) {
+            blockContainer('Firma de contenedor inválida', 'La verificación criptográfica del contenedor Stock Desk falló.');
+            return false;
+          }
+          window.__STOCKDESK_CONTAINER_VERIFIED__ = {
+            platform: platform,
+            version: String(window.StockDeskNative.version || '1.0.0'),
+            verifiedAt: Date.now()
+          };
+          return true;
+        } catch (_) {
+          blockContainer('Contenedor nativo no verificado', 'No se pudo validar el contenedor nativo oficial de Stock Desk.');
+          return false;
+        }
+      };
+
       var free = 'input, textarea, select, [contenteditable="true"], [data-copiable]';
       function isFree(t) { return t && t.closest && t.closest(free) !== null; }
       document.addEventListener('contextmenu', function (e) { if (!isFree(e.target)) e.preventDefault(); });
@@ -72,80 +148,77 @@
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
   <div id="modal-container"></div>
 
-  <script src="js/store.js?v=1003"></script>
-  <script src="js/router.js?v=1003"></script>
-  <script src="js/escape.js?v=1003"></script>
-  <script src="js/components.js?v=1003"></script>
-  <script src="js/components-layout.js?v=1003"></script>
+  <script src="js/store.js?v=1005"></script>
+  <script src="js/router.js?v=1005"></script>
+  <script src="js/escape.js?v=1005"></script>
+  <script src="js/components.js?v=1005"></script>
+  <script src="js/components-layout.js?v=1005"></script>
 
-  <script src="js/modules/auth-utils.js?v=1003"></script>
-  <script src="js/modules/studiolexair-cloud.js?v=1004"></script>
-  <script src="js/modules/ticket-printer.js?v=1003"></script>
+  <script src="js/modules/auth-utils.js?v=1005"></script>
+  <script src="js/modules/studiolexair-cloud.js?v=1005"></script>
+  <script src="js/modules/ticket-printer.js?v=1005"></script>
 
-  <script src="js/pages/device-setup.js?v=1003"></script>
-  <script src="js/pages/splash.js?v=1003"></script>
-  <script src="js/pages/landing.js?v=1003"></script>
-  <script src="js/pages/licencia.js?v=1004"></script>
-  <script src="js/pages/login.js?v=1003"></script>
-  <script src="js/pages/dashboard.js?v=1003"></script>
-  <script src="js/pages/catalog.js?v=1003"></script>
-  <script src="js/pages/products.js?v=1003"></script>
-  <script src="js/pages/sales.js?v=1003"></script>
-  <script src="js/pages/reports.js?v=1003"></script>
-  <script src="js/pages/settings.js?v=1003"></script>
+  <script src="js/pages/device-setup.js?v=1005"></script>
+  <script src="js/pages/splash.js?v=1005"></script>
+  <script src="js/pages/landing.js?v=1005"></script>
+  <script src="js/pages/licencia.js?v=1005"></script>
+  <script src="js/pages/login.js?v=1005"></script>
+  <script src="js/pages/dashboard.js?v=1005"></script>
+  <script src="js/pages/catalog.js?v=1005"></script>
+  <script src="js/pages/products.js?v=1005"></script>
+  <script src="js/pages/sales.js?v=1005"></script>
+  <script src="js/pages/reports.js?v=1005"></script>
+  <script src="js/pages/settings.js?v=1005"></script>
 
-  <script src="js/pages/inventory.js?v=1003"></script>
-  <script src="js/modules/inventory-warehouses.js?v=1003"></script>
-  <script src="js/modules/inventory-transfers.js?v=1003"></script>
-  <script src="js/modules/inventory-kardex.js?v=1003"></script>
-  <script src="js/modules/inventory-kits.js?v=1003"></script>
+  <script src="js/pages/inventory.js?v=1005"></script>
+  <script src="js/modules/inventory-warehouses.js?v=1005"></script>
+  <script src="js/modules/inventory-transfers.js?v=1005"></script>
+  <script src="js/modules/inventory-kardex.js?v=1005"></script>
+  <script src="js/modules/inventory-kits.js?v=1005"></script>
 
-  <script src="js/pages/finance.js?v=1003"></script>
-  <script src="js/modules/finance-cashflow.js?v=1003"></script>
-  <script src="js/modules/finance-ledger.js?v=1003"></script>
-  <script src="js/modules/finance-payroll.js?v=1003"></script>
-  <script src="js/modules/finance-budgets.js?v=1003"></script>
+  <script src="js/pages/finance.js?v=1005"></script>
+  <script src="js/modules/finance-cashflow.js?v=1005"></script>
+  <script src="js/modules/finance-ledger.js?v=1005"></script>
+  <script src="js/modules/finance-payroll.js?v=1005"></script>
+  <script src="js/modules/finance-budgets.js?v=1005"></script>
 
-  <script src="js/pages/security.js?v=1003"></script>
-  <script src="js/modules/security-auth.js?v=1003"></script>
-  <script src="js/modules/security-access.js?v=1003"></script>
-  <script src="js/modules/security-protection.js?v=1003"></script>
-  <script src="js/modules/security-threats.js?v=1003"></script>
-  <script src="js/modules/security-backup.js?v=1003"></script>
-  <script src="js/modules/security-logs.js?v=1003"></script>
+  <script src="js/pages/security.js?v=1005"></script>
+  <script src="js/modules/security-auth.js?v=1005"></script>
+  <script src="js/modules/security-access.js?v=1005"></script>
+  <script src="js/modules/security-protection.js?v=1005"></script>
+  <script src="js/modules/security-threats.js?v=1005"></script>
+  <script src="js/modules/security-backup.js?v=1005"></script>
+  <script src="js/modules/security-logs.js?v=1005"></script>
 
-  <script src="js/pages/dashboards.js?v=1003"></script>
-  <script src="js/modules/dashboard-widgets.js?v=1003"></script>
-  <script src="js/modules/dashboard-charts.js?v=1003"></script>
+  <script src="js/pages/dashboards.js?v=1005"></script>
+  <script src="js/modules/dashboard-widgets.js?v=1005"></script>
+  <script src="js/modules/dashboard-charts.js?v=1005"></script>
 
-  <script src="js/modules/guide-content.js?v=1003"></script>
-  <script src="js/pages/guide.js?v=1003"></script>
+  <script src="js/modules/guide-content.js?v=1005"></script>
+  <script src="js/pages/guide.js?v=1005"></script>
 
-  <script src="js/pages/customization.js?v=1003"></script>
-  <script src="js/modules/customization-themes.js?v=1003"></script>
-  <script src="js/modules/customization-tickets.js?v=1003"></script>
+  <script src="js/pages/customization.js?v=1005"></script>
+  <script src="js/modules/customization-themes.js?v=1005"></script>
+  <script src="js/modules/customization-tickets.js?v=1005"></script>
 
-  <script src="js/pages/users.js?v=1003"></script>
-  <script src="js/modules/users-management.js?v=1003"></script>
-  <script src="js/modules/users-shifts.js?v=1003"></script>
+  <script src="js/pages/users.js?v=1005"></script>
+  <script src="js/modules/users-management.js?v=1005"></script>
+  <script src="js/modules/users-shifts.js?v=1005"></script>
 
-  <script src="js/pages/notifications.js?v=1003"></script>
-  <script src="js/modules/notifications-center.js?v=1003"></script>
-  <script src="js/modules/notifications-alerts.js?v=1003"></script>
+  <script src="js/pages/notifications.js?v=1005"></script>
+  <script src="js/modules/notifications-center.js?v=1005"></script>
+  <script src="js/modules/notifications-alerts.js?v=1005"></script>
 
-  <script src="js/pages/suppliers.js?v=1003"></script>
-  <script src="js/modules/suppliers-directory.js?v=1003"></script>
-  <script src="js/modules/suppliers-orders.js?v=1003"></script>
+  <script src="js/pages/suppliers.js?v=1005"></script>
+  <script src="js/modules/suppliers-directory.js?v=1005"></script>
+  <script src="js/modules/suppliers-orders.js?v=1005"></script>
 
+  <script src="js/modules/ai-assistant.js?v=1005"></script>
+  <script src="js/modules/ai-chat.js?v=1005"></script>
+  <script src="js/modules/ai-advanced.js?v=1005"></script>
+  <script src="js/modules/users-roles.js?v=1005"></script>
 
-  <script src="js/modules/ai-assistant.js?v=1003"></script>
-  <script src="js/modules/ai-chat.js?v=1003"></script>
-  <script src="js/modules/ai-advanced.js?v=1003"></script>
-  <script src="js/modules/users-roles.js?v=1003"></script>
-
-  <script src="js/modules/donations.js?v=1003"></script>
-
-  <script src="js/app.js?v=1003"></script>
+  <script src="js/app.js?v=1005"></script>
   <script src="/ads.js" data-project="stockdesk" defer></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol === 'https:') {

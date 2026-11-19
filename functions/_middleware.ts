@@ -11,7 +11,7 @@ const CLONER_UA_RE =
   /httrack|winhttrack|saveweb2zip|web2zip|webcopier|cyotek|webcopy|sitesucker|webzip|teleport|offline\s*explorer|website-downloader|site-ripper|ia_archiver|archive\.org_bot|wayback|scrapy|wget\/|libwww-perl|nikto|sqlmap|webreaper|pavuk|blackwidow|urlgrabber|getright|python-requests|python-urllib|aiohttp|axios\/|node-fetch|undici|go-http-client/i;
 
 const ALLOWED_BOT_RE =
-  /googlebot|bingbot|whatsapp|telegrambot|facebookexternalhit|facebot|twitterbot|discordbot|slackbot|linkedinbot|studiolexair-verify|dart\//i;
+  /googlebot|bingbot|whatsapp|telegrambot|facebookexternalhit|facebot|twitterbot|discordbot|slackbot|linkedinbot|studiolexair-verify|stockdesknative\/|dart\//i;
 
 const BLOCKED_PATH_RE =
   /(?:^\/(?:\.git|\.env|\.vscode|src|supabase|node_modules)\b|\.map$|^\/(?:package(?:-lock)?\.json|tsconfig(?:\.[^.]+)?\.json|vite\.config\.[jt]s)$|^\/docs\/.*\.md$)/i;

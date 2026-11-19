@@ -16,7 +16,7 @@
 .focus\:ring-orange-500:focus { --tw-ring-color: var(--color-primary) !important; }
 .accent-orange-500 { accent-color: var(--color-primary) !important; }
 
-* { font-family: 'Inter', sans-serif; }
+* { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 
 /* Animations */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

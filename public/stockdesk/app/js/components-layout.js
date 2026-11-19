@@ -199,11 +199,19 @@ const LayoutComponents = {
   },
 
   logout() {
+    let prevUser = null;
     try {
+      prevUser = Store.get(Store.KEYS.USER);
       localStorage.removeItem(Store.KEYS.USER);
     } catch (_) {}
     Components.toast('Sesión cerrada', 'info');
-    Router.navigate('landing');
+    if (prevUser && prevUser.remoteStaff) {
+      try { localStorage.removeItem('stockdesk_staff_auth'); } catch (_) {}
+      if (typeof LicenciaPage !== 'undefined') LicenciaPage.mode = 'staff';
+      Router.navigate('licencia');
+      return;
+    }
+    Router.navigate('login');
   },
 
   _getLinksForCurrentUser() {
@@ -245,9 +253,7 @@ const LayoutComponents = {
       ${Components.icons.menu}
     </button>
     <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm">
-        ${Components.icons.package.replace('w-5 h-5', 'w-5 h-5 text-white')}
-      </div>
+      <img src="/stockdesk/assets/icon-192.png" alt="Stock Desk" class="w-8 h-8 rounded-lg flex-shrink-0 shadow-sm object-cover">
       <div class="min-w-0 leading-tight">
         <span class="text-base md:text-lg font-bold gradient-text block truncate">Stock Desk</span>
         ${activeItem ? `<span class="text-[11px] text-slate-500 font-medium hidden sm:block truncate">${activeItem.label}</span>` : ''}
@@ -282,9 +288,7 @@ const LayoutComponents = {
 <aside id="sd-pos-drawer" class="sd-pos-drawer" aria-label="Menú principal de StockDesk" aria-hidden="true">
   <div class="flex items-center justify-between px-4 py-3.5 border-b border-slate-100">
     <div class="flex items-center gap-2.5">
-      <div class="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center flex-shrink-0">
-        ${Components.icons.package.replace('w-5 h-5', 'w-5 h-5 text-white')}
-      </div>
+      <img src="/stockdesk/assets/icon-192.png" alt="Stock Desk" class="w-8 h-8 rounded-lg flex-shrink-0 object-cover">
       <div>
         <h2 class="text-base font-bold gradient-text leading-tight">Stock Desk</h2>
         <p class="text-[11px] text-slate-400 font-medium">Panel de navegación</p>

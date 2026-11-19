@@ -133,8 +133,8 @@ const DashboardPage = {
   },
 
   afterRender() {
-    if (typeof DonationsModule !== 'undefined') {
-      setTimeout(() => DonationsModule.tryShowSupportModal(), 2000);
+    if (typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud._emitSyncStatus === 'function') {
+      StudioLexairCloud._emitSyncStatus();
     }
   }
 };

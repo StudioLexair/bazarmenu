@@ -1,6 +1,6 @@
 // Edge Function de StockDesk (alojada exclusivamente en bfuywgwaabzigghhonyq · stockdesk-licencias).
 // Opera 100% sobre la base de datos propia de StockDesk (pos_devices, pos_machine_tokens,
-// pos_snapshots, pos_sync_logs, pos_accounts_cache), separada de la base de Studio Lexair.
+// pos_snapshots, pos_sync_logs, pos_accounts_cache, pos_staff_accounts).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -33,7 +33,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
   const allow = isAllowedOrigin(origin) ? origin : 'https://studiolexair.ddns.net';
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',
+    'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info, x-stockdesk-container',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
   };
@@ -59,12 +59,120 @@ function randomHexSegment(bytes = 2): string {
     .toUpperCase();
 }
 
+function deriveBusinessCode(ownerUid: string): string {
+  return `SD-${ownerUid.replace(/[^a-fA-F0-9]/g, '').slice(0, 6).toUpperCase() || '000001'}`;
+}
+
 async function sha256Hex(input: string): Promise<string> {
   const data = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+function toHex(bytes: ArrayBuffer | Uint8Array): string {
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  return Array.from(arr).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function fromHex(hex: string): Uint8Array {
+  const out = new Uint8Array(Math.floor(hex.length / 2));
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function verifyStaffPassword(password: string, stored: string): Promise<boolean> {
+  if (!stored || typeof stored !== 'string') return false;
+  if (stored.startsWith('pbkdf2-sha256$')) {
+    const parts = stored.split('$');
+    if (parts.length !== 4) return false;
+    const iterations = parseInt(parts[1], 10);
+    if (!Number.isInteger(iterations) || iterations < 1 || iterations > 1_000_000) return false;
+    const saltBytes = fromHex(parts[2]);
+    const baseKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations },
+      baseKey,
+      256,
+    );
+    return constantTimeEqual(toHex(bits), parts[3]);
+  }
+  if (stored.startsWith('sha256:')) {
+    const hex = await sha256Hex(password);
+    return constantTimeEqual(stored, `sha256:${hex}`);
+  }
+  return constantTimeEqual(stored, password);
+}
+
+function b64UrlEncode(input: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < input.length; i++) s += String.fromCharCode(input[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function b64UrlDecode(b64: string): Uint8Array {
+  const norm = b64.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = norm + '==='.slice((norm.length + 3) % 4);
+  const bin = atob(pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function getStaffHmacKey(): Promise<CryptoKey> {
+  const material = new TextEncoder().encode(`stockdesk-staff-session-v1:${SERVICE_KEY}`);
+  return crypto.subtle.importKey('raw', material, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+
+interface StaffTokenPayload {
+  v: 1;
+  owner_user_id: string;
+  username: string;
+  full_name: string;
+  role_name: string;
+  device_fingerprint: string;
+  exp: number;
+}
+
+async function signStaffSessionToken(payload: StaffTokenPayload): Promise<string> {
+  const body = b64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)));
+  const key = await getStaffHmacKey();
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
+  return `SDS1.${body}.${b64UrlEncode(new Uint8Array(sig))}`;
+}
+
+async function verifyStaffSessionToken(tokenRaw: unknown, fpRaw: unknown): Promise<StaffTokenPayload | null> {
+  const token = String(tokenRaw ?? '').trim();
+  const fp = String(fpRaw ?? '').trim();
+  if (!token.startsWith('SDS1.') || !fp) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const body = parts[1];
+  const sigBytes = b64UrlDecode(parts[2]);
+  const key = await getStaffHmacKey();
+  const valid = await crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(body));
+  if (!valid) return null;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(b64UrlDecode(body))) as StaffTokenPayload;
+    if (parsed.v !== 1 || !parsed.owner_user_id || !parsed.username) return null;
+    if (parsed.device_fingerprint !== fp) return null;
+    if (!parsed.exp || parsed.exp <= Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 interface ResolvedActor {
@@ -75,6 +183,7 @@ interface ResolvedActor {
   role_scope: 'owner' | 'machine';
   email: string;
   business_name: string;
+  business_code?: string;
   plan_slug: string;
   stockdesk_plan: string;
   max_devices: number;
@@ -86,6 +195,13 @@ interface ResolvedActor {
   device_id?: string | null;
   device_name?: string | null;
   token_used?: string | null;
+  staff_user?: {
+    id: string;
+    name: string;
+    username: string;
+    role: string;
+    permissions: string[];
+  } | null;
 }
 
 async function verifyStudioUserAccess(jwt: string): Promise<Record<string, unknown> | null> {
@@ -105,7 +221,6 @@ async function verifyStudioUserAccess(jwt: string): Promise<Record<string, unkno
     if (data && typeof data === 'object') return data as Record<string, unknown>;
   }
 
-  // Fallback robusto: verificar usuario autenticado y perfil ADMIN en Studio Lexair Auth
   const uRes = await fetch(`${STUDIO_URL}/auth/v1/user`, {
     headers: {
       apikey: STUDIO_PUB_KEY,
@@ -153,6 +268,191 @@ async function countActiveDevices(ownerUid: string): Promise<number> {
     .eq('owner_user_id', ownerUid)
     .eq('active', true);
   return Number(count ?? 0);
+}
+
+async function ensureBusinessCode(ownerUid: string, existingCode?: string | null): Promise<string> {
+  if (existingCode && existingCode.trim()) return existingCode.trim().toUpperCase();
+  const code = deriveBusinessCode(ownerUid);
+  await admin
+    .from('pos_accounts_cache')
+    .update({ business_code: code })
+    .eq('owner_user_id', ownerUid)
+    .is('business_code', null);
+  return code;
+}
+
+async function syncStaffAccountsFromSnapshot(ownerUid: string, dataJson: Record<string, unknown>): Promise<void> {
+  const rawUsers = Array.isArray(dataJson.stockdesk_users) ? (dataJson.stockdesk_users as Array<Record<string, unknown>>) : null;
+  if (!rawUsers) return;
+  const rawRoles = Array.isArray(dataJson.stockdesk_roles) ? (dataJson.stockdesk_roles as Array<Record<string, unknown>>) : [];
+  const rolePermsMap = new Map<string, string[]>();
+  for (const r of rawRoles) {
+    const rName = String(r.name ?? '').trim();
+    if (!rName) continue;
+    rolePermsMap.set(rName, Array.isArray(r.permissions) ? r.permissions.map((x) => String(x)) : []);
+  }
+  const nowIso = new Date().toISOString();
+  for (const u of rawUsers) {
+    const username = String(u.username ?? '').trim();
+    if (!username) continue;
+    const roleName = String(u.role ?? 'Cajero').trim() || 'Cajero';
+    const perms = rolePermsMap.get(roleName) ?? [];
+    const passHash = typeof u.password === 'string' ? u.password : '';
+    const status = u.status === 'inactive' ? 'inactive' : 'active';
+    const fullName = String(u.name ?? username).trim().slice(0, 120) || username;
+    const staffId = String(u.id ?? '');
+
+    const { data: existing } = await admin
+      .from('pos_staff_accounts')
+      .select('id, password_hash')
+      .eq('owner_user_id', ownerUid)
+      .ilike('username', username)
+      .maybeSingle();
+
+    if (existing) {
+      await admin
+        .from('pos_staff_accounts')
+        .update({
+          staff_id: staffId,
+          full_name: fullName,
+          role_name: roleName,
+          password_hash: passHash || existing.password_hash,
+          status,
+          permissions_json: perms,
+          updated_at: nowIso,
+        })
+        .eq('id', existing.id);
+    } else {
+      await admin.from('pos_staff_accounts').insert({
+        owner_user_id: ownerUid,
+        staff_id: staffId,
+        username,
+        full_name: fullName,
+        role_name: roleName,
+        password_hash: passHash,
+        status,
+        permissions_json: perms,
+        created_at: nowIso,
+        updated_at: nowIso,
+      });
+    }
+  }
+}
+
+async function resolveFromStaffSession(staffTokRaw: unknown, fpRaw: unknown): Promise<ResolvedActor | null> {
+  const verified = await verifyStaffSessionToken(staffTokRaw, fpRaw);
+  if (!verified) return null;
+
+  const { data: dev } = await admin
+    .from('pos_devices')
+    .select('*')
+    .eq('owner_user_id', verified.owner_user_id)
+    .eq('device_fingerprint', verified.device_fingerprint)
+    .maybeSingle();
+
+  if (!dev || !dev.active) {
+    return {
+      allowed: false,
+      reason: 'device_revoked',
+      user_id: null,
+      owner_user_id: verified.owner_user_id,
+      role_scope: 'machine',
+      email: '',
+      business_name: '',
+      plan_slug: '',
+      stockdesk_plan: 'esencial',
+      max_devices: 2,
+      active_devices: 0,
+      is_admin: false,
+      is_trial: false,
+      expires_at: null,
+      days_remaining: null,
+    };
+  }
+
+  const [{ data: acct }, { data: staff }] = await Promise.all([
+    admin.from('pos_accounts_cache').select('*').eq('owner_user_id', verified.owner_user_id).maybeSingle(),
+    admin
+      .from('pos_staff_accounts')
+      .select('*')
+      .eq('owner_user_id', verified.owner_user_id)
+      .ilike('username', verified.username)
+      .maybeSingle(),
+  ]);
+
+  if (!staff || staff.status !== 'active') {
+    return {
+      allowed: false,
+      reason: 'staff_inactive',
+      user_id: null,
+      owner_user_id: verified.owner_user_id,
+      role_scope: 'machine',
+      email: acct?.email || '',
+      business_name: acct?.business_name || '',
+      plan_slug: acct?.plan_slug || 'sistema',
+      stockdesk_plan: acct?.stockdesk_plan || 'esencial',
+      max_devices: Number(acct?.max_devices || 2),
+      active_devices: await countActiveDevices(verified.owner_user_id),
+      is_admin: false,
+      is_trial: Boolean(acct?.is_trial),
+      expires_at: acct?.expires_at || null,
+      days_remaining: null,
+    };
+  }
+
+  if (acct && !acct.is_admin && acct.expires_at && new Date(acct.expires_at).getTime() <= Date.now()) {
+    return {
+      allowed: false,
+      reason: 'owner_expired',
+      user_id: verified.owner_user_id,
+      owner_user_id: verified.owner_user_id,
+      role_scope: 'machine',
+      email: acct.email || '',
+      business_name: acct.business_name || '',
+      plan_slug: acct.plan_slug || 'sistema',
+      stockdesk_plan: acct.stockdesk_plan || 'esencial',
+      max_devices: Number(acct.max_devices || 2),
+      active_devices: await countActiveDevices(verified.owner_user_id),
+      is_admin: false,
+      is_trial: Boolean(acct.is_trial),
+      expires_at: acct.expires_at,
+      days_remaining: 0,
+    };
+  }
+
+  await admin.from('pos_devices').update({ last_seen_at: new Date().toISOString() }).eq('id', dev.id);
+  const activeCount = await countActiveDevices(verified.owner_user_id);
+  const exp = acct?.expires_at ? String(acct.expires_at) : null;
+  const daysRemaining = exp ? Math.max(0, Math.ceil((new Date(exp).getTime() - Date.now()) / 86_400_000)) : null;
+  const bizCode = await ensureBusinessCode(verified.owner_user_id, acct?.business_code);
+
+  return {
+    allowed: true,
+    reason: 'staff_login',
+    user_id: dev.id,
+    owner_user_id: verified.owner_user_id,
+    role_scope: 'machine',
+    email: acct?.email || '',
+    business_name: acct?.business_name || 'Mi Negocio',
+    business_code: bizCode,
+    plan_slug: acct?.plan_slug || 'sistema',
+    stockdesk_plan: acct?.stockdesk_plan || 'esencial',
+    max_devices: Number(acct?.max_devices || 2),
+    active_devices: activeCount,
+    is_admin: false,
+    is_trial: Boolean(acct?.is_trial),
+    expires_at: exp,
+    days_remaining: daysRemaining,
+    device_id: dev.id,
+    device_name: dev.device_name,
+    staff_user: {
+      id: staff.staff_id || staff.id,
+      name: staff.full_name,
+      username: staff.username,
+      role: staff.role_name,
+      permissions: Array.isArray(staff.permissions_json) ? (staff.permissions_json as string[]) : [],
+    },
+  };
 }
 
 async function resolveFromMachineToken(tokenRaw: unknown, fpRaw: unknown): Promise<ResolvedActor | null> {
@@ -262,6 +562,7 @@ async function resolveFromMachineToken(tokenRaw: unknown, fpRaw: unknown): Promi
   const activeCount = await countActiveDevices(dev.owner_user_id);
   const exp = acct?.expires_at ? String(acct.expires_at) : null;
   const daysRemaining = exp ? Math.max(0, Math.ceil((new Date(exp).getTime() - Date.now()) / 86_400_000)) : null;
+  const bizCode = await ensureBusinessCode(dev.owner_user_id, acct?.business_code);
 
   return {
     allowed: true,
@@ -271,6 +572,7 @@ async function resolveFromMachineToken(tokenRaw: unknown, fpRaw: unknown): Promi
     role_scope: 'machine',
     email: acct?.email || '',
     business_name: acct?.business_name || 'Mi Negocio',
+    business_code: bizCode,
     plan_slug: acct?.plan_slug || 'sistema',
     stockdesk_plan: acct?.stockdesk_plan || 'esencial',
     max_devices: Number(acct?.max_devices || 2),
@@ -297,11 +599,20 @@ async function resolveActor(req: Request, body: Record<string, unknown>): Promis
       const maxDev = isAdmin ? Math.max(Number(st.max_devices ?? 999), 999) : Math.max(Number(st.max_devices ?? 2), 2);
       const plan = isAdmin ? 'negocio' : String(st.stockdesk_plan || 'esencial');
       const bizName = String(st.business_name || (isAdmin ? 'Studio Lexair Admin' : 'Mi Negocio'));
+      const bizCode = deriveBusinessCode(ownerUid);
+
+      const { data: existingAcct } = await admin
+        .from('pos_accounts_cache')
+        .select('business_code')
+        .eq('owner_user_id', ownerUid)
+        .maybeSingle();
+      const finalCode = existingAcct?.business_code || bizCode;
 
       await admin.from('pos_accounts_cache').upsert({
         owner_user_id: ownerUid,
         email: String(st.email || ''),
         business_name: bizName,
+        business_code: finalCode,
         plan_slug: String(st.plan_slug || 'sistema'),
         stockdesk_plan: plan,
         max_devices: maxDev,
@@ -320,6 +631,7 @@ async function resolveActor(req: Request, body: Record<string, unknown>): Promis
         role_scope: isAdmin ? 'owner' : st.role_scope === 'machine' ? 'machine' : 'owner',
         email: String(st.email || ''),
         business_name: bizName,
+        business_code: finalCode,
         plan_slug: String(st.plan_slug || 'sistema'),
         stockdesk_plan: plan,
         max_devices: maxDev,
@@ -335,6 +647,11 @@ async function resolveActor(req: Request, body: Record<string, unknown>): Promis
     if (body.p_token && body.p_fingerprint) {
       const m = await resolveFromMachineToken(body.p_token, body.p_fingerprint);
       if (m) return m;
+    }
+
+    if (body.p_staff_token && body.p_fingerprint) {
+      const s = await resolveFromStaffSession(body.p_staff_token, body.p_fingerprint);
+      if (s) return s;
     }
 
     if (st) {
@@ -363,6 +680,11 @@ async function resolveActor(req: Request, body: Record<string, unknown>): Promis
     if (m) return m;
   }
 
+  if (body.p_staff_token && body.p_fingerprint) {
+    const s = await resolveFromStaffSession(body.p_staff_token, body.p_fingerprint);
+    if (s) return s;
+  }
+
   return {
     allowed: false,
     reason: 'unauthenticated',
@@ -384,7 +706,7 @@ async function resolveActor(req: Request, body: Record<string, unknown>): Promis
 
 async function buildOverview(actor: ResolvedActor) {
   if (!actor.owner_user_id) return { allowed: false, reason: actor.reason };
-  const [{ data: devices }, { data: tokens }] = await Promise.all([
+  const [{ data: devices }, { data: tokens }, { data: staff }] = await Promise.all([
     admin
       .from('pos_devices')
       .select('*')
@@ -395,6 +717,11 @@ async function buildOverview(actor: ResolvedActor) {
       .select('*')
       .eq('owner_user_id', actor.owner_user_id)
       .order('created_at', { ascending: false }),
+    admin
+      .from('pos_staff_accounts')
+      .select('id, staff_id, username, full_name, role_name, status, updated_at')
+      .eq('owner_user_id', actor.owner_user_id)
+      .order('username', { ascending: true }),
   ]);
 
   const activeCount = (devices ?? []).filter((d) => d.active !== false).length;
@@ -403,6 +730,7 @@ async function buildOverview(actor: ResolvedActor) {
     reason: actor.reason,
     owner_user_id: actor.owner_user_id,
     business_name: actor.business_name,
+    business_code: actor.business_code || deriveBusinessCode(actor.owner_user_id),
     stockdesk_plan: actor.stockdesk_plan,
     max_devices: actor.max_devices,
     active_devices: activeCount,
@@ -410,6 +738,7 @@ async function buildOverview(actor: ResolvedActor) {
     expires_at: actor.expires_at,
     devices: devices ?? [],
     tokens: tokens ?? [],
+    staff_accounts: staff ?? [],
   };
 }
 
@@ -439,6 +768,136 @@ Deno.serve(async (req) => {
   const action = String(body.action || 'access_status').trim();
 
   try {
+    if (action === 'staff_login') {
+      const bizIdent = String(body.p_business_identifier ?? '').trim();
+      const username = String(body.p_username ?? '').trim();
+      const password = String(body.p_password ?? '');
+      const fp = String(body.p_fingerprint ?? '').trim().slice(0, 128);
+      const devName = String(body.p_name ?? '').trim().slice(0, 80) || `Caja · @${username || 'equipo'}`;
+      const platform = String(body.p_platform ?? 'web').trim().slice(0, 24) || 'web';
+
+      if (!bizIdent || !username || !password || !fp) {
+        return json({ error: 'Completa el correo o código del negocio, usuario y contraseña.' }, 400, origin);
+      }
+
+      const upperBiz = bizIdent.toUpperCase();
+      let { data: acct } = await admin
+        .from('pos_accounts_cache')
+        .select('*')
+        .eq('business_code', upperBiz)
+        .maybeSingle();
+
+      if (!acct) {
+        const byEmail = await admin
+          .from('pos_accounts_cache')
+          .select('*')
+          .ilike('email', bizIdent.toLowerCase())
+          .maybeSingle();
+        acct = byEmail.data;
+      }
+
+      if (!acct) {
+        return json({ error: 'No se encontró ningún negocio activo con ese correo o código.' }, 404, origin);
+      }
+      if (!acct.is_admin && acct.expires_at && new Date(acct.expires_at).getTime() <= Date.now()) {
+        return json({ error: 'El plan del titular venció.' }, 403, origin);
+      }
+
+      let { data: staff } = await admin
+        .from('pos_staff_accounts')
+        .select('*')
+        .eq('owner_user_id', acct.owner_user_id)
+        .ilike('username', username)
+        .maybeSingle();
+
+      if (!staff) {
+        const { data: snap } = await admin
+          .from('pos_snapshots')
+          .select('data_json')
+          .eq('user_id', acct.owner_user_id)
+          .maybeSingle();
+        if (snap?.data_json && typeof snap.data_json === 'object') {
+          await syncStaffAccountsFromSnapshot(acct.owner_user_id, snap.data_json as Record<string, unknown>);
+          const retry = await admin
+            .from('pos_staff_accounts')
+            .select('*')
+            .eq('owner_user_id', acct.owner_user_id)
+            .ilike('username', username)
+            .maybeSingle();
+          staff = retry.data;
+        }
+      }
+
+      if (!staff) {
+        return json({ error: 'Usuario o contraseña incorrectos para este negocio.' }, 401, origin);
+      }
+      if (staff.status !== 'active') {
+        return json({ error: 'Este usuario está desactivado en la Máquina Madre.' }, 403, origin);
+      }
+
+      const validPass = await verifyStaffPassword(password, staff.password_hash);
+      if (!validPass) {
+        return json({ error: 'Usuario o contraseña incorrectos para este negocio.' }, 401, origin);
+      }
+
+      const { data: existingDev } = await admin
+        .from('pos_devices')
+        .select('*')
+        .eq('owner_user_id', acct.owner_user_id)
+        .eq('device_fingerprint', fp)
+        .maybeSingle();
+
+      const maxDev = Number(acct.max_devices ?? 2);
+      const activeCount = await countActiveDevices(acct.owner_user_id);
+      if (!existingDev && activeCount >= maxDev) {
+        return json({ error: `Límite de equipos alcanzado (${activeCount}/${maxDev}). Libera un equipo en la Madre.` }, 409, origin);
+      }
+
+      const nowIso = new Date().toISOString();
+      const { data: upsertedDev, error: devErr } = await admin
+        .from('pos_devices')
+        .upsert(
+          {
+            owner_user_id: acct.owner_user_id,
+            device_fingerprint: fp,
+            device_name: existingDev?.device_name || devName,
+            platform,
+            rope_label: existingDev?.rope_label || `Usuario: @${staff.username}`,
+            active: true,
+            last_seen_at: nowIso,
+          },
+          { onConflict: 'owner_user_id,device_fingerprint' },
+        )
+        .select('*')
+        .single();
+
+      if (devErr || !upsertedDev) {
+        return json({ error: devErr?.message || 'No se pudo vincular el equipo.' }, 500, origin);
+      }
+
+      const expMs = acct.expires_at
+        ? Math.min(Date.now() + 7 * 86_400_000, new Date(acct.expires_at).getTime())
+        : Date.now() + 7 * 86_400_000;
+      const staffToken = await signStaffSessionToken({
+        v: 1,
+        owner_user_id: acct.owner_user_id,
+        username: staff.username,
+        full_name: staff.full_name,
+        role_name: staff.role_name,
+        device_fingerprint: fp,
+        exp: expMs,
+      });
+
+      await logPosAction(acct.owner_user_id, 'machine', upsertedDev.device_name, 'staff_login', {
+        username: staff.username,
+        role: staff.role_name,
+        platform,
+      });
+
+      const resolved = await resolveFromStaffSession(staffToken, fp);
+      return json({ ok: true, staff_token: staffToken, ...(resolved ?? {}) }, 200, origin);
+    }
+
     if (action === 'activate_token') {
       const cleanToken = String(body.p_token ?? '').trim().toUpperCase();
       const fp = String(body.p_fingerprint ?? '').trim().slice(0, 128);
@@ -475,6 +934,87 @@ Deno.serve(async (req) => {
         return json({ error: 'El plan o periodo del titular venció.' }, 403, origin);
       }
 
+      const nowIso = new Date().toISOString();
+
+      // Token ya activado: solo permite re-sincronizar / re-entrar en su equipo original (o si Madre autorizó re-enlace de recuperación).
+      // Nunca puede crear una segunda caja o duplicar entidades.
+      if (tok.status === 'activated') {
+        const { data: boundDev } = tok.activated_device_id
+          ? await admin.from('pos_devices').select('*').eq('id', tok.activated_device_id).maybeSingle()
+          : { data: null };
+
+        const isSameDevice =
+          (tok.bound_device_fingerprint && tok.bound_device_fingerprint === fp) ||
+          (boundDev && boundDev.device_fingerprint === fp);
+
+        if (isSameDevice && boundDev) {
+          if (!boundDev.active) {
+            return json({ error: 'Esta caja fue revocada por la Máquina Madre.' }, 403, origin);
+          }
+          await admin
+            .from('pos_devices')
+            .update({
+              last_seen_at: nowIso,
+              platform,
+              ...(devName && devName !== 'Caja Web' ? { device_name: devName } : {}),
+            })
+            .eq('id', boundDev.id);
+
+          if (!tok.bound_device_fingerprint) {
+            await admin
+              .from('pos_machine_tokens')
+              .update({ bound_device_fingerprint: fp, relink_allowed: false })
+              .eq('id', tok.id);
+          }
+
+          await logPosAction(tok.owner_user_id, 'machine', boundDev.device_name || devName, 'token_resync', {
+            platform,
+            token_id: tok.id,
+          });
+          const resolved = await resolveFromMachineToken(cleanToken, fp);
+          return json({ ok: true, resynced: true, ...(resolved ?? {}) }, 200, origin);
+        }
+
+        if (tok.relink_allowed === true && boundDev) {
+          await admin
+            .from('pos_devices')
+            .update({
+              device_fingerprint: fp,
+              device_name: devName || boundDev.device_name,
+              platform,
+              token_used: cleanToken,
+              active: true,
+              last_seen_at: nowIso,
+            })
+            .eq('id', boundDev.id);
+
+          await admin
+            .from('pos_machine_tokens')
+            .update({
+              bound_device_fingerprint: fp,
+              relink_allowed: false,
+            })
+            .eq('id', tok.id);
+
+          await logPosAction(tok.owner_user_id, 'machine', devName || boundDev.device_name, 'token_relink', {
+            platform,
+            token_id: tok.id,
+          });
+          const resolved = await resolveFromMachineToken(cleanToken, fp);
+          return json({ ok: true, resynced: true, relinked: true, ...(resolved ?? {}) }, 200, origin);
+        }
+
+        const boundName = boundDev?.device_name || tok.machine_label || 'caja vinculada';
+        return json(
+          {
+            error: `Este Token SDK ya está activado en "${boundName}". Un token no puede crear otra caja: solo permite re-sincronizar su dispositivo original o autorizar re-enlace desde la Máquina Madre.`,
+          },
+          409,
+          origin,
+        );
+      }
+
+      // Primera activación del token (status === 'pending')
       const { data: existingDev } = await admin
         .from('pos_devices')
         .select('*')
@@ -482,17 +1022,12 @@ Deno.serve(async (req) => {
         .eq('device_fingerprint', fp)
         .maybeSingle();
 
-      if (tok.status === 'activated' && tok.activated_device_id && (!existingDev || existingDev.id !== tok.activated_device_id)) {
-        return json({ error: 'Este Token SDK ya fue activado en otro equipo.' }, 409, origin);
-      }
-
       const maxDev = Number(acct?.max_devices ?? 2);
       const activeCount = await countActiveDevices(tok.owner_user_id);
       if (!existingDev && activeCount >= maxDev) {
         return json({ error: `Límite de equipos alcanzado (${activeCount}/${maxDev}). Revoca una caja o mejora tu plan.` }, 409, origin);
       }
 
-      const nowIso = new Date().toISOString();
       const { data: upsertedDev, error: devErr } = await admin
         .from('pos_devices')
         .upsert(
@@ -519,6 +1054,8 @@ Deno.serve(async (req) => {
         .update({
           status: 'activated',
           activated_device_id: upsertedDev.id,
+          bound_device_fingerprint: fp,
+          relink_allowed: false,
           activated_at: tok.activated_at || nowIso,
         })
         .eq('id', tok.id);
@@ -526,10 +1063,14 @@ Deno.serve(async (req) => {
       await logPosAction(tok.owner_user_id, 'machine', devName, 'token_activate', { platform, token_id: tok.id });
 
       const resolved = await resolveFromMachineToken(cleanToken, fp);
-      return json({ ok: true, ...(resolved ?? {}) }, 200, origin);
+      return json({ ok: true, resynced: false, ...(resolved ?? {}) }, 200, origin);
     }
 
     if (action === 'machine_status') {
+      if (body.p_staff_token && body.p_fingerprint) {
+        const s = await resolveFromStaffSession(body.p_staff_token, body.p_fingerprint);
+        if (s) return json(s, 200, origin);
+      }
       const m = await resolveFromMachineToken(body.p_token, body.p_fingerprint);
       if (!m) return json({ allowed: false, reason: 'unauthenticated' }, 200, origin);
       return json(m, 200, origin);
@@ -588,6 +1129,21 @@ Deno.serve(async (req) => {
       return json(await buildOverview(actor), 200, origin);
     }
 
+    if (action === 'allow_token_relink') {
+      if (actor.role_scope !== 'owner') return json({ error: 'Solo la Máquina Madre puede autorizar re-enlace.' }, 403, origin);
+      const tokId = String(body.p_token_id ?? '').trim();
+      const allow = body.p_allow !== false;
+      const { error } = await admin
+        .from('pos_machine_tokens')
+        .update({ relink_allowed: allow })
+        .eq('id', tokId)
+        .eq('owner_user_id', actor.owner_user_id)
+        .eq('status', 'activated');
+      if (error) return json({ error: error.message }, 500, origin);
+      await logPosAction(actor.owner_user_id, 'owner', 'Token', 'allow_relink', { token_id: tokId, allow });
+      return json(await buildOverview(actor), 200, origin);
+    }
+
     if (action === 'issue_token') {
       if (actor.role_scope !== 'owner') return json({ error: 'Solo la Máquina Madre puede emitir Tokens SDK.' }, 403, origin);
       const { data: pendingToks } = await admin
@@ -621,6 +1177,7 @@ Deno.serve(async (req) => {
           platform_hint: platformHint,
           signature_digest: digest,
           status: 'pending',
+          relink_allowed: false,
           expires_at: expiresAt,
         })
         .select('*')
@@ -645,7 +1202,7 @@ Deno.serve(async (req) => {
       if (dev?.token_used) {
         await admin
           .from('pos_machine_tokens')
-          .update({ status: 'revoked' })
+          .update({ status: 'revoked', relink_allowed: false })
           .eq('owner_user_id', actor.owner_user_id)
           .eq('token_code', dev.token_used);
       }
@@ -658,7 +1215,7 @@ Deno.serve(async (req) => {
       const tokId = String(body.p_token_id ?? '').trim();
       await admin
         .from('pos_machine_tokens')
-        .update({ status: 'revoked' })
+        .update({ status: 'revoked', relink_allowed: false })
         .eq('id', tokId)
         .eq('owner_user_id', actor.owner_user_id);
       await logPosAction(actor.owner_user_id, 'owner', 'Token', 'revoke', { kind: 'token', token_id: tokId });
@@ -697,6 +1254,7 @@ Deno.serve(async (req) => {
             db: 'stockdesk-licencias',
             role_scope: actor.role_scope,
             owner_user_id: actor.owner_user_id,
+            business_code: actor.business_code,
             device_name: actor.device_name || 'Equipo',
             updated_at: null,
             data_json: null,
@@ -713,6 +1271,7 @@ Deno.serve(async (req) => {
           db: 'stockdesk-licencias',
           role_scope: actor.role_scope,
           owner_user_id: actor.owner_user_id,
+          business_code: actor.business_code,
           device_name: actor.device_name || 'Equipo',
           business_name: snap.business_name,
           app_version: snap.app_version,
@@ -764,13 +1323,15 @@ Deno.serve(async (req) => {
       const { error } = await admin.from('pos_snapshots').upsert({
         user_id: actor.owner_user_id,
         business_name: bizName,
-        app_version: '2026.4.1',
+        app_version: '2026.5.0',
         data_json: merged,
         last_actor_device: actor.device_name || 'Máquina Madre',
         updated_at: nowIso,
       });
 
       if (error) return json({ error: error.message }, 500, origin);
+
+      await syncStaffAccountsFromSnapshot(actor.owner_user_id, merged);
 
       const prodCount = Array.isArray(merged.stockdesk_products) ? merged.stockdesk_products.length : 0;
       const saleCount = Array.isArray(merged.stockdesk_sales) ? merged.stockdesk_sales.length : 0;
@@ -779,7 +1340,14 @@ Deno.serve(async (req) => {
         sales: saleCount,
       });
 
-      return json({ ok: true, db: 'stockdesk-licencias', business_name: bizName, updated_at: nowIso, data_json: merged }, 200, origin);
+      return json({
+        ok: true,
+        db: 'stockdesk-licencias',
+        business_name: bizName,
+        business_code: actor.business_code,
+        updated_at: nowIso,
+        data_json: merged,
+      }, 200, origin);
     }
 
     if (action === 'sync_child_sale') {
@@ -802,7 +1370,7 @@ Deno.serve(async (req) => {
           .insert({
             user_id: actor.owner_user_id,
             business_name: actor.business_name || 'Mi Negocio',
-            app_version: '2026.4.1',
+            app_version: '2026.5.0',
             data_json: {},
             last_actor_device: actor.device_name || 'Caja',
             updated_at: nowIso,

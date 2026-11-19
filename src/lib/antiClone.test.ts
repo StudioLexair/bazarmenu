@@ -75,7 +75,7 @@ describe('protección anticlonación (antiClone + _middleware)', () => {
       expect(res.status).toBe(403);
     }
 
-    for (const goodUa of ['Mozilla/5.0 Chrome/131.0', 'WhatsApp/2.24', 'Googlebot/2.1', 'StudioLexair-Verify/1.0', 'Dart/3.5']) {
+    for (const goodUa of ['Mozilla/5.0 Chrome/131.0', 'WhatsApp/2.24', 'Googlebot/2.1', 'StudioLexair-Verify/1.0', 'StockDeskNative/1.0 (Windows)', 'StockDeskNative/1.0 (Android)', 'Dart/3.5']) {
       const res = await onRequest({
         request: new Request('https://studiolexair.ddns.net/', { headers: { 'User-Agent': goodUa } }),
         next: okNext,

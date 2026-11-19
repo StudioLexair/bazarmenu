@@ -21,6 +21,7 @@ export interface StockDeskAccessStatus {
   owner_user_id?: string | null;
   email: string;
   business_name: string;
+  business_code?: string;
   plan_slug: string;
   stockdesk_plan?: StockDeskTier | string;
   max_devices?: number;
@@ -63,6 +64,8 @@ export interface StockDeskTokenRow {
   platform_hint: string;
   status?: 'pending' | 'activated' | 'revoked' | string;
   activated_device_id?: string | null;
+  bound_device_fingerprint?: string | null;
+  relink_allowed?: boolean;
   expires_at: string;
   used_at: string | null;
   revoked_at: string | null;
@@ -93,6 +96,7 @@ export interface StockDeskDevicesOverview {
   reason?: string;
   owner_user_id?: string;
   business_name?: string;
+  business_code?: string;
   stockdesk_plan?: StockDeskTier | string;
   max_devices?: number;
   active_devices?: number;
@@ -265,6 +269,8 @@ export function normalizeDevicesOverview(raw: unknown): StockDeskDevicesOverview
     platform_hint: String(t.platform_hint || 'any'),
     status: typeof t.status === 'string' ? t.status : undefined,
     activated_device_id: typeof t.activated_device_id === 'string' ? t.activated_device_id : null,
+    bound_device_fingerprint: typeof t.bound_device_fingerprint === 'string' ? t.bound_device_fingerprint : null,
+    relink_allowed: Boolean(t.relink_allowed),
     expires_at: String(t.expires_at || ''),
     used_at: typeof t.used_at === 'string' ? t.used_at : typeof t.activated_at === 'string' ? t.activated_at : t.status === 'activated' ? String(t.created_at || '') : null,
     revoked_at: typeof t.revoked_at === 'string' ? t.revoked_at : t.status === 'revoked' ? String(t.created_at || '') : null,
@@ -276,6 +282,7 @@ export function normalizeDevicesOverview(raw: unknown): StockDeskDevicesOverview
     reason: typeof st.reason === 'string' ? st.reason : undefined,
     owner_user_id: typeof st.owner_user_id === 'string' ? st.owner_user_id : undefined,
     business_name: typeof st.business_name === 'string' ? st.business_name : undefined,
+    business_code: typeof st.business_code === 'string' ? st.business_code : undefined,
     stockdesk_plan: typeof st.stockdesk_plan === 'string' ? st.stockdesk_plan : 'esencial',
     max_devices: Number(st.max_devices ?? 2),
     active_devices: Number(st.active_devices ?? devices.filter((d) => !d.revoked_at).length),
@@ -380,6 +387,17 @@ export async function revokeStockDeskDevice(deviceId: string): Promise<void> {
 
 export async function revokeStockDeskToken(tokenId: string): Promise<void> {
   await callStockDeskPosSync('revoke_token', { p_token_id: tokenId });
+}
+
+export async function allowStockDeskTokenRelink(
+  tokenId: string,
+  allow = true,
+): Promise<StockDeskDevicesOverview | null> {
+  const data = await callStockDeskPosSync<Record<string, unknown>>('allow_token_relink', {
+    p_token_id: tokenId,
+    p_allow: allow,
+  });
+  return normalizeDevicesOverview(data);
 }
 
 export async function setStockDeskDeviceLink(

@@ -14,6 +14,7 @@ const StudioLexairCloud = {
   AUTH_STORAGE_KEY: 'sb-ywrspyrplgwxkwdboaiz-auth-token',
   LICENSE_KEY: 'stockdesk_licencia',
   MACHINE_AUTH_KEY: 'stockdesk_machine_auth',
+  STAFF_AUTH_KEY: 'stockdesk_staff_auth',
   PENDING_SALES_KEY: 'stockdesk_pending_child_sales',
   CATALOG_CACHE_KEY: 'stockdesk_catalog_cache_v2',
   USD_RATE_CACHE_KEY: 'stockdesk_usd_rate_v1',
@@ -23,12 +24,13 @@ const StudioLexairCloud = {
 
   _applyingRemoteSync: false,
   _pushTimer: null,
-  _pollTimer: null,
+  _pendingRetryTimer: null,
   _syncListenersAttached: false,
   _syncBusy: false,
   _syncState: 'idle',
   _syncMessage: 'Listo',
   _lastSyncAt: null,
+  _lastPullAttemptMs: 0,
   _lastServerUpdatedAt: null,
 
   _headers(token) {
@@ -127,7 +129,18 @@ const StudioLexairCloud = {
     }
   },
 
+  getNativeContainerInfo() {
+    try {
+      if (typeof window !== 'undefined' && window.__STOCKDESK_CONTAINER_VERIFIED__) {
+        return window.__STOCKDESK_CONTAINER_VERIFIED__;
+      }
+    } catch (_) {}
+    return null;
+  },
+
   detectPlatformLabel() {
+    const native = this.getNativeContainerInfo();
+    if (native && (native.platform === 'windows' || native.platform === 'android')) return native.platform;
     const dev = (typeof Store !== 'undefined' && Store.device && Store.device.get && Store.device.get()) || '';
     if (dev === 'mobile' || dev === 'tablet') return dev;
     const ua = (navigator.userAgent || '').toLowerCase();
@@ -137,6 +150,9 @@ const StudioLexairCloud = {
   },
 
   getDefaultDeviceName() {
+    const native = this.getNativeContainerInfo();
+    if (native && native.platform === 'windows') return 'Stock Desk · Windows';
+    if (native && native.platform === 'android') return 'Stock Desk · Android';
     const plat = this.detectPlatformLabel();
     if (plat === 'android') return 'Android · Navegador';
     if (plat === 'windows') return 'PC Windows · Web';
@@ -163,6 +179,28 @@ const StudioLexairCloud = {
         localStorage.removeItem(this.MACHINE_AUTH_KEY);
       } else {
         localStorage.setItem(this.MACHINE_AUTH_KEY, JSON.stringify(creds));
+      }
+    } catch (_) {}
+  },
+
+  getStaffAuth() {
+    try {
+      const raw = localStorage.getItem(this.STAFF_AUTH_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.staff_token && parsed.device_fingerprint) return parsed;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  },
+
+  saveStaffAuth(creds) {
+    try {
+      if (!creds) {
+        localStorage.removeItem(this.STAFF_AUTH_KEY);
+      } else {
+        localStorage.setItem(this.STAFF_AUTH_KEY, JSON.stringify(creds));
       }
     } catch (_) {}
   },
@@ -257,6 +295,55 @@ const StudioLexairCloud = {
     return await this.syncGate();
   },
 
+  async signInStaff(businessIdentifier, username, password, deviceName) {
+    const cleanBiz = String(businessIdentifier || '').trim();
+    const cleanUser = String(username || '').trim();
+    const rawPass = String(password || '');
+    const fp = this.getDeviceFingerprint();
+    if (!cleanBiz || !cleanUser || !rawPass) {
+      throw new Error('Completa correo o código del negocio, usuario y contraseña.');
+    }
+    const body = await this._posSync(
+      'staff_login',
+      {
+        p_business_identifier: cleanBiz,
+        p_username: cleanUser,
+        p_password: rawPass,
+        p_fingerprint: fp,
+        p_name: String(deviceName || '').trim() || this.getDefaultDeviceName(),
+        p_platform: this.detectPlatformLabel(),
+      },
+      null,
+    );
+    if (!body || !body.allowed || !body.staff_token) {
+      throw new Error((body && body.error) || 'No se pudo autenticar el usuario en este negocio.');
+    }
+    this.saveSession(null);
+    this.saveMachineAuth(null);
+    this.saveStaffAuth({
+      staff_token: body.staff_token,
+      device_fingerprint: fp,
+      device_name: body.device_name || String(deviceName || '').trim() || this.getDefaultDeviceName(),
+      business_code: body.business_code || '',
+      business_name: body.business_name || '',
+      staff_user: body.staff_user || null,
+    });
+    this._saveLicenseFromStatus(body, body.email || '');
+    if (body.staff_user && typeof Store !== 'undefined') {
+      Store.set(Store.KEYS.USER, {
+        id: body.staff_user.id || fp,
+        name: body.staff_user.name || cleanUser,
+        username: body.staff_user.username || cleanUser,
+        role: body.staff_user.role || 'Cajero',
+        status: 'active',
+        loggedIn: true,
+        remoteStaff: true,
+        loginTime: new Date().toISOString(),
+      });
+    }
+    return body;
+  },
+
   async activateMachineToken(tokenCode, deviceName) {
     const session = await this.ensureValidSession();
     const clean = String(tokenCode || '').trim().toUpperCase();
@@ -275,6 +362,7 @@ const StudioLexairCloud = {
       session && session.access_token ? session.access_token : null,
     );
 
+    this.saveStaffAuth(null);
     this.saveMachineAuth({
       token_used: clean,
       device_fingerprint: fp,
@@ -318,6 +406,8 @@ const StudioLexairCloud = {
       ? raw.tokens.map((t) => ({
           ...t,
           label: t.label || t.machine_label || 'Equipo adicional',
+          relink_allowed: Boolean(t.relink_allowed),
+          bound_device_fingerprint: t.bound_device_fingerprint || null,
           used_at: t.used_at || t.activated_at || (t.status === 'activated' ? t.created_at : null),
           revoked_at: t.revoked_at || (t.status === 'revoked' ? t.created_at : null),
         }))
@@ -327,6 +417,7 @@ const StudioLexairCloud = {
       allowed: Boolean(st.allowed),
       owner_user_id: st.owner_user_id || raw.owner_user_id || null,
       business_name: st.business_name || raw.business_name || '',
+      business_code: st.business_code || raw.business_code || '',
       stockdesk_plan: st.stockdesk_plan || raw.stockdesk_plan || 'esencial',
       max_devices: Number(st.max_devices || raw.max_devices || 2),
       active_devices: Number(st.active_devices || raw.active_devices || 1),
@@ -334,6 +425,7 @@ const StudioLexairCloud = {
       expires_at: st.expires_at || raw.expires_at || null,
       devices,
       tokens,
+      staff_accounts: Array.isArray(raw.staff_accounts) ? raw.staff_accounts : [],
     };
   },
 
@@ -379,6 +471,13 @@ const StudioLexairCloud = {
     return this._normalizeOverview(body);
   },
 
+  async allowTokenRelink(tokenId, allow = true) {
+    const session = await this.ensureValidSession();
+    if (!session) throw new Error('Inicia sesión con la cuenta titular.');
+    const body = await this._posSync('allow_token_relink', { p_token_id: tokenId, p_allow: Boolean(allow) }, session.access_token);
+    return this._normalizeOverview(body);
+  },
+
   async checkServerAccess(session) {
     const token = session && session.access_token;
     if (!token) {
@@ -403,13 +502,14 @@ const StudioLexairCloud = {
   },
 
   async checkMachineAccess(creds) {
-    if (!creds || !creds.token_used || !creds.device_fingerprint) {
+    if (!creds || !creds.device_fingerprint || (!creds.token_used && !creds.staff_token)) {
       return { allowed: false, reason: 'unauthenticated' };
     }
     return await this._posSync(
       'machine_status',
       {
-        p_token: creds.token_used,
+        p_token: creds.token_used || null,
+        p_staff_token: creds.staff_token || null,
         p_fingerprint: creds.device_fingerprint,
       },
       null,
@@ -425,11 +525,12 @@ const StudioLexairCloud = {
     const uid = status.user_id || status.device_id || status.owner_user_id;
     const lic = {
       verifiedBy: 'studiolexair',
-      codigo: status.token_used || (isAdmin ? 'ADMIN-INFINITO' : 'COLAB-' + String(uid).slice(0, 8).toUpperCase()),
+      codigo: status.token_used || (status.staff_user ? ('STAFF-' + String(status.staff_user.username || '').toUpperCase()) : null) || (isAdmin ? 'ADMIN-INFINITO' : 'COLAB-' + String(uid).slice(0, 8).toUpperCase()),
       tokenUsed: status.token_used || null,
       userId: uid,
       ownerUserId: status.owner_user_id || uid,
       email: status.email || emailFallback || '',
+      businessCode: status.business_code || '',
       plan: isAdmin ? 'sistema' : (status.plan_slug || 'sistema'),
       stockdeskPlan: isAdmin ? 'negocio' : (status.stockdesk_plan || 'esencial'),
       maxDevices: isAdmin ? 999 : Number(status.max_devices || 2),
@@ -468,8 +569,9 @@ const StudioLexairCloud = {
   async syncGate() {
     const session = await this.ensureValidSession();
     const machineCreds = this.getMachineAuth();
+    const staffCreds = this.getStaffAuth();
 
-    if (!session && !machineCreds) {
+    if (!session && !machineCreds && !staffCreds) {
       if (navigator.onLine !== false) {
         Store.set(this.LICENSE_KEY, null);
       }
@@ -504,16 +606,27 @@ const StudioLexairCloud = {
         return status;
       }
 
-      const mStatus = await this.checkMachineAccess(machineCreds);
-      if (mStatus && mStatus.allowed === true) {
-        this._saveLicenseFromStatus(mStatus, '');
-        return mStatus;
+      if (machineCreds) {
+        const mStatus = await this.checkMachineAccess(machineCreds);
+        if (mStatus && mStatus.allowed === true) {
+          this._saveLicenseFromStatus(mStatus, '');
+          return mStatus;
+        }
+        this.saveMachineAuth(null);
+        Store.set(this.LICENSE_KEY, null);
+        return mStatus || { allowed: false, reason: 'device_revoked' };
       }
-      this.saveMachineAuth(null);
+
+      const sStatus = await this.checkMachineAccess(staffCreds);
+      if (sStatus && sStatus.allowed === true) {
+        this._saveLicenseFromStatus(sStatus, '');
+        return sStatus;
+      }
+      this.saveStaffAuth(null);
       Store.set(this.LICENSE_KEY, null);
-      return mStatus || { allowed: false, reason: 'device_revoked' };
+      return sStatus || { allowed: false, reason: 'device_revoked' };
     } catch (err) {
-      if (navigator.onLine === false && this.hasValidLocalLicense()) {
+      if ((navigator.onLine === false || err) && this.hasValidLocalLicense()) {
         const lic = Store.get(this.LICENSE_KEY);
         return {
           allowed: true,
@@ -522,6 +635,7 @@ const StudioLexairCloud = {
           owner_user_id: lic.ownerUserId || lic.userId,
           role_scope: lic.roleScope || 'owner',
           email: lic.email || '',
+          business_code: lic.businessCode || '',
           business_name: lic.planNombre || '',
           plan_slug: lic.plan || 'sistema',
           stockdesk_plan: lic.stockdeskPlan || 'esencial',
@@ -542,6 +656,7 @@ const StudioLexairCloud = {
   async signOutCloud() {
     this.saveSession(null);
     this.saveMachineAuth(null);
+    this.saveStaffAuth(null);
     Store.set(this.LICENSE_KEY, null);
     Store.set(Store.KEYS.USER, null);
     if (typeof Router !== 'undefined') Router.navigate('licencia');
@@ -565,7 +680,8 @@ const StudioLexairCloud = {
     if (lic.roleScope === 'machine') return 'machine';
     const session = this.getSessionSync();
     const machine = this.getMachineAuth();
-    if (!session && machine) return 'machine';
+    const staff = this.getStaffAuth();
+    if (!session && (machine || staff)) return 'machine';
     return 'owner';
   },
 
@@ -581,6 +697,7 @@ const StudioLexairCloud = {
       Store.KEYS.SECURITY_SESSIONS,
       this.LICENSE_KEY,
       this.MACHINE_AUTH_KEY,
+      this.STAFF_AUTH_KEY,
       this.PENDING_SALES_KEY,
     ]);
     if (localOnly.has(key)) return false;
@@ -793,10 +910,12 @@ const StudioLexairCloud = {
       return null;
     }
     this._syncBusy = true;
+    this._lastPullAttemptMs = Date.now();
     try {
       const session = await this.ensureValidSession();
       const machine = this.getMachineAuth();
-      if (!session && !machine) return null;
+      const staff = this.getStaffAuth();
+      if (!session && !machine && !staff) return null;
 
       if (this.getRoleScope() === 'machine' && this._getPendingChildSales().length > 0) {
         await this.flushPendingChildSales({ silent: true });
@@ -809,7 +928,8 @@ const StudioLexairCloud = {
           'sync_pull',
           {
             p_token: machine ? machine.token_used : null,
-            p_fingerprint: (machine && machine.device_fingerprint) || this.getDeviceFingerprint(),
+            p_staff_token: staff ? staff.staff_token : null,
+            p_fingerprint: (machine && machine.device_fingerprint) || (staff && staff.device_fingerprint) || this.getDeviceFingerprint(),
           },
           session ? session.access_token : null,
         );
@@ -868,7 +988,7 @@ const StudioLexairCloud = {
     if (this._applyingRemoteSync || !sale) return;
     if (!this.hasValidLocalLicense()) return;
     if (this.getRoleScope() === 'owner') {
-      this.scheduleMotherAutoPush(400);
+      this.scheduleMotherAutoPush(600);
       return;
     }
     const queue = this._getPendingChildSales();
@@ -885,7 +1005,11 @@ const StudioLexairCloud = {
     });
     this._savePendingChildSales(queue);
     this._emitSyncStatus('syncing');
-    void this.flushPendingChildSales({ silent: true });
+    if (navigator.onLine !== false) {
+      void this.flushPendingChildSales({ silent: true });
+    } else {
+      this._emitSyncStatus('offline');
+    }
   },
 
   async flushPendingChildSales({ silent = true } = {}) {
@@ -897,7 +1021,8 @@ const StudioLexairCloud = {
     }
     const session = await this.ensureValidSession();
     const machine = this.getMachineAuth();
-    if (!session && !machine) return { sent: 0 };
+    const staff = this.getStaffAuth();
+    if (!session && !machine && !staff) return { sent: 0 };
 
     let sent = 0;
     const remaining = [];
@@ -908,7 +1033,8 @@ const StudioLexairCloud = {
           'sync_child_sale',
           {
             p_token: machine ? machine.token_used : null,
-            p_fingerprint: (machine && machine.device_fingerprint) || this.getDeviceFingerprint(),
+            p_staff_token: staff ? staff.staff_token : null,
+            p_fingerprint: (machine && machine.device_fingerprint) || (staff && staff.device_fingerprint) || this.getDeviceFingerprint(),
             p_sale: entry.sale || {},
             p_items: entry.items || [],
             p_tx: entry.transaction || null,
@@ -933,6 +1059,7 @@ const StudioLexairCloud = {
     return { sent, remaining: remaining.length };
   },
 
+  // Sincronización offline-first por eventos y ráfagas (sin polling constante de 10 s para ahorrar batería y datos).
   startRealtimeSyncLoop() {
     if (!this.hasValidLocalLicense()) return;
     if (!this._syncListenersAttached && typeof window !== 'undefined') {
@@ -942,17 +1069,23 @@ const StudioLexairCloud = {
       });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && this.hasValidLocalLicense()) {
-          void this.syncPullFromCloud({ apply: true, silent: true });
+          const elapsed = Date.now() - (this._lastPullAttemptMs || 0);
+          if (elapsed >= 45000 || this._getPendingChildSales().length > 0) {
+            void this.manualSyncNow({ silent: true });
+          }
         }
       });
     }
-    if (this._pollTimer) clearInterval(this._pollTimer);
-    this._pollTimer = setInterval(() => {
+    if (this._pendingRetryTimer) clearInterval(this._pendingRetryTimer);
+    // Solo reintenta en segundo plano si hay ventas pendientes en cola y hay conexión.
+    this._pendingRetryTimer = setInterval(() => {
       if (!this.hasValidLocalLicense()) return;
-      if (document.visibilityState === 'hidden') return;
-      void this.syncPullFromCloud({ apply: true, silent: true });
-    }, 10000);
-    // Primera sincronización inmediata al entrar
+      if (navigator.onLine === false) return;
+      if (this._getPendingChildSales().length > 0) {
+        void this.flushPendingChildSales({ silent: true });
+      }
+    }, 60000);
+    // Primera sincronización al iniciar o abrir el negocio
     void this.syncPullFromCloud({ apply: true, silent: true });
   },
 

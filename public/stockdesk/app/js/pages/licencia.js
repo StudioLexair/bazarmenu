@@ -7,7 +7,7 @@
 
 const LicenciaPage = {
   WHATSAPP: '5352678747',
-  activeTab: 'account', // 'account' | 'token'
+  activeTab: 'account', // 'account' | 'staff' | 'token'
   error: null,
   statusMsg: null,
   busy: false,
@@ -53,10 +53,22 @@ const LicenciaPage = {
   },
 
   switchTab(tab) {
-    this.activeTab = tab === 'token' ? 'token' : 'account';
+    this.activeTab = (tab === 'token' || tab === 'staff') ? tab : 'account';
     this.error = null;
     this.statusMsg = null;
     Router.render('licencia');
+  },
+
+  openNativeProxySettings() {
+    try {
+      if (window.StockDeskNative && typeof window.StockDeskNative.openProxySettings === 'function') {
+        window.StockDeskNative.openProxySettings();
+        return;
+      }
+    } catch (_) {}
+    if (typeof Components !== 'undefined' && Components.toast) {
+      Components.toast('La configuración de proxy está disponible en la app nativa Stock Desk.', 'info', 3000);
+    }
   },
 
   render() {
@@ -76,6 +88,11 @@ const LicenciaPage = {
     );
 
     const tokenTabActive = this.activeTab === 'token';
+    const staffTabActive = this.activeTab === 'staff';
+    const accountTabActive = !tokenTabActive && !staffTabActive;
+    const nativeContainer = typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getNativeContainerInfo
+      ? StudioLexairCloud.getNativeContainerInfo()
+      : null;
 
     return `
 <div class="min-h-screen bg-slate-950 flex items-center justify-center p-4">
@@ -84,16 +101,22 @@ const LicenciaPage = {
       <div class="text-center mb-5">
         <div class="w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-orange-500/30">
           <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
           </svg>
         </div>
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-xs font-semibold mb-3">
-          StockDesk · Para todo tipo de negocio
-        </span>
-        <h1 class="text-2xl font-bold text-slate-900">Stock Desk Online</h1>
+        <div class="flex items-center justify-center gap-2 flex-wrap mb-3">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-xs font-semibold">
+            Stock Desk · Producción
+          </span>
+          ${nativeContainer ? `
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
+            App oficial (${this._esc(nativeContainer.platform || 'nativa')})
+          </span>` : ''}
+        </div>
+        <h1 class="text-2xl font-bold text-slate-900">Stock Desk</h1>
         <p class="text-sm text-slate-600 mt-2 leading-relaxed">
-          Sistema de inventario, ventas y caja para <strong>cualquier negocio</strong> mediante planes Esencial, Profesional o Negocio.
-          <span class="block mt-1 text-orange-700 font-medium">Colaboradores de Studio Lexair reciben 3 meses gratis incluidos.</span>
+          Sistema comercial de inventario, punto de venta y sincronización Madre ↔ Cajas.
+          <span class="block mt-1 text-orange-700 font-medium">Colaboradores Studio Lexair reciben 3 meses gratis incluidos.</span>
         </p>
       </div>
 
@@ -113,28 +136,65 @@ const LicenciaPage = {
         <p class="text-xs text-amber-800 mt-1">
           ${gs.reason === 'owner_expired'
             ? 'El plan o periodo activo del titular ha vencido. Renuévalo o ingresa un nuevo Token SDK válido.'
-            : 'El administrador revocó el acceso de este equipo. Pega un nuevo Token SDK o inicia sesión con la cuenta titular.'}
+            : 'El administrador revocó el acceso de este equipo. Reingresa con tu usuario, pega un Token SDK o inicia sesión con la cuenta titular.'}
         </p>
       </div>` : ''}
 
-      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 mb-5" role="tablist" aria-label="Modo de acceso">
-        <button type="button" role="tab" aria-selected="${!tokenTabActive}"
+      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-100 mb-5" role="tablist" aria-label="Modo de acceso">
+        <button type="button" role="tab" aria-selected="${accountTabActive}"
           onclick="LicenciaPage.switchTab('account')"
-          class="py-2.5 px-3 rounded-xl text-xs font-bold transition ${!tokenTabActive ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
-          Mi cuenta
+          class="py-2.5 px-2 rounded-xl text-xs font-bold transition ${accountTabActive ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+          Madre (Dueño)
+        </button>
+        <button type="button" role="tab" aria-selected="${staffTabActive}"
+          onclick="LicenciaPage.switchTab('staff')"
+          class="py-2.5 px-2 rounded-xl text-xs font-bold transition ${staffTabActive ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+          Usuario (Hijo)
         </button>
         <button type="button" role="tab" aria-selected="${tokenTabActive}"
           onclick="LicenciaPage.switchTab('token')"
-          class="py-2.5 px-3 rounded-xl text-xs font-bold transition ${tokenTabActive ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
-          Token SDK (Caja)
+          class="py-2.5 px-2 rounded-xl text-xs font-bold transition ${tokenTabActive ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+          Token SDK
         </button>
       </div>
 
-      ${tokenTabActive ? `
+      ${staffTabActive ? `
+        <form onsubmit="LicenciaPage.iniciarStaff(event)" class="space-y-3.5 mb-5">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+            <strong>Acceso de personal en dispositivo Hijo:</strong> entra con el correo o código corto del negocio (ej. <code class="font-mono font-bold">SD-4F9A2B</code>) y tu usuario + contraseña creados en la Máquina Madre.
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1" for="lic-staff-biz">Correo o Código corto del negocio</label>
+            <input type="text" id="lic-staff-biz" required placeholder="tunegocio@correo.com o SD-XXXXXX"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-orange-500 outline-none transition bg-slate-50 text-sm">
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 uppercase mb-1" for="lic-staff-user">Usuario</label>
+              <input type="text" id="lic-staff-user" required autocomplete="username" placeholder="Ej: cajero1"
+                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-orange-500 outline-none transition bg-slate-50 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 uppercase mb-1" for="lic-staff-pass">Contraseña</label>
+              <input type="password" id="lic-staff-pass" required autocomplete="current-password" placeholder="••••••••"
+                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-orange-500 outline-none transition bg-slate-50 text-sm">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-1" for="lic-staff-device">Nombre de esta caja (opcional)</label>
+            <input type="text" id="lic-staff-device" placeholder="Ej: Caja 2, Móvil Reparto"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-orange-500 outline-none transition bg-slate-50 text-sm">
+          </div>
+          <button type="submit" id="lic-staff-btn"
+            class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow-lg transition btn-press">
+            Entrar como Usuario del Negocio
+          </button>
+        </form>
+      ` : tokenTabActive ? `
         <form onsubmit="LicenciaPage.canjearCodigo(event)" class="space-y-3.5 mb-5">
           <div class="p-3 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-950 leading-relaxed">
-            <strong>¿Vas a desbloquear una caja, PC o tablet adicional?</strong> Pega el token
-            <code class="font-mono font-bold">SDK-XXXX-XXXX-XXXX</code> que generó el dueño en Ajustes o en /stockdesk (no requiere su contraseña).
+            <strong>Caja vinculada por Token SDK:</strong> pega el token <code class="font-mono font-bold">SDK-XXXX-XXXX-XXXX</code> generado en la Madre.
+            Un token ya usado <strong>nunca crea otra caja</strong>: solo re-sincroniza este equipo vinculado (o usa el re-enlace autorizado desde la Madre).
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-500 uppercase mb-1" for="lic-lex-code">Token de máquina SDK (o código LEX con sesión)</label>
@@ -148,7 +208,7 @@ const LicenciaPage = {
           </div>
           <button type="submit" id="lic-claim-btn"
             class="w-full py-3.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl shadow-lg shadow-orange-500/30 transition btn-press">
-            Desbloquear caja con Token
+            Conectar / Re-sincronizar Caja
           </button>
         </form>
       ` : isBlockedAccount ? `
@@ -270,6 +330,11 @@ const LicenciaPage = {
       </div>
 
       <div class="space-y-2.5">
+        ${nativeContainer ? `
+        <button type="button" onclick="LicenciaPage.openNativeProxySettings()"
+           class="w-full py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-xs font-semibold text-center transition">
+          Configurar Proxy / Red (auto-detección o usuario/clave)
+        </button>` : ''}
         <a href="https://wa.me/${this.WHATSAPP}?text=${waText}"
            target="_blank" rel="noopener noreferrer"
            class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/20 transition btn-press flex items-center justify-center gap-2 text-sm">
@@ -285,10 +350,6 @@ const LicenciaPage = {
             Ver planes y descargas
           </a>
         </div>
-        <a href="https://stockdesk-cuenta-lexair.vercel.app/cuenta" target="_blank" rel="noopener noreferrer"
-           class="w-full py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-xs font-semibold text-center transition block">
-          Portal de licencias firmadas (.licencia ES256)
-        </a>
       </div>
 
       <p class="text-center text-xs text-slate-400 mt-4 leading-relaxed">
@@ -297,6 +358,56 @@ const LicenciaPage = {
     </div>
   </div>
 </div>`;
+  },
+
+  async iniciarStaff(e) {
+    e.preventDefault();
+    if (this.busy) return;
+    this.busy = true;
+    this.error = null;
+    this.statusMsg = null;
+    const btn = document.getElementById('lic-staff-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Verificando usuario…'; }
+
+    const biz = document.getElementById('lic-staff-biz')?.value || '';
+    const user = document.getElementById('lic-staff-user')?.value || '';
+    const pass = document.getElementById('lic-staff-pass')?.value || '';
+    const devName = document.getElementById('lic-staff-device')?.value || '';
+
+    try {
+      const status = await StudioLexairCloud.signInStaff(biz, user, pass, devName);
+      this.gateStatus = status;
+      if (status && status.allowed) {
+        this.statusMsg = 'Acceso verificado. Descargando catálogo…';
+        await StudioLexairCloud.syncPullFromCloud({ apply: true, silent: true }).catch(() => null);
+        // Re-afirmar usuario staff autenticado si el snapshot no lo tenía o por si se requiere su sesión activa
+        if (status.staff_user && typeof Store !== 'undefined') {
+          Store.set(Store.KEYS.USER, {
+            id: status.staff_user.id || 'staff',
+            name: status.staff_user.name || user,
+            username: status.staff_user.username || user,
+            role: status.staff_user.role || 'Cajero',
+            status: 'active',
+            loggedIn: true,
+            remoteStaff: true,
+            loginTime: new Date().toISOString(),
+          });
+        }
+        if (typeof Components !== 'undefined' && Components.toast) {
+          Components.toast('Bienvenido, ' + ((status.staff_user && status.staff_user.name) || user), 'success', 4000);
+        }
+        this.busy = false;
+        App.enterAuthorizedRoute();
+        return;
+      }
+      this.error = 'No se pudo autorizar el acceso con ese usuario.';
+      Router.render('licencia');
+    } catch (err) {
+      this.error = (err && err.message) || 'Credenciales inválidas para este negocio.';
+      Router.render('licencia');
+    } finally {
+      this.busy = false;
+    }
   },
 
   async iniciarSesion(e) {
@@ -351,7 +462,10 @@ const LicenciaPage = {
         await StudioLexairCloud.syncPullFromCloud({ apply: true, silent: true }).catch(() => null);
         this.busy = false;
         if (typeof Components !== 'undefined' && Components.toast) {
-          Components.toast('Caja desbloqueada: ' + (status.business_name || 'Stock Desk'), 'success', 4000);
+          const msg = status.resynced
+            ? 'Caja re-sincronizada: ' + (status.business_name || 'Stock Desk')
+            : 'Caja desbloqueada: ' + (status.business_name || 'Stock Desk');
+          Components.toast(msg, 'success', 4000);
         }
         App.enterAuthorizedRoute();
         return;
