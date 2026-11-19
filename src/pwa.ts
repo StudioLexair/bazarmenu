@@ -1,6 +1,8 @@
-// Registro del service worker, detección rápida de actualizaciones e instalación PWA controlada por modal.
-// Captura `beforeinstallprompt` globalmente para mostrar un modal limpio (sin banners pegajosos sobre la cabecera)
-// y permite volver a abrir la instalación en cualquier momento tras cerrarlo.
+// Registro del service worker, canales de actualización separados por app
+// (Studio Lexair Web, StockDesk Web Comercial y StockDesk Panel Administrativo)
+// e instalación PWA controlada por modal según la ruta activa.
+
+export type AppChannel = 'studio' | 'stockdesk-web' | 'stockdesk-panel' | 'private';
 
 export interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -12,6 +14,7 @@ export interface InstallSnapshot {
   installed: boolean;
   modalOpen: boolean;
   platformHint: 'ios' | 'android' | 'desktop';
+  channel: AppChannel;
 }
 
 export interface ReleaseNotesSnapshot {
@@ -23,33 +26,108 @@ export interface ReleaseNotesSnapshot {
   features?: string[];
 }
 
+export interface ActiveUpdateSnapshot {
+  channel: AppChannel;
+  pending: boolean;
+  notes: ReleaseNotesSnapshot | null;
+}
+
 export interface UpdateCheckResult {
   status: 'available' | 'uptodate' | 'error';
   version?: string;
   buildId?: string;
   notes?: ReleaseNotesSnapshot;
   source?: 'release-notes' | 'service-worker' | 'local';
+  channel?: AppChannel;
 }
 
-const DISMISSED_KEY = 'lexair_update_dismissed';
-const INSTALL_DISMISSED_KEY = 'lexair_install_dismissed';
 const CHECK_MIN_INTERVAL_MS = 10_000;
 const POLL_INTERVAL_MS = 30_000;
+
+interface ChannelConfig {
+  feedUrl: string;
+  dismissKey: string;
+  embeddedVersion: () => string;
+  embeddedBuildId: () => string;
+}
+
+function readDefined(fn: () => string): string {
+  try {
+    const val = fn();
+    return typeof val === 'string' ? val.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+const CHANNEL_CONFIG: Record<Exclude<AppChannel, 'private'>, ChannelConfig> = {
+  studio: {
+    feedUrl: '/release-notes.json',
+    dismissKey: 'lexair_update_dismissed_studio',
+    embeddedVersion: () => readDefined(() => __APP_VERSION__),
+    embeddedBuildId: () => readDefined(() => __APP_BUILD_ID__),
+  },
+  'stockdesk-web': {
+    feedUrl: '/stockdesk/release-notes.json',
+    dismissKey: 'lexair_update_dismissed_sd_web',
+    embeddedVersion: () => readDefined(() => __SD_WEB_VERSION__),
+    embeddedBuildId: () => readDefined(() => __SD_WEB_BUILD_ID__),
+  },
+  'stockdesk-panel': {
+    feedUrl: '/stockdesk/panel-release-notes.json',
+    dismissKey: 'lexair_update_dismissed_sd_panel',
+    embeddedVersion: () => readDefined(() => __SD_PANEL_VERSION__),
+    embeddedBuildId: () => readDefined(() => __SD_PANEL_BUILD_ID__),
+  },
+};
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
 const installListeners = new Set<Listener>();
 let waitingWorker: ServiceWorker | null = null;
 let activeReg: ServiceWorkerRegistration | null = null;
-let updateNotifiedForKey: string | null = null;
-let latestReleaseSnapshot: ReleaseNotesSnapshot | null = null;
-let lastCheckAt = 0;
+
+const notifiedKeyByChannel: Partial<Record<AppChannel, string | null>> = {};
+const snapshotByChannel: Partial<Record<AppChannel, ReleaseNotesSnapshot | null>> = {};
+const lastCheckByChannel: Partial<Record<AppChannel, number>> = {};
 
 let deferredInstallPrompt: InstallPromptEvent | null = null;
 let appInstalled = false;
 let installModalOpen = false;
-let installAutoTriggered = false;
+let installAutoTriggeredChannel: Partial<Record<string, boolean>> = {};
 let installEventsBound = false;
+let currentRoutePath = '/';
+
+export function resolveAppChannel(pathname?: string): AppChannel {
+  const raw =
+    typeof pathname === 'string'
+      ? pathname
+      : typeof window !== 'undefined'
+        ? window.location.pathname || '/'
+        : currentRoutePath;
+  const p = raw.toLowerCase();
+  if (p === '/stockdesk/panel' || p.startsWith('/stockdesk/panel/')) return 'stockdesk-panel';
+  if (p === '/stockdesk' || p === '/stockdesk/') return 'stockdesk-web';
+  if (
+    p === '/admin' ||
+    p.startsWith('/admin/') ||
+    p === '/embajadores/panel' ||
+    p.startsWith('/embajadores/panel/') ||
+    p === '/colaboradores/panel' ||
+    p.startsWith('/colaboradores/panel/') ||
+    p.startsWith('/para/') ||
+    p.startsWith('/contrato/')
+  ) {
+    return 'private';
+  }
+  return 'studio';
+}
+
+function installScopeGroup(channel: AppChannel): 'stockdesk' | 'studio' | 'private' {
+  if (channel === 'stockdesk-web' || channel === 'stockdesk-panel') return 'stockdesk';
+  if (channel === 'private') return 'private';
+  return 'studio';
+}
 
 function detectInstallPlatform(): 'ios' | 'android' | 'desktop' {
   if (typeof navigator === 'undefined') return 'desktop';
@@ -66,9 +144,13 @@ function isStandaloneMode(): boolean {
   return mediaStandalone || iosStandalone;
 }
 
-function wasInstallDismissedThisSession(): boolean {
+function installDismissKeyForChannel(channel: AppChannel): string {
+  return installScopeGroup(channel) === 'stockdesk' ? 'lexair_install_dismissed_sd' : 'lexair_install_dismissed_studio';
+}
+
+function wasInstallDismissedThisSession(channel: AppChannel): boolean {
   try {
-    return sessionStorage.getItem(INSTALL_DISMISSED_KEY) === '1';
+    return sessionStorage.getItem(installDismissKeyForChannel(channel)) === '1';
   } catch {
     return false;
   }
@@ -76,6 +158,10 @@ function wasInstallDismissedThisSession(): boolean {
 
 function emitInstall() {
   installListeners.forEach((fn) => fn());
+}
+
+function emitUpdate() {
+  listeners.forEach((fn) => fn());
 }
 
 export function bindInstallListeners() {
@@ -89,8 +175,10 @@ export function bindInstallListeners() {
     e.preventDefault();
     deferredInstallPrompt = e as InstallPromptEvent;
     appInstalled = false;
-    if (!installAutoTriggered && !wasInstallDismissedThisSession()) {
-      installAutoTriggered = true;
+    const channel = resolveAppChannel();
+    const group = installScopeGroup(channel);
+    if (group !== 'private' && !installAutoTriggeredChannel[group] && !wasInstallDismissedThisSession(channel)) {
+      installAutoTriggeredChannel[group] = true;
       installModalOpen = true;
     }
     emitInstall();
@@ -104,12 +192,85 @@ export function bindInstallListeners() {
   });
 }
 
-export function getInstallSnapshot(): InstallSnapshot {
+function ensureHeadLink(rel: string): HTMLLinkElement | null {
+  if (typeof document === 'undefined' || !document.head) return null;
+  let el = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+  if (!el) {
+    el = document.createElement('link');
+    el.rel = rel;
+    document.head.appendChild(el);
+  }
+  return el;
+}
+
+export function syncRoutePwaContext(pathname?: string) {
+  if (typeof pathname === 'string') currentRoutePath = pathname;
+  const channel = resolveAppChannel(currentRoutePath);
+  const group = installScopeGroup(channel);
+
+  if (typeof document !== 'undefined' && document.head) {
+    const manifestLink = document.head.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    const iconLink = ensureHeadLink('icon');
+    const appleLink = ensureHeadLink('apple-touch-icon');
+    const themeMeta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+
+    if (group === 'stockdesk') {
+      const m = ensureHeadLink('manifest');
+      if (m) m.setAttribute('href', '/stockdesk/platform.webmanifest');
+      if (iconLink) {
+        iconLink.setAttribute('type', 'image/png');
+        iconLink.setAttribute('href', '/stockdesk/assets/icon-192.png');
+      }
+      if (appleLink) appleLink.setAttribute('href', '/stockdesk/assets/icon-192.png');
+      if (themeMeta) themeMeta.setAttribute('content', '#ea580c');
+    } else if (group === 'private') {
+      manifestLink?.remove();
+      if (iconLink) {
+        iconLink.setAttribute('type', 'image/png');
+        iconLink.setAttribute('href', '/icons/icon-192.png');
+      }
+      if (appleLink) appleLink.setAttribute('href', '/icons/icon-192.png');
+      if (themeMeta) themeMeta.setAttribute('content', '#ffffff');
+    } else {
+      const m = ensureHeadLink('manifest');
+      if (m) m.setAttribute('href', '/manifest.webmanifest');
+      if (iconLink) {
+        iconLink.setAttribute('type', 'image/png');
+        iconLink.setAttribute('href', '/icons/icon-192.png');
+      }
+      if (appleLink) appleLink.setAttribute('href', '/icons/icon-192.png');
+      if (themeMeta) themeMeta.setAttribute('content', '#ffffff');
+    }
+  }
+
+  if (group === 'private' && installModalOpen) {
+    installModalOpen = false;
+    emitInstall();
+  } else if (
+    deferredInstallPrompt &&
+    group !== 'private' &&
+    !installAutoTriggeredChannel[group] &&
+    !wasInstallDismissedThisSession(channel)
+  ) {
+    installAutoTriggeredChannel[group] = true;
+    installModalOpen = true;
+    emitInstall();
+  }
+
+  emitUpdate();
+  if (channel !== 'private' && import.meta.env.PROD) {
+    void checkForUpdatesNow(false, currentRoutePath);
+  }
+}
+
+export function getInstallSnapshot(pathname?: string): InstallSnapshot {
+  const channel = resolveAppChannel(pathname);
   return {
     canPrompt: Boolean(deferredInstallPrompt),
     installed: appInstalled || isStandaloneMode(),
-    modalOpen: installModalOpen,
+    modalOpen: channel === 'private' ? false : installModalOpen,
     platformHint: detectInstallPlatform(),
+    channel,
   };
 }
 
@@ -119,15 +280,18 @@ export function subscribeInstall(fn: Listener): () => void {
   return () => installListeners.delete(fn);
 }
 
-export function openInstallModal() {
+export function openInstallModal(pathname?: string) {
   bindInstallListeners();
+  const channel = resolveAppChannel(pathname);
+  if (channel === 'private') return;
   installModalOpen = true;
   emitInstall();
 }
 
-export function dismissInstallModal() {
+export function dismissInstallModal(pathname?: string) {
+  const channel = resolveAppChannel(pathname);
   try {
-    sessionStorage.setItem(INSTALL_DISMISSED_KEY, '1');
+    sessionStorage.setItem(installDismissKeyForChannel(channel), '1');
   } catch {
     /* modo privado */
   }
@@ -151,25 +315,9 @@ export async function promptNativeInstall(): Promise<'accepted' | 'dismissed' | 
   return choice.outcome;
 }
 
-function currentEmbeddedVersion(): string {
+function getDismissedVersion(channel: Exclude<AppChannel, 'private'>): string {
   try {
-    return typeof __APP_VERSION__ === 'string' ? __APP_VERSION__.trim() : '';
-  } catch {
-    return '';
-  }
-}
-
-function currentEmbeddedBuildId(): string {
-  try {
-    return typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__.trim() : '';
-  } catch {
-    return '';
-  }
-}
-
-function getDismissedVersion(): string {
-  try {
-    return sessionStorage.getItem(DISMISSED_KEY) || '';
+    return sessionStorage.getItem(CHANNEL_CONFIG[channel].dismissKey) || '';
   } catch {
     return '';
   }
@@ -177,38 +325,79 @@ function getDismissedVersion(): string {
 
 export function subscribeUpdate(fn: Listener): () => void {
   listeners.add(fn);
-  if (waitingWorker || updateNotifiedForKey) fn();
+  const channel = resolveAppChannel();
+  if (channel !== 'private' && (waitingWorker || notifiedKeyByChannel[channel])) fn();
   return () => listeners.delete(fn);
 }
 
-export function getLatestReleaseSnapshot(): ReleaseNotesSnapshot | null {
-  return latestReleaseSnapshot;
+export function getLatestReleaseSnapshot(pathname?: string): ReleaseNotesSnapshot | null {
+  const channel = resolveAppChannel(pathname);
+  const effective = channel === 'private' ? 'studio' : channel;
+  return snapshotByChannel[effective] || null;
 }
 
-export function hasPendingUpdate(): boolean {
-  return Boolean(waitingWorker || updateNotifiedForKey);
+export function hasPendingUpdate(pathname?: string): boolean {
+  const channel = resolveAppChannel(pathname);
+  if (channel === 'private') return false;
+  return Boolean(waitingWorker || notifiedKeyByChannel[channel]);
 }
 
-function notify(worker: ServiceWorker | null, versionKey?: string, force = false) {
-  if (worker) waitingWorker = worker;
-  const key = versionKey || (worker ? `sw-waiting:${worker.scriptURL || 'sw'}` : '');
-  if (!key) return;
-  if (!force && getDismissedVersion() === key) return;
-  if (!force && updateNotifiedForKey === key) return;
-  updateNotifiedForKey = key;
-  listeners.forEach((fn) => fn());
+export function getActiveUpdateSnapshot(pathname?: string): ActiveUpdateSnapshot {
+  const channel = resolveAppChannel(pathname);
+  if (channel === 'private') {
+    return { channel, pending: false, notes: null };
+  }
+  return {
+    channel,
+    pending: Boolean(notifiedKeyByChannel[channel] || waitingWorker),
+    notes: snapshotByChannel[channel] || null,
+  };
 }
 
-export function openUpdateModal() {
+export function dismissActiveUpdateModal(channelOverride?: AppChannel) {
+  const channel = channelOverride || resolveAppChannel();
+  if (channel === 'private') return;
+  const snap = snapshotByChannel[channel];
+  const ver = snap?.buildId
+    ? `${snap.version?.trim() || 'live'}+${snap.buildId}`
+    : snap?.version?.trim() || 'sw-waiting';
   try {
-    sessionStorage.removeItem(DISMISSED_KEY);
+    sessionStorage.setItem(CHANNEL_CONFIG[channel].dismissKey, ver);
   } catch {
     /* modo privado */
   }
-  const key = latestReleaseSnapshot?.buildId
-    ? `${latestReleaseSnapshot.version || 'live'}+${latestReleaseSnapshot.buildId}`
-    : latestReleaseSnapshot?.version || updateNotifiedForKey || 'manual-open';
-  notify(waitingWorker || activeReg?.waiting || null, key, true);
+  notifiedKeyByChannel[channel] = null;
+  emitUpdate();
+}
+
+function notifyChannel(
+  channel: Exclude<AppChannel, 'private'>,
+  worker: ServiceWorker | null,
+  versionKey?: string,
+  force = false,
+) {
+  if (worker) waitingWorker = worker;
+  const key = versionKey || (worker ? `sw-waiting:${worker.scriptURL || 'sw'}` : '');
+  if (!key) return;
+  if (!force && getDismissedVersion(channel) === key) return;
+  if (!force && notifiedKeyByChannel[channel] === key) return;
+  notifiedKeyByChannel[channel] = key;
+  emitUpdate();
+}
+
+export function openUpdateModal(pathname?: string) {
+  const rawChannel = resolveAppChannel(pathname);
+  const channel: Exclude<AppChannel, 'private'> = rawChannel === 'private' ? 'studio' : rawChannel;
+  try {
+    sessionStorage.removeItem(CHANNEL_CONFIG[channel].dismissKey);
+  } catch {
+    /* modo privado */
+  }
+  const snap = snapshotByChannel[channel];
+  const key = snap?.buildId
+    ? `${snap.version || 'live'}+${snap.buildId}`
+    : snap?.version || notifiedKeyByChannel[channel] || 'manual-open';
+  notifyChannel(channel, waitingWorker || activeReg?.waiting || null, key, true);
 }
 
 function normalizeReleasePayload(raw: unknown): ReleaseNotesSnapshot | null {
@@ -232,18 +421,22 @@ function normalizeReleasePayload(raw: unknown): ReleaseNotesSnapshot | null {
   };
 }
 
-async function checkReleaseVersion(forceModal = false): Promise<UpdateCheckResult> {
-  const embeddedVer = currentEmbeddedVersion();
-  const embeddedBuild = currentEmbeddedBuildId();
+async function checkReleaseVersion(
+  channel: Exclude<AppChannel, 'private'>,
+  forceModal = false,
+): Promise<UpdateCheckResult> {
+  const cfg = CHANNEL_CONFIG[channel];
+  const embeddedVer = cfg.embeddedVersion();
+  const embeddedBuild = cfg.embeddedBuildId();
   if (typeof fetch !== 'function') {
-    return { status: 'uptodate', version: embeddedVer || undefined, buildId: embeddedBuild || undefined, source: 'local' };
+    return { status: 'uptodate', version: embeddedVer || undefined, buildId: embeddedBuild || undefined, source: 'local', channel };
   }
   try {
-    const res = await fetch(`/release-notes.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) return { status: 'error' };
+    const res = await fetch(`${cfg.feedUrl}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return { status: 'error', channel };
     const snap = normalizeReleasePayload(await res.json());
-    if (!snap) return { status: 'error' };
-    latestReleaseSnapshot = snap;
+    if (!snap) return { status: 'error', channel };
+    snapshotByChannel[channel] = snap;
 
     const liveVer = snap.version || '';
     const liveBuild = snap.buildId || '';
@@ -254,13 +447,14 @@ async function checkReleaseVersion(forceModal = false): Promise<UpdateCheckResul
     if (versionChanged || buildChanged || workerWaiting) {
       const updateKey = liveBuild ? `${liveVer || 'live'}+${liveBuild}` : liveVer || 'sw-waiting';
       activeReg?.update().catch(() => undefined);
-      notify(activeReg?.waiting ?? waitingWorker, updateKey, forceModal);
+      notifyChannel(channel, activeReg?.waiting ?? waitingWorker, updateKey, forceModal);
       return {
         status: 'available',
         version: liveVer || embeddedVer || undefined,
         buildId: liveBuild || embeddedBuild || undefined,
         notes: snap,
         source: workerWaiting && !versionChanged && !buildChanged ? 'service-worker' : 'release-notes',
+        channel,
       };
     }
 
@@ -270,45 +464,53 @@ async function checkReleaseVersion(forceModal = false): Promise<UpdateCheckResul
       buildId: liveBuild || embeddedBuild || undefined,
       notes: snap,
       source: 'release-notes',
+      channel,
     };
   } catch {
     if (waitingWorker || activeReg?.waiting) {
-      return { status: 'available', version: embeddedVer || undefined, source: 'service-worker' };
+      return { status: 'available', version: embeddedVer || undefined, source: 'service-worker', channel };
     }
-    return { status: 'error' };
+    return { status: 'error', channel };
   }
 }
 
-export async function checkForUpdatesNow(force = false): Promise<UpdateCheckResult> {
-  const embeddedVer = currentEmbeddedVersion();
+export async function checkForUpdatesNow(force = false, pathname?: string): Promise<UpdateCheckResult> {
+  const rawChannel = resolveAppChannel(pathname);
+  const channel: Exclude<AppChannel, 'private'> = rawChannel === 'private' ? 'studio' : rawChannel;
+  const embeddedVer = CHANNEL_CONFIG[channel].embeddedVersion();
   if (!import.meta.env.PROD && !force) {
-    return { status: 'uptodate', version: embeddedVer || undefined, source: 'local' };
+    return { status: 'uptodate', version: embeddedVer || undefined, source: 'local', channel };
   }
   const now = Date.now();
-  if (!force && now - lastCheckAt < CHECK_MIN_INTERVAL_MS) {
-    if (hasPendingUpdate()) {
+  const prevAt = lastCheckByChannel[channel] || 0;
+  if (!force && now - prevAt < CHECK_MIN_INTERVAL_MS) {
+    if (hasPendingUpdate(pathname)) {
       return {
         status: 'available',
-        version: latestReleaseSnapshot?.version || embeddedVer || undefined,
-        buildId: latestReleaseSnapshot?.buildId,
-        notes: latestReleaseSnapshot || undefined,
+        version: snapshotByChannel[channel]?.version || embeddedVer || undefined,
+        buildId: snapshotByChannel[channel]?.buildId,
+        notes: snapshotByChannel[channel] || undefined,
+        channel,
       };
     }
     return {
       status: 'uptodate',
-      version: latestReleaseSnapshot?.version || embeddedVer || undefined,
-      notes: latestReleaseSnapshot || undefined,
+      version: snapshotByChannel[channel]?.version || embeddedVer || undefined,
+      notes: snapshotByChannel[channel] || undefined,
       source: 'local',
+      channel,
     };
   }
-  lastCheckAt = now;
+  lastCheckByChannel[channel] = now;
   activeReg?.update().catch(() => undefined);
-  return checkReleaseVersion(false);
+  return checkReleaseVersion(channel, false);
 }
 
-export function applyUpdate() {
+export function applyUpdate(channelOverride?: AppChannel) {
+  const rawChannel = channelOverride || resolveAppChannel();
+  const channel: Exclude<AppChannel, 'private'> = rawChannel === 'private' ? 'studio' : rawChannel;
   try {
-    sessionStorage.removeItem(DISMISSED_KEY);
+    sessionStorage.removeItem(CHANNEL_CONFIG[channel].dismissKey);
   } catch {
     /* modo privado */
   }
@@ -346,12 +548,15 @@ export function registerServiceWorker() {
 
   const announceWaitingWorker = (worker: ServiceWorker) => {
     waitingWorker = worker;
-    void checkReleaseVersion(false).then((result) => {
+    const rawChannel = resolveAppChannel();
+    if (rawChannel === 'private') return;
+    void checkReleaseVersion(rawChannel, false).then((result) => {
       if (result.status !== 'available') {
-        const key = latestReleaseSnapshot?.buildId
-          ? `${latestReleaseSnapshot.version || 'live'}+${latestReleaseSnapshot.buildId}`
+        const snap = snapshotByChannel[rawChannel];
+        const key = snap?.buildId
+          ? `${snap.version || 'live'}+${snap.buildId}`
           : `sw-waiting:${worker.scriptURL || Date.now()}`;
-        notify(worker, key);
+        notifyChannel(rawChannel, worker, key);
       }
     });
   };
@@ -374,10 +579,14 @@ export function registerServiceWorker() {
               }
             });
           });
-          void checkForUpdatesNow(true);
+          if (resolveAppChannel() !== 'private') {
+            void checkForUpdatesNow(true);
+          }
         })
         .catch(() => {
-          void checkForUpdatesNow(true);
+          if (resolveAppChannel() !== 'private') {
+            void checkForUpdatesNow(true);
+          }
         });
 
       let reloaded = false;
@@ -386,18 +595,26 @@ export function registerServiceWorker() {
         reloaded = true;
         window.location.reload();
       });
-    } else {
+    } else if (resolveAppChannel() !== 'private') {
       void checkForUpdatesNow(true);
     }
 
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void checkForUpdatesNow();
+      if (document.visibilityState === 'visible' && resolveAppChannel() !== 'private') {
+        void checkForUpdatesNow();
+      }
     };
-    window.addEventListener('focus', () => void checkForUpdatesNow());
-    window.addEventListener('online', () => void checkForUpdatesNow(true));
+    window.addEventListener('focus', () => {
+      if (resolveAppChannel() !== 'private') void checkForUpdatesNow();
+    });
+    window.addEventListener('online', () => {
+      if (resolveAppChannel() !== 'private') void checkForUpdatesNow(true);
+    });
     document.addEventListener('visibilitychange', onVisible);
     window.setInterval(() => {
-      if (document.visibilityState === 'visible') void checkForUpdatesNow();
+      if (document.visibilityState === 'visible' && resolveAppChannel() !== 'private') {
+        void checkForUpdatesNow();
+      }
     }, POLL_INTERVAL_MS);
   };
 

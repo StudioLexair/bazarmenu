@@ -184,6 +184,9 @@
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         window.__sdInstallPrompt = e;
+        if (typeof window.__onSdPosInstallReady === 'function') {
+          window.__onSdPosInstallReady(e);
+        }
       });
     })();
   </script>
@@ -292,10 +295,31 @@
   <script src="/ads.js" data-project="stockdesk" defer></script>
   <script>
     (function () {
+      var POS_APP_VERSION = '2026.11.20-sd-pos-v1.0.2';
       var promptShown = false;
-      function showPosUpdateBanner(worker) {
+      var installShown = false;
+
+      function escapeHtml(text) {
+        return String(text || '').replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function showPosUpdateBanner(worker, releaseInfo) {
         if (promptShown || document.getElementById('sd-sw-update-modal')) return;
         promptShown = true;
+        var title = (releaseInfo && releaseInfo.title) || 'Stock Desk POS tiene mejoras';
+        var desc = (releaseInfo && releaseInfo.description) || 'Hay una nueva versión lista para tu punto de venta. Tus ventas, inventario y sesión se mantienen intactos.';
+        var version = (releaseInfo && releaseInfo.version) || '';
+        var features = Array.isArray(releaseInfo && releaseInfo.features) ? releaseInfo.features.slice(0, 3) : [];
+        var listHtml = features.length
+          ? '<ul style="margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:#1e293b">' +
+            features.map(function (item) {
+              return '<li style="display:flex;align-items:flex-start;gap:8px"><span style="color:#ea580c;font-weight:800">✓</span><span>' + escapeHtml(item) + '</span></li>';
+            }).join('') +
+            '</ul>'
+          : '';
+
         var box = document.createElement('div');
         box.id = 'sd-sw-update-modal';
         box.setAttribute('role', 'dialog');
@@ -306,10 +330,11 @@
           '<div style="width:min(100%,440px);background:#ffffff;color:#0f172a;border-radius:22px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 28px 80px rgba(15,23,42,0.32);font-family:Inter,system-ui,sans-serif">' +
           '  <div style="padding:20px 22px 16px;background:linear-gradient(135deg,#fff7ed,#ffffff);border-bottom:1px solid #fed7aa;display:flex;align-items:center;gap:12px">' +
           '    <img src="/stockdesk/assets/icon-192.png" alt="" width="44" height="44" style="border-radius:12px;flex:none" />' +
-          '    <div><div style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#ea580c">Actualización disponible</div><div style="font-size:18px;font-weight:700;line-height:1.2">Stock Desk tiene mejoras</div></div>' +
+          '    <div style="min-width:0;flex:1"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#ea580c">Actualización · Stock Desk POS</span>' + (version ? '<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#ffedd5;color:#c2410c">' + escapeHtml(version) + '</span>' : '') + '</div><div style="font-size:18px;font-weight:700;line-height:1.2;margin-top:2px">' + escapeHtml(title) + '</div></div>' +
           '  </div>' +
           '  <div style="padding:18px 22px 20px;display:grid;gap:12px">' +
-          '    <p style="margin:0;font-size:14px;color:#475569;line-height:1.5">Hay una versión nueva lista para instalar. Tus ventas, inventario y sesión se mantienen guardados.</p>' +
+          '    <p style="margin:0;font-size:14px;color:#475569;line-height:1.5">' + escapeHtml(desc) + '</p>' +
+          listHtml +
           '    <div style="display:flex;gap:8px;flex-wrap:wrap">' +
           '      <button id="sd-sw-apply" type="button" style="flex:1 1 160px;min-height:42px;border:0;border-radius:12px;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;font-weight:700;font-size:14px;cursor:pointer;padding:0 16px">Actualizar ahora</button>' +
           '      <button id="sd-sw-later" type="button" style="min-height:42px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#475569;font-weight:600;font-size:14px;cursor:pointer;padding:0 16px">Ahora no</button>' +
@@ -318,12 +343,97 @@
           '</div>';
         document.body.appendChild(box);
         document.getElementById('sd-sw-apply').addEventListener('click', function () {
+          try { if (version) sessionStorage.setItem('sd_pos_dismissed_ver', version); } catch (_) {}
           if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
-          setTimeout(function () { location.reload(); }, 900);
+          if ('caches' in window) {
+            caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            }).finally(function () { location.reload(); });
+          } else {
+            setTimeout(function () { location.reload(); }, 600);
+          }
         });
         document.getElementById('sd-sw-later').addEventListener('click', function () {
+          try { if (version) sessionStorage.setItem('sd_pos_dismissed_ver', version); } catch (_) {}
           box.remove();
         });
+      }
+
+      function showPosInstallModal(forceOpen) {
+        if (promptShown || document.getElementById('sd-pos-install-modal') || document.getElementById('sd-sw-update-modal')) return;
+        var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+        if (standalone || window.StockDeskNative) return;
+        if (!forceOpen) {
+          try { if (sessionStorage.getItem('sd_pos_install_dismissed') === '1') return; } catch (_) {}
+          if (installShown) return;
+        }
+        installShown = true;
+        var promptEvt = window.__sdInstallPrompt;
+        var box = document.createElement('div');
+        box.id = 'sd-pos-install-modal';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-modal', 'true');
+        box.setAttribute('aria-label', 'Instalar aplicación Stock Desk');
+        box.style.cssText = 'position:fixed;inset:0;z-index:9990;display:grid;place-items:center;padding:16px;background:rgba(15,23,42,0.62);backdrop-filter:blur(8px);';
+        box.innerHTML =
+          '<div style="width:min(100%,430px);background:#ffffff;color:#0f172a;border-radius:22px;overflow:hidden;border:1px solid #fed7aa;box-shadow:0 28px 80px rgba(15,23,42,0.32);font-family:Inter,system-ui,sans-serif">' +
+          '  <div style="padding:22px 22px 16px;background:linear-gradient(135deg,#fff7ed,#ffffff);border-bottom:1px solid #fed7aa;display:grid;justify-items:center;text-align:center;gap:10px">' +
+          '    <img src="/stockdesk/assets/icon-192.png" alt="Stock Desk" width="60" height="60" style="border-radius:16px;box-shadow:0 12px 24px rgba(234,88,12,0.2)" />' +
+          '    <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#ea580c">App POS independiente</div>' +
+          '    <div style="font-size:20px;font-weight:800;line-height:1.2">Instala Stock Desk POS</div>' +
+          '  </div>' +
+          '  <div style="padding:18px 22px 20px;display:grid;gap:12px">' +
+          '    <p style="margin:0;font-size:14px;color:#475569;line-height:1.5">Instala el punto de venta con su propio icono en tu dispositivo, separado del portal Studio Lexair.</p>' +
+          '    <div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          (promptEvt
+            ? '<button id="sd-pos-install-now" type="button" style="flex:1 1 160px;min-height:42px;border:0;border-radius:12px;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;font-weight:700;font-size:14px;cursor:pointer;padding:0 16px">Instalar Stock Desk</button>'
+            : '<div style="width:100%;font-size:13px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px">Abre el menú de tu navegador y toca <strong>«Instalar aplicación»</strong> o <strong>«Añadir a pantalla de inicio»</strong>.</div>') +
+          '      <button id="sd-pos-install-later" type="button" style="min-height:42px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#475569;font-weight:600;font-size:14px;cursor:pointer;padding:0 16px">Ahora no</button>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>';
+        document.body.appendChild(box);
+        var installNowBtn = document.getElementById('sd-pos-install-now');
+        if (installNowBtn && promptEvt) {
+          installNowBtn.addEventListener('click', function () {
+            window.__sdInstallPrompt = null;
+            promptEvt.prompt();
+            Promise.resolve(promptEvt.userChoice).finally(function () {
+              box.remove();
+            });
+          });
+        }
+        document.getElementById('sd-pos-install-later').addEventListener('click', function () {
+          try { sessionStorage.setItem('sd_pos_install_dismissed', '1'); } catch (_) {}
+          box.remove();
+        });
+      }
+
+      window.__openPosInstallModal = function () {
+        showPosInstallModal(true);
+      };
+      window.__onSdPosInstallReady = function () {
+        setTimeout(function () { showPosInstallModal(false); }, 1800);
+      };
+      if (window.__sdInstallPrompt) {
+        setTimeout(function () { showPosInstallModal(false); }, 1800);
+      }
+
+      function checkPosReleaseFeed(reg) {
+        fetch('/stockdesk/app/release-notes.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (!data || !data.version) return;
+            var dismissed = '';
+            try { dismissed = sessionStorage.getItem('sd_pos_dismissed_ver') || ''; } catch (_) {}
+            var hasWaiting = Boolean(reg && reg.waiting && navigator.serviceWorker && navigator.serviceWorker.controller);
+            if (data.version !== POS_APP_VERSION && dismissed !== data.version) {
+              showPosUpdateBanner(reg ? reg.waiting : null, data);
+            } else if (hasWaiting && dismissed !== data.version) {
+              showPosUpdateBanner(reg.waiting, data);
+            }
+          })
+          .catch(function () {});
       }
 
       if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -334,18 +444,26 @@
           location.reload();
         });
         navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).then(function (reg) {
-          if (reg.waiting && navigator.serviceWorker.controller) showPosUpdateBanner(reg.waiting);
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            checkPosReleaseFeed(reg);
+          } else {
+            checkPosReleaseFeed(reg);
+          }
           reg.addEventListener('updatefound', function () {
             var w = reg.installing;
             if (!w) return;
             w.addEventListener('statechange', function () {
               if (w.state === 'installed' && navigator.serviceWorker.controller) {
-                showPosUpdateBanner(w);
+                checkPosReleaseFeed(reg);
               }
             });
           });
           reg.update().catch(function () {});
-        }).catch(function () {});
+        }).catch(function () {
+          checkPosReleaseFeed(null);
+        });
+      } else {
+        checkPosReleaseFeed(null);
       }
     })();
   </script>

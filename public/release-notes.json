@@ -1,12 +1,11 @@
 {
-  "version": "2026.11.20-stockdesk-ux-v6",
-  "releasedAt": "2026-11-20T01:00:00Z",
-  "title": "Descargas directas, logo oficial y nuevo aviso de instalación",
-  "description": "Mejoramos la descarga directa sin abrir páginas externas, corregimos el selector de planes, colocamos los logos oficiales y convertimos el aviso de instalación en un modal limpio.",
+  "version": "2026.11.20-studio-v6",
+  "releasedAt": "2026-11-20T02:00:00Z",
+  "title": "Studio Lexair tiene novedades",
+  "description": "Corregimos la cabecera móvil, añadimos el modal limpio de instalación con botón siempre accesible y separamos por completo los canales de actualización.",
   "features": [
-    "Descarga directa inmediata sin abrir pestañas externas en blanco",
-    "Logos oficiales en Studio Lexair y StockDesk comercial",
-    "Selector de pagos mensual, trimestral, semestral, anual y único alineado",
-    "Modal de instalación limpio sin interferir con la cabecera móvil"
+    "Logos oficiales instantáneos sin parpadeos ni huecos en móvil",
+    "Modal de instalación limpio sin superponerse a la cabecera",
+    "Actualizaciones e instalación separadas entre Studio Lexair y StockDesk"
   ]
 }

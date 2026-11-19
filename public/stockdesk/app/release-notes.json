@@ -1,0 +1,11 @@
+{
+  "version": "2026.11.20-sd-pos-v1.0.2",
+  "releasedAt": "2026-11-20T02:00:00Z",
+  "title": "Stock Desk App tiene mejoras",
+  "description": "Tu aplicación de punto de venta e inventario ahora cuenta con verificación de actualizaciones e instalación propias.",
+  "features": [
+    "Instalación independiente con el icono oficial de Stock Desk",
+    "Modal de actualización propio sin mezclar con la web comercial",
+    "Sincronización continua con tus cajas e inventario offline"
+  ]
+}

@@ -58,4 +58,26 @@ describe('PageLoader', () => {
     expect(img).toBeInTheDocument();
     expect(img?.getAttribute('src') || '').toMatch(/^data:image\/webp;base64,/);
   });
+
+  it('muestra la pantalla dual animada Studio Lexair ↔ StockDesk en /stockdesk y /stockdesk/panel', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<PageLoader forceShow pathname="/stockdesk" />);
+
+    expect(screen.getByRole('status', { name: 'Sincronizando Studio Lexair con StockDesk' })).toBeInTheDocument();
+    expect(screen.getByText('StockDesk · Studio Lexair')).toBeInTheDocument();
+    expect(screen.getByText('Conectando Studio Lexair con StockDesk…')).toBeInTheDocument();
+
+    const logos = container.querySelectorAll('img.page-loader__logo');
+    expect(logos).toHaveLength(2);
+    expect(container.querySelector('.page-loader__bridge-svg')).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.getByText('Sincronizando catálogo, planes y licencias…')).toBeInTheDocument();
+
+    rerender(<PageLoader forceShow pathname="/stockdesk/panel" />);
+    expect(screen.getByText('StockDesk Panel · Studio Lexair')).toBeInTheDocument();
+    expect(screen.getByText('Sincronizando panel administrativo y árbol de cajas…')).toBeInTheDocument();
+  });
 });

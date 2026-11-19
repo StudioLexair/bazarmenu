@@ -13,6 +13,7 @@ import {
   hasPendingUpdate,
   openInstallModal,
   openUpdateModal,
+  resolveAppChannel,
   type UpdateCheckResult,
 } from '../pwa';
 import { Icon } from './Icon';
@@ -149,11 +150,17 @@ export function ControlMapPanel({
     }
   };
 
+  const channel = resolveAppChannel();
+
   const versionLabel = (() => {
     try {
-      return typeof __APP_VERSION__ === 'string' && __APP_VERSION__ !== 'dev'
-        ? __APP_VERSION__
-        : 'Entorno local';
+      const ver =
+        channel === 'stockdesk-panel'
+          ? __SD_PANEL_VERSION__
+          : channel === 'stockdesk-web'
+            ? __SD_WEB_VERSION__
+            : __APP_VERSION__;
+      return typeof ver === 'string' && ver !== 'dev' ? ver : 'Entorno local';
     } catch {
       return 'Entorno local';
     }
@@ -346,29 +353,31 @@ export function ControlMapPanel({
 
           {extraSettings}
 
-          <section className="ctrlmap-group">
-            <h3>Aplicación instalable</h3>
-            <div className="ctrlmap-row" style={{ marginTop: '0.4rem' }}>
-              <div className="ctrlmap-row__info">
-                <strong>Instalar en este dispositivo</strong>
-                <span>
-                  {getInstallSnapshot().installed
-                    ? 'Ya está instalada en tu dispositivo.'
-                    : 'Ábrela desde tu pantalla de inicio sin barra del navegador.'}
-                </span>
+          {channel !== 'private' && (
+            <section className="ctrlmap-group">
+              <h3>Aplicación instalable</h3>
+              <div className="ctrlmap-row" style={{ marginTop: '0.4rem' }}>
+                <div className="ctrlmap-row__info">
+                  <strong>Instalar en este dispositivo</strong>
+                  <span>
+                    {getInstallSnapshot().installed
+                      ? 'Ya está instalada en tu dispositivo.'
+                      : 'Ábrela desde tu pantalla de inicio sin barra del navegador.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--small"
+                  onClick={() => {
+                    onClose?.();
+                    openInstallModal();
+                  }}
+                >
+                  <Icon name="download" size={14} /> Instalar app
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn btn--primary btn--small"
-                onClick={() => {
-                  onClose?.();
-                  openInstallModal();
-                }}
-              >
-                <Icon name="download" size={14} /> Instalar app
-              </button>
-            </div>
-          </section>
+            </section>
+          )}
 
           <section className="ctrlmap-group">
             <h3>Versión y actualizaciones</h3>

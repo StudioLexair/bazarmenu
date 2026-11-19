@@ -2,6 +2,7 @@
   "name": "Stock Desk",
   "short_name": "Stock Desk",
   "description": "Sistema comercial de inventario, punto de venta, reportes y sincronización multi-caja de Stock Desk.",
+  "id": "/stockdesk/app/",
   "start_url": "/stockdesk/app/",
   "scope": "/stockdesk/app/",
   "display": "standalone",

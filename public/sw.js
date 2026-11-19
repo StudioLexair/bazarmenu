@@ -15,6 +15,13 @@ const NAV_TIMEOUT_MS = 8000;
 const SWR_PATHS = ['/portfolio/', '/brand/', '/docs/', '/icons/'];
 const SWR_FILE = /\.(webp|png|jpe?g|svg|pdf|ico)$/i;
 const EXTERNAL_PASSTHROUGH_PREFIXES = ['/lexairdownload', '/avs', '/downloads', '/stockdesk/downloads'];
+const NETWORK_ONLY_JSON = new Set([
+  '/ads.js',
+  '/release-notes.json',
+  '/stockdesk/release-notes.json',
+  '/stockdesk/panel-release-notes.json',
+  '/stockdesk/app/release-notes.json',
+]);
 
 function isExternalPassthrough(pathname) {
   return EXTERNAL_PASSTHROUGH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -211,7 +218,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === '/ads.js' || url.pathname === '/release-notes.json') return;
+  if (NETWORK_ONLY_JSON.has(url.pathname)) return;
   if (isExternalPassthrough(url.pathname)) return;
 
   // Stock Desk Online (/stockdesk/app/* y /stockdesk/assets/*): caché offline-first aislada en POS_CACHE.

@@ -450,6 +450,13 @@ export function StockDeskPage() {
             <a href="#descargas-stockdesk">Descargas</a>
             <a href="#planes-stockdesk">Planes</a>
             <a href="#preguntas-stockdesk">Preguntas</a>
+            <button
+              type="button"
+              className="btn btn--ghost btn--small"
+              onClick={() => openInstallModal('/stockdesk')}
+            >
+              <Icon name="download" size={14} /> Instalar app
+            </button>
             <Link to="/" className="btn btn--ghost btn--small">Studio Lexair</Link>
           </nav>
           <div className="sd-header__mobile">
@@ -545,7 +552,7 @@ export function StockDeskPage() {
             className="btn btn--ghost btn--small"
             onClick={() => {
               setMobileMenuOpen(false);
-              openInstallModal();
+              openInstallModal('/stockdesk');
             }}
           >
             Instalar app
@@ -911,7 +918,7 @@ export function StockDeskPage() {
                 <button
                   type="button"
                   className="btn btn--ghost"
-                  onClick={openInstallModal}
+                  onClick={() => openInstallModal('/stockdesk')}
                 >
                   <Icon name="download" size={16} />
                   <span>Instalar app</span>

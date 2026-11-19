@@ -1,6 +1,6 @@
-// Edge Middleware anticlonación y antiarchivadores en Cloudflare Pages.
-// Protege rutas y bundles frente a clonadores web (SaveWeb2Zip, HTTrack, WebCopy, SiteSucker, wget, etc.)
-// sin afectar navegadores reales, buscadores, vistas sociales ni medios públicos CORS para apps Flutter/ads.js.
+// Edge Middleware anticlonación, antiarchivadores y separación de metadatos PWA por app en Cloudflare Pages.
+// Sirve el manifiesto/logo propio de StockDesk en /stockdesk y /stockdesk/panel,
+// y omite el manifiesto público en consolas privadas (/admin, /embajadores/panel, /colaboradores/panel).
 
 interface CfContext {
   request: Request;
@@ -16,7 +16,10 @@ const ALLOWED_BOT_RE =
 const BLOCKED_PATH_RE =
   /(?:^\/(?:\.git|\.env|\.vscode|src|supabase|node_modules)\b|\.map$|^\/(?:package(?:-lock)?\.json|tsconfig(?:\.[^.]+)?\.json|vite\.config\.[jt]s)$|^\/docs\/.*\.md$)/i;
 
-const OPEN_MEDIA_PATH_RE = /^\/(?:portfolio\/|brand\/|ads\.js$|r\/|avs\/|downloads\/|stockdesk\/downloads\/|og-image\.jpg$|release-notes\.json$)/i;
+const OPEN_MEDIA_PATH_RE = /^\/(?:portfolio\/|brand\/|ads\.js$|r\/|avs\/|downloads\/|stockdesk\/downloads\/|og-image\.jpg$|release-notes\.json$|stockdesk\/(?:platform\.webmanifest$|release-notes\.json$|panel-release-notes\.json$|app\/release-notes\.json$))/i;
+
+const PRIVATE_CONSOLE_RE = /^\/(?:admin|embajadores\/panel|colaboradores\/panel|para|contrato)(?:\/|$)/i;
+const STOCKDESK_PLATFORM_RE = /^\/stockdesk(?:\/panel(?:\/.*)?)?$/i;
 
 function isAuthorizedOriginUrl(rawUrl: string): boolean {
   try {
@@ -25,6 +28,25 @@ function isAuthorizedOriginUrl(rawUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+function patchHtmlForRoute(html: string, pathname: string): string {
+  if (STOCKDESK_PLATFORM_RE.test(pathname)) {
+    const isPanel = pathname.toLowerCase().startsWith('/stockdesk/panel');
+    const title = isPanel
+      ? 'StockDesk Panel · Centro de control'
+      : 'StockDesk · Inventario, Ventas y Control';
+    return html
+      .replace(/<title>[^<]*<\/title>/i, `<title>${title}</title>`)
+      .replace(/<meta name="theme-color" content="[^"]*"\s*\/?>/i, '<meta name="theme-color" content="#ea580c" />')
+      .replace(/<link rel="icon"[^>]*href="[^"]*"\s*\/?>/i, '<link rel="icon" type="image/png" href="/stockdesk/assets/icon-192.png" />')
+      .replace(/<link rel="apple-touch-icon"[^>]*href="[^"]*"\s*\/?>/i, '<link rel="apple-touch-icon" href="/stockdesk/assets/icon-192.png" />')
+      .replace(/<link rel="manifest"[^>]*href="[^"]*"\s*\/?>/i, '<link rel="manifest" href="/stockdesk/platform.webmanifest" />');
+  }
+  if (PRIVATE_CONSOLE_RE.test(pathname)) {
+    return html.replace(/<link rel="manifest"[^>]*href="[^"]*"\s*\/?>\s*/i, '');
+  }
+  return html;
 }
 
 export async function onRequest(context: CfContext): Promise<Response> {
@@ -70,6 +92,19 @@ export async function onRequest(context: CfContext): Promise<Response> {
     const cur = headers.get('x-robots-tag') || '';
     if (!cur.includes('noarchive')) headers.set('x-robots-tag', `${cur}, noarchive`);
   }
+
+  const ct = (headers.get('content-type') || '').toLowerCase();
+  if (ct.includes('text/html') && (STOCKDESK_PLATFORM_RE.test(path) || PRIVATE_CONSOLE_RE.test(path))) {
+    const originalHtml = await res.text();
+    const patchedHtml = patchHtmlForRoute(originalHtml, path);
+    headers.delete('content-length');
+    return new Response(patchedHtml, {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    });
+  }
+
   return new Response(res.body, {
     status: res.status,
     statusText: res.statusText,

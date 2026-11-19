@@ -1,0 +1,11 @@
+{
+  "version": "2026.11.20-sd-panel-v2",
+  "releasedAt": "2026-11-20T02:00:00Z",
+  "title": "StockDesk Panel tiene novedades",
+  "description": "Actualizamos el panel administrativo con el logo oficial, pantalla de sincronización con Studio Lexair y canal de actualizaciones propio.",
+  "features": [
+    "Pantalla de conexión animada Studio Lexair ↔ StockDesk al entrar al panel",
+    "Descargas directas de instaladores para tus cajas y dispositivos",
+    "Sistema de actualización independiente para StockDesk Panel"
+  ]
+}

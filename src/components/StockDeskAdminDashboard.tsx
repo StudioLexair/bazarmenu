@@ -618,7 +618,7 @@ export function StockDeskAdminDashboard() {
             className="btn btn--ghost btn--small"
             onClick={() => {
               setDrawerOpen(false);
-              openInstallModal();
+              openInstallModal('/stockdesk/panel');
             }}
           >
             Instalar app

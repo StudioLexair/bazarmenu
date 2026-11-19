@@ -1,18 +1,36 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import logoSquareInline from '../assets/logo-square-256.webp?inline';
+import stockdeskIconInline from '../assets/stockdesk-icon.webp?inline';
 
 export const LOADER_MIN_MS = 4000;
 const LOADER_MAX_MS = 4600;
 
-const LOADER_STEPS = [
+const STUDIO_STEPS = [
   'Iniciando Studio Lexair…',
   'Cargando proyectos y catálogo en vivo…',
   'Preparando tu experiencia…',
 ];
 
-function shouldSkipInEnv(): boolean {
+const STOCKDESK_WEB_STEPS = [
+  'Conectando Studio Lexair con StockDesk…',
+  'Sincronizando catálogo, planes y licencias…',
+  'Preparando tu plataforma StockDesk…',
+];
+
+const STOCKDESK_PANEL_STEPS = [
+  'Conectando Studio Lexair con StockDesk…',
+  'Sincronizando panel administrativo y árbol de cajas…',
+  'Preparando centro de control StockDesk…',
+];
+
+function isStockDeskPlatformPath(pathname: string): boolean {
+  const p = pathname.toLowerCase();
+  return p === '/stockdesk' || p === '/stockdesk/' || p === '/stockdesk/panel' || p.startsWith('/stockdesk/panel/');
+}
+
+function shouldSkipInEnv(pathname: string): boolean {
   if (typeof window === 'undefined') return true;
-  const p = window.location.pathname || '';
+  const p = pathname || window.location.pathname || '';
   if (
     p === '/stockdesk/app' ||
     p.startsWith('/stockdesk/app/') ||
@@ -26,10 +44,56 @@ function shouldSkipInEnv(): boolean {
   return typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 }
 
-export function PageLoader({ forceShow = false }: { forceShow?: boolean } = {}) {
-  const [visible, setVisible] = useState<boolean>(() => (forceShow ? true : !shouldSkipInEnv()));
+export function PageLoader({
+  forceShow = false,
+  pathname,
+  forceMode,
+}: {
+  forceShow?: boolean;
+  pathname?: string;
+  forceMode?: 'studio' | 'stockdesk-web' | 'stockdesk-panel';
+} = {}) {
+  const activePath =
+    typeof pathname === 'string'
+      ? pathname
+      : typeof window !== 'undefined'
+        ? window.location.pathname || '/'
+        : '/';
+
+  const resolveMode = useCallback(
+    (p: string): 'studio' | 'stockdesk-web' | 'stockdesk-panel' => {
+      if (forceMode) return forceMode;
+      const low = p.toLowerCase();
+      if (low === '/stockdesk/panel' || low.startsWith('/stockdesk/panel/')) return 'stockdesk-panel';
+      if (low === '/stockdesk' || low === '/stockdesk/') return 'stockdesk-web';
+      return 'studio';
+    },
+    [forceMode],
+  );
+
+  const mode = resolveMode(activePath);
+  const isBridge = mode === 'stockdesk-web' || mode === 'stockdesk-panel';
+
+  const [visible, setVisible] = useState<boolean>(() => (forceShow ? true : !shouldSkipInEnv(activePath)));
   const [leaving, setLeaving] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
+  const [runNonce, setRunNonce] = useState(0);
+  const prevScopeRef = useRef<'studio' | 'stockdesk'>(isStockDeskPlatformPath(activePath) ? 'stockdesk' : 'studio');
+
+  // Cuando el usuario navega desde Studio Lexair hacia /stockdesk o /stockdesk/panel,
+  // reproduce la pantalla de sincronización Studio Lexair ↔ StockDesk.
+  useEffect(() => {
+    const nextScope = isStockDeskPlatformPath(activePath) ? 'stockdesk' : 'studio';
+    if (prevScopeRef.current !== nextScope) {
+      prevScopeRef.current = nextScope;
+      if (!forceShow && !shouldSkipInEnv(activePath) && nextScope === 'stockdesk') {
+        setLeaving(false);
+        setStepIdx(0);
+        setVisible(true);
+        setRunNonce((n) => n + 1);
+      }
+    }
+  }, [activePath, forceShow]);
 
   const dismiss = useCallback(() => {
     setLeaving(true);
@@ -66,7 +130,7 @@ export function PageLoader({ forceShow = false }: { forceShow?: boolean } = {}) 
       window.clearTimeout(leaveTimer);
       window.clearTimeout(maxTimer);
     };
-  }, [visible, dismiss]);
+  }, [visible, runNonce, dismiss]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -76,41 +140,116 @@ export function PageLoader({ forceShow = false }: { forceShow?: boolean } = {}) 
 
   if (!visible) return null;
 
+  const steps =
+    mode === 'stockdesk-panel'
+      ? STOCKDESK_PANEL_STEPS
+      : mode === 'stockdesk-web'
+        ? STOCKDESK_WEB_STEPS
+        : STUDIO_STEPS;
+
   return (
     <div
-      className={`page-loader${leaving ? ' is-leaving' : ''}`}
+      className={`page-loader${isBridge ? ' page-loader--bridge' : ''}${leaving ? ' is-leaving' : ''}`}
       role="status"
       aria-live="polite"
-      aria-label="Cargando StudioLexair"
+      aria-label={isBridge ? 'Sincronizando Studio Lexair con StockDesk' : 'Cargando StudioLexair'}
     >
-      <div className="page-loader__card">
-        <div className="page-loader__emblem" aria-hidden="true">
-          <span className="page-loader__glow" />
-          <svg className="page-loader__ring" viewBox="0 0 96 96">
-            <circle className="page-loader__track" cx="48" cy="48" r="42" />
-            <circle className="page-loader__arc" cx="48" cy="48" r="42" />
-          </svg>
-          <svg className="page-loader__ring page-loader__ring--inner" viewBox="0 0 96 96">
-            <circle className="page-loader__orbit" cx="48" cy="48" r="34" />
-          </svg>
-          <img
-            src={logoSquareInline}
-            alt=""
-            width={52}
-            height={52}
-            className="page-loader__logo"
-            loading="eager"
-            decoding="sync"
-          />
-        </div>
+      <div className={`page-loader__card${isBridge ? ' page-loader__card--bridge' : ''}`}>
+        {isBridge ? (
+          <div className="page-loader__bridge-stage" aria-hidden="true">
+            <div className="page-loader__emblem page-loader__emblem--sm">
+              <span className="page-loader__glow" />
+              <svg className="page-loader__ring" viewBox="0 0 96 96">
+                <circle className="page-loader__track" cx="48" cy="48" r="42" />
+                <circle className="page-loader__arc" cx="48" cy="48" r="42" />
+              </svg>
+              <svg className="page-loader__ring page-loader__ring--inner" viewBox="0 0 96 96">
+                <circle className="page-loader__orbit" cx="48" cy="48" r="34" />
+              </svg>
+              <img
+                src={logoSquareInline}
+                alt=""
+                width={46}
+                height={46}
+                className="page-loader__logo"
+                loading="eager"
+                decoding="sync"
+              />
+            </div>
+
+            <div className="page-loader__bridge-track">
+              <svg viewBox="0 0 120 40" className="page-loader__bridge-svg">
+                <defs>
+                  <linearGradient id="sdBridgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#0b5ed7" />
+                    <stop offset="50%" stopColor="#6366f1" />
+                    <stop offset="100%" stopColor="#f97316" />
+                  </linearGradient>
+                </defs>
+                <line x1="4" y1="14" x2="116" y2="14" className="page-loader__bridge-rail" />
+                <line x1="4" y1="26" x2="116" y2="26" className="page-loader__bridge-rail" />
+                <line x1="4" y1="14" x2="116" y2="14" stroke="url(#sdBridgeGrad)" className="page-loader__bridge-flow" />
+                <line x1="4" y1="26" x2="116" y2="26" stroke="url(#sdBridgeGrad)" className="page-loader__bridge-flow page-loader__bridge-flow--rev" />
+                <circle cx="60" cy="20" r="6" className="page-loader__bridge-hub" />
+                <circle cx="60" cy="20" r="2.6" className="page-loader__bridge-core" />
+              </svg>
+            </div>
+
+            <div className="page-loader__emblem page-loader__emblem--sm page-loader__emblem--sd">
+              <span className="page-loader__glow page-loader__glow--sd" />
+              <svg className="page-loader__ring" viewBox="0 0 96 96">
+                <circle className="page-loader__track" cx="48" cy="48" r="42" />
+                <circle className="page-loader__arc page-loader__arc--sd" cx="48" cy="48" r="42" />
+              </svg>
+              <svg className="page-loader__ring page-loader__ring--inner" viewBox="0 0 96 96">
+                <circle className="page-loader__orbit page-loader__orbit--sd" cx="48" cy="48" r="34" />
+              </svg>
+              <img
+                src={stockdeskIconInline}
+                alt=""
+                width={46}
+                height={46}
+                className="page-loader__logo"
+                loading="eager"
+                decoding="sync"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="page-loader__emblem" aria-hidden="true">
+            <span className="page-loader__glow" />
+            <svg className="page-loader__ring" viewBox="0 0 96 96">
+              <circle className="page-loader__track" cx="48" cy="48" r="42" />
+              <circle className="page-loader__arc" cx="48" cy="48" r="42" />
+            </svg>
+            <svg className="page-loader__ring page-loader__ring--inner" viewBox="0 0 96 96">
+              <circle className="page-loader__orbit" cx="48" cy="48" r="34" />
+            </svg>
+            <img
+              src={logoSquareInline}
+              alt=""
+              width={52}
+              height={52}
+              className="page-loader__logo"
+              loading="eager"
+              decoding="sync"
+            />
+          </div>
+        )}
 
         <div className="page-loader__copy">
-          <strong className="page-loader__brand">Studio Lexair</strong>
-          <span className="page-loader__sub">{LOADER_STEPS[stepIdx]}</span>
+          <strong className="page-loader__brand">
+            {mode === 'stockdesk-panel'
+              ? 'StockDesk Panel · Studio Lexair'
+              : mode === 'stockdesk-web'
+                ? 'StockDesk · Studio Lexair'
+                : 'Studio Lexair'}
+          </strong>
+          <span className="page-loader__sub">{steps[stepIdx]}</span>
         </div>
 
         <div className="page-loader__bar" aria-hidden="true">
-          <span className="page-loader__fill" />
+          <span className={`page-loader__fill${isBridge ? ' page-loader__fill--bridge' : ''}`} />
         </div>
 
         <button type="button" className="page-loader__skip" onClick={dismiss}>

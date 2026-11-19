@@ -178,9 +178,9 @@ export function AppRoutes() {
   const { pathname } = useLocation();
   return (
     <>
-    <PageLoader />
+    <PageLoader pathname={pathname} />
     <ContentGuard />
-    <PwaStatus />
+    <PwaStatus pathname={pathname} />
     <SyncPill />
     <ErrorBoundary resetKey={pathname}>
       <Suspense fallback={null}>

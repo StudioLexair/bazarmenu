@@ -3,12 +3,18 @@ import logoSquareInline from '../assets/logo-square-256.webp?inline';
 import stockdeskIconInline from '../assets/stockdesk-icon.webp?inline';
 import {
   applyUpdate,
+  dismissActiveUpdateModal,
   dismissInstallModal,
+  getActiveUpdateSnapshot,
   getInstallSnapshot,
   promptNativeInstall,
   registerServiceWorker,
+  resolveAppChannel,
   subscribeInstall,
   subscribeUpdate,
+  syncRoutePwaContext,
+  type ActiveUpdateSnapshot,
+  type AppChannel,
   type InstallSnapshot,
 } from '../pwa';
 import { Icon } from './Icon';
@@ -23,18 +29,48 @@ interface ReleaseNotes {
 }
 
 export const DEFAULT_RELEASE_NOTES: ReleaseNotes = {
-  version: '2026.11.20-stockdesk-ux-v6',
+  version: '2026.11.20-studio-v6',
   title: 'Studio Lexair tiene novedades',
   description:
-    'Descarga StockDesk directo sin pestañas externas, estrenamos los logos oficiales, alineamos el selector de pagos y renovamos el aviso de instalación.',
+    'Corregimos la cabecera móvil, añadimos el modal limpio de instalación con botón siempre accesible y separamos por completo los canales de actualización.',
   features: [
-    'Descargas directas inmediatas sin abrir páginas en blanco',
-    'Logos oficiales en Studio Lexair y StockDesk comercial',
-    'Modal de instalación limpio sin interferir con la cabecera móvil',
+    'Logos oficiales instantáneos sin parpadeos ni huecos en móvil',
+    'Modal de instalación limpio sin superponerse a la cabecera',
+    'Actualizaciones e instalación separadas entre Studio Lexair y StockDesk',
   ],
 };
 
-const DISMISSED_KEY = 'lexair_update_dismissed';
+const DEFAULT_NOTES_BY_CHANNEL: Record<Exclude<AppChannel, 'private'>, ReleaseNotes> = {
+  studio: DEFAULT_RELEASE_NOTES,
+  'stockdesk-web': {
+    version: '2026.11.20-sd-web-v2',
+    title: 'StockDesk Web tiene mejoras',
+    description:
+      'Descargas directas sin abrir pestañas externas, selector de planes alineado, nueva animación de conexión y sistema de actualización propio.',
+    features: [
+      'Descarga directa de .exe, .zip y .apk desde el mismo sitio sin salir a GitHub',
+      'Pantalla de carga conectando Studio Lexair y StockDesk',
+      'Selector de pagos alineado y logo oficial de StockDesk en la cabecera',
+    ],
+  },
+  'stockdesk-panel': {
+    version: '2026.11.20-sd-panel-v2',
+    title: 'StockDesk Panel tiene novedades',
+    description:
+      'Actualizamos el panel administrativo con el logo oficial, pantalla de sincronización con Studio Lexair y canal de actualizaciones propio.',
+    features: [
+      'Pantalla de conexión animada Studio Lexair ↔ StockDesk al entrar al panel',
+      'Descargas directas de instaladores para tus cajas y dispositivos',
+      'Sistema de actualización independiente para StockDesk Panel',
+    ],
+  },
+};
+
+function feedUrlForChannel(channel: Exclude<AppChannel, 'private'>): string {
+  if (channel === 'stockdesk-web') return '/stockdesk/release-notes.json';
+  if (channel === 'stockdesk-panel') return '/stockdesk/panel-release-notes.json';
+  return '/release-notes.json';
+}
 
 function formatShortDate(raw?: string): string | null {
   if (!raw) return null;
@@ -44,39 +80,43 @@ function formatShortDate(raw?: string): string | null {
 }
 
 // Gestiona el estado de conexión (toast flotante abajo), el modal accesible de instalación
-// y la ventana de actualización sin superponer banners pegajosos sobre la cabecera.
-export function PwaStatus() {
-  const [installState, setInstallState] = useState<InstallSnapshot>(() => getInstallSnapshot());
+// y la ventana de actualización independiente por aplicación (Studio Lexair, StockDesk Web y StockDesk Panel).
+export function PwaStatus({ pathname }: { pathname?: string } = {}) {
+  const activePath =
+    typeof pathname === 'string'
+      ? pathname
+      : typeof window !== 'undefined'
+        ? window.location.pathname || '/'
+        : '/';
+
+  const [installState, setInstallState] = useState<InstallSnapshot>(() => getInstallSnapshot(activePath));
+  const [updateSnap, setUpdateSnap] = useState<ActiveUpdateSnapshot>(() => getActiveUpdateSnapshot(activePath));
   const [installing, setInstalling] = useState(false);
-  const [updateReady, setUpdateReady] = useState(false);
   const [updating, setUpdating] = useState(false);
-  const [releaseNotes, setReleaseNotes] = useState<ReleaseNotes>(DEFAULT_RELEASE_NOTES);
+  const [releaseNotes, setReleaseNotes] = useState<ReleaseNotes>(() => {
+    const ch = resolveAppChannel(activePath);
+    return ch === 'private' ? DEFAULT_RELEASE_NOTES : DEFAULT_NOTES_BY_CHANNEL[ch];
+  });
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const dialogRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const installDialogRef = useRef<HTMLElement | null>(null);
   const installCloseRef = useRef<HTMLButtonElement | null>(null);
 
-  const isStockDeskRoute =
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/stockdesk');
+  const channel = resolveAppChannel(activePath);
+  const isStockDeskPlatform = channel === 'stockdesk-web' || channel === 'stockdesk-panel';
+  const effectiveChannel: Exclude<AppChannel, 'private'> = channel === 'private' ? 'studio' : channel;
+  const updateReady = updateSnap.pending && channel !== 'private';
 
   const dismiss = () => {
-    try {
-      const ver = releaseNotes.buildId
-        ? `${releaseNotes.version?.trim() || 'live'}+${releaseNotes.buildId}`
-        : releaseNotes.version?.trim() || 'sw-waiting';
-      sessionStorage.setItem(DISMISSED_KEY, ver);
-    } catch {
-      /* sin almacenamiento */
-    }
-    setUpdateReady(false);
+    dismissActiveUpdateModal(effectiveChannel);
+    setUpdateSnap(getActiveUpdateSnapshot(activePath));
   };
 
   useEffect(() => {
     registerServiceWorker();
-    const unsubUpdate = subscribeUpdate(() => setUpdateReady(true));
-    const unsubInstall = subscribeInstall(() => setInstallState(getInstallSnapshot()));
-    setInstallState(getInstallSnapshot());
+    const unsubUpdate = subscribeUpdate(() => setUpdateSnap(getActiveUpdateSnapshot(activePath)));
+    const unsubInstall = subscribeInstall(() => setInstallState(getInstallSnapshot(activePath)));
 
     const onOnline = () => setOnline(true);
     const onOffline = () => setOnline(false);
@@ -89,12 +129,33 @@ export function PwaStatus() {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, []);
+  }, [activePath]);
+
+  useEffect(() => {
+    syncRoutePwaContext(activePath);
+    setInstallState(getInstallSnapshot(activePath));
+    setUpdateSnap(getActiveUpdateSnapshot(activePath));
+    const ch = resolveAppChannel(activePath);
+    if (ch !== 'private') {
+      setReleaseNotes(DEFAULT_NOTES_BY_CHANNEL[ch]);
+    }
+  }, [activePath]);
 
   useEffect(() => {
     if (!updateReady) return;
+    const defaults = DEFAULT_NOTES_BY_CHANNEL[effectiveChannel];
+    if (updateSnap.notes?.features?.length) {
+      setReleaseNotes({
+        version: updateSnap.notes.version,
+        buildId: updateSnap.notes.buildId,
+        releasedAt: updateSnap.notes.releasedAt,
+        title: updateSnap.notes.title || defaults.title,
+        description: updateSnap.notes.description || defaults.description,
+        features: updateSnap.notes.features,
+      });
+    }
     const ac = new AbortController();
-    void fetch(`/release-notes.json?t=${Date.now()}`, { cache: 'no-store', signal: ac.signal })
+    void fetch(`${feedUrlForChannel(effectiveChannel)}?t=${Date.now()}`, { cache: 'no-store', signal: ac.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((raw: unknown) => {
         if (!raw || typeof raw !== 'object' || ac.signal.aborted) return;
@@ -108,13 +169,13 @@ export function PwaStatus() {
           .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
           .slice(0, 4);
         const title =
-          typeof data.title === 'string' && data.title.trim() ? data.title.trim() : DEFAULT_RELEASE_NOTES.title;
+          typeof data.title === 'string' && data.title.trim() ? data.title.trim() : defaults.title;
         const description =
           typeof data.description === 'string' && data.description.trim()
             ? data.description.trim()
             : features.length > 0
               ? 'Ya está lista una versión más rápida y cuidada para tu sesión actual.'
-              : DEFAULT_RELEASE_NOTES.description;
+              : defaults.description;
         if (features.length > 0) {
           setReleaseNotes({
             version: typeof data.version === 'string' ? data.version.trim() : undefined,
@@ -127,10 +188,10 @@ export function PwaStatus() {
         }
       })
       .catch(() => {
-        /* mantiene DEFAULT_RELEASE_NOTES si no hay red */
+        /* mantiene notas por defecto del canal si no hay red */
       });
     return () => ac.abort();
-  }, [updateReady]);
+  }, [updateReady, effectiveChannel, updateSnap.notes]);
 
   useEffect(() => {
     if (!updateReady) return;
@@ -181,7 +242,7 @@ export function PwaStatus() {
     };
   }, [updateReady, updating]);
 
-  const showInstallModal = installState.modalOpen && !updateReady;
+  const showInstallModal = installState.modalOpen && !updateReady && channel !== 'private';
 
   useEffect(() => {
     if (!showInstallModal) return;
@@ -194,7 +255,7 @@ export function PwaStatus() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (!installing) dismissInstallModal();
+        if (!installing) dismissInstallModal(activePath);
         return;
       }
       if (event.key !== 'Tab') return;
@@ -225,7 +286,7 @@ export function PwaStatus() {
       document.body.style.overflow = previousOverflow;
       if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [showInstallModal, installing]);
+  }, [showInstallModal, installing, activePath]);
 
   const handleInstallClick = async () => {
     if (!installState.canPrompt) return;
@@ -254,6 +315,13 @@ export function PwaStatus() {
             'También puedes abrir el menú del navegador y elegir «Instalar aplicación».',
           ];
 
+  const updateChannelBadge =
+    effectiveChannel === 'stockdesk-panel'
+      ? 'Actualización · StockDesk Panel'
+      : effectiveChannel === 'stockdesk-web'
+        ? 'Actualización · StockDesk Web'
+        : 'Actualización · Studio Lexair';
+
   return (
     <>
       {!online && (
@@ -267,12 +335,12 @@ export function PwaStatus() {
         <div
           className="pwa-update pwa-install"
           onClick={(event) => {
-            if (event.target === event.currentTarget && !installing) dismissInstallModal();
+            if (event.target === event.currentTarget && !installing) dismissInstallModal(activePath);
           }}
         >
           <section
             ref={installDialogRef}
-            className={`pwa-update__dialog pwa-install__dialog${isStockDeskRoute ? ' is-stockdesk' : ''}`}
+            className={`pwa-update__dialog pwa-install__dialog${isStockDeskPlatform ? ' is-stockdesk' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="pwa-install-title"
@@ -285,7 +353,7 @@ export function PwaStatus() {
               className="pwa-update__close"
               aria-label="Cerrar aviso de instalación"
               disabled={installing}
-              onClick={dismissInstallModal}
+              onClick={() => dismissInstallModal(activePath)}
             >
               <Icon name="close" size={19} />
             </button>
@@ -293,7 +361,7 @@ export function PwaStatus() {
             <div className="pwa-install__hero">
               <div className="pwa-install__icon-wrap" aria-hidden="true">
                 <img
-                  src={isStockDeskRoute ? stockdeskIconInline : logoSquareInline}
+                  src={isStockDeskPlatform ? stockdeskIconInline : logoSquareInline}
                   alt=""
                   width={68}
                   height={68}
@@ -301,26 +369,28 @@ export function PwaStatus() {
               </div>
               <span className="pwa-install__pill">
                 <Icon name="sparkle" size={13} />
-                <span>{isStockDeskRoute ? 'App instalable · StockDesk' : 'App instalable · Studio Lexair'}</span>
+                <span>
+                  {isStockDeskPlatform ? 'Plataforma StockDesk · Web y Panel' : 'App instalable · Studio Lexair'}
+                </span>
               </span>
             </div>
 
             <div className="pwa-update__body">
               <h2 id="pwa-install-title" className="pwa-update__title">
-                {isStockDeskRoute
+                {isStockDeskPlatform
                   ? 'Instala StockDesk en tu dispositivo'
                   : 'Instala Studio Lexair en tu dispositivo'}
               </h2>
               <p id="pwa-install-description" className="pwa-update__description">
-                {isStockDeskRoute
-                  ? 'Abre tu sistema de ventas e inventario como una aplicación independiente desde tu pantalla de inicio.'
+                {isStockDeskPlatform
+                  ? 'Instala la plataforma StockDesk (web comercial y panel administrativo) con su icono propio. El punto de venta Online se instala aparte dentro de la app POS.'
                   : 'Ten el catálogo, planes y herramientas de Studio Lexair a un toque desde tu pantalla de inicio.'}
               </p>
 
               <ul className="pwa-update__features" aria-label="Ventajas de instalar la aplicación">
                 <li>
                   <span className="pwa-update__feat-icon" aria-hidden="true"><Icon name="check" size={13} /></span>
-                  <span className="pwa-update__feat-text">Acceso directo sin barra del navegador</span>
+                  <span className="pwa-update__feat-text">Acceso directo con icono independiente</span>
                 </li>
                 <li>
                   <span className="pwa-update__feat-icon" aria-hidden="true"><Icon name="check" size={13} /></span>
@@ -328,7 +398,7 @@ export function PwaStatus() {
                 </li>
                 <li>
                   <span className="pwa-update__feat-icon" aria-hidden="true"><Icon name="check" size={13} /></span>
-                  <span className="pwa-update__feat-text">Siempre accesible desde el botón Instalar app</span>
+                  <span className="pwa-update__feat-text">Siempre disponible desde el botón Instalar app</span>
                 </li>
               </ul>
 
@@ -353,7 +423,7 @@ export function PwaStatus() {
                     type="button"
                     className="pwa-update__later"
                     disabled={installing}
-                    onClick={dismissInstallModal}
+                    onClick={() => dismissInstallModal(activePath)}
                   >
                     Ahora no
                   </button>
@@ -367,18 +437,18 @@ export function PwaStatus() {
                     ))}
                   </ol>
                   <div className="pwa-update__actions">
-                    {isStockDeskRoute && installState.platformHint === 'android' && (
+                    {isStockDeskPlatform && installState.platformHint === 'android' && (
                       <a
                         className="btn btn--primary pwa-update__apply"
                         href="/stockdesk/downloads/StockDesk-arm64.apk"
                         download="StockDesk-arm64.apk"
-                        onClick={dismissInstallModal}
+                        onClick={() => dismissInstallModal(activePath)}
                       >
                         <Icon name="download" size={18} />
                         <span>Descargar app nativa Android (.apk)</span>
                       </a>
                     )}
-                    <button type="button" className="pwa-update__later" onClick={dismissInstallModal}>
+                    <button type="button" className="pwa-update__later" onClick={() => dismissInstallModal(activePath)}>
                       Entendido
                     </button>
                   </div>
@@ -386,7 +456,7 @@ export function PwaStatus() {
               )}
 
               <p className="pwa-update__note">
-                <Icon name="shield" size={14} /> Sin anuncios ni consumo extra · Puedes cerrarlo y volver cuando quieras.
+                <Icon name="shield" size={14} /> Instalación independiente por aplicación · Puedes cerrarlo cuando quieras.
               </p>
             </div>
           </section>
@@ -402,25 +472,40 @@ export function PwaStatus() {
         >
           <section
             ref={dialogRef}
-            className="pwa-update__dialog"
+            className={`pwa-update__dialog${isStockDeskPlatform ? ' is-stockdesk' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="pwa-update-title"
             aria-describedby="pwa-update-description"
             tabIndex={-1}
           >
-            <div className="pwa-update__art" aria-hidden="true">
-              <div className="pwa-update__art-glow" />
-              <span className="pwa-update__art-badge">
-                <Icon name="sparkle" size={14} />
-                <span>{releaseDateLabel ? `Novedades · ${releaseDateLabel}` : 'Nueva versión lista'}</span>
-              </span>
-              <img src="/brand/update-modal.webp" alt="" width="720" height="683" />
-              <span className="pwa-update__art-note">
-                <span className="pwa-update__art-check"><Icon name="check" size={14} /></span>
-                <span><strong>Todo listo</strong><small>Sin perder tus datos</small></span>
-              </span>
-            </div>
+            {isStockDeskPlatform ? (
+              <div className="pwa-install__hero" aria-hidden="true">
+                <span className="pwa-update__art-badge">
+                  <Icon name="sparkle" size={14} />
+                  <span>{releaseDateLabel ? `Novedades · ${releaseDateLabel}` : 'Nueva versión lista'}</span>
+                </span>
+                <div className="pwa-install__icon-wrap">
+                  <img src={stockdeskIconInline} alt="" width={68} height={68} />
+                </div>
+                <span className="pwa-install__pill">
+                  <span>{effectiveChannel === 'stockdesk-panel' ? 'StockDesk Panel · Centro de control' : 'StockDesk · Plataforma comercial'}</span>
+                </span>
+              </div>
+            ) : (
+              <div className="pwa-update__art" aria-hidden="true">
+                <div className="pwa-update__art-glow" />
+                <span className="pwa-update__art-badge">
+                  <Icon name="sparkle" size={14} />
+                  <span>{releaseDateLabel ? `Novedades · ${releaseDateLabel}` : 'Nueva versión lista'}</span>
+                </span>
+                <img src="/brand/update-modal.webp" alt="" width="720" height="683" />
+                <span className="pwa-update__art-note">
+                  <span className="pwa-update__art-check"><Icon name="check" size={14} /></span>
+                  <span><strong>Todo listo</strong><small>Sin perder tus datos</small></span>
+                </span>
+              </div>
+            )}
 
             <button
               ref={closeButtonRef}
@@ -435,7 +520,7 @@ export function PwaStatus() {
 
             <div className="pwa-update__body">
               <div className="pwa-update__meta-row">
-                <div className="pwa-update__eyebrow"><span aria-hidden="true" /> Actualización disponible</div>
+                <div className="pwa-update__eyebrow"><span aria-hidden="true" /> {updateChannelBadge}</div>
                 {releaseNotes.version && (
                   <span className="pwa-update__ver-pill">{releaseNotes.version}</span>
                 )}
@@ -462,7 +547,7 @@ export function PwaStatus() {
                   disabled={updating}
                   onClick={() => {
                     setUpdating(true);
-                    applyUpdate();
+                    applyUpdate(effectiveChannel);
                   }}
                 >
                   <Icon name="refresh" size={18} />
@@ -474,7 +559,7 @@ export function PwaStatus() {
                 </button>
               </div>
               <p className="pwa-update__note">
-                <Icon name="shield" size={14} /> Tu sesión se mantiene intacta · recarga en segundos.
+                <Icon name="shield" size={14} /> Canal independiente · Tu sesión se mantiene intacta.
               </p>
             </div>
           </section>

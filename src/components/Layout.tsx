@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import logoSquareInline from '../assets/logo-square-256.webp?inline';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
-import { getInstallSnapshot, openInstallModal, subscribeInstall } from '../pwa';
+import { getInstallSnapshot, openInstallModal, resolveAppChannel, subscribeInstall } from '../pwa';
 import { Icon } from './Icon';
 import { SiteAds } from './SiteAds';
 import { CommandPalette, type CommandItem } from './CommandPalette';
@@ -75,12 +75,30 @@ function MoreMenu({ showInstall, onOpenInstall }: { showInstall: boolean; onOpen
         <Icon name="chevron" size={14} />
       </button>
       <div id="more-menu" className="more__panel" hidden={!open}>
-        {MORE_ITEMS.map((item) => (
-          <NavLink key={item.to} to={item.to} onClick={() => setOpen(false)}>
-            <span className="more__label">{item.label}</span>
-            <span className="more__hint">{item.hint}</span>
-          </NavLink>
-        ))}
+        {MORE_ITEMS.map((item) => {
+          const isExternalStandaloneJump =
+            item.to === '/stockdesk' &&
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(display-mode: standalone)').matches;
+          return isExternalStandaloneJump ? (
+            <a
+              key={item.to}
+              href={item.to}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+            >
+              <span className="more__label">{item.label}</span>
+              <span className="more__hint">{item.hint}</span>
+            </a>
+          ) : (
+            <NavLink key={item.to} to={item.to} onClick={() => setOpen(false)}>
+              <span className="more__label">{item.label}</span>
+              <span className="more__hint">{item.hint}</span>
+            </NavLink>
+          );
+        })}
         {showInstall && (
           <button
             type="button"
@@ -230,12 +248,12 @@ export function Layout() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const [installState, setInstallState] = useState(() => getInstallSnapshot());
+  const [installState, setInstallState] = useState(() => getInstallSnapshot(pathname));
   useEffect(() => {
-    setInstallState(getInstallSnapshot());
-    return subscribeInstall(() => setInstallState(getInstallSnapshot()));
-  }, []);
-  const showInstallBtn = !installState.installed;
+    setInstallState(getInstallSnapshot(pathname));
+    return subscribeInstall(() => setInstallState(getInstallSnapshot(pathname)));
+  }, [pathname]);
+  const showInstallBtn = !installState.installed && resolveAppChannel(pathname) !== 'private';
 
   // Cierra el menú con la tecla Escape.
   useEffect(() => {
@@ -270,7 +288,7 @@ export function Layout() {
                   <NavLink to={item.to}>{item.label}</NavLink>
                 </li>
               ))}
-              <MoreMenu showInstall={showInstallBtn} onOpenInstall={openInstallModal} />
+              <MoreMenu showInstall={showInstallBtn} onOpenInstall={() => openInstallModal(pathname)} />
             </ul>
             <button
               type="button"
@@ -350,7 +368,7 @@ export function Layout() {
                 <button
                   type="button"
                   className="btn btn--ghost btn--small"
-                  onClick={openInstallModal}
+                  onClick={() => openInstallModal(pathname)}
                 >
                   <Icon name="download" size={15} /> Instalar app
                 </button>

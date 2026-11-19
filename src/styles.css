@@ -3359,6 +3359,126 @@ a.trust-strip__item:hover { border-color: var(--blue); }
 .sd-versions-item__info { display: grid; gap: 0.2rem; min-width: 0; flex: 1 1 250px; }
 .sd-versions-item__top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
 
+/* ===== Pantalla de sincronización dual Studio Lexair ↔ StockDesk ===== */
+.page-loader--bridge {
+  background:
+    radial-gradient(640px 320px at 20% 25%, rgba(11, 94, 215, 0.08), transparent 70%),
+    radial-gradient(640px 320px at 80% 75%, rgba(249, 115, 22, 0.09), transparent 70%),
+    var(--bg);
+}
+.page-loader__card--bridge {
+  min-width: min(390px, 92vw);
+  padding: 2.2rem 2rem;
+  gap: 1.05rem;
+}
+.page-loader__bridge-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+}
+.page-loader__emblem--sm {
+  width: 78px;
+  height: 78px;
+  flex: 0 0 auto;
+}
+.page-loader__emblem--sm .page-loader__logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.page-loader__glow--sd {
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.24), transparent 68%);
+}
+.page-loader__arc--sd {
+  stroke: #ea580c;
+}
+.page-loader__orbit--sd {
+  stroke: #f97316;
+}
+.page-loader__bridge-track {
+  flex: 1 1 84px;
+  max-width: 124px;
+  min-width: 68px;
+  display: grid;
+  place-items: center;
+}
+.page-loader__bridge-svg {
+  width: 100%;
+  height: 40px;
+  overflow: visible;
+}
+.page-loader__bridge-rail {
+  stroke: var(--border);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.page-loader__bridge-flow {
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-dasharray: 12 10;
+  animation: lxBridgeFlow 1.15s linear infinite;
+}
+.page-loader__bridge-flow--rev {
+  animation-direction: reverse;
+}
+.page-loader__bridge-hub {
+  fill: var(--card);
+  stroke: #6366f1;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lxBridgeHub 1.6s ease-in-out infinite;
+}
+.page-loader__bridge-core {
+  fill: #ea580c;
+}
+.page-loader__fill--bridge {
+  background: linear-gradient(90deg, #0b5ed7 0%, #6366f1 50%, #ea580c 100%);
+}
+@keyframes lxBridgeFlow {
+  from { stroke-dashoffset: 44; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes lxBridgeHub {
+  0%, 100% { transform: scale(0.95); }
+  50% { transform: scale(1.14); }
+}
+
+/* ===== Cabecera y píldoras de versión en modales de actualización por app ===== */
+.pwa-update__meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.pwa-update__ver-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.pwa-update__dialog.is-stockdesk .pwa-update__eyebrow {
+  color: #ea580c;
+}
+.pwa-update__dialog.is-stockdesk .pwa-update__eyebrow span {
+  background: #ea580c;
+}
+.pwa-update__dialog.is-stockdesk .pwa-update__feat-icon {
+  background: #fff7ed;
+  color: #ea580c;
+}
+.pwa-update__dialog.is-stockdesk .btn--primary {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  border-color: #ea580c;
+}
+
+
 
 
 
