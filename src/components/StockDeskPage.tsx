@@ -38,7 +38,13 @@ import {
   type StockDeskCatalogResponse,
   type StockDeskModality,
 } from '../lib/stockdeskCatalog';
-import { STOCKDESK_CUENTA_URL, STOCKDESK_DEVICE_BUILDS, STOCKDESK_SHA256_SUMS_URL } from '../data/stockdeskReleases';
+import {
+  STOCKDESK_CUENTA_URL,
+  STOCKDESK_DEVICE_BUILDS,
+  STOCKDESK_DOWNLOAD_VARIANTS,
+  detectClientPlatform,
+  type StockDeskDownloadVariant,
+} from '../data/stockdeskReleases';
 import { getSupabase } from '../lib/supabase';
 import { Icon } from './Icon';
 import { ControlMapButton, ControlMapModal, type ControlModalTab } from './ControlMapModal';
@@ -76,6 +82,25 @@ export function StockDeskPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [ctrlOpen, setCtrlOpen] = useState(false);
   const [ctrlTab, setCtrlTab] = useState<ControlModalTab>('controls');
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [downloadingLabel, setDownloadingLabel] = useState<string | null>(null);
+  const detectedDevice = useMemo(() => detectClientPlatform(), []);
+
+  useEffect(() => {
+    if (!versionsOpen) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        setVersionsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [versionsOpen]);
+
+  const notifyDownloadStart = (label: string) => {
+    setDownloadingLabel(label);
+  };
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -813,50 +838,187 @@ export function StockDeskPage() {
         <section id="descargas-stockdesk" className="section" style={{ paddingTop: 0 }} aria-label="Descargas por dispositivo">
           <div className="container">
             <div className="section-head">
-              <p className="eyebrow">Android · Windows · Web</p>
-              <h2>Descargas por dispositivo</h2>
+              <p className="eyebrow">Android · Windows · Navegador</p>
+              <h2>Descarga StockDesk en tu dispositivo</h2>
             </div>
 
+            <div className="card sd-dl-smart" role="region" aria-label="Descarga recomendada para tu equipo">
+              <div className="sd-dl-smart__info">
+                <span className="badge badge--sd">
+                  Equipo detectado · {detectedDevice.deviceLabel}
+                </span>
+                <h3>
+                  {detectedDevice.platform === 'windows'
+                    ? 'App oficial para tu PC Windows'
+                    : detectedDevice.platform === 'android'
+                      ? 'App móvil oficial para tu Android'
+                      : 'StockDesk Online listo para abrir'}
+                </h3>
+                <p className="adm-small adm-muted" style={{ margin: 0 }}>
+                  {detectedDevice.recommendedBuild.subtitle}
+                </p>
+              </div>
+              <div className="sd-dl-smart__actions">
+                {detectedDevice.recommendedBuild.url && detectedDevice.recommendedBuild.external ? (
+                  <a
+                    className="btn btn--primary"
+                    href={detectedDevice.recommendedBuild.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download={detectedDevice.recommendedBuild.fileName}
+                    onClick={() =>
+                      notifyDownloadStart(
+                        detectedDevice.recommendedBuild.fileName || detectedDevice.recommendedBuild.title,
+                      )
+                    }
+                  >
+                    <Icon name="rocket" size={16} />
+                    <span>
+                      {detectedDevice.recommendedBuild.actionLabel} para {detectedDevice.deviceLabel}
+                    </span>
+                  </a>
+                ) : detectedDevice.recommendedBuild.url ? (
+                  <a className="btn btn--primary" href={detectedDevice.recommendedBuild.url} target="_top">
+                    <Icon name="rocket" size={16} />
+                    <span>{detectedDevice.recommendedBuild.actionLabel}</span>
+                  </a>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() => setVersionsOpen(true)}
+                >
+                  Otras versiones
+                </button>
+              </div>
+            </div>
+
+            {downloadingLabel && (
+              <p className="portal-note portal-note--ok sd-dl-status" role="status">
+                Descargando {downloadingLabel}… Revisa las descargas de tu navegador para abrirlo al finalizar.
+              </p>
+            )}
+
             <div className="sd-dl-grid">
-              {STOCKDESK_DEVICE_BUILDS.map((b) => (
-                <article key={b.id} className="card sd-dl-card">
-                  <div className="sd-dl-card__head">
-                    <strong>{b.platform}</strong>
-                    <span className="badge">{b.badge}</span>
-                  </div>
-                  <h3>{b.title}</h3>
-                  <p className="adm-small adm-muted" style={{ margin: 0 }}>{b.subtitle}</p>
-                  {b.sha256 && (
-                    <p className="adm-small adm-muted" style={{ margin: 0, fontFamily: 'monospace', fontSize: '0.73rem', wordBreak: 'break-all' }}>
-                      SHA-256: {b.sha256.slice(0, 16)}…
-                    </p>
-                  )}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', marginTop: 'auto' }}>
-                    {b.url && b.external ? (
-                      <a className="btn btn--primary btn--small" href={b.url} target="_blank" rel="noopener noreferrer" download={b.fileName}>
-                        Descargar {b.id === 'android' ? 'APK ARM64' : 'Windows x64'}
-                      </a>
-                    ) : b.url ? (
-                      <a className="btn btn--primary btn--small" href={b.url} target="_top">
-                        Abrir Web / PWA
-                      </a>
-                    ) : null}
-                    {b.portableUrl && (
-                      <a className="btn btn--ghost btn--small" href={b.portableUrl} target="_blank" rel="noopener noreferrer" download={b.portableFileName}>
-                        Portátil .zip
-                      </a>
-                    )}
-                    {b.id !== 'web' && (
-                      <a className="btn btn--ghost btn--small" href={STOCKDESK_SHA256_SUMS_URL} target="_blank" rel="noopener noreferrer">
-                        SHA-256
-                      </a>
-                    )}
-                  </div>
-                </article>
-              ))}
+              {STOCKDESK_DEVICE_BUILDS.map((b) => {
+                const isRecommended = b.id === detectedDevice.platform;
+                return (
+                  <article key={b.id} className={`card sd-dl-card${isRecommended ? ' is-recommended' : ''}`}>
+                    <div className="sd-dl-card__head">
+                      <strong>{b.platform}</strong>
+                      <span className="badge">{isRecommended ? `Recomendado · ${b.badge}` : b.badge}</span>
+                    </div>
+                    <h3>{b.title}</h3>
+                    <p className="adm-small adm-muted" style={{ margin: 0 }}>{b.subtitle}</p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', marginTop: 'auto' }}>
+                      {b.url && b.external ? (
+                        <a
+                          className={`btn btn--small ${isRecommended ? 'btn--primary' : 'btn--ghost'}`}
+                          href={b.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download={b.fileName}
+                          onClick={() => notifyDownloadStart(b.fileName || b.title)}
+                        >
+                          {b.actionLabel}
+                        </a>
+                      ) : b.url ? (
+                        <a
+                          className={`btn btn--small ${isRecommended ? 'btn--primary' : 'btn--ghost'}`}
+                          href={b.url}
+                          target="_top"
+                        >
+                          {b.actionLabel}
+                        </a>
+                      ) : null}
+                      {b.id !== 'web' && (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--small"
+                          onClick={() => setVersionsOpen(true)}
+                        >
+                          Otras versiones
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>
+
+        {versionsOpen && (
+          <div
+            className="sd-versions-backdrop"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setVersionsOpen(false);
+            }}
+          >
+            <section
+              className="sd-versions-modal card"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Otras versiones disponibles"
+            >
+              <div className="sd-versions-modal__head">
+                <div>
+                  <p className="eyebrow" style={{ marginBottom: '0.2rem' }}>StockDesk {STOCKDESK_DEVICE_BUILDS[0].badge.split(' ')[0]}</p>
+                  <h3 style={{ margin: 0 }}>Otras versiones disponibles</h3>
+                </div>
+                <button
+                  type="button"
+                  className="sd-icon-btn"
+                  aria-label="Cerrar otras versiones"
+                  onClick={() => setVersionsOpen(false)}
+                >
+                  <Icon name="close" size={18} />
+                </button>
+              </div>
+              <p className="adm-small adm-muted" style={{ margin: 0 }}>
+                Elige la versión que prefieras; la descarga comenzará de inmediato.
+              </p>
+              <ul className="sd-versions-list">
+                {STOCKDESK_DOWNLOAD_VARIANTS.map((v: StockDeskDownloadVariant) => {
+                  const isCompatible = v.platform === detectedDevice.platform;
+                  return (
+                    <li key={v.id} className={`sd-versions-item${isCompatible ? ' is-compatible' : ''}`}>
+                      <div className="sd-versions-item__info">
+                        <div className="sd-versions-item__top">
+                          <strong>{v.name}</strong>
+                          <span className="badge">{v.sizeLabel}</span>
+                          {isCompatible && <span className="badge badge--sd">Tu equipo</span>}
+                        </div>
+                        <span className="adm-small adm-muted">{v.description}</span>
+                      </div>
+                      {v.external ? (
+                        <a
+                          className="btn btn--primary btn--small"
+                          href={v.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download={v.fileName}
+                          onClick={() => notifyDownloadStart(v.fileName || v.name)}
+                        >
+                          {v.actionLabel}
+                        </a>
+                      ) : (
+                        <a className="btn btn--ghost btn--small" href={v.url} target="_top">
+                          {v.actionLabel}
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {downloadingLabel && (
+                <p className="portal-note portal-note--ok" role="status" style={{ margin: 0 }}>
+                  Descargando {downloadingLabel}…
+                </p>
+              )}
+            </section>
+          </div>
+        )}
 
         <section id="planes-stockdesk" className="section" style={{ paddingTop: 0 }} aria-label="Planes comerciales de StockDesk">
           <div className="container">

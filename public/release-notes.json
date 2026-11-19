@@ -1,10 +1,12 @@
 {
-  "version": "2026.11.19-admin-upgrade-v4",
-  "releasedAt": "2026-11-19T15:45:00Z",
-  "title": "Acceso Maestro Admin unificado + Rediseño completo de /admin",
-  "notes": [
-    "Acceso maestro desbloqueado para administradores en StockDesk (Negocio ilimitado), Colaboradores y Embajadores sin solicitud de códigos ni restricciones de CSP.",
-    "Nuevo módulo Planes, ingresos y tasas con métricas mensuales/anuales, gráficas SVG, separación por plataforma (Studio Lexair / StockDesk), descuentos por fechas y gestor completo de tokens personalizables.",
-    "Nuevo monitor Bases y límites con gráficas Kardex/Pastel y tarjetas seleccionables por base de datos, gestor de Contratos con selector real de planes y descuentos inline, baja de Embajadores, vista previa en vivo en Publicar proyecto con creador de etiquetas, miniaturas en Proyectos y notificaciones toast globales."
+  "version": "2026.11.20-stockdesk-ux-v5",
+  "releasedAt": "2026-11-20T00:00:00Z",
+  "title": "StockDesk más simple y nueva ventana de actualización",
+  "description": "Preparamos descargas inteligentes por dispositivo sin textos técnicos, activamos la pantalla de carga en Stock Desk y mejoramos el panel de actualizaciones.",
+  "features": [
+    "Detección automática de tu dispositivo y botón de otras versiones",
+    "Pantalla de carga animada en Stock Desk Online, PC y Android",
+    "Panel y aviso de actualización renovados con estado en vivo",
+    "Descargas directas claras y rápidas para cada usuario"
   ]
 }

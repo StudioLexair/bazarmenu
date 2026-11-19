@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { CONTROL_STORAGE_KEY, useControlBindings } from '../lib/controlMap';
 import { ControlMapButton, ControlMapModal } from './ControlMapModal';
@@ -67,10 +67,11 @@ describe('ControlMapModal + contraste de botones activos', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     cleanup();
   });
 
-  it('ejecuta acciones con atajos, ignora escritura en campos, remapea y restablece controles', () => {
+  it('ejecuta acciones con atajos, ignora escritura en campos, remapea y restablece controles', async () => {
     render(<TestHarness />);
     expect(screen.getByTestId('active-tab').textContent).toBe('diag');
 
@@ -108,6 +109,20 @@ describe('ControlMapModal + contraste de botones activos', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Configuración de Pruebas/i }));
     expect(screen.getByText(/Apariencia de Pruebas/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Buscar actualizaciones/i })).toBeTruthy();
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          version: '2026.11.99-test-next',
+          title: 'Nueva mejora de prueba',
+          description: 'Incluye mejoras visuales.',
+          features: ['Panel actualizado'],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Buscar actualizaciones/i }));
+    await waitFor(() => expect(screen.getByText(/Nueva mejora de prueba/i)).toBeTruthy());
   });
 
   it('mantiene aislada la configuración en modal dentro de cada sub-aplicación sin escapar a /configuracion', () => {

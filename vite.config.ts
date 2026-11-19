@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -15,9 +15,36 @@ function readAppVersion(): string {
   return 'dev';
 }
 
+function collectFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .sort()
+    .flatMap((name) => {
+      const full = join(dir, name);
+      return statSync(full).isDirectory() ? collectFiles(full) : [full];
+    });
+}
+
+function computeAppBuildId(root: string): string {
+  try {
+    const hash = createHash('sha1');
+    const releaseFile = resolve(root, 'public/release-notes.json');
+    if (existsSync(releaseFile)) hash.update(readFileSync(releaseFile));
+    for (const sub of ['src', 'public/stockdesk/app']) {
+      for (const file of collectFiles(resolve(root, sub))) {
+        hash.update(relative(root, file).split(sep).join('/'));
+        hash.update(readFileSync(file));
+      }
+    }
+    return hash.digest('hex').slice(0, 10);
+  } catch {
+    return 'local';
+  }
+}
+
 // Tras el build, escribe en dist/sw.js la lista de archivos a precargar y un identificador
-// de compilación (cambia en cada despliegue, así la caché antigua se elimina sola).
-function serviceWorkerPrecache(): Plugin {
+// de compilación (cambia en cada despliegue, así la caché antigua se elimina sola) y sella dist/release-notes.json.
+function serviceWorkerPrecache(appBuildId: string): Plugin {
   let root = process.cwd();
   let outDir = 'dist';
   return {
@@ -61,16 +88,30 @@ function serviceWorkerPrecache(): Plugin {
         .replace(/const POS_PRECACHE = \/\*__POS_PRECACHE__\*\/ \[\];/, `const POS_PRECACHE = ${JSON.stringify(['/stockdesk/app/', ...posPrecache])};`);
       if (!out.includes(buildId) || out === source) throw new Error('No se pudo preparar sw.js');
       writeFileSync(swPath, out);
+
+      const releaseNotesPath = join(dir, 'release-notes.json');
+      if (existsSync(releaseNotesPath)) {
+        try {
+          const raw = JSON.parse(readFileSync(releaseNotesPath, 'utf-8')) as Record<string, unknown>;
+          raw.buildId = appBuildId;
+          raw.swBuildId = buildId;
+          writeFileSync(releaseNotesPath, JSON.stringify(raw, null, 2) + '\n');
+        } catch {
+          /* ignora si release-notes.json no es JSON válido */
+        }
+      }
     },
   };
 }
 
 const APP_VERSION = readAppVersion();
+const APP_BUILD_ID = computeAppBuildId(process.cwd());
 
 export default defineConfig({
-  plugins: [react(), serviceWorkerPrecache()],
+  plugins: [react(), serviceWorkerPrecache(APP_BUILD_ID)],
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
+    __APP_BUILD_ID__: JSON.stringify(APP_BUILD_ID),
   },
   // Solo afecta a `vite preview` (revisión local). El build de producción no depende de esto.
   preview: {

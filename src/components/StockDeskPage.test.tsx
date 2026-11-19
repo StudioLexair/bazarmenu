@@ -222,10 +222,15 @@ describe('StockDeskPage producto visual e interactivo', () => {
     expect(dashLink).toHaveAttribute('href', '/stockdesk/panel');
     expect(screen.getAllByText(/Tienda La Rosa/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/84 días vigentes/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Abrir Web \/ PWA/i })).toHaveAttribute('href', '/stockdesk/app/');
-    expect(screen.getByRole('link', { name: /Descargar APK ARM64/i })).toHaveAttribute('href', expect.stringContaining('StockDesk-arm64.apk'));
-    expect(screen.getByRole('link', { name: /Descargar Windows x64/i })).toHaveAttribute('href', expect.stringContaining('StockDesk-Setup-x64.exe'));
-    expect(screen.getByRole('link', { name: /Portátil \.zip/i })).toHaveAttribute('href', expect.stringContaining('StockDesk-Windows-x64.zip'));
+    const openLinks = screen.getAllByRole('link', { name: /Abrir StockDesk/i });
+    expect(openLinks.length).toBeGreaterThanOrEqual(1);
+    expect(openLinks[0]).toHaveAttribute('href', '/stockdesk/app/');
+    const dlLinks = screen.getAllByRole('link', { name: /^Descargar$/i });
+    expect(dlLinks.some((a) => (a.getAttribute('href') || '').includes('StockDesk-arm64.apk'))).toBe(true);
+    expect(dlLinks.some((a) => (a.getAttribute('href') || '').includes('StockDesk-Setup-x64.exe'))).toBe(true);
+    expect(screen.getByText('App móvil oficial')).toBeInTheDocument();
+    expect(screen.getByText('App oficial para PC')).toBeInTheDocument();
+    expect(screen.queryByText(/Inno Setup|DPAPI|Keystore|SHA-256/i)).not.toBeInTheDocument();
     const topHeader = document.querySelector('.sd-nav');
     expect(topHeader).toBeInTheDocument();
     expect(topHeader?.textContent).not.toMatch(/Controles/);
@@ -352,5 +357,53 @@ describe('StockDeskPage producto visual e interactivo', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     await waitFor(() => expect(mocks.fetchStockDeskCatalog).toHaveBeenCalledWith('VERANO25'));
+  });
+
+  it('detecta automáticamente Windows o Android, oculta jerga técnica y abre el modal Otras versiones con descarga directa', async () => {
+    mocks.currentUser.mockResolvedValue(null);
+    const origUa = navigator.userAgent;
+    const origPlatform = navigator.platform;
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', configurable: true });
+    Object.defineProperty(navigator, 'platform', { value: 'Win32', configurable: true });
+
+    try {
+      const { unmount } = render(
+        <MemoryRouter>
+          <StockDeskPage />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByText(/Equipo detectado · Windows/i)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Descargar para Windows/i })).toHaveAttribute(
+        'href',
+        expect.stringContaining('StockDesk-Setup-x64.exe'),
+      );
+
+      fireEvent.click(screen.getAllByRole('button', { name: /Otras versiones/i })[0]);
+      const modal = screen.getByRole('dialog', { name: /Otras versiones disponibles/i });
+      expect(modal).toBeInTheDocument();
+      const zipLink = modal.querySelector('a[href*="StockDesk-Windows-x64.zip"]');
+      expect(zipLink).toBeTruthy();
+      fireEvent.click(zipLink!);
+      expect(screen.getAllByText(/Descargando StockDesk-Windows-x64\.zip/i).length).toBeGreaterThanOrEqual(1);
+      unmount();
+
+      Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)', configurable: true });
+      Object.defineProperty(navigator, 'platform', { value: 'Linux armv8l', configurable: true });
+
+      render(
+        <MemoryRouter>
+          <StockDeskPage />
+        </MemoryRouter>,
+      );
+      expect(await screen.findByText(/Equipo detectado · Android/i)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Descargar para Android/i })).toHaveAttribute(
+        'href',
+        expect.stringContaining('StockDesk-arm64.apk'),
+      );
+    } finally {
+      Object.defineProperty(navigator, 'userAgent', { value: origUa, configurable: true });
+      Object.defineProperty(navigator, 'platform', { value: origPlatform, configurable: true });
+    }
   });
 });

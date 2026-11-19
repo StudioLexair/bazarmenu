@@ -6,18 +6,23 @@
 const SplashPage = {
     render() {
         return `
-            <div class="splash-gradient fixed inset-0 flex items-center justify-center z-50">
-                <div class="text-center animate-scale-in">
-                    <div class="mb-8">
-                        <div class="w-24 h-24 mx-auto bg-white/20 backdrop-blur rounded-3xl flex items-center justify-center shadow-2xl">
-                            <svg class="w-14 h-14 text-white drop-shadow-lg" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
-                            </svg>
-                        </div>
+            <div class="sd-boot-splash" role="status" aria-live="polite" aria-label="Iniciando Stock Desk">
+                <div class="sd-boot-card animate-scale-in">
+                    <div class="sd-boot-emblem" aria-hidden="true">
+                        <span class="sd-boot-glow"></span>
+                        <svg class="sd-boot-ring" viewBox="0 0 96 96">
+                            <circle cx="48" cy="48" r="42" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2.8" />
+                            <circle cx="48" cy="48" r="42" fill="none" stroke="#f97316" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="94 172" />
+                        </svg>
+                        <img src="/stockdesk/assets/icon-192.png" alt="" width="54" height="54" class="sd-boot-logo" decoding="sync" />
                     </div>
-                    <h1 class="text-5xl font-bold text-white mb-4 drop-shadow-lg">Stock Desk</h1>
-                    <p class="text-white/80 text-lg mb-8">Gestión de Inventario Inteligente</p>
-                    <div class="loader mx-auto border-white/30 border-t-white"></div>
+                    <div>
+                        <p class="sd-boot-title">Stock Desk</p>
+                        <p class="sd-boot-step">Gestión de inventario inteligente</p>
+                    </div>
+                    <div class="sd-boot-bar" aria-hidden="true">
+                        <span class="sd-boot-fill"></span>
+                    </div>
                 </div>
             </div>
         `;
@@ -25,11 +30,10 @@ const SplashPage = {
 
     afterRender() {
         setTimeout(() => {
-            const splash = document.querySelector('.splash-gradient');
+            const splash = document.querySelector('.sd-boot-splash');
             if (splash) {
-                splash.style.transition = 'opacity 0.5s ease-out';
-                splash.style.opacity = '0';
-                setTimeout(() => Router.navigate('landing'), 500);
+                splash.classList.add('is-leaving');
+                setTimeout(() => Router.navigate('landing'), 300);
             }
         }, 2500);
     }

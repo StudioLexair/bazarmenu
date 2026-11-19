@@ -1,10 +1,27 @@
 // Registro del service worker y detección rápida de actualizaciones.
-// Detecta cambios tanto por Service Worker como por /release-notes.json en tiempo real,
-// evitando mostrar avisos repetidos para una misma versión ya pospuesta en esta sesión.
+// Detecta cambios tanto por Service Worker como por /release-notes.json (versión y buildId) en tiempo real,
+// evitando que un despliegue quede oculto tras caché del navegador o Service Worker previo.
 
 export interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+export interface ReleaseNotesSnapshot {
+  version?: string;
+  buildId?: string;
+  releasedAt?: string;
+  title?: string;
+  description?: string;
+  features?: string[];
+}
+
+export interface UpdateCheckResult {
+  status: 'available' | 'uptodate' | 'error';
+  version?: string;
+  buildId?: string;
+  notes?: ReleaseNotesSnapshot;
+  source?: 'release-notes' | 'service-worker' | 'local';
 }
 
 const DISMISSED_KEY = 'lexair_update_dismissed';
@@ -16,11 +33,20 @@ const listeners = new Set<Listener>();
 let waitingWorker: ServiceWorker | null = null;
 let activeReg: ServiceWorkerRegistration | null = null;
 let updateNotifiedForKey: string | null = null;
+let latestReleaseSnapshot: ReleaseNotesSnapshot | null = null;
 let lastCheckAt = 0;
 
 function currentEmbeddedVersion(): string {
   try {
     return typeof __APP_VERSION__ === 'string' ? __APP_VERSION__.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function currentEmbeddedBuildId(): string {
+  try {
+    return typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__.trim() : '';
   } catch {
     return '';
   }
@@ -40,40 +66,129 @@ export function subscribeUpdate(fn: Listener): () => void {
   return () => listeners.delete(fn);
 }
 
-function notify(worker: ServiceWorker | null, versionKey?: string) {
+export function getLatestReleaseSnapshot(): ReleaseNotesSnapshot | null {
+  return latestReleaseSnapshot;
+}
+
+export function hasPendingUpdate(): boolean {
+  return Boolean(waitingWorker || updateNotifiedForKey);
+}
+
+function notify(worker: ServiceWorker | null, versionKey?: string, force = false) {
   if (worker) waitingWorker = worker;
-  const key = versionKey || (worker ? 'sw-waiting' : '');
+  const key = versionKey || (worker ? `sw-waiting:${worker.scriptURL || 'sw'}` : '');
   if (!key) return;
-  if (getDismissedVersion() === key) return;
-  if (updateNotifiedForKey === key) return;
+  if (!force && getDismissedVersion() === key) return;
+  if (!force && updateNotifiedForKey === key) return;
   updateNotifiedForKey = key;
   listeners.forEach((fn) => fn());
 }
 
-async function checkReleaseVersion() {
-  const embedded = currentEmbeddedVersion();
-  if (!embedded || embedded === 'dev') return;
+export function openUpdateModal() {
+  try {
+    sessionStorage.removeItem(DISMISSED_KEY);
+  } catch {
+    /* modo privado */
+  }
+  const key = latestReleaseSnapshot?.buildId
+    ? `${latestReleaseSnapshot.version || 'live'}+${latestReleaseSnapshot.buildId}`
+    : latestReleaseSnapshot?.version || updateNotifiedForKey || 'manual-open';
+  notify(waitingWorker || activeReg?.waiting || null, key, true);
+}
+
+function normalizeReleasePayload(raw: unknown): ReleaseNotesSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  const rawFeatures = Array.isArray(data.features)
+    ? data.features
+    : Array.isArray(data.notes)
+      ? data.notes
+      : [];
+  const features = rawFeatures
+    .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
+    .slice(0, 4);
+  return {
+    version: typeof data.version === 'string' ? data.version.trim() : undefined,
+    buildId: typeof data.buildId === 'string' ? data.buildId.trim() : undefined,
+    releasedAt: typeof data.releasedAt === 'string' ? data.releasedAt.trim() : undefined,
+    title: typeof data.title === 'string' ? data.title.trim() : undefined,
+    description: typeof data.description === 'string' ? data.description.trim() : undefined,
+    features: features.length > 0 ? features : undefined,
+  };
+}
+
+async function checkReleaseVersion(forceModal = false): Promise<UpdateCheckResult> {
+  const embeddedVer = currentEmbeddedVersion();
+  const embeddedBuild = currentEmbeddedBuildId();
+  if (typeof fetch !== 'function') {
+    return { status: 'uptodate', version: embeddedVer || undefined, buildId: embeddedBuild || undefined, source: 'local' };
+  }
   try {
     const res = await fetch(`/release-notes.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) return;
-    const data = (await res.json()) as { version?: unknown };
-    const liveVer = typeof data?.version === 'string' ? data.version.trim() : '';
-    if (liveVer && liveVer !== embedded) {
+    if (!res.ok) return { status: 'error' };
+    const snap = normalizeReleasePayload(await res.json());
+    if (!snap) return { status: 'error' };
+    latestReleaseSnapshot = snap;
+
+    const liveVer = snap.version || '';
+    const liveBuild = snap.buildId || '';
+    const versionChanged = Boolean(liveVer && embeddedVer && embeddedVer !== 'dev' && liveVer !== embeddedVer);
+    const buildChanged = Boolean(liveBuild && embeddedBuild && embeddedBuild !== 'local' && liveBuild !== embeddedBuild);
+    const workerWaiting = Boolean(waitingWorker || activeReg?.waiting);
+
+    if (versionChanged || buildChanged || workerWaiting) {
+      const updateKey = liveBuild ? `${liveVer || 'live'}+${liveBuild}` : liveVer || 'sw-waiting';
       activeReg?.update().catch(() => undefined);
-      notify(activeReg?.waiting ?? null, liveVer);
+      notify(activeReg?.waiting ?? waitingWorker, updateKey, forceModal);
+      return {
+        status: 'available',
+        version: liveVer || embeddedVer || undefined,
+        buildId: liveBuild || embeddedBuild || undefined,
+        notes: snap,
+        source: workerWaiting && !versionChanged && !buildChanged ? 'service-worker' : 'release-notes',
+      };
     }
+
+    return {
+      status: 'uptodate',
+      version: liveVer || embeddedVer || undefined,
+      buildId: liveBuild || embeddedBuild || undefined,
+      notes: snap,
+      source: 'release-notes',
+    };
   } catch {
-    /* sin red: continúa normalmente */
+    if (waitingWorker || activeReg?.waiting) {
+      return { status: 'available', version: embeddedVer || undefined, source: 'service-worker' };
+    }
+    return { status: 'error' };
   }
 }
 
-export function checkForUpdatesNow(force = false) {
-  if (!import.meta.env.PROD) return;
+export async function checkForUpdatesNow(force = false): Promise<UpdateCheckResult> {
+  const embeddedVer = currentEmbeddedVersion();
+  if (!import.meta.env.PROD && !force) {
+    return { status: 'uptodate', version: embeddedVer || undefined, source: 'local' };
+  }
   const now = Date.now();
-  if (!force && now - lastCheckAt < CHECK_MIN_INTERVAL_MS) return;
+  if (!force && now - lastCheckAt < CHECK_MIN_INTERVAL_MS) {
+    if (hasPendingUpdate()) {
+      return {
+        status: 'available',
+        version: latestReleaseSnapshot?.version || embeddedVer || undefined,
+        buildId: latestReleaseSnapshot?.buildId,
+        notes: latestReleaseSnapshot || undefined,
+      };
+    }
+    return {
+      status: 'uptodate',
+      version: latestReleaseSnapshot?.version || embeddedVer || undefined,
+      notes: latestReleaseSnapshot || undefined,
+      source: 'local',
+    };
+  }
   lastCheckAt = now;
   activeReg?.update().catch(() => undefined);
-  void checkReleaseVersion();
+  return checkReleaseVersion(false);
 }
 
 export function applyUpdate() {
@@ -113,6 +228,18 @@ export function registerServiceWorker() {
   registered = true;
   if (!import.meta.env.PROD) return;
 
+  const announceWaitingWorker = (worker: ServiceWorker) => {
+    waitingWorker = worker;
+    void checkReleaseVersion(false).then((result) => {
+      if (result.status !== 'available') {
+        const key = latestReleaseSnapshot?.buildId
+          ? `${latestReleaseSnapshot.version || 'live'}+${latestReleaseSnapshot.buildId}`
+          : `sw-waiting:${worker.scriptURL || Date.now()}`;
+        notify(worker, key);
+      }
+    });
+  };
+
   const start = () => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
@@ -120,21 +247,21 @@ export function registerServiceWorker() {
         .then((reg) => {
           activeReg = reg;
           if (reg.waiting && navigator.serviceWorker.controller) {
-            notify(reg.waiting, currentEmbeddedVersion() || 'sw-waiting');
+            announceWaitingWorker(reg.waiting);
           }
           reg.addEventListener('updatefound', () => {
             const next = reg.installing;
             if (!next) return;
             next.addEventListener('statechange', () => {
               if (next.state === 'installed' && navigator.serviceWorker.controller) {
-                notify(next, currentEmbeddedVersion() || 'sw-waiting');
+                announceWaitingWorker(next);
               }
             });
           });
-          checkForUpdatesNow(true);
+          void checkForUpdatesNow(true);
         })
         .catch(() => {
-          checkForUpdatesNow(true);
+          void checkForUpdatesNow(true);
         });
 
       let reloaded = false;
@@ -144,17 +271,17 @@ export function registerServiceWorker() {
         window.location.reload();
       });
     } else {
-      checkForUpdatesNow(true);
+      void checkForUpdatesNow(true);
     }
 
     const onVisible = () => {
-      if (document.visibilityState === 'visible') checkForUpdatesNow();
+      if (document.visibilityState === 'visible') void checkForUpdatesNow();
     };
-    window.addEventListener('focus', () => checkForUpdatesNow());
-    window.addEventListener('online', () => checkForUpdatesNow(true));
+    window.addEventListener('focus', () => void checkForUpdatesNow());
+    window.addEventListener('online', () => void checkForUpdatesNow(true));
     document.addEventListener('visibilitychange', onVisible);
     window.setInterval(() => {
-      if (document.visibilityState === 'visible') checkForUpdatesNow();
+      if (document.visibilityState === 'visible') void checkForUpdatesNow();
     }, POLL_INTERVAL_MS);
   };
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { whatsappLink } from '../content';
-import { STOCKDESK_DEVICE_BUILDS, STOCKDESK_SHA256_SUMS_URL } from '../data/stockdeskReleases';
+import { STOCKDESK_DEVICE_BUILDS, detectClientPlatform } from '../data/stockdeskReleases';
 import { authMessage, claimCode, currentUser, normalizeInviteCode, onAuthChange, signOut, type PortalUser } from '../lib/collab';
 import { useControlBindings } from '../lib/controlMap';
 import {
@@ -755,8 +755,8 @@ export function StockDeskAdminDashboard() {
                 <button type="button" className="btn btn--ghost btn--small" onClick={() => void onRefreshCloud()} disabled={busy}>
                   <Icon name="refresh" size={15} /> Sincronizar vista
                 </button>
-                <a href={STOCKDESK_SHA256_SUMS_URL} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small">
-                  Verificar SHA-256
+                <a href="/stockdesk#descargas-stockdesk" className="btn btn--ghost btn--small">
+                  Otras versiones
                 </a>
                 <a href="/stockdesk/app/" target="_top" className="btn btn--primary btn--small">
                   <Icon name="rocket" size={15} /> Abrir aplicación POS
@@ -1246,32 +1246,36 @@ export function StockDeskAdminDashboard() {
                 </section>
 
                 <section className="sd-dl-grid" aria-label="Descargas rápidas">
-                  {STOCKDESK_DEVICE_BUILDS.map((b) => (
-                    <article key={b.id} className="card sd-dl-card">
-                      <div className="sd-dl-card__head">
-                        <strong>{b.platform}</strong>
-                        <span className="badge">{b.badge}</span>
-                      </div>
-                      <h3>{b.title}</h3>
-                      <p className="adm-small adm-muted" style={{ margin: 0 }}>{b.subtitle}</p>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                        {b.url && b.external ? (
-                          <a className="btn btn--primary btn--small" href={b.url} target="_blank" rel="noopener noreferrer" download={b.fileName}>
-                            Descargar
-                          </a>
-                        ) : b.url ? (
-                          <a className="btn btn--primary btn--small" href={b.url} target="_top">
-                            Abrir POS Web
-                          </a>
-                        ) : null}
-                        {b.portableUrl && (
-                          <a className="btn btn--ghost btn--small" href={b.portableUrl} target="_blank" rel="noopener noreferrer" download={b.portableFileName}>
-                            Portátil .zip
-                          </a>
-                        )}
-                      </div>
-                    </article>
-                  ))}
+                  {STOCKDESK_DEVICE_BUILDS.map((b) => {
+                    const detected = detectClientPlatform();
+                    const isRec = b.id === detected.platform;
+                    return (
+                      <article key={b.id} className={`card sd-dl-card${isRec ? ' is-recommended' : ''}`}>
+                        <div className="sd-dl-card__head">
+                          <strong>{b.platform}</strong>
+                          <span className="badge">{isRec ? `Recomendado · ${b.badge}` : b.badge}</span>
+                        </div>
+                        <h3>{b.title}</h3>
+                        <p className="adm-small adm-muted" style={{ margin: 0 }}>{b.subtitle}</p>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          {b.url && b.external ? (
+                            <a className="btn btn--primary btn--small" href={b.url} target="_blank" rel="noopener noreferrer" download={b.fileName}>
+                              {b.actionLabel}
+                            </a>
+                          ) : b.url ? (
+                            <a className="btn btn--primary btn--small" href={b.url} target="_top">
+                              {b.actionLabel}
+                            </a>
+                          ) : null}
+                          {b.portableUrl && (
+                            <a className="btn btn--ghost btn--small" href={b.portableUrl} target="_blank" rel="noopener noreferrer" download={b.portableFileName}>
+                              Versión portátil (.zip)
+                            </a>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
                 </section>
               </div>
             )}

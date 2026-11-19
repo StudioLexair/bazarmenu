@@ -97,7 +97,7 @@ const App = {
         } else if (users.length === 0) {
             Router.navigate('login');
         } else {
-            Router.navigate('splash');
+            Router.navigate('landing');
         }
     },
 
@@ -106,10 +106,29 @@ const App = {
             const containerOk = await window.__verifyStockDeskContainer();
             if (!containerOk) return;
         }
-        // Mostrar pantalla de verificación limpia mientras validamos sesión Studio Lexair
-        const appEl = document.getElementById('app');
-        if (appEl && !this.hasVerifiedLicense()) {
-            appEl.innerHTML = '<div class="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-center"><div class="text-white/80 text-sm font-medium">Verificando acceso de colaborador en Studio Lexair…</div></div>';
+
+        const BOOT_MIN_MS = 3200;
+        const startedAt = Date.now();
+        const stepEl = document.getElementById('sd-boot-step');
+        const skipBtn = document.getElementById('sd-boot-skip');
+        const splashEl = document.getElementById('sd-boot-splash');
+
+        if (stepEl) stepEl.textContent = 'Iniciando Stock Desk…';
+        const t1 = setTimeout(() => {
+            if (stepEl) stepEl.textContent = 'Verificando licencia y nube…';
+        }, 950);
+        const t2 = setTimeout(() => {
+            if (stepEl) stepEl.textContent = 'Cargando inventario, ventas y caja…';
+        }, 1950);
+
+        let skipped = false;
+        let skipResolve = null;
+        const skipPromise = new Promise((resolve) => { skipResolve = resolve; });
+        if (skipBtn) {
+            skipBtn.addEventListener('click', () => {
+                skipped = true;
+                if (skipResolve) skipResolve();
+            }, { once: true });
         }
 
         const status = typeof StudioLexairCloud !== 'undefined'
@@ -120,13 +139,33 @@ const App = {
             LicenciaPage.gateStatus = status;
         }
 
-        if (!status || !status.allowed || !this.hasVerifiedLicense()) {
-            Router.navigate('licencia', {}, { push: false });
-            return;
+        const licensed = Boolean(status && status.allowed && this.hasVerifiedLicense());
+        if (licensed && typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud.syncPullFromCloud === 'function') {
+            await StudioLexairCloud.syncPullFromCloud({ apply: true, silent: true }).catch(() => null);
         }
 
-        if (typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud.syncPullFromCloud === 'function') {
-            await StudioLexairCloud.syncPullFromCloud({ apply: true, silent: true }).catch(() => null);
+        // Una vez verificada la sesión y nube, permitir saltar si aún falta animación
+        if (skipBtn) skipBtn.hidden = false;
+
+        const remaining = Math.max(0, BOOT_MIN_MS - (Date.now() - startedAt));
+        if (splashEl && remaining > 80 && !skipped) {
+            await Promise.race([
+                new Promise((resolve) => setTimeout(resolve, remaining)),
+                skipPromise
+            ]);
+        }
+
+        clearTimeout(t1);
+        clearTimeout(t2);
+
+        if (splashEl) {
+            splashEl.classList.add('is-leaving');
+            await new Promise((resolve) => setTimeout(resolve, 260));
+        }
+
+        if (!licensed) {
+            Router.navigate('licencia', {}, { push: false });
+            return;
         }
 
         this.enterAuthorizedRoute();

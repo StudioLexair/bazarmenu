@@ -4,22 +4,32 @@ import { Icon } from './Icon';
 
 interface ReleaseNotes {
   version?: string;
+  buildId?: string;
+  releasedAt?: string;
   title: string;
   description: string;
   features: string[];
 }
 
 export const DEFAULT_RELEASE_NOTES: ReleaseNotes = {
+  version: '2026.11.20-stockdesk-ux-v5',
   title: 'Studio Lexair tiene novedades',
-  description: 'Sumamos simulador de retorno en portada, búsqueda rápida Ctrl+K, rutas por rubro y mejoras en portales y anuncios.',
+  description: 'Simplificamos las descargas para cada dispositivo, activamos la pantalla de carga en Stock Desk y mejoramos el panel de actualización.',
   features: [
-    'Calculadora de retorno y cambio de moneda directo en portada',
-    'Buscador rápido (Ctrl+K), páginas por rubro y vistas con esqueletos',
-    'Portales v2 para colaboradores, embajadores y alertas en tiempo real',
+    'Detección automática de tu dispositivo y botón de otras versiones',
+    'Pantalla de carga animada en Stock Desk Online, PC y Android',
+    'Nuevo panel y aviso de actualización con estado en vivo',
   ],
 };
 
 const DISMISSED_KEY = 'lexair_update_dismissed';
+
+function formatShortDate(raw?: string): string | null {
+  if (!raw) return null;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+}
 
 // Muestra el botón de instalación si el navegador lo permite, el estado de conexión
 // y una ventana accesible cuando hay una versión nueva lista para aplicar.
@@ -35,7 +45,9 @@ export function PwaStatus() {
 
   const dismiss = () => {
     try {
-      const ver = releaseNotes.version?.trim() || 'sw-waiting';
+      const ver = releaseNotes.buildId
+        ? `${releaseNotes.version?.trim() || 'live'}+${releaseNotes.buildId}`
+        : releaseNotes.version?.trim() || 'sw-waiting';
       sessionStorage.setItem(DISMISSED_KEY, ver);
     } catch {
       /* sin almacenamiento */
@@ -78,15 +90,29 @@ export function PwaStatus() {
       .then((res) => (res.ok ? res.json() : null))
       .then((raw: unknown) => {
         if (!raw || typeof raw !== 'object' || ac.signal.aborted) return;
-        const data = raw as Partial<ReleaseNotes>;
-        const features = Array.isArray(data.features)
-          ? data.features.filter((f): f is string => typeof f === 'string' && f.trim().length > 0).slice(0, 4)
-          : [];
-        if (typeof data.title === 'string' && data.title.trim() && typeof data.description === 'string' && data.description.trim() && features.length > 0) {
+        const data = raw as Partial<ReleaseNotes> & { notes?: unknown };
+        const rawList = Array.isArray(data.features)
+          ? data.features
+          : Array.isArray(data.notes)
+            ? data.notes
+            : [];
+        const features = rawList
+          .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
+          .slice(0, 4);
+        const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : DEFAULT_RELEASE_NOTES.title;
+        const description =
+          typeof data.description === 'string' && data.description.trim()
+            ? data.description.trim()
+            : features.length > 0
+              ? 'Ya está lista una versión más rápida y cuidada para tu sesión actual.'
+              : DEFAULT_RELEASE_NOTES.description;
+        if (features.length > 0) {
           setReleaseNotes({
             version: typeof data.version === 'string' ? data.version.trim() : undefined,
-            title: data.title.trim(),
-            description: data.description.trim(),
+            buildId: typeof data.buildId === 'string' ? data.buildId.trim() : undefined,
+            releasedAt: typeof data.releasedAt === 'string' ? data.releasedAt.trim() : undefined,
+            title,
+            description,
             features,
           });
         }
@@ -152,6 +178,8 @@ export function PwaStatus() {
     setInstallEvent(null);
   };
 
+  const releaseDateLabel = formatShortDate(releaseNotes.releasedAt);
+
   return (
     <>
       <div className="pwa-bar" role="region" aria-label="Estado de la aplicación">
@@ -185,11 +213,15 @@ export function PwaStatus() {
             tabIndex={-1}
           >
             <div className="pwa-update__art" aria-hidden="true">
-              <span className="pwa-update__art-badge"><Icon name="sparkle" size={15} /> Novedades</span>
+              <div className="pwa-update__art-glow" />
+              <span className="pwa-update__art-badge">
+                <Icon name="sparkle" size={14} />
+                <span>{releaseDateLabel ? `Novedades · ${releaseDateLabel}` : 'Nueva versión lista'}</span>
+              </span>
               <img src="/brand/update-modal.webp" alt="" width="720" height="683" />
               <span className="pwa-update__art-note">
                 <span className="pwa-update__art-check"><Icon name="check" size={14} /></span>
-                <span><strong>Todo listo</strong><small>Una mejor experiencia</small></span>
+                <span><strong>Todo listo</strong><small>Sin perder tus datos</small></span>
               </span>
             </div>
 
@@ -205,7 +237,13 @@ export function PwaStatus() {
             </button>
 
             <div className="pwa-update__body">
-              <div className="pwa-update__eyebrow"><span aria-hidden="true" /> Actualización disponible</div>
+              <div className="pwa-update__meta-row">
+                <div className="pwa-update__eyebrow"><span aria-hidden="true" /> Actualización disponible</div>
+                {releaseNotes.version && (
+                  <span className="pwa-update__ver-pill">{releaseNotes.version}</span>
+                )}
+              </div>
+
               <h2 id="pwa-update-title" className="pwa-update__title">{releaseNotes.title}</h2>
               <p id="pwa-update-description" className="pwa-update__description">
                 {releaseNotes.description}
@@ -213,7 +251,10 @@ export function PwaStatus() {
 
               <ul className="pwa-update__features" aria-label="Novedades de esta versión">
                 {releaseNotes.features.map((feat) => (
-                  <li key={feat}><span><Icon name="check" size={13} /></span>{feat}</li>
+                  <li key={feat}>
+                    <span className="pwa-update__feat-icon" aria-hidden="true"><Icon name="check" size={13} /></span>
+                    <span className="pwa-update__feat-text">{feat}</span>
+                  </li>
                 ))}
               </ul>
 
@@ -235,7 +276,9 @@ export function PwaStatus() {
                   Ahora no
                 </button>
               </div>
-              <p className="pwa-update__note"><Icon name="clock" size={15} /> La página se recargará al terminar.</p>
+              <p className="pwa-update__note">
+                <Icon name="shield" size={14} /> Tu sesión se mantiene intacta · recarga en segundos.
+              </p>
             </div>
           </section>
         </div>

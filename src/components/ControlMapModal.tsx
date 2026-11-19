@@ -5,7 +5,14 @@ import {
   setControlBinding,
   type BoundControl,
 } from '../lib/controlMap';
-import { checkForUpdatesNow } from '../pwa';
+import {
+  applyUpdate,
+  checkForUpdatesNow,
+  getLatestReleaseSnapshot,
+  hasPendingUpdate,
+  openUpdateModal,
+  type UpdateCheckResult,
+} from '../pwa';
 import { Icon } from './Icon';
 
 export type ControlModalTab = 'controls' | 'settings';
@@ -60,7 +67,13 @@ export function ControlMapPanel({
   const [theme, setTheme] = useState<'dark' | 'light'>(() =>
     typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
   );
-  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(() => {
+    if (hasPendingUpdate()) {
+      return { status: 'available', notes: getLatestReleaseSnapshot() || undefined };
+    }
+    return null;
+  });
 
   useEffect(() => {
     if (active) {
@@ -68,13 +81,25 @@ export function ControlMapPanel({
       setTheme(
         typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
       );
+      if (hasPendingUpdate()) {
+        setUpdateResult({ status: 'available', notes: getLatestReleaseSnapshot() || undefined });
+      }
     } else {
       setQuery('');
       setCapturingId(null);
       setFeedback(null);
-      setUpdateMsg(null);
     }
   }, [active, initialTab]);
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdate(true);
+    try {
+      const res = await checkForUpdatesNow(true);
+      setUpdateResult(res);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     if (!active) return;
@@ -321,27 +346,94 @@ export function ControlMapPanel({
 
           <section className="ctrlmap-group">
             <h3>Versión y actualizaciones</h3>
-            <div className="ctrlmap-row" style={{ marginTop: '0.4rem' }}>
-              <div className="ctrlmap-row__info">
-                <strong>Compilación activa</strong>
-                <span><code>{versionLabel}</code> · Se aplica dentro de la misma app.</span>
+            <div className="ctrlmap-update-card" style={{ marginTop: '0.4rem' }}>
+              <div className="ctrlmap-update-card__top">
+                <div className="ctrlmap-update-card__id">
+                  <span className={`ctrlmap-update-badge ${updateResult?.status === 'available' ? 'is-new' : updateResult?.status === 'uptodate' ? 'is-ok' : ''}`}>
+                    {checkingUpdate
+                      ? 'Comprobando…'
+                      : updateResult?.status === 'available'
+                        ? 'Nueva versión lista'
+                        : updateResult?.status === 'uptodate'
+                          ? 'Al día'
+                          : 'Lista para comprobar'}
+                  </span>
+                  <strong>Compilación activa</strong>
+                  <span className="ctrlmap-update-card__ver">
+                    <code>{versionLabel}</code> · Se aplica sin cerrar tu sesión
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--small"
+                  disabled={checkingUpdate}
+                  onClick={() => void handleCheckUpdates()}
+                >
+                  <Icon name="refresh" size={14} /> {checkingUpdate ? 'Comprobando…' : 'Buscar actualizaciones'}
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn btn--primary btn--small"
-                onClick={() => {
-                  checkForUpdatesNow(true);
-                  setUpdateMsg('Comprobando novedades sin cerrar tu sesión actual…');
-                }}
-              >
-                <Icon name="refresh" size={14} /> Buscar actualizaciones
-              </button>
+
+              {updateResult?.status === 'available' && (
+                <div className="ctrlmap-update-panel is-new" role="status">
+                  <div className="ctrlmap-update-panel__head">
+                    <strong>{updateResult.notes?.title || 'Hay una nueva versión lista para instalar'}</strong>
+                    {updateResult.version && <span className="badge">{updateResult.version}</span>}
+                  </div>
+                  {updateResult.notes?.description && (
+                    <p className="ctrlmap-update-panel__desc">{updateResult.notes.description}</p>
+                  )}
+                  {updateResult.notes?.features && updateResult.notes.features.length > 0 && (
+                    <ul className="ctrlmap-update-panel__list">
+                      {updateResult.notes.features.slice(0, 3).map((item) => (
+                        <li key={item}>
+                          <Icon name="check" size={13} /> <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="ctrlmap-update-panel__actions">
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--small"
+                      onClick={() => applyUpdate()}
+                    >
+                      <Icon name="refresh" size={14} /> Actualizar ahora
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--small"
+                      onClick={() => {
+                        onClose?.();
+                        openUpdateModal();
+                      }}
+                    >
+                      Ver panel completo
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {updateResult?.status === 'uptodate' && (
+                <div className="ctrlmap-update-panel is-ok" role="status">
+                  <div className="ctrlmap-update-panel__head">
+                    <strong>Tienes la versión más reciente</strong>
+                  </div>
+                  <p className="ctrlmap-update-panel__desc">
+                    {updateResult.notes?.title
+                      ? `${updateResult.notes.title}.`
+                      : 'No hay descargas pendientes en este momento.'}
+                  </p>
+                </div>
+              )}
+
+              {updateResult?.status === 'error' && (
+                <div className="ctrlmap-update-panel" role="status">
+                  <p className="ctrlmap-update-panel__desc">
+                    No se pudo consultar el servidor ahora mismo. Inténtalo de nuevo cuando tengas conexión.
+                  </p>
+                </div>
+              )}
             </div>
-            {updateMsg && (
-              <div className="adm-alert is-ok" role="status" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
-                {updateMsg}
-              </div>
-            )}
           </section>
         </div>
       )}

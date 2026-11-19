@@ -89,6 +89,26 @@ describe('PwaStatus', () => {
     expect(screen.getByRole('button', { name: /Actualizando/i })).toBeDisabled();
   });
 
+  it('acepta tanto features como notes heredados en release-notes.json', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          version: '2026.11.20-stockdesk-ux-v5',
+          title: 'Actualización con notas claras',
+          notes: ['Detección automática de dispositivo', 'Nuevo panel de actualización'],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    render(<PwaStatus />);
+    act(() => pwaMocks.notifyUpdate());
+
+    await waitFor(() => expect(screen.getByText('Actualización con notas claras')).toBeInTheDocument());
+    expect(screen.getByText('Detección automática de dispositivo')).toBeInTheDocument();
+    expect(screen.getByText('2026.11.20-stockdesk-ux-v5')).toBeInTheDocument();
+  });
+
   it('cierra el modal con Escape', async () => {
     const user = userEvent.setup();
     render(<PwaStatus />);

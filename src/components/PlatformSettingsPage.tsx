@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { whatsappLink } from '../content';
 import { resolveBindings, useControlOverrides, type BoundControl } from '../lib/controlMap';
-import { checkForUpdatesNow } from '../pwa';
+import { applyUpdate, checkForUpdatesNow, openUpdateModal, type UpdateCheckResult } from '../pwa';
 import { ControlMapPanel } from './ControlMapModal';
 import { Icon } from './Icon';
 
@@ -15,7 +15,8 @@ export function PlatformSettingsPage() {
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
   );
   const [scope, setScope] = useState<ConfigScope>('global');
-  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
 
   const setAppTheme = (next: 'dark' | 'light') => {
     setTheme(next);
@@ -155,20 +156,37 @@ export function PlatformSettingsPage() {
                 <button
                   type="button"
                   className="btn btn--primary btn--small"
+                  disabled={checkingUpdate}
                   onClick={() => {
-                    checkForUpdatesNow(true);
-                    setUpdateMsg('Comprobando versión más reciente en el servidor…');
+                    setCheckingUpdate(true);
+                    void checkForUpdatesNow(true)
+                      .then((res) => setUpdateResult(res))
+                      .finally(() => setCheckingUpdate(false));
                   }}
                 >
-                  <Icon name="refresh" size={14} /> Buscar actualizaciones
+                  <Icon name="refresh" size={14} /> {checkingUpdate ? 'Comprobando…' : 'Buscar actualizaciones'}
                 </button>
+                {updateResult?.status === 'available' && (
+                  <>
+                    <button type="button" className="btn btn--primary btn--small" onClick={() => applyUpdate()}>
+                      Actualizar ahora
+                    </button>
+                    <button type="button" className="btn btn--ghost btn--small" onClick={() => openUpdateModal()}>
+                      Ver novedades
+                    </button>
+                  </>
+                )}
                 <Link className="btn btn--ghost btn--small" to="/planes">
                   Moneda y planes CUP
                 </Link>
               </div>
-              {updateMsg && (
+              {updateResult && (
                 <p className="adm-small adm-muted" role="status" style={{ margin: 0 }}>
-                  {updateMsg}
+                  {updateResult.status === 'available'
+                    ? `Nueva versión disponible${updateResult.version ? ` (${updateResult.version})` : ''}. Puedes aplicarla ahora sin perder tu sesión.`
+                    : updateResult.status === 'uptodate'
+                      ? 'Tienes la versión más reciente instalada.'
+                      : 'No se pudo consultar el servidor en este momento.'}
                 </p>
               )}
             </article>
