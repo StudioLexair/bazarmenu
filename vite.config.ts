@@ -4,14 +4,22 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
+import {
+  STOCKDESK_DEVICE_BUILDS,
+  STOCKDESK_RELEASE_TAG,
+} from './src/data/stockdeskReleases';
+
+function readJsonRecord(relPath: string): Record<string, unknown> {
+  try {
+    return JSON.parse(readFileSync(resolve(process.cwd(), relPath), 'utf-8')) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
 
 function readJsonVersion(relPath: string): string {
-  try {
-    const raw = JSON.parse(readFileSync(resolve(process.cwd(), relPath), 'utf-8')) as { version?: string };
-    if (typeof raw.version === 'string' && raw.version.trim()) return raw.version.trim();
-  } catch {
-    /* respaldo si falta archivo */
-  }
+  const raw = readJsonRecord(relPath);
+  if (typeof raw.version === 'string' && raw.version.trim()) return raw.version.trim();
   return 'dev';
 }
 
@@ -116,6 +124,83 @@ function serviceWorkerPrecache(buildIds: {
       stampJsonFile(join(dir, 'stockdesk/release-notes.json'), buildIds.sdWeb, buildId);
       stampJsonFile(join(dir, 'stockdesk/panel-release-notes.json'), buildIds.sdPanel, buildId);
       stampJsonFile(join(dir, 'stockdesk/app/release-notes.json'), buildIds.sdPos, buildId);
+
+      // Sella __SD_POS_BUILD_ID__ dentro de dist/stockdesk/app/index.html (solo el literal entre comillas)
+      const posHtmlPath = join(dir, 'stockdesk/app/index.html');
+      if (existsSync(posHtmlPath)) {
+        const rawPosHtml = readFileSync(posHtmlPath, 'utf-8');
+        if (rawPosHtml.includes("'__SD_POS_BUILD_ID__'")) {
+          writeFileSync(posHtmlPath, rawPosHtml.replaceAll("'__SD_POS_BUILD_ID__'", JSON.stringify(buildIds.sdPos)));
+        }
+      }
+
+      // Emite el manifiesto central /versions.json unificando web, POS y lanzamientos nativos
+      const studioFeed = readJsonRecord('public/release-notes.json');
+      const sdWebFeed = readJsonRecord('public/stockdesk/release-notes.json');
+      const sdPanelFeed = readJsonRecord('public/stockdesk/panel-release-notes.json');
+      const sdPosFeed = readJsonRecord('public/stockdesk/app/release-notes.json');
+      const winBuild = STOCKDESK_DEVICE_BUILDS.find((b) => b.id === 'windows');
+      const andBuild = STOCKDESK_DEVICE_BUILDS.find((b) => b.id === 'android');
+      const nativeVer = STOCKDESK_RELEASE_TAG.replace(/^v/i, '');
+
+      const globalVersions = {
+        schemaVersion: 1,
+        generatedAt: new Date().toISOString(),
+        swBuildId: buildId,
+        releaseTag: STOCKDESK_RELEASE_TAG,
+        channels: {
+          studio: {
+            ...studioFeed,
+            buildId: buildIds.app,
+            feedUrl: '/release-notes.json',
+          },
+          'stockdesk-web': {
+            ...sdWebFeed,
+            buildId: buildIds.sdWeb,
+            feedUrl: '/stockdesk/release-notes.json',
+          },
+          'stockdesk-panel': {
+            ...sdPanelFeed,
+            buildId: buildIds.sdPanel,
+            feedUrl: '/stockdesk/panel-release-notes.json',
+          },
+          'stockdesk-pos': {
+            ...sdPosFeed,
+            buildId: buildIds.sdPos,
+            feedUrl: '/stockdesk/app/release-notes.json',
+          },
+          'stockdesk-windows': {
+            version: nativeVer,
+            title: `StockDesk para Windows v${nativeVer}`,
+            description: winBuild?.subtitle || 'App oficial para Windows 10 y Windows 11 con paquete offline verificado.',
+            downloadUrl: winBuild?.url || '/stockdesk/downloads/StockDesk-Setup-x64.exe',
+            portableUrl: winBuild?.portableUrl || '/stockdesk/downloads/StockDesk-Windows-x64.zip',
+            sha256: winBuild?.sha256,
+            portableSha256: winBuild?.portableSha256,
+            sizeLabel: winBuild?.sizeLabel,
+            portableSizeLabel: winBuild?.portableSizeLabel,
+            features: [
+              'Verificación de integridad SHA-256 garantizada en Windows',
+              'Instalador rápido y versión portátil sin instalación',
+              'Sincronización bidireccional Madre ↔ Cajas',
+            ],
+          },
+          'stockdesk-android': {
+            version: nativeVer,
+            title: `StockDesk para Android v${nativeVer}`,
+            description: andBuild?.subtitle || 'App oficial para teléfonos y tablets Android con trabajo sin conexión.',
+            downloadUrl: andBuild?.url || '/stockdesk/downloads/StockDesk-arm64.apk',
+            sha256: andBuild?.sha256,
+            sizeLabel: andBuild?.sizeLabel,
+            features: [
+              'Paquete offline oficial verificado',
+              'Sincronización bidireccional de ventas y catálogo',
+              'Soporte de proxy integrado y exportación local',
+            ],
+          },
+        },
+      };
+      writeFileSync(join(dir, 'versions.json'), JSON.stringify(globalVersions, null, 2) + '\n');
     },
   };
 }
@@ -123,6 +208,7 @@ function serviceWorkerPrecache(buildIds: {
 const APP_VERSION = readJsonVersion('public/release-notes.json');
 const SD_WEB_VERSION = readJsonVersion('public/stockdesk/release-notes.json');
 const SD_PANEL_VERSION = readJsonVersion('public/stockdesk/panel-release-notes.json');
+const SD_POS_VERSION = readJsonVersion('public/stockdesk/app/release-notes.json');
 
 const APP_BUILD_ID = computeHashForPaths(process.cwd(), [
   'public/release-notes.json',
@@ -174,6 +260,8 @@ export default defineConfig({
     __SD_WEB_BUILD_ID__: JSON.stringify(SD_WEB_BUILD_ID),
     __SD_PANEL_VERSION__: JSON.stringify(SD_PANEL_VERSION),
     __SD_PANEL_BUILD_ID__: JSON.stringify(SD_PANEL_BUILD_ID),
+    __SD_POS_VERSION__: JSON.stringify(SD_POS_VERSION),
+    __SD_POS_BUILD_ID__: JSON.stringify(SD_POS_BUILD_ID),
   },
   // Solo afecta a `vite preview` (revisión local). El build de producción no depende de esto.
   preview: {

@@ -160,7 +160,16 @@ export function ControlMapPanel({
           : channel === 'stockdesk-web'
             ? __SD_WEB_VERSION__
             : __APP_VERSION__;
-      return typeof ver === 'string' && ver !== 'dev' ? ver : 'Entorno local';
+      const build =
+        channel === 'stockdesk-panel'
+          ? __SD_PANEL_BUILD_ID__
+          : channel === 'stockdesk-web'
+            ? __SD_WEB_BUILD_ID__
+            : __APP_BUILD_ID__;
+      if (typeof ver === 'string' && ver !== 'dev') {
+        return typeof build === 'string' && build !== 'local' ? `${ver} (${build})` : ver;
+      }
+      return 'Entorno local';
     } catch {
       return 'Entorno local';
     }

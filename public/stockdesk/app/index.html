@@ -205,7 +205,18 @@
           <svg class="sd-boot-ring sd-boot-ring--inner" viewBox="0 0 96 96">
             <circle cx="48" cy="48" r="34" fill="none" stroke="#fb923c" stroke-width="1.6" stroke-dasharray="6 10" stroke-linecap="round" opacity="0.5" />
           </svg>
-          <img src="/stockdesk/assets/icon-192.png" alt="" width="54" height="54" class="sd-boot-logo" decoding="sync" />
+          <svg viewBox="0 0 64 64" width="54" height="54" class="sd-boot-logo" aria-hidden="true">
+            <defs>
+              <linearGradient id="sd-boot-cube-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fb923c" />
+                <stop offset="100%" stop-color="#ea580c" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#sd-boot-cube-bg)" />
+            <path d="M32 14L49 23.5V41.5L32 51L15 41.5V23.5L32 14Z" fill="rgba(255,255,255,0.18)" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round" />
+            <path d="M15 23.5L32 33L49 23.5M32 33V51" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M23.5 18.7L40.5 28.2" stroke="#fed7aa" stroke-width="2" stroke-linecap="round" />
+          </svg>
         </div>
         <div>
           <p class="sd-boot-title">Stock Desk</p>
@@ -221,146 +232,89 @@
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
   <div id="modal-container"></div>
 
-  <script src="js/store.js?v=1007"></script>
-  <script src="js/router.js?v=1007"></script>
-  <script src="js/escape.js?v=1007"></script>
-  <script src="js/components.js?v=1007"></script>
-  <script src="js/components-layout.js?v=1007"></script>
+  <script>
+    window.__SD_POS_VERSION__ = '2026.11.20-sd-pos-v1.0.4';
+    window.__SD_POS_BUILD_ID__ = '__SD_POS_BUILD_ID__';
+  </script>
+  <script src="js/store.js?v=1008"></script>
+  <script src="js/router.js?v=1008"></script>
+  <script src="js/escape.js?v=1008"></script>
+  <script src="js/components.js?v=1008"></script>
+  <script src="js/components-layout.js?v=1008"></script>
 
-  <script src="js/modules/auth-utils.js?v=1007"></script>
-  <script src="js/modules/studiolexair-cloud.js?v=1007"></script>
-  <script src="js/modules/ticket-printer.js?v=1007"></script>
+  <script src="js/modules/auth-utils.js?v=1008"></script>
+  <script src="js/modules/studiolexair-cloud.js?v=1008"></script>
+  <script src="js/modules/ticket-printer.js?v=1008"></script>
+  <script src="js/modules/version-manager.js?v=1008"></script>
 
-  <script src="js/pages/device-setup.js?v=1007"></script>
-  <script src="js/pages/splash.js?v=1007"></script>
-  <script src="js/pages/landing.js?v=1007"></script>
-  <script src="js/pages/licencia.js?v=1007"></script>
-  <script src="js/pages/login.js?v=1007"></script>
-  <script src="js/pages/dashboard.js?v=1007"></script>
-  <script src="js/pages/catalog.js?v=1007"></script>
-  <script src="js/pages/products.js?v=1007"></script>
-  <script src="js/pages/sales.js?v=1007"></script>
-  <script src="js/pages/reports.js?v=1007"></script>
-  <script src="js/pages/settings.js?v=1007"></script>
+  <script src="js/pages/device-setup.js?v=1008"></script>
+  <script src="js/pages/splash.js?v=1008"></script>
+  <script src="js/pages/landing.js?v=1008"></script>
+  <script src="js/pages/licencia.js?v=1008"></script>
+  <script src="js/pages/login.js?v=1008"></script>
+  <script src="js/pages/dashboard.js?v=1008"></script>
+  <script src="js/pages/catalog.js?v=1008"></script>
+  <script src="js/pages/products.js?v=1008"></script>
+  <script src="js/pages/sales.js?v=1008"></script>
+  <script src="js/pages/reports.js?v=1008"></script>
+  <script src="js/pages/settings.js?v=1008"></script>
 
-  <script src="js/pages/inventory.js?v=1007"></script>
-  <script src="js/modules/inventory-warehouses.js?v=1007"></script>
-  <script src="js/modules/inventory-transfers.js?v=1007"></script>
-  <script src="js/modules/inventory-kardex.js?v=1007"></script>
-  <script src="js/modules/inventory-kits.js?v=1007"></script>
+  <script src="js/pages/inventory.js?v=1008"></script>
+  <script src="js/modules/inventory-warehouses.js?v=1008"></script>
+  <script src="js/modules/inventory-transfers.js?v=1008"></script>
+  <script src="js/modules/inventory-kardex.js?v=1008"></script>
+  <script src="js/modules/inventory-kits.js?v=1008"></script>
 
-  <script src="js/pages/finance.js?v=1007"></script>
-  <script src="js/modules/finance-cashflow.js?v=1007"></script>
-  <script src="js/modules/finance-ledger.js?v=1007"></script>
-  <script src="js/modules/finance-payroll.js?v=1007"></script>
-  <script src="js/modules/finance-budgets.js?v=1007"></script>
+  <script src="js/pages/finance.js?v=1008"></script>
+  <script src="js/modules/finance-cashflow.js?v=1008"></script>
+  <script src="js/modules/finance-ledger.js?v=1008"></script>
+  <script src="js/modules/finance-payroll.js?v=1008"></script>
+  <script src="js/modules/finance-budgets.js?v=1008"></script>
 
-  <script src="js/pages/security.js?v=1007"></script>
-  <script src="js/modules/security-auth.js?v=1007"></script>
-  <script src="js/modules/security-access.js?v=1007"></script>
-  <script src="js/modules/security-protection.js?v=1007"></script>
-  <script src="js/modules/security-threats.js?v=1007"></script>
-  <script src="js/modules/security-backup.js?v=1007"></script>
-  <script src="js/modules/security-logs.js?v=1007"></script>
+  <script src="js/pages/security.js?v=1008"></script>
+  <script src="js/modules/security-auth.js?v=1008"></script>
+  <script src="js/modules/security-access.js?v=1008"></script>
+  <script src="js/modules/security-protection.js?v=1008"></script>
+  <script src="js/modules/security-threats.js?v=1008"></script>
+  <script src="js/modules/security-backup.js?v=1008"></script>
+  <script src="js/modules/security-logs.js?v=1008"></script>
 
-  <script src="js/pages/dashboards.js?v=1007"></script>
-  <script src="js/modules/dashboard-widgets.js?v=1007"></script>
-  <script src="js/modules/dashboard-charts.js?v=1007"></script>
+  <script src="js/pages/dashboards.js?v=1008"></script>
+  <script src="js/modules/dashboard-widgets.js?v=1008"></script>
+  <script src="js/modules/dashboard-charts.js?v=1008"></script>
 
-  <script src="js/modules/guide-content.js?v=1007"></script>
-  <script src="js/pages/guide.js?v=1007"></script>
+  <script src="js/modules/guide-content.js?v=1008"></script>
+  <script src="js/pages/guide.js?v=1008"></script>
 
-  <script src="js/pages/customization.js?v=1007"></script>
-  <script src="js/modules/customization-themes.js?v=1007"></script>
-  <script src="js/modules/customization-tickets.js?v=1007"></script>
+  <script src="js/pages/customization.js?v=1008"></script>
+  <script src="js/modules/customization-themes.js?v=1008"></script>
+  <script src="js/modules/customization-tickets.js?v=1008"></script>
 
-  <script src="js/pages/users.js?v=1007"></script>
-  <script src="js/modules/users-management.js?v=1007"></script>
-  <script src="js/modules/users-shifts.js?v=1007"></script>
+  <script src="js/pages/users.js?v=1008"></script>
+  <script src="js/modules/users-management.js?v=1008"></script>
+  <script src="js/modules/users-shifts.js?v=1008"></script>
 
-  <script src="js/pages/notifications.js?v=1007"></script>
-  <script src="js/modules/notifications-center.js?v=1007"></script>
-  <script src="js/modules/notifications-alerts.js?v=1007"></script>
+  <script src="js/pages/notifications.js?v=1008"></script>
+  <script src="js/modules/notifications-center.js?v=1008"></script>
+  <script src="js/modules/notifications-alerts.js?v=1008"></script>
 
-  <script src="js/pages/suppliers.js?v=1007"></script>
-  <script src="js/modules/suppliers-directory.js?v=1007"></script>
-  <script src="js/modules/suppliers-orders.js?v=1007"></script>
+  <script src="js/pages/suppliers.js?v=1008"></script>
+  <script src="js/modules/suppliers-directory.js?v=1008"></script>
+  <script src="js/modules/suppliers-orders.js?v=1008"></script>
 
-  <script src="js/modules/ai-assistant.js?v=1007"></script>
-  <script src="js/modules/ai-chat.js?v=1007"></script>
-  <script src="js/modules/ai-advanced.js?v=1007"></script>
-  <script src="js/modules/users-roles.js?v=1007"></script>
+  <script src="js/modules/ai-assistant.js?v=1008"></script>
+  <script src="js/modules/ai-chat.js?v=1008"></script>
+  <script src="js/modules/ai-advanced.js?v=1008"></script>
+  <script src="js/modules/users-roles.js?v=1008"></script>
 
-  <script src="js/app.js?v=1007"></script>
+  <script src="js/app.js?v=1008"></script>
   <script src="/ads.js" data-project="stockdesk" defer></script>
   <script>
     (function () {
-      var POS_APP_VERSION = '2026.11.20-sd-pos-v1.0.3';
-      var promptShown = false;
       var installShown = false;
 
-      function escapeHtml(text) {
-        return String(text || '').replace(/[&<>"']/g, function (c) {
-          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-      }
-
-      function showPosUpdateBanner(worker, releaseInfo) {
-        if (promptShown || document.getElementById('sd-sw-update-modal')) return;
-        promptShown = true;
-        var title = (releaseInfo && releaseInfo.title) || 'Stock Desk POS tiene mejoras';
-        var desc = (releaseInfo && releaseInfo.description) || 'Hay una nueva versión lista para tu punto de venta. Tus ventas, inventario y sesión se mantienen intactos.';
-        var version = (releaseInfo && releaseInfo.version) || '';
-        var features = Array.isArray(releaseInfo && releaseInfo.features) ? releaseInfo.features.slice(0, 3) : [];
-        var listHtml = features.length
-          ? '<ul style="margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:#1e293b">' +
-            features.map(function (item) {
-              return '<li style="display:flex;align-items:flex-start;gap:8px"><span style="color:#ea580c;font-weight:800">✓</span><span>' + escapeHtml(item) + '</span></li>';
-            }).join('') +
-            '</ul>'
-          : '';
-
-        var box = document.createElement('div');
-        box.id = 'sd-sw-update-modal';
-        box.setAttribute('role', 'dialog');
-        box.setAttribute('aria-modal', 'true');
-        box.setAttribute('aria-label', 'Actualización disponible de Stock Desk');
-        box.style.cssText = 'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:16px;background:rgba(15,23,42,0.62);backdrop-filter:blur(8px);';
-        box.innerHTML =
-          '<div style="width:min(100%,440px);background:#ffffff;color:#0f172a;border-radius:22px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 28px 80px rgba(15,23,42,0.32);font-family:Inter,system-ui,sans-serif">' +
-          '  <div style="padding:20px 22px 16px;background:linear-gradient(135deg,#fff7ed,#ffffff);border-bottom:1px solid #fed7aa;display:flex;align-items:center;gap:12px">' +
-          '    <img src="/stockdesk/assets/icon-192.png" alt="" width="44" height="44" style="border-radius:12px;flex:none" />' +
-          '    <div style="min-width:0;flex:1"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#ea580c">Actualización · Stock Desk POS</span>' + (version ? '<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#ffedd5;color:#c2410c">' + escapeHtml(version) + '</span>' : '') + '</div><div style="font-size:18px;font-weight:700;line-height:1.2;margin-top:2px">' + escapeHtml(title) + '</div></div>' +
-          '  </div>' +
-          '  <div style="padding:18px 22px 20px;display:grid;gap:12px">' +
-          '    <p style="margin:0;font-size:14px;color:#475569;line-height:1.5">' + escapeHtml(desc) + '</p>' +
-          listHtml +
-          '    <div style="display:flex;gap:8px;flex-wrap:wrap">' +
-          '      <button id="sd-sw-apply" type="button" style="flex:1 1 160px;min-height:42px;border:0;border-radius:12px;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;font-weight:700;font-size:14px;cursor:pointer;padding:0 16px">Actualizar ahora</button>' +
-          '      <button id="sd-sw-later" type="button" style="min-height:42px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#475569;font-weight:600;font-size:14px;cursor:pointer;padding:0 16px">Ahora no</button>' +
-          '    </div>' +
-          '  </div>' +
-          '</div>';
-        document.body.appendChild(box);
-        document.getElementById('sd-sw-apply').addEventListener('click', function () {
-          try { if (version) sessionStorage.setItem('sd_pos_dismissed_ver', version); } catch (_) {}
-          if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
-          if ('caches' in window) {
-            caches.keys().then(function (keys) {
-              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-            }).finally(function () { location.reload(); });
-          } else {
-            setTimeout(function () { location.reload(); }, 600);
-          }
-        });
-        document.getElementById('sd-sw-later').addEventListener('click', function () {
-          try { if (version) sessionStorage.setItem('sd_pos_dismissed_ver', version); } catch (_) {}
-          box.remove();
-        });
-      }
-
       function showPosInstallModal(forceOpen) {
-        if (promptShown || document.getElementById('sd-pos-install-modal') || document.getElementById('sd-sw-update-modal')) return;
+        if (document.getElementById('sd-pos-install-modal') || document.getElementById('sd-sw-update-modal') || document.getElementById('sd-native-update-modal')) return;
         var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
         if (standalone || window.StockDeskNative) return;
         if (!forceOpen) {
@@ -369,6 +323,8 @@
         }
         installShown = true;
         var promptEvt = window.__sdInstallPrompt;
+        var iconHtml = (window.StockDeskVersionManager && window.StockDeskVersionManager.cubeSvg(60))
+          || '<img src="/stockdesk/assets/icon-192.png" alt="Stock Desk" width="60" height="60" style="border-radius:16px;box-shadow:0 12px 24px rgba(234,88,12,0.2)" />';
         var box = document.createElement('div');
         box.id = 'sd-pos-install-modal';
         box.setAttribute('role', 'dialog');
@@ -378,7 +334,7 @@
         box.innerHTML =
           '<div style="width:min(100%,430px);background:#ffffff;color:#0f172a;border-radius:22px;overflow:hidden;border:1px solid #fed7aa;box-shadow:0 28px 80px rgba(15,23,42,0.32);font-family:Inter,system-ui,sans-serif">' +
           '  <div style="padding:22px 22px 16px;background:linear-gradient(135deg,#fff7ed,#ffffff);border-bottom:1px solid #fed7aa;display:grid;justify-items:center;text-align:center;gap:10px">' +
-          '    <img src="/stockdesk/assets/icon-192.png" alt="Stock Desk" width="60" height="60" style="border-radius:16px;box-shadow:0 12px 24px rgba(234,88,12,0.2)" />' +
+          iconHtml +
           '    <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#ea580c">App POS independiente</div>' +
           '    <div style="font-size:20px;font-weight:800;line-height:1.2">Instala Stock Desk POS</div>' +
           '  </div>' +
@@ -417,53 +373,6 @@
       };
       if (window.__sdInstallPrompt) {
         setTimeout(function () { showPosInstallModal(false); }, 1800);
-      }
-
-      function checkPosReleaseFeed(reg) {
-        fetch('/stockdesk/app/release-notes.json?t=' + Date.now(), { cache: 'no-store' })
-          .then(function (res) { return res.ok ? res.json() : null; })
-          .then(function (data) {
-            if (!data || !data.version) return;
-            var dismissed = '';
-            try { dismissed = sessionStorage.getItem('sd_pos_dismissed_ver') || ''; } catch (_) {}
-            var hasWaiting = Boolean(reg && reg.waiting && navigator.serviceWorker && navigator.serviceWorker.controller);
-            if (data.version !== POS_APP_VERSION && dismissed !== data.version) {
-              showPosUpdateBanner(reg ? reg.waiting : null, data);
-            } else if (hasWaiting && dismissed !== data.version) {
-              showPosUpdateBanner(reg.waiting, data);
-            }
-          })
-          .catch(function () {});
-      }
-
-      if ('serviceWorker' in navigator && location.protocol === 'https:') {
-        var refreshing = false;
-        navigator.serviceWorker.addEventListener('controllerchange', function () {
-          if (refreshing) return;
-          refreshing = true;
-          location.reload();
-        });
-        navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).then(function (reg) {
-          if (reg.waiting && navigator.serviceWorker.controller) {
-            checkPosReleaseFeed(reg);
-          } else {
-            checkPosReleaseFeed(reg);
-          }
-          reg.addEventListener('updatefound', function () {
-            var w = reg.installing;
-            if (!w) return;
-            w.addEventListener('statechange', function () {
-              if (w.state === 'installed' && navigator.serviceWorker.controller) {
-                checkPosReleaseFeed(reg);
-              }
-            });
-          });
-          reg.update().catch(function () {});
-        }).catch(function () {
-          checkPosReleaseFeed(null);
-        });
-      } else {
-        checkPosReleaseFeed(null);
       }
     })();
   </script>

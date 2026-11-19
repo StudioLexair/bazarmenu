@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.20-studio-v7",
-  "releasedAt": "2026-11-20T03:00:00Z",
-  "title": "Studio Lexair tiene novedades",
-  "description": "Corregimos la cabecera móvil, añadimos el modal limpio de instalación con botón siempre accesible y separamos por completo los canales de actualización.",
+  "version": "2026.11.20-studio-v8",
+  "releasedAt": "2026-11-20T21:00:00Z",
+  "title": "Control global de versiones y caché más estable",
+  "description": "Unificamos el monitoreo de versiones para Studio Lexair y StockDesk, mejoramos el arranque offline del Service Worker y actualizamos descargas nativas.",
   "features": [
-    "Logos oficiales instantáneos sin parpadeos ni huecos en móvil",
-    "Modal de instalación limpio sin superponerse a la cabecera",
-    "Actualizaciones e instalación separadas entre Studio Lexair y StockDesk"
+    "Manifiesto central de versiones (/versions.json) para todas las plataformas",
+    "Precarga por lotes sin saturar la red ni corromper iconos al primer arranque",
+    "Panel /admin con control unificado de versiones web y nativas"
   ]
 }

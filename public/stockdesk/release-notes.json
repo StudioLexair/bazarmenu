@@ -1,12 +1,11 @@
 {
-  "version": "2026.11.20-sd-web-v3",
-  "releasedAt": "2026-11-20T03:00:00Z",
-  "title": "StockDesk Web tiene mejoras",
-  "description": "Descargas directas sin abrir pestañas externas, selector de planes alineado, nueva animación de conexión y sistema de actualización propio.",
+  "version": "2026.11.20-sd-web-v4",
+  "releasedAt": "2026-11-20T21:00:00Z",
+  "title": "StockDesk Web y lanzamientos nativos actualizados",
+  "description": "Actualizamos las descargas oficiales de Windows (.exe y portátil .zip) y Android (.apk) junto con la detección automática de versiones.",
   "features": [
-    "Descarga directa de .exe, .zip y .apk desde el mismo sitio sin salir a GitHub",
-    "Pantalla de carga conectando Studio Lexair y StockDesk",
-    "Selector de pagos alineado y logo oficial de StockDesk en la cabecera",
-    "Instalación y actualizaciones independientes para la plataforma StockDesk"
+    "Instalador de Windows v1.0.2 con verificación de integridad corregida",
+    "Logo de arranque instantáneo sin depender de caché previa",
+    "Controlador unificado de versiones web y nativas en tiempo real"
   ]
 }

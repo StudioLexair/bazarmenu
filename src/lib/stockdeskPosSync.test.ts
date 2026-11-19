@@ -212,8 +212,149 @@ describe('stockdesk POS sync & sequence invariants', () => {
     expect(fnCode).toContain("if (action === 'sync_head')");
     expect(fnCode).toContain('missingSales');
     expect(fnCode).toContain('usedServerIds');
-    expect(fnCode).toContain('editedAtMs > 0 && saleTimeMs > 0 && editedAtMs > saleTimeMs');
+    expect(fnCode).toContain('exStockMs > incStockMs');
     expect(fnCode).toContain('dataJson.stockdesk_seq');
     expect(fnCode).toContain('merged.stockdesk_seq');
+    expect(fnCode).toContain("if (action === 'sync_child_catalog_op')");
+    expect(fnCode).toContain('renamedProdIds');
+    expect(fnCode).toContain('stockdesk_applied_ops');
+  });
+
+  it('en Caja hija (Gerente) offline encola creación + reabastecimiento, remapea ID al sincronizar y sube antes que la venta', async () => {
+    const { Store, Cloud } = loadPosRuntime();
+    Store.init();
+    Store.set(Cloud.LICENSE_KEY, {
+      verifiedBy: 'studiolexair',
+      userId: 'dev-gerente',
+      ownerUserId: 'owner-1',
+      codigo: 'SDK-GER-01',
+      roleScope: 'machine',
+      deviceName: 'Caja Gerencia',
+      lease: { expira: '2099-01-01T00:00:00Z' },
+    });
+    Cloud.saveMachineAuth({ token_used: 'SDK-GER-01', device_fingerprint: 'fp-gerente' });
+    Store.set('stockdesk_current_user', { id: 3, username: 'gerente', name: 'Carlos Gerente', role: 'Gerente' });
+
+    // Simular Caja hija sin conexión al crear producto, reabastecer y vender
+    Cloud._posSync = vi.fn().mockRejectedValue(new Error('Sin conexión'));
+
+    const created = Store.products.add({ name: 'Taladro 12V', price: 2500, stock: 4, category: 'Ferretería' });
+    expect(created.sync_uid).toBeTruthy();
+    expect(created.stockEditedAt).toBeTruthy();
+
+    Store.products.update(created.id, { stock: 6 });
+
+    const sale = Store.ventas.registrar({
+      items: [{ id: created.id, name: 'Taladro 12V', qty: 1, price: 2500 }],
+      subtotal: 2500,
+      discount: 0,
+      total: 2500,
+      customer: 'Mostrador',
+      paymentMethod: 'cash',
+      paidAmount: 2500,
+      change: 0,
+    });
+
+    // Esperar a que los microtasks de fallo offline terminen antes de simular reconexión
+    await new Promise((r) => setTimeout(r, 10));
+    expect(Cloud._getPendingChildCatalogOps().length).toBe(2);
+    expect(Cloud._getPendingChildSales().length).toBe(1);
+
+    const callOrder: Array<{ action: string; payload: any }> = [];
+    Cloud._posSync = vi.fn().mockImplementation(async (action: string, payload: any) => {
+      callOrder.push({ action, payload });
+      if (action === 'sync_child_catalog_op') {
+        const mappedId = 42;
+        return {
+          ok: true,
+          id_remap: { oldId: created.id, newId: mappedId },
+          updated_at: '2026-11-20T21:05:00Z',
+          data_json: {
+            stockdesk_products: [{ ...created, id: mappedId, stock: 6 }],
+            stockdesk_seq: { products: mappedId },
+          },
+        };
+      }
+      if (action === 'sync_child_sale') {
+        return {
+          ok: true,
+          updated_at: '2026-11-20T21:05:05Z',
+          data_json: {
+            stockdesk_products: [{ ...created, id: 42, stock: 5 }],
+            stockdesk_sales: [{ ...sale, id: 10, items: [{ id: 42, name: 'Taladro 12V', qty: 1, price: 2500 }] }],
+            stockdesk_seq: { products: 42, sales: 10 },
+          },
+        };
+      }
+      return { ok: true };
+    });
+
+    await Cloud.flushPendingChildCatalogOps({ silent: true });
+    await Cloud.flushPendingChildSales({ silent: true });
+
+    expect(callOrder.map((c) => c.action)).toEqual([
+      'sync_child_catalog_op',
+      'sync_child_catalog_op',
+      'sync_child_sale',
+    ]);
+    // Verifica que la venta enviada ya lleve el ID remapeado del servidor (#42) y stock final sea 5
+    expect(callOrder[2].payload.p_items[0].productId).toBe(42);
+    expect(Cloud._getPendingChildCatalogOps().length).toBe(0);
+    expect(Cloud._getPendingChildSales().length).toBe(0);
+    expect(Store.products.getById(42).stock).toBe(5);
+  });
+
+  it('en Madre offline conserva en _applyRemoteSnapshot los cambios de catálogo pendientes en Caja hija sin sobrescribir', () => {
+    const { Store, Cloud } = loadPosRuntime();
+    Store.init();
+    const pendingProd = {
+      id: 99,
+      sync_uid: 'prod-gerente-99',
+      name: 'Cemento Gris',
+      price: 1200,
+      stock: 15,
+      updatedAt: '2026-11-20T21:10:00Z',
+      stockEditedAt: '2026-11-20T21:10:00Z',
+    };
+    Cloud._savePendingChildCatalogOps([
+      { op_uid: 'op-c99', op: 'upsert_product', product: pendingProd, kardexEntries: [], operator: { username: 'gerente', role: 'Gerente' } },
+    ]);
+
+    Cloud._applyRemoteSnapshot(
+      {
+        stockdesk_products: [{ id: 1, sync_uid: 'prod-srv-1', name: 'Tornillo', price: 10, stock: 50 }],
+        stockdesk_sales: [],
+      },
+      { preserveLocalPendingCatalog: true },
+    );
+
+    const all = Store.products.getAll();
+    expect(all.some((p: any) => p.sync_uid === 'prod-gerente-99' && p.stock === 15)).toBe(true);
+    expect(all.some((p: any) => p.sync_uid === 'prod-srv-1')).toBe(true);
+  });
+
+  it('en otro dispositivo con cuenta del dueño: Store.products asigna sync_uid único y marca dirty para push sin colisionar', () => {
+    const { Store, Cloud } = loadPosRuntime();
+    Store.init();
+    Store.set(Cloud.LICENSE_KEY, {
+      verifiedBy: 'studiolexair',
+      codigo: 'COLAB-OWNER',
+      userId: 'owner-1',
+      ownerUserId: 'owner-1',
+      roleScope: 'owner',
+      lease: { expira: '2099-01-01T00:00:00Z' },
+    });
+
+    const p1 = Store.products.add({ name: 'Pintura Blanca', price: 850, stock: 8, category: 'Pinturas' });
+    const p2 = Store.products.add({ name: 'Brocha 3"', price: 150, stock: 12, category: 'Pinturas' });
+    if (Cloud._pushTimer) {
+      clearTimeout(Cloud._pushTimer);
+      Cloud._pushTimer = null;
+    }
+
+    expect(p1.sync_uid).toBeTruthy();
+    expect(p2.sync_uid).toBeTruthy();
+    expect(p1.sync_uid).not.toBe(p2.sync_uid);
+    expect(Cloud._isOwnerDirty()).toBe(true);
   });
 });

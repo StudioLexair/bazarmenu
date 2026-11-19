@@ -58,14 +58,30 @@ const SettingsPage = {
                         ${Components.icons.package.replace('w-5 h-5', 'w-8 h-8 md:w-10 md:h-10 text-white')}
                     </div>
                     <h2 class="text-xl md:text-2xl font-bold gradient-text mb-2">Stock Desk</h2>
-                    <p class="text-slate-500 mb-4 text-sm">Versión 2026.4.0</p>
-                    <div class="flex justify-center gap-3 flex-wrap">
+                    ${(() => {
+                      const vmState = (typeof StockDeskVersionManager !== 'undefined' && StockDeskVersionManager.getState)
+                        ? StockDeskVersionManager.getState()
+                        : null;
+                      const verText = vmState && vmState.posVersion ? vmState.posVersion : '2026.11.20-sd-pos-v1.0.4';
+                      const nativeTag = vmState && vmState.nativePlatform && vmState.nativeVersion
+                        ? ` · App ${vmState.nativePlatform === 'windows' ? 'Windows' : 'Android'} v${vmState.nativeVersion}`
+                        : '';
+                      const buildTag = vmState && vmState.posBuildId && vmState.posBuildId !== '__SD_POS_BUILD_ID__'
+                        ? ` (${vmState.posBuildId})`
+                        : '';
+                      return `<p class="text-slate-500 mb-4 text-sm">Versión ${esc(verText)}${esc(buildTag)}${esc(nativeTag)}</p>`;
+                    })()}
+                    <div class="flex justify-center gap-3 flex-wrap items-center">
                         <span class="px-3 py-1.5 bg-orange-100 text-orange-600 rounded-full text-sm font-medium">
                             ${products.length} productos
                         </span>
                         <span class="px-3 py-1.5 bg-green-100 text-green-600 rounded-full text-sm font-medium">
                             ${sales.length} ventas
                         </span>
+                        <button type="button" onclick="SettingsPage.checkAppUpdates()"
+                                class="px-3 py-1.5 rounded-full border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 text-sm font-semibold transition">
+                            Buscar actualizaciones
+                        </button>
                     </div>
                 </div>
 
@@ -702,6 +718,22 @@ const SettingsPage = {
                 }
             }
         });
+    },
+
+    async checkAppUpdates() {
+        if (typeof StockDeskVersionManager === 'undefined' || !StockDeskVersionManager.openManualCheck) {
+            Components.toast('El gestor de versiones no está disponible.', 'warning');
+            return;
+        }
+        Components.toast('Comprobando última versión disponible…', 'info', 2200);
+        try {
+            const st = await StockDeskVersionManager.openManualCheck();
+            if (!st.webUpdateAvailable && !st.nativeUpdateAvailable) {
+                Components.toast('Stock Desk ya está en su versión más reciente (' + (st.posVersion || '') + ').', 'success', 3500);
+            }
+        } catch (err) {
+            Components.toast((err && err.message) || 'No se pudo consultar actualizaciones.', 'error', 3500);
+        }
     },
 
     exportData() {

@@ -89,7 +89,19 @@
 /sw.js
   Cache-Control: no-cache
 
+/versions.json
+  Cache-Control: no-store
+
 /release-notes.json
+  Cache-Control: no-store
+
+/stockdesk/release-notes.json
+  Cache-Control: no-store
+
+/stockdesk/panel-release-notes.json
+  Cache-Control: no-store
+
+/stockdesk/app/release-notes.json
   Cache-Control: no-store
 
 /assets/*

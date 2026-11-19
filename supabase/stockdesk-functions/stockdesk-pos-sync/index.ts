@@ -1434,30 +1434,6 @@ Deno.serve(async (req) => {
         const incKxKeys = new Set(incKx.map(kxKey));
         const missingKx = exKx.filter((k) => !incKxKeys.has(kxKey(k)));
         merged.stockdesk_kardex = missingKx.length > 0 ? [...incKx, ...missingKx] : incKx;
-
-        // CRÍTICO: descontar de stockdesk_products las unidades vendidas en missingSales
-        // (salvo que la Madre haya reabastecido/editado manualmente ese producto después de esa venta).
-        if (Array.isArray(merged.stockdesk_products)) {
-          const products = (merged.stockdesk_products as Array<Record<string, unknown>>).map((p) => ({ ...p }));
-          const byId = new Map<string, Record<string, unknown>>();
-          for (const p of products) byId.set(String(p.id ?? ''), p);
-
-          for (const ms of missingSales) {
-            const saleTimeMs = Date.parse(String(ms.syncedAt || ms.date || '')) || 0;
-            const items = Array.isArray(ms.items) ? (ms.items as Array<Record<string, unknown>>) : [];
-            for (const it of items) {
-              const pid = String(it.id ?? it.productId ?? '');
-              const qty = Number(it.qty ?? it.quantity ?? 0) || 0;
-              if (!pid || qty <= 0) continue;
-              const prod = byId.get(pid);
-              if (!prod) continue;
-              const editedAtMs = prod.stockEditedAt ? (Date.parse(String(prod.stockEditedAt)) || 0) : 0;
-              if (editedAtMs > 0 && saleTimeMs > 0 && editedAtMs > saleTimeMs) continue;
-              prod.stock = Math.max(0, (Number(prod.stock ?? 0) || 0) - qty);
-            }
-          }
-          merged.stockdesk_products = products;
-        }
       } else {
         incSales.sort((a, b) => {
           const ta = Date.parse(String(a.date ?? '')) || 0;
@@ -1466,6 +1442,187 @@ Deno.serve(async (req) => {
           return (Number(a.id) || 0) - (Number(b.id) || 0);
         });
         merged.stockdesk_sales = incSales;
+      }
+
+      // Fusión bidireccional de productos (respeta productos nuevos o reabastecimientos hechos en otra máquina administrativa mientras la Madre estaba offline)
+      const exProducts = Array.isArray(exData.stockdesk_products)
+        ? (exData.stockdesk_products as Array<Record<string, unknown>>)
+        : [];
+      const incProducts = Array.isArray(merged.stockdesk_products)
+        ? (merged.stockdesk_products as Array<Record<string, unknown>>)
+        : [];
+
+      const newIncSales = incSales.filter((s) => !exSaleKeys.has(saleKey(s)));
+      const newIncQtyByProd = new Map<string, number>();
+      for (const ns of newIncSales) {
+        const items = Array.isArray(ns.items) ? (ns.items as Array<Record<string, unknown>>) : [];
+        for (const it of items) {
+          const pid = String(it.id ?? it.productId ?? '');
+          const q = Number(it.qty ?? it.quantity ?? 0) || 0;
+          if (pid && q > 0) newIncQtyByProd.set(pid, (newIncQtyByProd.get(pid) ?? 0) + q);
+        }
+      }
+
+      const missingQtyByProd = new Map<string, Array<{ qty: number; saleTimeMs: number }>>();
+      for (const ms of missingSales) {
+        const saleTimeMs = Date.parse(String(ms.syncedAt || ms.date || '')) || 0;
+        const items = Array.isArray(ms.items) ? (ms.items as Array<Record<string, unknown>>) : [];
+        for (const it of items) {
+          const pid = String(it.id ?? it.productId ?? '');
+          const qty = Number(it.qty ?? it.quantity ?? 0) || 0;
+          if (!pid || qty <= 0) continue;
+          const arr = missingQtyByProd.get(pid) ?? [];
+          arr.push({ qty, saleTimeMs });
+          missingQtyByProd.set(pid, arr);
+        }
+      }
+
+      const prodUid = (p: Record<string, unknown>): string =>
+        typeof p.sync_uid === 'string' && p.sync_uid.trim() ? p.sync_uid.trim() : '';
+
+      const exByUid = new Map<string, Record<string, unknown>>();
+      const exById = new Map<string, Record<string, unknown>>();
+      const usedProdIds = new Set<number>();
+      let maxProdId = Math.max(
+        maxArrId(exProducts),
+        maxArrId(incProducts),
+        Number(((exData.stockdesk_seq as Record<string, unknown>) || {}).products || 0),
+      );
+      for (const ep of exProducts) {
+        const u = prodUid(ep);
+        if (u) exByUid.set(u, ep);
+        const idNum = Number(ep.id);
+        if (Number.isFinite(idNum) && idNum > 0) {
+          usedProdIds.add(idNum);
+          exById.set(String(idNum), ep);
+        }
+      }
+
+      const mergedProducts: Array<Record<string, unknown>> = [];
+      const seenExProdKeys = new Set<string>();
+      const renamedProdIds = new Map<string, number>();
+
+      for (const rawIncP of incProducts) {
+        const incP = { ...rawIncP };
+        const incU = prodUid(incP);
+        let exP = incU ? exByUid.get(incU) : undefined;
+        if (!exP && incP.id !== undefined && incP.id !== null) {
+          const byId = exById.get(String(incP.id));
+          if (byId) {
+            const byIdU = prodUid(byId);
+            // Solo empatar por ID si no son dos productos nuevos creados en máquinas distintas con diferente sync_uid
+            if (!incU || !byIdU || incU === byIdU) {
+              exP = byId;
+            }
+          }
+        }
+
+        if (!exP) {
+          // Producto nuevo creado offline en Madre: renumerar si su ID local colisionó con uno creado online en otro equipo
+          const rawIdNum = Number(incP.id);
+          if (Number.isFinite(rawIdNum) && usedProdIds.has(rawIdNum)) {
+            const oldId = rawIdNum;
+            maxProdId += 1;
+            incP.id = maxProdId;
+            if (incP.sku === `SKU-${oldId}`) incP.sku = `SKU-${maxProdId}`;
+            renamedProdIds.set(String(oldId), maxProdId);
+          }
+          if (Number.isFinite(Number(incP.id)) && Number(incP.id) > 0) usedProdIds.add(Number(incP.id));
+          if (!incU) incP.sync_uid = `prod-id-${incP.id}`;
+          mergedProducts.push(incP);
+          continue;
+        }
+
+        seenExProdKeys.add(prodUid(exP) || `id:${exP.id}`);
+        const incMetaMs = Date.parse(String(incP.updatedAt || incP.createdAt || '')) || 0;
+        const exMetaMs = Date.parse(String(exP.updatedAt || exP.createdAt || '')) || 0;
+        const incStockMs = Date.parse(String(incP.stockEditedAt || '')) || 0;
+        const exStockMs = Date.parse(String(exP.stockEditedAt || '')) || 0;
+
+        const baseProd = exMetaMs > incMetaMs
+          ? { ...incP, ...exP, id: exP.id, sync_uid: prodUid(exP) || incU || `prod-id-${exP.id}` }
+          : { ...exP, ...incP, id: exP.id, sync_uid: prodUid(exP) || incU || `prod-id-${exP.id}` };
+
+        let finalStock: number;
+        if (exStockMs > incStockMs) {
+          // Otro dispositivo administrativo reabasteció o ajustó el stock después del último ajuste de esta Madre:
+          // conservamos ese stock y descontamos únicamente las ventas nuevas que Madre hizo estando offline.
+          const offlineMotherSold = newIncQtyByProd.get(String(exP.id ?? '')) ?? 0;
+          finalStock = Math.max(0, (Number(exP.stock ?? 0) || 0) - offlineMotherSold);
+          baseProd.stockEditedAt = exP.stockEditedAt;
+        } else {
+          finalStock = Number(incP.stock ?? 0) || 0;
+          const missingEntries = missingQtyByProd.get(String(exP.id ?? '')) ?? [];
+          for (const entry of missingEntries) {
+            if (incStockMs > 0 && entry.saleTimeMs > 0 && incStockMs > entry.saleTimeMs) continue;
+            finalStock = Math.max(0, finalStock - entry.qty);
+          }
+          if (incP.stockEditedAt) baseProd.stockEditedAt = incP.stockEditedAt;
+        }
+        baseProd.stock = finalStock;
+        mergedProducts.push(baseProd);
+      }
+
+      // Conservar productos creados en el servidor (p. ej. desde otro equipo o por un Gerente) que la Madre aún no conocía
+      for (const ep of exProducts) {
+        const key = prodUid(ep) || `id:${ep.id}`;
+        if (seenExProdKeys.has(key)) continue;
+        mergedProducts.push(ep);
+      }
+      merged.stockdesk_products = mergedProducts;
+
+      if (renamedProdIds.size > 0) {
+        if (Array.isArray(merged.stockdesk_sales)) {
+          merged.stockdesk_sales = (merged.stockdesk_sales as Array<Record<string, unknown>>).map((s) => {
+            if (!exSaleKeys.has(saleKey(s)) && Array.isArray(s.items)) {
+              return {
+                ...s,
+                items: (s.items as Array<Record<string, unknown>>).map((it) => {
+                  const mapped = renamedProdIds.get(String(it.id ?? it.productId ?? ''));
+                  return mapped !== undefined ? { ...it, id: mapped } : it;
+                }),
+              };
+            }
+            return s;
+          });
+        }
+        if (Array.isArray(merged.stockdesk_kardex)) {
+          const exKxIds = new Set(
+            (Array.isArray(exData.stockdesk_kardex) ? exData.stockdesk_kardex : []).map((k: Record<string, unknown>) => kxKey(k)),
+          );
+          merged.stockdesk_kardex = (merged.stockdesk_kardex as Array<Record<string, unknown>>).map((k) => {
+            if (!exKxIds.has(kxKey(k))) {
+              const mapped = renamedProdIds.get(String(k.productId ?? ''));
+              if (mapped !== undefined) return { ...k, productId: mapped };
+            }
+            return k;
+          });
+        }
+      }
+
+      // Preservar uniones de catálogos secundarios creados en otro equipo administrativo mientras Madre estaba offline
+      const mergeUnionByIdOrName = (keyName: string, nameField = 'name') => {
+        const incArr = Array.isArray(merged[keyName]) ? (merged[keyName] as Array<Record<string, unknown>>) : [];
+        const exArr = Array.isArray(exData[keyName]) ? (exData[keyName] as Array<Record<string, unknown>>) : [];
+        if (exArr.length === 0) return;
+        const incIds = new Set(incArr.map((x) => (x && x.id !== undefined ? String(x.id) : '')).filter(Boolean));
+        const incNames = new Set(incArr.map((x) => (x && x[nameField] ? String(x[nameField]).toLowerCase() : '')).filter(Boolean));
+        const extras = exArr.filter((x) => {
+          const idStr = x && x.id !== undefined ? String(x.id) : '';
+          const nm = x && x[nameField] ? String(x[nameField]).toLowerCase() : '';
+          if (idStr && incIds.has(idStr)) return false;
+          if (nm && incNames.has(nm)) return false;
+          return true;
+        });
+        if (extras.length > 0) merged[keyName] = [...incArr, ...extras];
+      };
+      mergeUnionByIdOrName('stockdesk_categories', 'name');
+      mergeUnionByIdOrName('stockdesk_warehouses', 'name');
+      mergeUnionByIdOrName('stockdesk_suppliers', 'name');
+      mergeUnionByIdOrName('stockdesk_roles', 'name');
+      mergeUnionByIdOrName('stockdesk_users', 'username');
+      if (Array.isArray(exData.stockdesk_applied_ops)) {
+        merged.stockdesk_applied_ops = exData.stockdesk_applied_ops;
       }
 
       // Garantizar contadores monotónicos (nunca retroceden ni duplican #ID)
@@ -1657,6 +1814,203 @@ Deno.serve(async (req) => {
       });
 
       return json({ ok: true, duplicate: false, db: 'stockdesk-licencias', updated_at: nowIso, data_json: dataJson }, 200, origin);
+    }
+
+    if (action === 'sync_child_catalog_op') {
+      const opUid = typeof body.p_op_uid === 'string' && body.p_op_uid.trim() ? body.p_op_uid.trim() : null;
+      const opType = String(body.p_op || 'upsert_product').trim();
+      const pProduct = (body.p_product && typeof body.p_product === 'object' ? body.p_product : null) as Record<string, unknown> | null;
+      const pKardex = Array.isArray(body.p_kardex) ? (body.p_kardex as Array<Record<string, unknown>>) : [];
+      const pOperator = (body.p_operator && typeof body.p_operator === 'object' ? body.p_operator : null) as Record<string, unknown> | null;
+
+      if (!pProduct) {
+        return json({ error: 'Falta p_product para sincronizar catálogo.' }, 400, origin);
+      }
+
+      const nowIso = new Date().toISOString();
+      let { data: snap } = await admin
+        .from('pos_snapshots')
+        .select('*')
+        .eq('user_id', actor.owner_user_id)
+        .maybeSingle();
+
+      if (!snap) {
+        const created = await admin
+          .from('pos_snapshots')
+          .insert({
+            user_id: actor.owner_user_id,
+            business_name: actor.business_name || 'Mi Negocio',
+            app_version: '2026.5.0',
+            data_json: {},
+            last_actor_device: actor.device_name || 'Caja',
+            updated_at: nowIso,
+          })
+          .select('*')
+          .single();
+        snap = created.data;
+      }
+
+      const dataJson = ((snap?.data_json && typeof snap.data_json === 'object' ? snap.data_json : {}) as Record<string, unknown>);
+      const roles = Array.isArray(dataJson.stockdesk_roles) ? (dataJson.stockdesk_roles as Array<Record<string, unknown>>) : [];
+      const users = Array.isArray(dataJson.stockdesk_users) ? (dataJson.stockdesk_users as Array<Record<string, unknown>>) : [];
+
+      const roleHasCatalogPerm = (roleName: string): boolean => {
+        const cleanRole = roleName.trim().toLowerCase();
+        if (!cleanRole) return false;
+        if (cleanRole === 'administrador' || cleanRole === 'gerente' || cleanRole === 'inventario') return true;
+        const matched = roles.find((r) => String(r.name || '').trim().toLowerCase() === cleanRole);
+        const perms = Array.isArray(matched?.permissions) ? (matched!.permissions as unknown[]).map((x) => String(x)) : [];
+        return perms.some((p) => ['all', 'products', 'products.create', 'products.edit', 'products.delete', 'inventory'].includes(p));
+      };
+
+      let allowedCatalogActor = actor.role_scope === 'owner';
+      let operatorLabel = actor.device_name || 'Caja';
+
+      if (!allowedCatalogActor && actor.staff_user) {
+        if (roleHasCatalogPerm(actor.staff_user.role_name)) {
+          allowedCatalogActor = true;
+          operatorLabel = `@${actor.staff_user.username} (${actor.staff_user.role_name})`;
+        }
+      }
+
+      if (!allowedCatalogActor && pOperator) {
+        const opUsername = String(pOperator.username || '').trim().toLowerCase();
+        const opRole = String(pOperator.role || '').trim();
+        if (opUsername) {
+          const matchedUser = users.find((u) => String(u.username || '').trim().toLowerCase() === opUsername);
+          if (matchedUser && matchedUser.status !== 'inactive' && roleHasCatalogPerm(String(matchedUser.role || opRole))) {
+            allowedCatalogActor = true;
+            operatorLabel = `@${String(matchedUser.username || opUsername)} (${String(matchedUser.role || opRole)})`;
+          }
+        } else if (roleHasCatalogPerm(opRole)) {
+          allowedCatalogActor = true;
+          operatorLabel = opRole;
+        }
+      }
+
+      if (!allowedCatalogActor) {
+        return json({ error: 'Solo Administrador, Gerente o Inventario pueden modificar productos desde una caja hija.' }, 403, origin);
+      }
+
+      const appliedOps = Array.isArray(dataJson.stockdesk_applied_ops)
+        ? (dataJson.stockdesk_applied_ops as Array<string>)
+        : [];
+      if (opUid && appliedOps.includes(opUid)) {
+        return json({ ok: true, duplicate: true, updated_at: snap?.updated_at ?? nowIso, data_json: dataJson }, 200, origin);
+      }
+
+      const products = Array.isArray(dataJson.stockdesk_products)
+        ? ([...dataJson.stockdesk_products] as Array<Record<string, unknown>>)
+        : [];
+      const currentSeq = (dataJson.stockdesk_seq && typeof dataJson.stockdesk_seq === 'object'
+        ? { ...(dataJson.stockdesk_seq as Record<string, unknown>) }
+        : {}) as Record<string, unknown>;
+      let maxProdId = Math.max(
+        Number(currentSeq.products || 0),
+        products.reduce((acc, p) => Math.max(acc, Number(p.id) || 0), 0),
+      );
+
+      const pUid = typeof pProduct.sync_uid === 'string' && pProduct.sync_uid.trim() ? pProduct.sync_uid.trim() : '';
+      let matchIdx = pUid ? products.findIndex((p) => String(p.sync_uid || '') === pUid) : -1;
+      if (matchIdx === -1 && pProduct.id !== undefined && pProduct.id !== null) {
+        const byIdIdx = products.findIndex((p) => String(p.id) === String(pProduct.id));
+        if (byIdIdx !== -1) {
+          const existingUid = String(products[byIdIdx].sync_uid || '');
+          if (!pUid || !existingUid || existingUid === pUid) {
+            matchIdx = byIdIdx;
+          }
+        }
+      }
+
+      let idRemap: { oldId: unknown; newId: number } | null = null;
+      let targetProductId: number;
+
+      if (matchIdx === -1) {
+        maxProdId += 1;
+        targetProductId = maxProdId;
+        if (pProduct.id !== undefined && String(pProduct.id) !== String(targetProductId)) {
+          idRemap = { oldId: pProduct.id, newId: targetProductId };
+        }
+        products.push({
+          ...pProduct,
+          id: targetProductId,
+          sync_uid: pUid || `prod-id-${targetProductId}`,
+          sku: pProduct.sku === `SKU-${pProduct.id}` ? `SKU-${targetProductId}` : pProduct.sku,
+          updatedAt: String(pProduct.updatedAt || nowIso),
+          stockEditedAt: pProduct.stockEditedAt ? String(pProduct.stockEditedAt) : nowIso,
+          lastEditedBy: operatorLabel,
+        });
+      } else {
+        const existingProd = products[matchIdx];
+        targetProductId = Number(existingProd.id) || Number(pProduct.id) || (maxProdId + 1);
+        maxProdId = Math.max(maxProdId, targetProductId);
+        products[matchIdx] = {
+          ...existingProd,
+          ...pProduct,
+          id: targetProductId,
+          sync_uid: String(existingProd.sync_uid || pUid || `prod-id-${targetProductId}`),
+          updatedAt: String(pProduct.updatedAt || nowIso),
+          lastEditedBy: operatorLabel,
+        };
+      }
+      dataJson.stockdesk_products = products;
+
+      const kx = Array.isArray(dataJson.stockdesk_kardex)
+        ? ([...dataJson.stockdesk_kardex] as Array<Record<string, unknown>>)
+        : [];
+      let maxKxId = Math.max(
+        Number(currentSeq.kardex || 0),
+        kx.reduce((acc, k) => Math.max(acc, Number(k.id) || 0), 0),
+      );
+      if (pKardex.length > 0) {
+        for (let idx = 0; idx < pKardex.length; idx++) {
+          const entry = pKardex[idx];
+          const kUid = typeof entry.sync_uid === 'string' && entry.sync_uid.trim()
+            ? entry.sync_uid.trim()
+            : (opUid ? `kx-${opUid}-${idx}` : null);
+          if (kUid && kx.some((existingK) => existingK.sync_uid === kUid)) continue;
+          maxKxId += 1;
+          kx.push({
+            ...entry,
+            id: maxKxId,
+            productId: targetProductId,
+            sync_uid: kUid,
+          });
+        }
+        dataJson.stockdesk_kardex = kx;
+      }
+
+      if (opUid) {
+        dataJson.stockdesk_applied_ops = [...appliedOps.slice(-240), opUid];
+      }
+      dataJson.stockdesk_seq = {
+        ...currentSeq,
+        products: maxProdId,
+        kardex: maxKxId,
+      };
+
+      const { error } = await admin
+        .from('pos_snapshots')
+        .update({ data_json: dataJson, last_actor_device: operatorLabel, updated_at: nowIso })
+        .eq('user_id', actor.owner_user_id);
+
+      if (error) return json({ error: error.message }, 500, origin);
+      await logPosAction(actor.owner_user_id, actor.role_scope, operatorLabel, 'child_catalog_op', {
+        op: opType,
+        op_uid: opUid,
+        product_id: targetProductId,
+        product_name: pProduct.name,
+        stock: pProduct.stock,
+      });
+
+      return json({
+        ok: true,
+        duplicate: false,
+        id_remap: idRemap,
+        db: 'stockdesk-licencias',
+        updated_at: nowIso,
+        data_json: dataJson,
+      }, 200, origin);
     }
 
     return json({ error: `Acción desconocida: ${action}` }, 400, origin);

@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.20-sd-pos-v1.0.3",
-  "releasedAt": "2026-11-20T18:30:00Z",
-  "title": "Sincronización Madre ↔ Cajas mejorada",
-  "description": "Stock Desk POS ahora sincroniza ventas, stock y correlativos en ambos sentidos sin sobreescribir inventario ni repetir folios.",
+  "version": "2026.11.20-sd-pos-v1.0.4",
+  "releasedAt": "2026-11-20T21:00:00Z",
+  "title": "Sincronización bidireccional de catálogo y arranque instantáneo",
+  "description": "Los cambios de productos e inventario hechos por dueños desde otro equipo o por Gerentes en cajas hijas se fusionan sin pérdidas aunque la Madre haya estado sin conexión.",
   "features": [
-    "Descuento real de inventario en la Máquina Madre y Cajas hijas",
-    "Correlativos de venta únicos sin colisiones de ID (#)",
-    "Actualización automática en tiempo real mientras la caja está abierta"
+    "Creación y reabastecimiento de productos desde Caja hija (Gerente/Admin/Inventario) y multi-dispositivo",
+    "Resolución automática al reconectar la Madre sin sobreescribir altas o entradas recientes",
+    "Logo de arranque integrado e instantáneo + aviso automático para apps nativas"
   ]
 }

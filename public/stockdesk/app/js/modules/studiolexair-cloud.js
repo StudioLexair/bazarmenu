@@ -16,6 +16,7 @@ const StudioLexairCloud = {
   MACHINE_AUTH_KEY: 'stockdesk_machine_auth',
   STAFF_AUTH_KEY: 'stockdesk_staff_auth',
   PENDING_SALES_KEY: 'stockdesk_pending_child_sales',
+  PENDING_CATALOG_OPS_KEY: 'stockdesk_pending_child_catalog',
   OWNER_DIRTY_KEY: 'stockdesk_owner_dirty',
   CATALOG_CACHE_KEY: 'stockdesk_catalog_cache_v2',
   USD_RATE_CACHE_KEY: 'stockdesk_usd_rate_v1',
@@ -709,6 +710,8 @@ const StudioLexairCloud = {
       this.MACHINE_AUTH_KEY,
       this.STAFF_AUTH_KEY,
       this.PENDING_SALES_KEY,
+      this.PENDING_CATALOG_OPS_KEY,
+      this.OWNER_DIRTY_KEY,
     ]);
     if (localOnly.has(key)) return false;
     const validKeys = new Set([...Object.values(Store.KEYS), Store.SEQ_KEY]);
@@ -731,7 +734,7 @@ const StudioLexairCloud = {
   getSyncBadgeInfo() {
     const scope = this.getRoleScope();
     const roleText = scope === 'machine' ? 'Caja hija' : 'Madre';
-    const pending = this._getPendingChildSales().length;
+    const pending = this._getPendingChildSales().length + this._getPendingChildCatalogOps().length;
     if (navigator.onLine === false) {
       return {
         state: 'offline',
@@ -783,6 +786,22 @@ const StudioLexairCloud = {
   _savePendingChildSales(list) {
     try {
       localStorage.setItem(this.PENDING_SALES_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+    } catch (_) {}
+  },
+
+  _getPendingChildCatalogOps() {
+    try {
+      const raw = localStorage.getItem(this.PENDING_CATALOG_OPS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  },
+
+  _savePendingChildCatalogOps(list) {
+    try {
+      localStorage.setItem(this.PENDING_CATALOG_OPS_KEY, JSON.stringify(Array.isArray(list) ? list : []));
     } catch (_) {}
   },
 
@@ -898,13 +917,25 @@ const StudioLexairCloud = {
             if (extraTx.length > 0) nextVal = [...v, ...extraTx];
           }
         } else if (preserveLocalPendingCatalog && k === Store.KEYS.KARDEX && Array.isArray(v)) {
-          const pending = this._getPendingChildSales();
-          if (pending.length > 0) {
+          const pendingSales = this._getPendingChildSales();
+          const pendingOps = this._getPendingChildCatalogOps();
+          if (pendingSales.length > 0 || pendingOps.length > 0) {
             const seenKx = new Set(v.map((x) => (x && x.sync_uid ? String(x.sync_uid) : `${x?.id ?? ''}|${x?.date ?? ''}`)));
             const extraKx = [];
-            pending.forEach((e) => {
+            pendingOps.forEach((op) => {
+              (Array.isArray(op && op.kardexEntries) ? op.kardexEntries : []).forEach((kx) => {
+                if (kx && (!kx.sync_uid || !seenKx.has(String(kx.sync_uid)))) {
+                  seenKx.add(String(kx.sync_uid || `${kx.id}|${kx.date}`));
+                  extraKx.push(kx);
+                }
+              });
+            });
+            pendingSales.forEach((e) => {
               (Array.isArray(e && e.kardexEntries) ? e.kardexEntries : []).forEach((kx) => {
-                if (kx && (!kx.sync_uid || !seenKx.has(String(kx.sync_uid)))) extraKx.push(kx);
+                if (kx && (!kx.sync_uid || !seenKx.has(String(kx.sync_uid)))) {
+                  seenKx.add(String(kx.sync_uid || `${kx.id}|${kx.date}`));
+                  extraKx.push(kx);
+                }
               });
             });
             if (extraKx.length > 0) nextVal = [...v, ...extraKx];
@@ -924,13 +955,30 @@ const StudioLexairCloud = {
   },
 
   _applyPendingDeltasLocally(products, serverSales = []) {
-    const pending = this._getPendingChildSales();
-    if (!pending.length) return products;
+    const pendingOps = this._getPendingChildCatalogOps();
+    const pendingSales = this._getPendingChildSales();
+    if (!pendingOps.length && !pendingSales.length) return products;
+    const clone = products.map((p) => ({ ...p }));
+
+    // 1. Aplicar primero mutaciones de catálogo pendientes (productos creados o reabastecidos por Gerente/Admin offline)
+    pendingOps.forEach((op) => {
+      const p = op && op.product;
+      if (!p || typeof p !== 'object') return;
+      const idx = clone.findIndex(
+        (cur) => (p.sync_uid && cur.sync_uid && cur.sync_uid === p.sync_uid) || String(cur.id) === String(p.id),
+      );
+      if (idx !== -1) {
+        clone[idx] = { ...clone[idx], ...p };
+      } else {
+        clone.push({ ...p });
+      }
+    });
+
+    // 2. Descontar ventas pendientes locales que la nube aún no haya incorporado
     const serverUids = new Set(
       (Array.isArray(serverSales) ? serverSales : []).map((s) => s && s.sync_uid).filter(Boolean)
     );
-    const clone = products.map((p) => ({ ...p }));
-    pending.forEach((entry) => {
+    pendingSales.forEach((entry) => {
       const uid = entry && entry.sale && entry.sale.sync_uid;
       if (uid && serverUids.has(uid)) return;
       (entry.items || []).forEach((it) => {
@@ -1007,8 +1055,13 @@ const StudioLexairCloud = {
       const staff = this.getStaffAuth();
       if (!session && !machine && !staff) return null;
 
-      if (this.getRoleScope() === 'machine' && this._getPendingChildSales().length > 0) {
-        await this.flushPendingChildSales({ silent: true });
+      if (this.getRoleScope() === 'machine') {
+        if (this._getPendingChildCatalogOps().length > 0) {
+          await this.flushPendingChildCatalogOps({ silent: true });
+        }
+        if (this._getPendingChildSales().length > 0) {
+          await this.flushPendingChildSales({ silent: true });
+        }
       }
 
       if (!silent) this._emitSyncStatus('syncing');
@@ -1073,6 +1126,142 @@ const StudioLexairCloud = {
     }
   },
 
+  notifyChildCatalogOp({ op = 'upsert_product', product = null, kardexEntries = [] } = {}) {
+    if (this._applyingRemoteSync || !product) return;
+    if (!this.hasValidLocalLicense()) return;
+    if (this.getRoleScope() !== 'machine') return;
+
+    const user = (typeof Store !== 'undefined' && Store.get(Store.KEYS.USER)) || null;
+    const staff = this.getStaffAuth();
+    const fp = this.getDeviceFingerprint().slice(0, 12);
+    const opUid = `op-${fp}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const queue = this._getPendingChildCatalogOps();
+    queue.push({
+      op_uid: opUid,
+      op,
+      product,
+      kardexEntries: Array.isArray(kardexEntries) ? kardexEntries : [],
+      operator: {
+        username: (user && user.username) || (staff && staff.staff_user && staff.staff_user.username) || '',
+        role: (user && user.role) || (staff && staff.staff_user && staff.staff_user.role_name) || '',
+      },
+      queuedAt: new Date().toISOString(),
+    });
+    this._savePendingChildCatalogOps(queue);
+    this._emitSyncStatus('syncing');
+    if (navigator.onLine !== false) {
+      void this.flushPendingChildCatalogOps({ silent: true });
+    } else {
+      this._emitSyncStatus('offline');
+    }
+  },
+
+  async flushPendingChildCatalogOps({ silent = true } = {}) {
+    if (this._flushingCatalogPromise) return await this._flushingCatalogPromise;
+    this._flushingCatalogPromise = (async () => {
+      if (!this._getPendingChildCatalogOps().length) return { sent: 0, remaining: 0 };
+      if (navigator.onLine === false) {
+        this._emitSyncStatus('offline');
+        return { sent: 0, remaining: this._getPendingChildCatalogOps().length };
+      }
+      const session = await this.ensureValidSession();
+      const machine = this.getMachineAuth();
+      const staff = this.getStaffAuth();
+      if (!session && !machine && !staff) return { sent: 0, remaining: this._getPendingChildCatalogOps().length };
+
+      let sent = 0;
+      const failedUids = new Set();
+      let latestServerData = null;
+
+      while (true) {
+        const liveQueue = this._getPendingChildCatalogOps();
+        const entry = liveQueue.find((q) => q && !failedUids.has(q.op_uid));
+        if (!entry) break;
+        try {
+          const res = await this._posSync(
+            'sync_child_catalog_op',
+            {
+              p_token: machine ? machine.token_used : null,
+              p_staff_token: staff ? staff.staff_token : null,
+              p_fingerprint: (machine && machine.device_fingerprint) || (staff && staff.device_fingerprint) || this.getDeviceFingerprint(),
+              p_op_uid: entry.op_uid,
+              p_op: entry.op || 'upsert_product',
+              p_product: entry.product || null,
+              p_kardex: entry.kardexEntries || [],
+              p_operator: entry.operator || null,
+            },
+            session ? session.access_token : null,
+          );
+          sent++;
+          this._lastSyncAt = new Date().toISOString();
+          this._lastServerUpdatedAt = (res && res.updated_at) || this._lastSyncAt;
+          if (res && res.data_json) latestServerData = res.data_json;
+
+          // Releer cola viva para nunca pisar operaciones encoladas mientras la petición estuvo en vuelo
+          let updatedQueue = this._getPendingChildCatalogOps().filter((q) => q && q.op_uid !== entry.op_uid);
+
+          // Si el servidor renumeró un producto creado offline, remapeamos ventas y operaciones pendientes
+          if (res && res.id_remap && res.id_remap.oldId !== undefined && res.id_remap.newId !== undefined) {
+            const oldId = res.id_remap.oldId;
+            const newId = res.id_remap.newId;
+            const pendingSales = this._getPendingChildSales();
+            if (pendingSales.length > 0) {
+              const remappedSales = pendingSales.map((ps) => ({
+                ...ps,
+                items: (ps.items || []).map((it) => (String(it.productId) === String(oldId) ? { ...it, productId: newId } : it)),
+                sale: ps.sale ? {
+                  ...ps.sale,
+                  items: (ps.sale.items || []).map((it) => (String(it.id) === String(oldId) ? { ...it, id: newId } : it)),
+                } : ps.sale,
+                kardexEntries: (ps.kardexEntries || []).map((kx) => (String(kx.productId) === String(oldId) ? { ...kx, productId: newId } : kx)),
+              }));
+              this._savePendingChildSales(remappedSales);
+            }
+            updatedQueue = updatedQueue.map((q) =>
+              q && q.product && String(q.product.id) === String(oldId)
+                ? { ...q, product: { ...q.product, id: newId } }
+                : q
+            );
+          }
+
+          this._savePendingChildCatalogOps(updatedQueue);
+        } catch (err) {
+          const errMsg = (err && err.message) || '';
+          if (/permis|solo administrador|gerente|autoriza/i.test(errMsg)) {
+            this._emitSyncStatus('error', errMsg);
+            const cleaned = this._getPendingChildCatalogOps().filter((q) => q && q.op_uid !== entry.op_uid);
+            this._savePendingChildCatalogOps(cleaned);
+            if (!silent) throw err;
+            continue;
+          }
+          failedUids.add(entry.op_uid);
+          if (!silent) throw err;
+        }
+      }
+
+      const finalRemaining = this._getPendingChildCatalogOps();
+      if (latestServerData) {
+        const { changed } = this._applyRemoteSnapshot(latestServerData, {
+          preserveLocalPendingCatalog: finalRemaining.length > 0 || this._getPendingChildSales().length > 0,
+        });
+        if (changed && this._isSafeToAutoRerender() && typeof Router !== 'undefined' && Router.currentRoute) {
+          Router.render(Router.currentRoute);
+        }
+      }
+      if (finalRemaining.length === 0) {
+        this._emitSyncStatus('ok', 'Catálogo enviado');
+      } else {
+        this._emitSyncStatus('error', 'Cambios pendientes por enviar');
+      }
+      return { sent, remaining: finalRemaining.length };
+    })();
+    try {
+      return await this._flushingCatalogPromise;
+    } finally {
+      this._flushingCatalogPromise = null;
+    }
+  },
+
   notifyChildSale({ sale, items = [], transaction = null, kardexEntries = [] } = {}) {
     if (this._applyingRemoteSync || !sale) return;
     if (!this.hasValidLocalLicense()) return;
@@ -1103,61 +1292,81 @@ const StudioLexairCloud = {
   },
 
   async flushPendingChildSales({ silent = true } = {}) {
-    const queue = this._getPendingChildSales();
-    if (!queue.length) return { sent: 0 };
-    if (navigator.onLine === false) {
-      this._emitSyncStatus('offline');
-      return { sent: 0 };
-    }
-    const session = await this.ensureValidSession();
-    const machine = this.getMachineAuth();
-    const staff = this.getStaffAuth();
-    if (!session && !machine && !staff) return { sent: 0 };
+    if (this._flushingSalesPromise) return await this._flushingSalesPromise;
+    this._flushingSalesPromise = (async () => {
+      if (!this._getPendingChildSales().length) return { sent: 0, remaining: 0 };
+      if (navigator.onLine === false) {
+        this._emitSyncStatus('offline');
+        return { sent: 0, remaining: this._getPendingChildSales().length };
+      }
+      const session = await this.ensureValidSession();
+      const machine = this.getMachineAuth();
+      const staff = this.getStaffAuth();
+      if (!session && !machine && !staff) return { sent: 0, remaining: this._getPendingChildSales().length };
 
-    let sent = 0;
-    const remaining = [];
-    let latestServerData = null;
-    for (let i = 0; i < queue.length; i++) {
-      const entry = queue[i];
-      try {
-        const res = await this._posSync(
-          'sync_child_sale',
-          {
-            p_token: machine ? machine.token_used : null,
-            p_staff_token: staff ? staff.staff_token : null,
-            p_fingerprint: (machine && machine.device_fingerprint) || (staff && staff.device_fingerprint) || this.getDeviceFingerprint(),
-            p_sale: entry.sale || {},
-            p_items: entry.items || [],
-            p_tx: entry.transaction || null,
-            p_kardex: entry.kardexEntries || [],
-          },
-          session ? session.access_token : null,
-        );
-        sent++;
-        this._lastSyncAt = new Date().toISOString();
-        this._lastServerUpdatedAt = (res && res.updated_at) || this._lastSyncAt;
-        if (res && res.data_json) latestServerData = res.data_json;
-        this._savePendingChildSales([...remaining, ...queue.slice(i + 1)]);
-      } catch (err) {
-        remaining.push(entry);
-        if (!silent) throw err;
+      let sent = 0;
+      const failedUids = new Set();
+      let latestServerData = null;
+
+      while (true) {
+        const liveQueue = this._getPendingChildSales();
+        const entry = liveQueue.find((q) => {
+          const uid = (q && q.sale && q.sale.sync_uid) || (q && q.queuedAt) || '';
+          return q && !failedUids.has(uid);
+        });
+        if (!entry) break;
+        const entryKey = (entry.sale && entry.sale.sync_uid) || entry.queuedAt || '';
+        try {
+          const res = await this._posSync(
+            'sync_child_sale',
+            {
+              p_token: machine ? machine.token_used : null,
+              p_staff_token: staff ? staff.staff_token : null,
+              p_fingerprint: (machine && machine.device_fingerprint) || (staff && staff.device_fingerprint) || this.getDeviceFingerprint(),
+              p_sale: entry.sale || {},
+              p_items: entry.items || [],
+              p_tx: entry.transaction || null,
+              p_kardex: entry.kardexEntries || [],
+            },
+            session ? session.access_token : null,
+          );
+          sent++;
+          this._lastSyncAt = new Date().toISOString();
+          this._lastServerUpdatedAt = (res && res.updated_at) || this._lastSyncAt;
+          if (res && res.data_json) latestServerData = res.data_json;
+
+          const updatedQueue = this._getPendingChildSales().filter((q) => {
+            const uid = (q && q.sale && q.sale.sync_uid) || (q && q.queuedAt) || '';
+            return q && uid !== entryKey;
+          });
+          this._savePendingChildSales(updatedQueue);
+        } catch (err) {
+          failedUids.add(entryKey);
+          if (!silent) throw err;
+        }
       }
-    }
-    this._savePendingChildSales(remaining);
-    if (latestServerData) {
-      const { changed } = this._applyRemoteSnapshot(latestServerData, {
-        preserveLocalPendingCatalog: remaining.length > 0,
-      });
-      if (changed && this._isSafeToAutoRerender() && typeof Router !== 'undefined' && Router.currentRoute) {
-        Router.render(Router.currentRoute);
+
+      const finalRemaining = this._getPendingChildSales();
+      if (latestServerData) {
+        const { changed } = this._applyRemoteSnapshot(latestServerData, {
+          preserveLocalPendingCatalog: finalRemaining.length > 0 || this._getPendingChildCatalogOps().length > 0,
+        });
+        if (changed && this._isSafeToAutoRerender() && typeof Router !== 'undefined' && Router.currentRoute) {
+          Router.render(Router.currentRoute);
+        }
       }
+      if (finalRemaining.length === 0) {
+        this._emitSyncStatus('ok', 'Ventas enviadas');
+      } else {
+        this._emitSyncStatus('error', 'Ventas pendientes por enviar');
+      }
+      return { sent, remaining: finalRemaining.length };
+    })();
+    try {
+      return await this._flushingSalesPromise;
+    } finally {
+      this._flushingSalesPromise = null;
     }
-    if (remaining.length === 0) {
-      this._emitSyncStatus('ok', 'Ventas enviadas');
-    } else {
-      this._emitSyncStatus('error', 'Ventas pendientes por enviar');
-    }
-    return { sent, remaining: remaining.length };
   },
 
   async checkRemoteChanges({ silent = true } = {}) {
@@ -1209,7 +1418,7 @@ const StudioLexairCloud = {
       });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && this.hasValidLocalLicense()) {
-          if (this._getPendingChildSales().length > 0) {
+          if (this._getPendingChildSales().length > 0 || this._getPendingChildCatalogOps().length > 0) {
             void this.manualSyncNow({ silent: true });
           } else {
             void this.checkRemoteChanges({ silent: true });
@@ -1229,6 +1438,9 @@ const StudioLexairCloud = {
     this._pendingRetryTimer = setInterval(() => {
       if (!this.hasValidLocalLicense()) return;
       if (navigator.onLine === false) return;
+      if (this._getPendingChildCatalogOps().length > 0) {
+        void this.flushPendingChildCatalogOps({ silent: true });
+      }
       if (this._getPendingChildSales().length > 0) {
         void this.flushPendingChildSales({ silent: true });
       }
@@ -1254,6 +1466,7 @@ const StudioLexairCloud = {
       }
       return pulled;
     }
+    await this.flushPendingChildCatalogOps({ silent });
     await this.flushPendingChildSales({ silent });
     const pulled = await this.syncPullFromCloud({ apply: true, silent, forceRender: true });
     if (!silent && typeof Components !== 'undefined' && Components.toast) {

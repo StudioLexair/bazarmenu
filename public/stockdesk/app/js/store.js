@@ -298,13 +298,19 @@ const Store = {
     getById(id) { return this.getAllConBajas().find(p => p.id === id); },
     getByWarehouse(warehouseId) { return this.getAll().filter(p => p.warehouseId === warehouseId); },
     add(product) {
-      return Store._transact([Store.KEYS.PRODUCTS, Store.KEYS.KARDEX], () => {
+      const reg = Store._transact([Store.KEYS.PRODUCTS, Store.KEYS.KARDEX], () => {
         const products = this.getAllConBajas();
         const newId = Store._nextId('products');
         const nowIso = new Date().toISOString();
+        const fp = (typeof StudioLexairCloud !== 'undefined' && StudioLexairCloud.getDeviceFingerprint)
+          ? StudioLexairCloud.getDeviceFingerprint().slice(0, 12)
+          : 'local';
+        const syncUid = product.sync_uid || `prod-${fp}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+        const prevKxLen = (Store.kardex.getAll() || []).length;
         const newProduct = {
           ...product,
           id: newId,
+          sync_uid: syncUid,
           warehouseId: product.warehouseId || 1,
           barcode: product.barcode || '',
           sku: product.sku || `SKU-${newId}`,
@@ -315,16 +321,26 @@ const Store = {
           minStock: product.minStock || 5,
           active: true,
           stockEditedAt: nowIso,
+          updatedAt: nowIso,
           createdAt: nowIso
         };
         products.push(newProduct);
         Store.set(Store.KEYS.PRODUCTS, products);
         Store.kardex.add(newId, 'entrada', product.stock || 0, 'Stock inicial');
-        return newProduct;
+        const allKx = Store.kardex.getAll() || [];
+        return { product: newProduct, kardexEntries: allKx.slice(prevKxLen) };
       });
+      if (typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud.notifyChildCatalogOp === 'function') {
+        StudioLexairCloud.notifyChildCatalogOp({
+          op: 'upsert_product',
+          product: reg.product,
+          kardexEntries: reg.kardexEntries
+        });
+      }
+      return reg.product;
     },
     update(id, data) {
-      return Store._transact([Store.KEYS.PRODUCTS, Store.KEYS.KARDEX], () => {
+      const reg = Store._transact([Store.KEYS.PRODUCTS, Store.KEYS.KARDEX], () => {
         const products = this.getAllConBajas();
         const index = products.findIndex(p => p.id === id);
         if (index === -1) return null;
@@ -332,19 +348,34 @@ const Store = {
         if (data.stock !== undefined && (data.stock < 0 || !Number.isFinite(data.stock))) {
           throw new Error(`Stock inválido para ${products[index].name || id}: ${data.stock}`);
         }
+        const nowIso = new Date().toISOString();
         const stockChanged = data.stock !== undefined && data.stock !== oldStock;
+        const prevKxLen = (Store.kardex.getAll() || []).length;
+        const existingUid = products[index].sync_uid || `prod-id-${id}`;
         products[index] = {
           ...products[index],
           ...data,
-          ...(stockChanged ? { stockEditedAt: new Date().toISOString() } : {})
+          sync_uid: data.sync_uid || existingUid,
+          updatedAt: nowIso,
+          ...(stockChanged ? { stockEditedAt: nowIso } : {})
         };
         Store.set(Store.KEYS.PRODUCTS, products);
         if (stockChanged) {
           const diff = data.stock - oldStock;
           Store.kardex.add(id, diff > 0 ? 'entrada' : 'salida', Math.abs(diff), 'Ajuste manual');
         }
-        return products[index];
+        const allKx = Store.kardex.getAll() || [];
+        return { product: products[index], kardexEntries: allKx.slice(prevKxLen) };
       });
+      if (!reg) return null;
+      if (typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud.notifyChildCatalogOp === 'function') {
+        StudioLexairCloud.notifyChildCatalogOp({
+          op: 'upsert_product',
+          product: reg.product,
+          kardexEntries: reg.kardexEntries
+        });
+      }
+      return reg.product;
     },
     // Baja lógica (defecto D-04): el producto sale de todas las listas pero su
     // historial de kardex, ventas y kits queda intacto y referenciable.
@@ -352,10 +383,20 @@ const Store = {
       const products = this.getAllConBajas();
       const index = products.findIndex(p => p.id === id);
       if (index === -1) return false;
-      products[index].deletedAt = new Date().toISOString();
+      const nowIso = new Date().toISOString();
+      products[index].sync_uid = products[index].sync_uid || `prod-id-${id}`;
+      products[index].deletedAt = nowIso;
+      products[index].updatedAt = nowIso;
       products[index].active = false;
       Store.set(Store.KEYS.PRODUCTS, products);
       Store._reportar('baja-logica', { id, nombre: products[index].name });
+      if (typeof StudioLexairCloud !== 'undefined' && typeof StudioLexairCloud.notifyChildCatalogOp === 'function') {
+        StudioLexairCloud.notifyChildCatalogOp({
+          op: 'upsert_product',
+          product: products[index],
+          kardexEntries: []
+        });
+      }
       return true;
     },
     // Defecto D-01: ya no se puede vender más de lo que hay. El kardex anota

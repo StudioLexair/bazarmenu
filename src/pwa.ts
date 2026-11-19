@@ -421,6 +421,30 @@ function normalizeReleasePayload(raw: unknown): ReleaseNotesSnapshot | null {
   };
 }
 
+async function fetchChannelReleasePayload(
+  channel: Exclude<AppChannel, 'private'>,
+): Promise<ReleaseNotesSnapshot | null> {
+  const cfg = CHANNEL_CONFIG[channel];
+  try {
+    const res = await fetch(`/versions.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const globalRaw = (await res.json()) as { channels?: Record<string, unknown>; version?: unknown; title?: unknown } | null;
+      if (globalRaw && globalRaw.channels && typeof globalRaw.channels === 'object') {
+        const normalized = normalizeReleasePayload(globalRaw.channels[channel]);
+        if (normalized) return normalized;
+      } else {
+        const direct = normalizeReleasePayload(globalRaw);
+        if (direct) return direct;
+      }
+    }
+  } catch {
+    /* respaldo al feed individual del canal */
+  }
+  const res = await fetch(`${cfg.feedUrl}?t=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) return null;
+  return normalizeReleasePayload(await res.json());
+}
+
 async function checkReleaseVersion(
   channel: Exclude<AppChannel, 'private'>,
   forceModal = false,
@@ -432,9 +456,7 @@ async function checkReleaseVersion(
     return { status: 'uptodate', version: embeddedVer || undefined, buildId: embeddedBuild || undefined, source: 'local', channel };
   }
   try {
-    const res = await fetch(`${cfg.feedUrl}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) return { status: 'error', channel };
-    const snap = normalizeReleasePayload(await res.json());
+    const snap = await fetchChannelReleasePayload(channel);
     if (!snap) return { status: 'error', channel };
     snapshotByChannel[channel] = snap;
 

@@ -5,6 +5,12 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../lib/supabase';
 import { STOCKDESK_DB_URL, STOCKDESK_PUBLISHABLE_KEY } from '../lib/stockdeskCatalog';
 import { indicadores, medirBase, type Indicador, type Nivel } from '../lib/status';
 import { loadPublicHealthHistory, type PublicHealthSummary } from '../lib/health';
+import {
+  fetchGlobalVersionsManifest,
+  summarizeAllChannels,
+  type GlobalVersionsManifest,
+  type PlatformVersionSummary,
+} from '../lib/versionManager';
 
 const ETIQUETA: Record<Nivel, string> = { ok: 'Correcto', aviso: 'Revisar', error: 'Error' };
 const COLOR: Record<Nivel, string> = { ok: '#22c55e', aviso: '#f59e0b', error: '#ef4444' };
@@ -22,6 +28,8 @@ export function SiteStatus() {
   const [at, setAt] = useState<Date | null>(null);
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<PublicHealthSummary | null>(null);
+  const [globalManifest, setGlobalManifest] = useState<GlobalVersionsManifest | null>(null);
+  const [platformChannels, setPlatformChannels] = useState<PlatformVersionSummary[]>(() => summarizeAllChannels(null));
 
   const comprobar = useCallback(async () => {
     setBusy(true);
@@ -42,13 +50,16 @@ export function SiteStatus() {
     } catch {
       cacheListas = false;
     }
-    const [baseMs, sdMs] = await Promise.all([
+    const [baseMs, sdMs, remoteVersions] = await Promise.all([
       medirBase(`${SUPABASE_URL}/rest/v1/`, SUPABASE_PUBLISHABLE_KEY),
       medirBase(`${STOCKDESK_DB_URL}/rest/v1/`, STOCKDESK_PUBLISHABLE_KEY),
+      fetchGlobalVersionsManifest(),
     ]);
     setItems(indicadores({ https, manifest, swRegistrado, cacheListas, baseMs }));
     setStockdeskMs(sdMs);
     setStockdeskChecked(true);
+    setGlobalManifest(remoteVersions);
+    setPlatformChannels(summarizeAllChannels(remoteVersions));
     setAt(new Date());
     setBusy(false);
   }, []);
@@ -157,6 +168,55 @@ export function SiteStatus() {
           <Icon name="refresh" size={14} /> {busy ? 'Comprobando…' : 'Volver a comprobar'}
         </button>
         {at && <span className="muted small">Última comprobación: {at.toLocaleTimeString('es-ES')}</span>}
+      </div>
+
+      {/* Control global unificado de versiones y lanzamientos */}
+      <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--line, rgba(148,163,184,0.22))' }}>
+        <div className="adm-section-head" style={{ marginBottom: 12 }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>
+              Control global de versiones y lanzamientos
+            </h3>
+            <p className="muted small" style={{ margin: '4px 0 0' }}>
+              Compara en tiempo real cada canal web, POS Online y apps nativas contra <code>/versions.json</code>.
+              {globalManifest?.swBuildId ? ` · SW Build: ${globalManifest.swBuildId}` : ''}
+              {globalManifest?.releaseTag ? ` · Nativo: ${globalManifest.releaseTag}` : ''}
+            </p>
+          </div>
+        </div>
+
+        <ul className="status-list" aria-label="Versiones activas por plataforma">
+          {platformChannels.map((ch) => {
+            const statusColor =
+              ch.status === 'uptodate' ? '#22c55e' : ch.status === 'update_available' ? '#f59e0b' : '#94a3b8';
+            const statusText =
+              ch.status === 'uptodate'
+                ? 'Sincronizado'
+                : ch.status === 'update_available'
+                  ? 'Nueva versión'
+                  : 'Local / sin feed';
+            const versionDisplay = ch.liveVersion && ch.liveVersion !== ch.embeddedVersion
+              ? `${ch.embeddedVersion} → ${ch.liveVersion}`
+              : ch.liveVersion || ch.embeddedVersion;
+            return (
+              <li key={ch.id} className="status-list__item">
+                <span className="status-list__icon" style={{ color: statusColor }} aria-hidden="true">
+                  <Icon name={ch.scope === 'native' ? 'download' : ch.scope === 'pos' ? 'zap' : 'globe'} size={18} />
+                </span>
+                <span className="status-list__dot" style={{ background: statusColor }} aria-hidden="true" />
+                <div>
+                  <strong>{ch.label}</strong>
+                  <p className="muted small">
+                    <code>{versionDisplay}</code>
+                    {ch.embeddedBuildId && ch.embeddedBuildId !== 'local' ? ` · build ${ch.embeddedBuildId}` : ''}
+                    {ch.liveBuildId && ch.liveBuildId !== ch.embeddedBuildId ? ` → ${ch.liveBuildId}` : ''}
+                  </p>
+                </div>
+                <span className="status-list__badge">{statusText}</span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );
