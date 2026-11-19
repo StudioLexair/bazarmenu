@@ -1,12 +1,12 @@
 {
-  "version": "2026.11.20-stockdesk-v1.0.1",
-  "releasedAt": "2026-11-20T00:00:00Z",
-  "title": "StockDesk más simple y nueva ventana de actualización",
-  "description": "Preparamos descargas inteligentes por dispositivo sin textos técnicos, activamos la pantalla de carga en Stock Desk y mejoramos el panel de actualizaciones.",
+  "version": "2026.11.20-stockdesk-ux-v6",
+  "releasedAt": "2026-11-20T01:00:00Z",
+  "title": "Descargas directas, logo oficial y nuevo aviso de instalación",
+  "description": "Mejoramos la descarga directa sin abrir páginas externas, corregimos el selector de planes, colocamos los logos oficiales y convertimos el aviso de instalación en un modal limpio.",
   "features": [
-    "Detección automática de tu dispositivo y botón de otras versiones",
-    "Pantalla de carga animada en Stock Desk Online, PC y Android",
-    "Panel y aviso de actualización renovados con estado en vivo",
-    "Descargas directas claras y rápidas para cada usuario"
+    "Descarga directa inmediata sin abrir pestañas externas en blanco",
+    "Logos oficiales en Studio Lexair y StockDesk comercial",
+    "Selector de pagos mensual, trimestral, semestral, anual y único alineado",
+    "Modal de instalación limpio sin interferir con la cabecera móvil"
   ]
 }

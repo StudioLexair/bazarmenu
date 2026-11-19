@@ -46,6 +46,8 @@ import {
   type StockDeskDownloadVariant,
 } from '../data/stockdeskReleases';
 import { getSupabase } from '../lib/supabase';
+import stockdeskIconInline from '../assets/stockdesk-icon.webp?inline';
+import { openInstallModal } from '../pwa';
 import { Icon } from './Icon';
 import { ControlMapButton, ControlMapModal, type ControlModalTab } from './ControlMapModal';
 import { useControlBindings } from '../lib/controlMap';
@@ -430,9 +432,13 @@ export function StockDeskPage() {
       <header className="sd-header">
         <div className="container sd-header__inner">
           <a href="#producto-stockdesk" className="sd-brand">
-            <span className="sd-brand__mark" aria-hidden="true">
-              <Icon name="panel" size={19} />
-            </span>
+            <img
+              src={stockdeskIconInline}
+              alt="Logo oficial de StockDesk"
+              width={38}
+              height={38}
+              className="sd-brand__logo"
+            />
             <span>
               StockDesk
               <small>Por Studio Lexair</small>
@@ -484,9 +490,13 @@ export function StockDeskPage() {
       >
         <div className="sd-slide-drawer__head">
           <div className="sd-brand">
-            <span className="sd-brand__mark" aria-hidden="true">
-              <Icon name="panel" size={18} />
-            </span>
+            <img
+              src={stockdeskIconInline}
+              alt=""
+              width={36}
+              height={36}
+              className="sd-brand__logo"
+            />
             <span>
               StockDesk
               <small>Panel de navegación</small>
@@ -530,6 +540,16 @@ export function StockDeskPage() {
           <a href="/stockdesk/app/" target="_top" className="btn btn--ghost btn--small" onClick={() => setMobileMenuOpen(false)}>
             Abrir POS Web
           </a>
+          <button
+            type="button"
+            className="btn btn--ghost btn--small"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              openInstallModal();
+            }}
+          >
+            Instalar app
+          </button>
           <Link to="/" className="btn btn--ghost btn--small" onClick={() => setMobileMenuOpen(false)}>
             Studio Lexair
           </Link>
@@ -859,12 +879,10 @@ export function StockDeskPage() {
                 </p>
               </div>
               <div className="sd-dl-smart__actions">
-                {detectedDevice.recommendedBuild.url && detectedDevice.recommendedBuild.external ? (
+                {detectedDevice.recommendedBuild.url && detectedDevice.recommendedBuild.fileName ? (
                   <a
                     className="btn btn--primary"
                     href={detectedDevice.recommendedBuild.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     download={detectedDevice.recommendedBuild.fileName}
                     onClick={() =>
                       notifyDownloadStart(
@@ -890,6 +908,14 @@ export function StockDeskPage() {
                 >
                   Otras versiones
                 </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={openInstallModal}
+                >
+                  <Icon name="download" size={16} />
+                  <span>Instalar app</span>
+                </button>
               </div>
             </div>
 
@@ -911,12 +937,10 @@ export function StockDeskPage() {
                     <h3>{b.title}</h3>
                     <p className="adm-small adm-muted" style={{ margin: 0 }}>{b.subtitle}</p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', marginTop: 'auto' }}>
-                      {b.url && b.external ? (
+                      {b.url && b.fileName ? (
                         <a
                           className={`btn btn--small ${isRecommended ? 'btn--primary' : 'btn--ghost'}`}
                           href={b.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
                           download={b.fileName}
                           onClick={() => notifyDownloadStart(b.fileName || b.title)}
                         >
@@ -991,12 +1015,10 @@ export function StockDeskPage() {
                         </div>
                         <span className="adm-small adm-muted">{v.description}</span>
                       </div>
-                      {v.external ? (
+                      {v.fileName ? (
                         <a
                           className="btn btn--primary btn--small"
                           href={v.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
                           download={v.fileName}
                           onClick={() => notifyDownloadStart(v.fileName || v.name)}
                         >
@@ -1011,6 +1033,19 @@ export function StockDeskPage() {
                   );
                 })}
               </ul>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', paddingTop: '0.25rem' }}>
+                <span className="adm-small adm-muted">¿Prefieres usarla directo como app web?</span>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small"
+                  onClick={() => {
+                    setVersionsOpen(false);
+                    openInstallModal();
+                  }}
+                >
+                  <Icon name="download" size={14} /> Instalar app en inicio
+                </button>
+              </div>
               {downloadingLabel && (
                 <p className="portal-note portal-note--ok" role="status" style={{ margin: 0 }}>
                   Descargando {downloadingLabel}…

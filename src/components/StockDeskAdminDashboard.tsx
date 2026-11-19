@@ -24,6 +24,8 @@ import {
   type StockDeskTokenRow,
 } from '../lib/stockdesk';
 import { getSupabase } from '../lib/supabase';
+import stockdeskIconInline from '../assets/stockdesk-icon.webp?inline';
+import { openInstallModal } from '../pwa';
 import { ControlMapButton, ControlMapModal, type ControlModalTab } from './ControlMapModal';
 import { Icon } from './Icon';
 
@@ -483,9 +485,13 @@ export function StockDeskAdminDashboard() {
       <header className="sd-header">
         <div className="container sd-header__inner">
           <Link to="/stockdesk" className="sd-brand">
-            <span className="sd-brand__mark" aria-hidden="true">
-              <Icon name="panel" size={19} />
-            </span>
+            <img
+              src={stockdeskIconInline}
+              alt="Logo oficial de StockDesk"
+              width={38}
+              height={38}
+              className="sd-brand__logo"
+            />
             <span>
               StockDesk Panel
               <small>{access?.business_name || 'Centro de control'}</small>
@@ -533,9 +539,13 @@ export function StockDeskAdminDashboard() {
       >
         <div className="sd-slide-drawer__head">
           <div className="sd-brand">
-            <span className="sd-brand__mark" aria-hidden="true">
-              <Icon name="panel" size={18} />
-            </span>
+            <img
+              src={stockdeskIconInline}
+              alt=""
+              width={36}
+              height={36}
+              className="sd-brand__logo"
+            />
             <span>
               StockDesk Panel
               <small>{access?.business_name || 'Centro de control'}</small>
@@ -603,6 +613,16 @@ export function StockDeskAdminDashboard() {
           <Link to="/stockdesk" className="btn btn--ghost btn--small" onClick={() => setDrawerOpen(false)}>
             Web StockDesk
           </Link>
+          <button
+            type="button"
+            className="btn btn--ghost btn--small"
+            onClick={() => {
+              setDrawerOpen(false);
+              openInstallModal();
+            }}
+          >
+            Instalar app
+          </button>
           <Link to="/" className="btn btn--ghost btn--small" onClick={() => setDrawerOpen(false)}>
             Studio Lexair
           </Link>
@@ -1258,8 +1278,8 @@ export function StockDeskAdminDashboard() {
                         <h3>{b.title}</h3>
                         <p className="adm-small adm-muted" style={{ margin: 0 }}>{b.subtitle}</p>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                          {b.url && b.external ? (
-                            <a className="btn btn--primary btn--small" href={b.url} target="_blank" rel="noopener noreferrer" download={b.fileName}>
+                          {b.url && b.fileName ? (
+                            <a className="btn btn--primary btn--small" href={b.url} download={b.fileName}>
                               {b.actionLabel}
                             </a>
                           ) : b.url ? (
@@ -1268,7 +1288,7 @@ export function StockDeskAdminDashboard() {
                             </a>
                           ) : null}
                           {b.portableUrl && (
-                            <a className="btn btn--ghost btn--small" href={b.portableUrl} target="_blank" rel="noopener noreferrer" download={b.portableFileName}>
+                            <a className="btn btn--ghost btn--small" href={b.portableUrl} download={b.portableFileName}>
                               Versión portátil (.zip)
                             </a>
                           )}

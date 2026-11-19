@@ -16,7 +16,7 @@ const ALLOWED_BOT_RE =
 const BLOCKED_PATH_RE =
   /(?:^\/(?:\.git|\.env|\.vscode|src|supabase|node_modules)\b|\.map$|^\/(?:package(?:-lock)?\.json|tsconfig(?:\.[^.]+)?\.json|vite\.config\.[jt]s)$|^\/docs\/.*\.md$)/i;
 
-const OPEN_MEDIA_PATH_RE = /^\/(?:portfolio\/|brand\/|ads\.js$|r\/|avs\/|downloads\/|og-image\.jpg$|release-notes\.json$)/i;
+const OPEN_MEDIA_PATH_RE = /^\/(?:portfolio\/|brand\/|ads\.js$|r\/|avs\/|downloads\/|stockdesk\/downloads\/|og-image\.jpg$|release-notes\.json$)/i;
 
 function isAuthorizedOriginUrl(rawUrl: string): boolean {
   try {

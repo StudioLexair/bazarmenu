@@ -1,10 +1,17 @@
-// Registro del service worker y detección rápida de actualizaciones.
-// Detecta cambios tanto por Service Worker como por /release-notes.json (versión y buildId) en tiempo real,
-// evitando que un despliegue quede oculto tras caché del navegador o Service Worker previo.
+// Registro del service worker, detección rápida de actualizaciones e instalación PWA controlada por modal.
+// Captura `beforeinstallprompt` globalmente para mostrar un modal limpio (sin banners pegajosos sobre la cabecera)
+// y permite volver a abrir la instalación en cualquier momento tras cerrarlo.
 
 export interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+export interface InstallSnapshot {
+  canPrompt: boolean;
+  installed: boolean;
+  modalOpen: boolean;
+  platformHint: 'ios' | 'android' | 'desktop';
 }
 
 export interface ReleaseNotesSnapshot {
@@ -25,16 +32,124 @@ export interface UpdateCheckResult {
 }
 
 const DISMISSED_KEY = 'lexair_update_dismissed';
+const INSTALL_DISMISSED_KEY = 'lexair_install_dismissed';
 const CHECK_MIN_INTERVAL_MS = 10_000;
 const POLL_INTERVAL_MS = 30_000;
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
+const installListeners = new Set<Listener>();
 let waitingWorker: ServiceWorker | null = null;
 let activeReg: ServiceWorkerRegistration | null = null;
 let updateNotifiedForKey: string | null = null;
 let latestReleaseSnapshot: ReleaseNotesSnapshot | null = null;
 let lastCheckAt = 0;
+
+let deferredInstallPrompt: InstallPromptEvent | null = null;
+let appInstalled = false;
+let installModalOpen = false;
+let installAutoTriggered = false;
+let installEventsBound = false;
+
+function detectInstallPlatform(): 'ios' | 'android' | 'desktop' {
+  if (typeof navigator === 'undefined') return 'desktop';
+  const ua = navigator.userAgent.toLowerCase();
+  if (/iphone|ipad|ipod/.test(ua)) return 'ios';
+  if (/android/.test(ua)) return 'android';
+  return 'desktop';
+}
+
+function isStandaloneMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  const mediaStandalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
+  const iosStandalone = Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  return mediaStandalone || iosStandalone;
+}
+
+function wasInstallDismissedThisSession(): boolean {
+  try {
+    return sessionStorage.getItem(INSTALL_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function emitInstall() {
+  installListeners.forEach((fn) => fn());
+}
+
+export function bindInstallListeners() {
+  if (installEventsBound || typeof window === 'undefined') return;
+  installEventsBound = true;
+  if (isStandaloneMode()) {
+    appInstalled = true;
+  }
+
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
+    e.preventDefault();
+    deferredInstallPrompt = e as InstallPromptEvent;
+    appInstalled = false;
+    if (!installAutoTriggered && !wasInstallDismissedThisSession()) {
+      installAutoTriggered = true;
+      installModalOpen = true;
+    }
+    emitInstall();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    appInstalled = true;
+    deferredInstallPrompt = null;
+    installModalOpen = false;
+    emitInstall();
+  });
+}
+
+export function getInstallSnapshot(): InstallSnapshot {
+  return {
+    canPrompt: Boolean(deferredInstallPrompt),
+    installed: appInstalled || isStandaloneMode(),
+    modalOpen: installModalOpen,
+    platformHint: detectInstallPlatform(),
+  };
+}
+
+export function subscribeInstall(fn: Listener): () => void {
+  bindInstallListeners();
+  installListeners.add(fn);
+  return () => installListeners.delete(fn);
+}
+
+export function openInstallModal() {
+  bindInstallListeners();
+  installModalOpen = true;
+  emitInstall();
+}
+
+export function dismissInstallModal() {
+  try {
+    sessionStorage.setItem(INSTALL_DISMISSED_KEY, '1');
+  } catch {
+    /* modo privado */
+  }
+  installModalOpen = false;
+  emitInstall();
+}
+
+export async function promptNativeInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'> {
+  if (!deferredInstallPrompt) return 'unavailable';
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  await promptEvent.prompt();
+  const choice = await promptEvent.userChoice;
+  if (choice.outcome === 'accepted') {
+    appInstalled = true;
+    installModalOpen = false;
+  } else {
+    dismissInstallModal();
+  }
+  emitInstall();
+  return choice.outcome;
+}
 
 function currentEmbeddedVersion(): string {
   try {
@@ -224,6 +339,7 @@ export function applyUpdate() {
 let registered = false;
 
 export function registerServiceWorker() {
+  bindInstallListeners();
   if (registered) return;
   registered = true;
   if (!import.meta.env.PROD) return;

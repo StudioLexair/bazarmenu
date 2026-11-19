@@ -8,8 +8,10 @@ import {
 import {
   applyUpdate,
   checkForUpdatesNow,
+  getInstallSnapshot,
   getLatestReleaseSnapshot,
   hasPendingUpdate,
+  openInstallModal,
   openUpdateModal,
   type UpdateCheckResult,
 } from '../pwa';
@@ -343,6 +345,30 @@ export function ControlMapPanel({
           </section>
 
           {extraSettings}
+
+          <section className="ctrlmap-group">
+            <h3>Aplicación instalable</h3>
+            <div className="ctrlmap-row" style={{ marginTop: '0.4rem' }}>
+              <div className="ctrlmap-row__info">
+                <strong>Instalar en este dispositivo</strong>
+                <span>
+                  {getInstallSnapshot().installed
+                    ? 'Ya está instalada en tu dispositivo.'
+                    : 'Ábrela desde tu pantalla de inicio sin barra del navegador.'}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn--primary btn--small"
+                onClick={() => {
+                  onClose?.();
+                  openInstallModal();
+                }}
+              >
+                <Icon name="download" size={14} /> Instalar app
+              </button>
+            </div>
+          </section>
 
           <section className="ctrlmap-group">
             <h3>Versión y actualizaciones</h3>

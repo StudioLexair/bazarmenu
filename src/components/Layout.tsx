@@ -1,7 +1,9 @@
 import { setRobots, isPrivatePath } from '../lib/pageMeta';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import logoSquareInline from '../assets/logo-square-256.webp?inline';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
+import { getInstallSnapshot, openInstallModal, subscribeInstall } from '../pwa';
 import { Icon } from './Icon';
 import { SiteAds } from './SiteAds';
 import { CommandPalette, type CommandItem } from './CommandPalette';
@@ -30,7 +32,7 @@ const MORE_ITEMS = [
 export function Logo() {
   return (
     <Link to="/" className="brand" aria-label={`${BRAND.name}, ir al inicio`}>
-      <img src="/brand/logo-square-256.webp" alt="" width={40} height={40} className="brand__icon" />
+      <img src={logoSquareInline} alt="" width={40} height={40} className="brand__icon" />
       <span className="brand__text">
         STUDIO <strong>LEXAIR</strong>
       </span>
@@ -38,7 +40,7 @@ export function Logo() {
   );
 }
 
-function MoreMenu() {
+function MoreMenu({ showInstall, onOpenInstall }: { showInstall: boolean; onOpenInstall: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLLIElement>(null);
   const location = useLocation();
@@ -79,6 +81,19 @@ function MoreMenu() {
             <span className="more__hint">{item.hint}</span>
           </NavLink>
         ))}
+        {showInstall && (
+          <button
+            type="button"
+            className="more__action"
+            onClick={() => {
+              setOpen(false);
+              onOpenInstall();
+            }}
+          >
+            <span className="more__label">Instalar app</span>
+            <span className="more__hint">Acceso directo en tu dispositivo</span>
+          </button>
+        )}
       </div>
     </li>
   );
@@ -215,6 +230,13 @@ export function Layout() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const [installState, setInstallState] = useState(() => getInstallSnapshot());
+  useEffect(() => {
+    setInstallState(getInstallSnapshot());
+    return subscribeInstall(() => setInstallState(getInstallSnapshot()));
+  }, []);
+  const showInstallBtn = !installState.installed;
+
   // Cierra el menú con la tecla Escape.
   useEffect(() => {
     if (!open) return;
@@ -248,7 +270,7 @@ export function Layout() {
                   <NavLink to={item.to}>{item.label}</NavLink>
                 </li>
               ))}
-              <MoreMenu />
+              <MoreMenu showInstall={showInstallBtn} onOpenInstall={openInstallModal} />
             </ul>
             <button
               type="button"
@@ -260,6 +282,19 @@ export function Layout() {
               <Icon name="search" size={15} />
               <span className="cmdk-trigger__kbd">Ctrl+K</span>
             </button>
+            {showInstallBtn && (
+              <button
+                type="button"
+                className="btn btn--ghost btn--small site-nav__install"
+                onClick={() => {
+                  setOpen(false);
+                  openInstallModal();
+                }}
+              >
+                <Icon name="download" size={15} />
+                <span>Instalar app</span>
+              </button>
+            )}
             <a className="btn btn--whatsapp btn--small site-nav__cta" href={whatsappLink()} target="_blank" rel="noopener noreferrer">
               WhatsApp
             </a>
@@ -311,6 +346,15 @@ export function Layout() {
               <Link className="btn btn--whatsapp btn--small" to="/contacto">
                 Hablemos de tu proyecto
               </Link>
+              {showInstallBtn && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small"
+                  onClick={openInstallModal}
+                >
+                  <Icon name="download" size={15} /> Instalar app
+                </button>
+              )}
             </div>
             <div className="footer-community" aria-label="Comunidad en WhatsApp">
               <a className="footer-pill" href={COMMUNITY_LINKS.channel} target="_blank" rel="noopener noreferrer">

@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { registerServiceWorker, subscribeUpdate, applyUpdate, type InstallPromptEvent } from '../pwa';
+import logoSquareInline from '../assets/logo-square-256.webp?inline';
+import stockdeskIconInline from '../assets/stockdesk-icon.webp?inline';
+import {
+  applyUpdate,
+  dismissInstallModal,
+  getInstallSnapshot,
+  promptNativeInstall,
+  registerServiceWorker,
+  subscribeInstall,
+  subscribeUpdate,
+  type InstallSnapshot,
+} from '../pwa';
 import { Icon } from './Icon';
 
 interface ReleaseNotes {
@@ -12,13 +23,14 @@ interface ReleaseNotes {
 }
 
 export const DEFAULT_RELEASE_NOTES: ReleaseNotes = {
-  version: '2026.11.20-stockdesk-v1.0.1',
+  version: '2026.11.20-stockdesk-ux-v6',
   title: 'Studio Lexair tiene novedades',
-  description: 'Simplificamos las descargas para cada dispositivo, activamos la pantalla de carga en Stock Desk y mejoramos el panel de actualización.',
+  description:
+    'Descarga StockDesk directo sin pestañas externas, estrenamos los logos oficiales, alineamos el selector de pagos y renovamos el aviso de instalación.',
   features: [
-    'Detección automática de tu dispositivo y botón de otras versiones',
-    'Pantalla de carga animada en Stock Desk Online, PC y Android',
-    'Nuevo panel y aviso de actualización con estado en vivo',
+    'Descargas directas inmediatas sin abrir páginas en blanco',
+    'Logos oficiales en Studio Lexair y StockDesk comercial',
+    'Modal de instalación limpio sin interferir con la cabecera móvil',
   ],
 };
 
@@ -31,17 +43,22 @@ function formatShortDate(raw?: string): string | null {
   return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 }
 
-// Muestra el botón de instalación si el navegador lo permite, el estado de conexión
-// y una ventana accesible cuando hay una versión nueva lista para aplicar.
+// Gestiona el estado de conexión (toast flotante abajo), el modal accesible de instalación
+// y la ventana de actualización sin superponer banners pegajosos sobre la cabecera.
 export function PwaStatus() {
-  const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
+  const [installState, setInstallState] = useState<InstallSnapshot>(() => getInstallSnapshot());
+  const [installing, setInstalling] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [releaseNotes, setReleaseNotes] = useState<ReleaseNotes>(DEFAULT_RELEASE_NOTES);
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const dialogRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const installDialogRef = useRef<HTMLElement | null>(null);
+  const installCloseRef = useRef<HTMLButtonElement | null>(null);
+
+  const isStockDeskRoute =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/stockdesk');
 
   const dismiss = () => {
     try {
@@ -57,27 +74,18 @@ export function PwaStatus() {
 
   useEffect(() => {
     registerServiceWorker();
-    const unsub = subscribeUpdate(() => setUpdateReady(true));
+    const unsubUpdate = subscribeUpdate(() => setUpdateReady(true));
+    const unsubInstall = subscribeInstall(() => setInstallState(getInstallSnapshot()));
+    setInstallState(getInstallSnapshot());
 
-    const onBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setInstallEvent(e as InstallPromptEvent);
-    };
-    const onInstalled = () => {
-      setInstalled(true);
-      setInstallEvent(null);
-    };
     const onOnline = () => setOnline(true);
     const onOffline = () => setOnline(false);
 
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onInstalled);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     return () => {
-      unsub();
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onInstalled);
+      unsubUpdate();
+      unsubInstall();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
@@ -99,7 +107,8 @@ export function PwaStatus() {
         const features = rawList
           .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
           .slice(0, 4);
-        const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : DEFAULT_RELEASE_NOTES.title;
+        const title =
+          typeof data.title === 'string' && data.title.trim() ? data.title.trim() : DEFAULT_RELEASE_NOTES.title;
         const description =
           typeof data.description === 'string' && data.description.trim()
             ? data.description.trim()
@@ -141,9 +150,11 @@ export function PwaStatus() {
 
       const dialog = dialogRef.current;
       if (!dialog) return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ));
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
       if (!focusable.length) {
         event.preventDefault();
         dialog.focus();
@@ -170,31 +181,217 @@ export function PwaStatus() {
     };
   }, [updateReady, updating]);
 
-  const install = async () => {
-    if (!installEvent) return;
-    await installEvent.prompt();
-    const choice = await installEvent.userChoice;
-    if (choice.outcome === 'accepted') setInstalled(true);
-    setInstallEvent(null);
+  const showInstallModal = installState.modalOpen && !updateReady;
+
+  useEffect(() => {
+    if (!showInstallModal) return;
+
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    installCloseRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!installing) dismissInstallModal();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const dialog = installDialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [showInstallModal, installing]);
+
+  const handleInstallClick = async () => {
+    if (!installState.canPrompt) return;
+    setInstalling(true);
+    try {
+      await promptNativeInstall();
+    } finally {
+      setInstalling(false);
+    }
   };
 
   const releaseDateLabel = formatShortDate(releaseNotes.releasedAt);
+  const manualSteps =
+    installState.platformHint === 'ios'
+      ? [
+          'Toca el botón Compartir en la barra inferior de Safari.',
+          'Selecciona «Añadir a pantalla de inicio» y confirma con Añadir.',
+        ]
+      : installState.platformHint === 'android'
+        ? [
+            'Abre el menú (⋮) en la esquina superior de Chrome.',
+            'Toca «Instalar aplicación» o «Añadir a pantalla de inicio».',
+          ]
+        : [
+            'Haz clic en el icono de instalar en la barra de direcciones.',
+            'También puedes abrir el menú del navegador y elegir «Instalar aplicación».',
+          ];
 
   return (
     <>
-      <div className="pwa-bar" role="region" aria-label="Estado de la aplicación">
-        {!online && (
-          <p className="notice notice--warn" role="status">
-            Sin conexión. Algunas páginas pueden no estar disponibles hasta que vuelva la red.
-          </p>
-        )}
-        {installEvent && !installed && (
-          <p className="notice notice--info">
-            Puedes instalar Studio Lexair en tu dispositivo.{' '}
-            <button type="button" className="btn btn--small" onClick={install}>Instalar</button>
-          </p>
-        )}
-      </div>
+      {!online && (
+        <div className="pwa-offline-toast" role="status" aria-live="polite">
+          <Icon name="wifiOff" size={16} />
+          <span>Sin conexión · Algunas secciones seguirán disponibles desde tu caché.</span>
+        </div>
+      )}
+
+      {showInstallModal && (
+        <div
+          className="pwa-update pwa-install"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !installing) dismissInstallModal();
+          }}
+        >
+          <section
+            ref={installDialogRef}
+            className={`pwa-update__dialog pwa-install__dialog${isStockDeskRoute ? ' is-stockdesk' : ''}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pwa-install-title"
+            aria-describedby="pwa-install-description"
+            tabIndex={-1}
+          >
+            <button
+              ref={installCloseRef}
+              type="button"
+              className="pwa-update__close"
+              aria-label="Cerrar aviso de instalación"
+              disabled={installing}
+              onClick={dismissInstallModal}
+            >
+              <Icon name="close" size={19} />
+            </button>
+
+            <div className="pwa-install__hero">
+              <div className="pwa-install__icon-wrap" aria-hidden="true">
+                <img
+                  src={isStockDeskRoute ? stockdeskIconInline : logoSquareInline}
+                  alt=""
+                  width={68}
+                  height={68}
+                />
+              </div>
+              <span className="pwa-install__pill">
+                <Icon name="sparkle" size={13} />
+                <span>{isStockDeskRoute ? 'App instalable · StockDesk' : 'App instalable · Studio Lexair'}</span>
+              </span>
+            </div>
+
+            <div className="pwa-update__body">
+              <h2 id="pwa-install-title" className="pwa-update__title">
+                {isStockDeskRoute
+                  ? 'Instala StockDesk en tu dispositivo'
+                  : 'Instala Studio Lexair en tu dispositivo'}
+              </h2>
+              <p id="pwa-install-description" className="pwa-update__description">
+                {isStockDeskRoute
+                  ? 'Abre tu sistema de ventas e inventario como una aplicación independiente desde tu pantalla de inicio.'
+                  : 'Ten el catálogo, planes y herramientas de Studio Lexair a un toque desde tu pantalla de inicio.'}
+              </p>
+
+              <ul className="pwa-update__features" aria-label="Ventajas de instalar la aplicación">
+                <li>
+                  <span className="pwa-update__feat-icon" aria-hidden="true"><Icon name="check" size={13} /></span>
+                  <span className="pwa-update__feat-text">Acceso directo sin barra del navegador</span>
+                </li>
+                <li>
+                  <span className="pwa-update__feat-icon" aria-hidden="true"><Icon name="check" size={13} /></span>
+                  <span className="pwa-update__feat-text">Carga rápida incluso con conexión lenta</span>
+                </li>
+                <li>
+                  <span className="pwa-update__feat-icon" aria-hidden="true"><Icon name="check" size={13} /></span>
+                  <span className="pwa-update__feat-text">Siempre accesible desde el botón Instalar app</span>
+                </li>
+              </ul>
+
+              {installState.installed ? (
+                <div className="pwa-install__guide" role="status">
+                  <strong>Ya está instalada en este dispositivo</strong>
+                  <p>Ábrela desde tu pantalla de inicio o menú de aplicaciones cuando quieras.</p>
+                </div>
+              ) : installState.canPrompt ? (
+                <div className="pwa-update__actions">
+                  <button
+                    type="button"
+                    className="btn btn--primary pwa-update__apply"
+                    disabled={installing}
+                    onClick={() => void handleInstallClick()}
+                  >
+                    <Icon name="download" size={18} />
+                    <span>{installing ? 'Preparando instalación…' : 'Instalar ahora'}</span>
+                    <Icon name="arrow" size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    className="pwa-update__later"
+                    disabled={installing}
+                    onClick={dismissInstallModal}
+                  >
+                    Ahora no
+                  </button>
+                </div>
+              ) : (
+                <div className="pwa-install__guide">
+                  <strong>Instalación manual en 2 pasos</strong>
+                  <ol>
+                    {manualSteps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                  <div className="pwa-update__actions">
+                    {isStockDeskRoute && installState.platformHint === 'android' && (
+                      <a
+                        className="btn btn--primary pwa-update__apply"
+                        href="/stockdesk/downloads/StockDesk-arm64.apk"
+                        download="StockDesk-arm64.apk"
+                        onClick={dismissInstallModal}
+                      >
+                        <Icon name="download" size={18} />
+                        <span>Descargar app nativa Android (.apk)</span>
+                      </a>
+                    )}
+                    <button type="button" className="pwa-update__later" onClick={dismissInstallModal}>
+                      Entendido
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <p className="pwa-update__note">
+                <Icon name="shield" size={14} /> Sin anuncios ni consumo extra · Puedes cerrarlo y volver cuando quieras.
+              </p>
+            </div>
+          </section>
+        </div>
+      )}
 
       {updateReady && (
         <div

@@ -374,16 +374,17 @@ describe('StockDeskPage producto visual e interactivo', () => {
       );
 
       expect(await screen.findByText(/Equipo detectado · Windows/i)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: /Descargar para Windows/i })).toHaveAttribute(
-        'href',
-        expect.stringContaining('StockDesk-Setup-x64.exe'),
-      );
+      expect(screen.getByAltText('Logo oficial de StockDesk')).toBeInTheDocument();
+      const winBtn = screen.getByRole('link', { name: /Descargar para Windows/i });
+      expect(winBtn).toHaveAttribute('href', '/stockdesk/downloads/StockDesk-Setup-x64.exe');
+      expect(winBtn).not.toHaveAttribute('target', '_blank');
 
       fireEvent.click(screen.getAllByRole('button', { name: /Otras versiones/i })[0]);
       const modal = screen.getByRole('dialog', { name: /Otras versiones disponibles/i });
       expect(modal).toBeInTheDocument();
-      const zipLink = modal.querySelector('a[href*="StockDesk-Windows-x64.zip"]');
+      const zipLink = modal.querySelector('a[href="/stockdesk/downloads/StockDesk-Windows-x64.zip"]');
       expect(zipLink).toBeTruthy();
+      expect(zipLink).not.toHaveAttribute('target', '_blank');
       fireEvent.click(zipLink!);
       expect(screen.getAllByText(/Descargando StockDesk-Windows-x64\.zip/i).length).toBeGreaterThanOrEqual(1);
       unmount();
@@ -397,10 +398,9 @@ describe('StockDeskPage producto visual e interactivo', () => {
         </MemoryRouter>,
       );
       expect(await screen.findByText(/Equipo detectado · Android/i)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: /Descargar para Android/i })).toHaveAttribute(
-        'href',
-        expect.stringContaining('StockDesk-arm64.apk'),
-      );
+      const androidBtn = screen.getByRole('link', { name: /Descargar para Android/i });
+      expect(androidBtn).toHaveAttribute('href', '/stockdesk/downloads/StockDesk-arm64.apk');
+      expect(androidBtn).not.toHaveAttribute('target', '_blank');
     } finally {
       Object.defineProperty(navigator, 'userAgent', { value: origUa, configurable: true });
       Object.defineProperty(navigator, 'platform', { value: origPlatform, configurable: true });

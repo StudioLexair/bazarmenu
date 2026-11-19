@@ -14,7 +14,7 @@ const POS_PRECACHE = /*__POS_PRECACHE__*/ [];
 const NAV_TIMEOUT_MS = 8000;
 const SWR_PATHS = ['/portfolio/', '/brand/', '/docs/', '/icons/'];
 const SWR_FILE = /\.(webp|png|jpe?g|svg|pdf|ico)$/i;
-const EXTERNAL_PASSTHROUGH_PREFIXES = ['/lexairdownload', '/avs', '/downloads'];
+const EXTERNAL_PASSTHROUGH_PREFIXES = ['/lexairdownload', '/avs', '/downloads', '/stockdesk/downloads'];
 
 function isExternalPassthrough(pathname) {
   return EXTERNAL_PASSTHROUGH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

@@ -4,6 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pwaMocks = vi.hoisted(() => {
   let updateListener: (() => void) | undefined;
+  let installListener: (() => void) | undefined;
+  let snapshot = {
+    canPrompt: false,
+    installed: false,
+    modalOpen: false,
+    platformHint: 'android' as 'ios' | 'android' | 'desktop',
+  };
   return {
     registerServiceWorker: vi.fn(),
     applyUpdate: vi.fn(),
@@ -13,6 +20,34 @@ const pwaMocks = vi.hoisted(() => {
         if (updateListener === listener) updateListener = undefined;
       };
     }),
+    getInstallSnapshot: vi.fn(() => snapshot),
+    subscribeInstall: vi.fn((listener: () => void) => {
+      installListener = listener;
+      return () => {
+        if (installListener === listener) installListener = undefined;
+      };
+    }),
+    openInstallModal: vi.fn(() => {
+      snapshot = { ...snapshot, modalOpen: true };
+      installListener?.();
+    }),
+    dismissInstallModal: vi.fn(() => {
+      snapshot = { ...snapshot, modalOpen: false };
+      installListener?.();
+    }),
+    promptNativeInstall: vi.fn(async () => {
+      snapshot = { ...snapshot, installed: true, canPrompt: false, modalOpen: false };
+      installListener?.();
+      return 'accepted' as const;
+    }),
+    triggerInstallPrompt: () => {
+      snapshot = { ...snapshot, canPrompt: true, modalOpen: true };
+      installListener?.();
+    },
+    resetInstall: () => {
+      snapshot = { canPrompt: false, installed: false, modalOpen: false, platformHint: 'android' };
+      installListener = undefined;
+    },
     notifyUpdate: () => updateListener?.(),
     clearUpdate: () => { updateListener = undefined; },
   };
@@ -22,6 +57,11 @@ vi.mock('../pwa', () => ({
   registerServiceWorker: pwaMocks.registerServiceWorker,
   subscribeUpdate: pwaMocks.subscribeUpdate,
   applyUpdate: pwaMocks.applyUpdate,
+  getInstallSnapshot: pwaMocks.getInstallSnapshot,
+  subscribeInstall: pwaMocks.subscribeInstall,
+  openInstallModal: pwaMocks.openInstallModal,
+  dismissInstallModal: pwaMocks.dismissInstallModal,
+  promptNativeInstall: pwaMocks.promptNativeInstall,
 }));
 
 import { DEFAULT_RELEASE_NOTES, PwaStatus } from './PwaStatus';
@@ -32,7 +72,10 @@ describe('PwaStatus', () => {
     pwaMocks.registerServiceWorker.mockClear();
     pwaMocks.subscribeUpdate.mockClear();
     pwaMocks.applyUpdate.mockClear();
+    pwaMocks.dismissInstallModal.mockClear();
+    pwaMocks.promptNativeInstall.mockClear();
     pwaMocks.clearUpdate();
+    pwaMocks.resetInstall();
   });
 
   afterEach(() => {
@@ -116,6 +159,29 @@ describe('PwaStatus', () => {
 
     await user.keyboard('{Escape}');
 
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('reemplaza el banner pegajoso por un modal de instalación limpio que se puede cerrar y reabrir luego', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<PwaStatus />);
+
+    expect(container.querySelector('.pwa-bar')).toBeNull();
+
+    act(() => pwaMocks.triggerInstallPrompt());
+    const installDialog = screen.getByRole('dialog', { name: /Instala Studio Lexair en tu dispositivo/i });
+    expect(installDialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('button', { name: /Instalar ahora/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ahora no' }));
+    expect(pwaMocks.dismissInstallModal).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    act(() => pwaMocks.openInstallModal());
+    expect(screen.getByRole('dialog', { name: /Instala Studio Lexair en tu dispositivo/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Instalar ahora/i }));
+    expect(pwaMocks.promptNativeInstall).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
