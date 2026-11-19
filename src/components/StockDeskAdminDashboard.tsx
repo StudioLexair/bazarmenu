@@ -175,6 +175,10 @@ function bezierRopePath(from: { x: number; y: number }, to: { x: number; y: numb
 export function StockDeskAdminDashboard() {
   const [user, setUser] = useState<PortalUser | null>(null);
   const [access, setAccess] = useState<StockDeskAccessStatus | null>(null);
+
+  useEffect(() => {
+    document.title = 'StockDesk Panel · Centro de control';
+  }, []);
   const [overview, setOverview] = useState<StockDeskDevicesOverview | null>(null);
   const [snapshot, setSnapshot] = useState<StockDeskCloudSnapshot | null>(null);
   const [loading, setLoading] = useState(true);

@@ -245,14 +245,17 @@ describe('portafolio conectado', () => {
     expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(3);
   });
 
-  it('ubica Configuración de la plataforma y el mapa de controles dentro de Más (/configuracion) y fuera de la barra superior', async () => {
+  it('ubica Configuración de la plataforma e Instalar app dentro de Más (/configuracion) y fuera de la barra superior', async () => {
     const { container } = renderAt('/');
     const topNav = container.querySelector('#site-nav');
     expect(topNav).toBeInTheDocument();
     expect(within(topNav as HTMLElement).queryByRole('button', { name: /Controles/i })).toBeNull();
+    expect(topNav?.querySelector('.site-nav__install')).toBeNull();
     const moreMenu = container.querySelector('#more-menu');
     expect(moreMenu).toBeInTheDocument();
     expect(moreMenu?.querySelector('a[href="/configuracion"]')).toBeInTheDocument();
+    fireEvent.click(within(topNav as HTMLElement).getByRole('button', { name: 'Más' }));
+    expect(within(moreMenu as HTMLElement).getByRole('button', { name: /Instalar app/i })).toBeInTheDocument();
 
     renderAt('/configuracion');
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: /Ajustes y controles/i })).toBeInTheDocument());

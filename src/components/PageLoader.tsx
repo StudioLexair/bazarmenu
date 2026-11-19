@@ -80,6 +80,13 @@ export function PageLoader({
   const [runNonce, setRunNonce] = useState(0);
   const prevScopeRef = useRef<'studio' | 'stockdesk'>(isStockDeskPlatformPath(activePath) ? 'stockdesk' : 'studio');
 
+  // Sincroniza el título de la pestaña durante el arranque para que nunca quede el de la vista anterior.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (mode === 'stockdesk-panel') document.title = 'StockDesk Panel · Centro de control';
+    else if (mode === 'stockdesk-web') document.title = 'StockDesk · Inventario, Ventas y Control';
+  }, [mode]);
+
   // Cuando el usuario navega desde Studio Lexair hacia /stockdesk o /stockdesk/panel,
   // reproduce la pantalla de sincronización Studio Lexair ↔ StockDesk.
   useEffect(() => {
@@ -156,28 +163,31 @@ export function PageLoader({
     >
       <div className={`page-loader__card${isBridge ? ' page-loader__card--bridge' : ''}`}>
         {isBridge ? (
-          <div className="page-loader__bridge-stage" aria-hidden="true">
-            <div className="page-loader__emblem page-loader__emblem--sm">
-              <span className="page-loader__glow" />
-              <svg className="page-loader__ring" viewBox="0 0 96 96">
-                <circle className="page-loader__track" cx="48" cy="48" r="42" />
-                <circle className="page-loader__arc" cx="48" cy="48" r="42" />
-              </svg>
-              <svg className="page-loader__ring page-loader__ring--inner" viewBox="0 0 96 96">
-                <circle className="page-loader__orbit" cx="48" cy="48" r="34" />
-              </svg>
-              <img
-                src={logoSquareInline}
-                alt=""
-                width={46}
-                height={46}
-                className="page-loader__logo"
-                loading="eager"
-                decoding="sync"
-              />
+          <div className="page-loader__bridge-stage">
+            <div className="page-loader__bridge-node">
+              <div className="page-loader__emblem page-loader__emblem--sm" aria-hidden="true">
+                <span className="page-loader__glow" />
+                <svg className="page-loader__ring" viewBox="0 0 96 96">
+                  <circle className="page-loader__track" cx="48" cy="48" r="42" />
+                  <circle className="page-loader__arc" cx="48" cy="48" r="42" />
+                </svg>
+                <svg className="page-loader__ring page-loader__ring--inner" viewBox="0 0 96 96">
+                  <circle className="page-loader__orbit" cx="48" cy="48" r="34" />
+                </svg>
+                <img
+                  src={logoSquareInline}
+                  alt=""
+                  width={46}
+                  height={46}
+                  className="page-loader__logo"
+                  loading="eager"
+                  decoding="sync"
+                />
+              </div>
+              <strong className="page-loader__node-name">Studio Lexair</strong>
             </div>
 
-            <div className="page-loader__bridge-track">
+            <div className="page-loader__bridge-track" aria-hidden="true">
               <svg viewBox="0 0 120 40" className="page-loader__bridge-svg">
                 <defs>
                   <linearGradient id="sdBridgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -195,24 +205,29 @@ export function PageLoader({
               </svg>
             </div>
 
-            <div className="page-loader__emblem page-loader__emblem--sm page-loader__emblem--sd">
-              <span className="page-loader__glow page-loader__glow--sd" />
-              <svg className="page-loader__ring" viewBox="0 0 96 96">
-                <circle className="page-loader__track" cx="48" cy="48" r="42" />
-                <circle className="page-loader__arc page-loader__arc--sd" cx="48" cy="48" r="42" />
-              </svg>
-              <svg className="page-loader__ring page-loader__ring--inner" viewBox="0 0 96 96">
-                <circle className="page-loader__orbit page-loader__orbit--sd" cx="48" cy="48" r="34" />
-              </svg>
-              <img
-                src={stockdeskIconInline}
-                alt=""
-                width={46}
-                height={46}
-                className="page-loader__logo"
-                loading="eager"
-                decoding="sync"
-              />
+            <div className="page-loader__bridge-node">
+              <div className="page-loader__emblem page-loader__emblem--sm page-loader__emblem--sd" aria-hidden="true">
+                <span className="page-loader__glow page-loader__glow--sd" />
+                <svg className="page-loader__ring" viewBox="0 0 96 96">
+                  <circle className="page-loader__track" cx="48" cy="48" r="42" />
+                  <circle className="page-loader__arc page-loader__arc--sd" cx="48" cy="48" r="42" />
+                </svg>
+                <svg className="page-loader__ring page-loader__ring--inner" viewBox="0 0 96 96">
+                  <circle className="page-loader__orbit page-loader__orbit--sd" cx="48" cy="48" r="34" />
+                </svg>
+                <img
+                  src={stockdeskIconInline}
+                  alt=""
+                  width={46}
+                  height={46}
+                  className="page-loader__logo"
+                  loading="eager"
+                  decoding="sync"
+                />
+              </div>
+              <strong className="page-loader__node-name page-loader__node-name--sd">
+                {mode === 'stockdesk-panel' ? 'StockDesk Panel' : 'StockDesk'}
+              </strong>
             </div>
           </div>
         ) : (
@@ -238,13 +253,7 @@ export function PageLoader({
         )}
 
         <div className="page-loader__copy">
-          <strong className="page-loader__brand">
-            {mode === 'stockdesk-panel'
-              ? 'StockDesk Panel · Studio Lexair'
-              : mode === 'stockdesk-web'
-                ? 'StockDesk · Studio Lexair'
-                : 'Studio Lexair'}
-          </strong>
+          {!isBridge && <strong className="page-loader__brand">Studio Lexair</strong>}
           <span className="page-loader__sub">{steps[stepIdx]}</span>
         </div>
 

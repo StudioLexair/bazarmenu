@@ -59,12 +59,15 @@ describe('PageLoader', () => {
     expect(img?.getAttribute('src') || '').toMatch(/^data:image\/webp;base64,/);
   });
 
-  it('muestra la pantalla dual animada Studio Lexair ↔ StockDesk en /stockdesk y /stockdesk/panel', () => {
+  it('muestra la pantalla dual animada Studio Lexair ↔ StockDesk con nombres bajo cada logo en /stockdesk y /stockdesk/panel', () => {
     vi.useFakeTimers();
     const { container, rerender } = render(<PageLoader forceShow pathname="/stockdesk" />);
 
     expect(screen.getByRole('status', { name: 'Sincronizando Studio Lexair con StockDesk' })).toBeInTheDocument();
-    expect(screen.getByText('StockDesk · Studio Lexair')).toBeInTheDocument();
+    const nodes = container.querySelectorAll('.page-loader__bridge-node');
+    expect(nodes).toHaveLength(2);
+    expect(nodes[0]).toHaveTextContent('Studio Lexair');
+    expect(nodes[1]).toHaveTextContent('StockDesk');
     expect(screen.getByText('Conectando Studio Lexair con StockDesk…')).toBeInTheDocument();
 
     const logos = container.querySelectorAll('img.page-loader__logo');
@@ -77,7 +80,7 @@ describe('PageLoader', () => {
     expect(screen.getByText('Sincronizando catálogo, planes y licencias…')).toBeInTheDocument();
 
     rerender(<PageLoader forceShow pathname="/stockdesk/panel" />);
-    expect(screen.getByText('StockDesk Panel · Studio Lexair')).toBeInTheDocument();
+    expect(container.querySelectorAll('.page-loader__bridge-node')[1]).toHaveTextContent('StockDesk Panel');
     expect(screen.getByText('Sincronizando panel administrativo y árbol de cajas…')).toBeInTheDocument();
   });
 });

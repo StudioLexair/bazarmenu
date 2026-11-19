@@ -1,6 +1,6 @@
 {
-  "version": "2026.11.20-sd-web-v2",
-  "releasedAt": "2026-11-20T02:00:00Z",
+  "version": "2026.11.20-sd-web-v3",
+  "releasedAt": "2026-11-20T03:00:00Z",
   "title": "StockDesk Web tiene mejoras",
   "description": "Descargas directas sin abrir pestañas externas, selector de planes alineado, nueva animación de conexión y sistema de actualización propio.",
   "features": [

@@ -300,19 +300,6 @@ export function Layout() {
               <Icon name="search" size={15} />
               <span className="cmdk-trigger__kbd">Ctrl+K</span>
             </button>
-            {showInstallBtn && (
-              <button
-                type="button"
-                className="btn btn--ghost btn--small site-nav__install"
-                onClick={() => {
-                  setOpen(false);
-                  openInstallModal();
-                }}
-              >
-                <Icon name="download" size={15} />
-                <span>Instalar app</span>
-              </button>
-            )}
             <a className="btn btn--whatsapp btn--small site-nav__cta" href={whatsappLink()} target="_blank" rel="noopener noreferrer">
               WhatsApp
             </a>

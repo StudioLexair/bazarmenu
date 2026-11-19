@@ -86,7 +86,12 @@ export function StockDeskPage() {
   const [ctrlTab, setCtrlTab] = useState<ControlModalTab>('controls');
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [downloadingLabel, setDownloadingLabel] = useState<string | null>(null);
+  const [simExpanded, setSimExpanded] = useState(true);
   const detectedDevice = useMemo(() => detectClientPlatform(), []);
+
+  useEffect(() => {
+    document.title = 'StockDesk · Inventario, Ventas y Control';
+  }, []);
 
   useEffect(() => {
     if (!versionsOpen) return;
@@ -450,13 +455,6 @@ export function StockDeskPage() {
             <a href="#descargas-stockdesk">Descargas</a>
             <a href="#planes-stockdesk">Planes</a>
             <a href="#preguntas-stockdesk">Preguntas</a>
-            <button
-              type="button"
-              className="btn btn--ghost btn--small"
-              onClick={() => openInstallModal('/stockdesk')}
-            >
-              <Icon name="download" size={14} /> Instalar app
-            </button>
             <Link to="/" className="btn btn--ghost btn--small">Studio Lexair</Link>
           </nav>
           <div className="sd-header__mobile">
@@ -571,12 +569,10 @@ export function StockDeskPage() {
                 <span className="eyebrow">StockDesk · Para todo tipo de negocio</span>
                 <h1>Tu negocio, en orden.</h1>
                 <p>
-                  Controla inventario, ventas y múltiples cajas desde un mismo árbol conectado. Cada plan incluye{' '}
-                  <strong>configuración propia de BD privada aparte</strong>, precios en USD o CUP según la tasa del sitio y{' '}
-                  <strong>3 meses gratis</strong> para colaboradores Studio Lexair.
+                  Controla inventario, ventas y múltiples cajas desde un árbol conectado con BD privada aparte.
                 </p>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', marginTop: '0.5rem' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', marginTop: '0.4rem' }}>
                   {access?.allowed ? (
                     <>
                       <Link to="/stockdesk/panel" className="btn btn--primary">
@@ -601,8 +597,15 @@ export function StockDeskPage() {
                 <div className="sd-hero-badges">
                   <span className="badge badge--sd">Árbol Madre ↔ Cajas</span>
                   <span className="badge">Android · Windows · Web</span>
-                  <span className="badge">Tokens con ojo y copia</span>
+                  <span className="badge">3 meses gratis colaboradores</span>
                 </div>
+
+                <details className="sd-more-details">
+                  <summary>Ver cómo funciona tu base privada y prueba</summary>
+                  <p className="adm-small adm-muted" style={{ margin: '0.5rem 0 0' }}>
+                    Cada plan incluye <strong>configuración propia de BD privada aparte</strong>, precios en USD o CUP según la tasa del sitio y <strong>3 meses gratis</strong> para colaboradores Studio Lexair.
+                  </p>
+                </details>
               </div>
 
               <figure className="sd-hero-art">
@@ -615,9 +618,13 @@ export function StockDeskPage() {
                 />
               </figure>
             </div>
+          </div>
+        </section>
 
-            {/* Simulador interactivo + Acceso limpio */}
-            <div className="sd-hero__grid" style={{ marginTop: '1.75rem' }}>
+        {/* Simulador interactivo + Acceso limpio en su propia sección espaciada */}
+        <section id="simulador-stockdesk" className="section sd-showcase-section" aria-label="Simulador interactivo y acceso rápido">
+          <div className="container">
+            <div className="sd-hero__grid">
               <article className="sd-showcase" aria-label="Simulador interactivo de StockDesk">
                 <div className="sd-showcase__top">
                   <div className="sd-showcase__tabs" role="tablist" aria-label="Módulos de StockDesk">
@@ -658,6 +665,14 @@ export function StockDeskPage() {
                     >
                       + Reponer 10
                     </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--small"
+                      aria-expanded={simExpanded}
+                      onClick={() => setSimExpanded((v) => !v)}
+                    >
+                      {simExpanded ? 'Reducir' : 'Expandir'}
+                    </button>
                   </div>
                 </div>
 
@@ -676,17 +691,19 @@ export function StockDeskPage() {
                   </div>
                 </div>
 
-                <div className="sd-showcase__rows">
-                  {previewRows.map((r) => (
-                    <div key={r.title} className="sd-showcase__row">
-                      <div>
-                        <strong>{r.title}</strong>
-                        <div className="adm-small adm-muted">{r.meta}</div>
+                {simExpanded && (
+                  <div className="sd-showcase__rows">
+                    {previewRows.map((r) => (
+                      <div key={r.title} className="sd-showcase__row">
+                        <div>
+                          <strong>{r.title}</strong>
+                          <div className="adm-small adm-muted">{r.meta}</div>
+                        </div>
+                        <span className="badge badge--sd">{r.badge}</span>
                       </div>
-                      <span className="badge badge--sd">{r.badge}</span>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </article>
 
               <article id="acceso-stockdesk" className="card sd-access-card" aria-label="Acceso rápido a StockDesk">
@@ -862,7 +879,7 @@ export function StockDeskPage() {
           </div>
         </section>
 
-        <section id="descargas-stockdesk" className="section" style={{ paddingTop: 0 }} aria-label="Descargas por dispositivo">
+        <section id="descargas-stockdesk" className="section" aria-label="Descargas por dispositivo">
           <div className="container">
             <div className="section-head">
               <p className="eyebrow">Android · Windows · Navegador</p>
@@ -1062,7 +1079,7 @@ export function StockDeskPage() {
           </div>
         )}
 
-        <section id="planes-stockdesk" className="section" style={{ paddingTop: 0 }} aria-label="Planes comerciales de StockDesk">
+        <section id="planes-stockdesk" className="section" aria-label="Planes comerciales de StockDesk">
           <div className="container">
             <div className="section-head">
               <p className="eyebrow">Esencial · Profesional · Negocio</p>
@@ -1329,7 +1346,7 @@ export function StockDeskPage() {
           </div>
         </section>
 
-        <section id="preguntas-stockdesk" className="section" style={{ paddingTop: 0 }} aria-label="Preguntas frecuentes">
+        <section id="preguntas-stockdesk" className="section" aria-label="Preguntas frecuentes">
           <div className="container">
             <div className="section-head">
               <p className="eyebrow">Preguntas rápidas</p>
@@ -1357,7 +1374,7 @@ export function StockDeskPage() {
           </div>
         </section>
 
-        <section id="consulta-stockdesk" className="section" style={{ paddingTop: 0 }}>
+        <section id="consulta-stockdesk" className="section">
           <div className="container">
             <div className="card" style={{ padding: '1.5rem' }}>
               <div className="grid grid-2" style={{ gap: '1.5rem', alignItems: 'start' }}>
