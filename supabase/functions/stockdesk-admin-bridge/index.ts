@@ -201,6 +201,13 @@ Deno.serve(async (req) => {
       const code = String(body.code || '').trim();
       if (!code) return json({ error: 'Falta code del plan.' }, 400, origin);
       const precio = Math.round(Number(body.precio_cup));
+      const monedaBase = body.moneda_base === 'USD' ? 'USD' : 'CUP';
+      const precioUsdRaw = body.precio_usd === null || body.precio_usd === '' || body.precio_usd === undefined ? null : Number(body.precio_usd);
+      const precioUsd = precioUsdRaw !== null && Number.isFinite(precioUsdRaw) && precioUsdRaw >= 0 ? Math.round(precioUsdRaw * 100) / 100 : null;
+      const precioAnteriorRaw = body.precio_anterior_cup === null || body.precio_anterior_cup === '' || body.precio_anterior_cup === undefined ? null : Number(body.precio_anterior_cup);
+      const precioAnteriorCup = precioAnteriorRaw !== null && Number.isFinite(precioAnteriorRaw) && precioAnteriorRaw > 0 ? Math.round(precioAnteriorRaw) : null;
+      const descuentoBasePct = Math.max(0, Math.min(95, Math.round(Number(body.descuento_base_pct ?? 0)) || 0));
+      const incluyeBdPrivada = body.incluye_bd_privada !== false;
       const usuarios = Math.round(Number(body.usuarios_por_equipo));
       const dispositivos = Math.round(Number(body.dispositivos_por_licencia));
       const orden = Math.round(Number(body.orden ?? 10));
@@ -214,6 +221,9 @@ Deno.serve(async (req) => {
         ? body.beneficios.map((b) => String(b).trim()).filter(Boolean).slice(0, 6)
         : [];
 
+      if (monedaBase === 'USD' && (precioUsd === null || precioUsd <= 0)) {
+        return json({ error: 'precio_usd debe ser mayor a 0 para planes con base USD.' }, 400, origin);
+      }
       if (!Number.isFinite(precio) || precio <= 0) return json({ error: 'precio_cup debe ser mayor a 0.' }, 400, origin);
       if (!Number.isFinite(usuarios) || usuarios <= 0) return json({ error: 'usuarios_por_equipo debe ser >= 1.' }, 400, origin);
       if (!Number.isFinite(dispositivos) || dispositivos <= 0) return json({ error: 'dispositivos_por_licencia debe ser >= 1.' }, 400, origin);
@@ -222,7 +232,12 @@ Deno.serve(async (req) => {
         .from('catalogo_stockdesk')
         .update({
           ...(nombre ? { nombre } : {}),
+          moneda_base: monedaBase,
           precio_cup: precio,
+          precio_usd: precioUsd,
+          precio_anterior_cup: precioAnteriorCup,
+          descuento_base_pct: descuentoBasePct,
+          incluye_bd_privada: incluyeBdPrivada,
           usuarios_por_equipo: usuarios,
           dispositivos_por_licencia: dispositivos,
           actualizaciones_vitalicias_incluidas: updatesIncluidas,
@@ -242,6 +257,8 @@ Deno.serve(async (req) => {
       await logStockDeskEvent('admin_plan_cup_actualizado', {
         actor: auth.email,
         code,
+        moneda_base: monedaBase,
+        precio_usd: precioUsd,
         precio_cup: precio,
         estado,
       });
@@ -312,9 +329,10 @@ Deno.serve(async (req) => {
       const familias = Array.isArray(body.aplica_familias) && body.aplica_familias.length > 0
         ? body.aplica_familias.map((f) => String(f)).filter((f) => ['esencial', 'profesional', 'negocio'].includes(f))
         : ['esencial', 'profesional', 'negocio'];
+      const ALL_MODALITIES = ['mensual', 'trimestral', 'semestral', 'anual', 'vitalicia'];
       const modalidades = Array.isArray(body.aplica_modalidades) && body.aplica_modalidades.length > 0
-        ? body.aplica_modalidades.map((m) => String(m)).filter((m) => ['mensual', 'vitalicia'].includes(m))
-        : ['mensual', 'vitalicia'];
+        ? body.aplica_modalidades.map((m) => String(m)).filter((m) => ALL_MODALITIES.includes(m))
+        : ALL_MODALITIES;
       const planCodes = Array.isArray(body.aplica_plan_codes)
         ? body.aplica_plan_codes.map((c) => String(c).trim()).filter(Boolean)
         : [];

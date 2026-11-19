@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, useNavigate } from 'react-router-dom';
 import { whatsappLink } from '../content';
 import { formatCup } from '../data/repo';
+import { useUsdRate } from '../data/settings';
 import {
   authMessage,
   claimCode,
@@ -20,14 +21,22 @@ import {
   type StockDeskTier,
 } from '../lib/stockdesk';
 import {
+  DEFAULT_STOCKDESK_USD_CUP,
   fallbackCatalogResponse,
   fetchStockDeskCatalog,
   formatDiscountCountdown,
-  formatPlanCupOption,
+  formatPlanOptionLabel,
+  formatUsdAmount,
   groupStockDeskPlans,
+  modalityMeta,
+  PRIVATE_DB_LABEL,
   readCachedStockDeskCatalog,
+  resolveStockDeskPlanPricing,
+  STOCKDESK_MODALITIES,
   submitStockDeskOrder,
+  type StockDeskBillingCurrency,
   type StockDeskCatalogResponse,
+  type StockDeskModality,
 } from '../lib/stockdeskCatalog';
 import { STOCKDESK_CUENTA_URL, STOCKDESK_DEVICE_BUILDS } from '../data/stockdeskReleases';
 import { getSupabase } from '../lib/supabase';
@@ -40,27 +49,29 @@ type ModuleTab = 'inventario' | 'ventas' | 'reportes';
 
 const STOCKDESK_FAQS = [
   {
-    q: '¿Cómo se conectan la Máquina Madre y las cajas?',
-    a: 'Desde el Dashboard Administrativo creas un Token SDK oculto por caja, atas las sogas en el árbol visual y el catálogo viaja solo en ambos sentidos.',
+    q: '¿Cada plan incluye su propia base de datos privada aparte?',
+    a: 'Sí. Todos los planes (Mensual, Cada 3 meses, Cada 6 meses, Al año y Pago único) incluyen configuración propia de base de datos privada aparte, completamente aislada para tu negocio y tus cajas.',
+  },
+  {
+    q: '¿Cómo se calculan los precios en USD y CUP?',
+    a: 'Los precios se actualizan automáticamente con la tasa USD/CUP configurada en Studio Lexair. El pago mensual tiene rebaja del 50% en todos los planes y los ciclos de 3 meses (-10%), 6 meses (-15%) y 1 año (-20%) añaden ahorro progresivo.',
   },
   {
     q: '¿Quién puede usar los 3 meses gratis?',
-    a: 'Todo negocio puede contratar un plan Esencial, Profesional o Negocio en CUP. Además, los colaboradores de Studio Lexair reciben 3 meses gratis con su código LEX.',
+    a: 'Todo negocio puede contratar un plan Esencial, Profesional o Negocio en USD o CUP. Además, los colaboradores de Studio Lexair reciben 3 meses gratis con su código LEX.',
   },
   {
-    q: '¿Qué incluyen los 2, 6 u 11 equipos de cada plan?',
-    a: 'Un equipo principal (Semilla Madre) más 1, 5 o 10 cajas adicionales conectadas en Android, Windows o Web.',
-  },
-  {
-    q: '¿Cómo funciona una caja sin contraseña del dueño?',
-    a: 'El dueño genera un Token SDK desde su Dashboard StockDesk, lo copia con un clic y lo pega en la pestaña Token SDK (Caja) del otro equipo.',
+    q: '¿Cómo se conectan la Máquina Madre y las cajas?',
+    a: 'Desde el Dashboard Administrativo creas un Token SDK oculto por caja, atas las sogas en el árbol visual y el catálogo viaja solo en ambos sentidos sin compartir la contraseña del dueño.',
   },
 ];
 
 export function StockDeskPage() {
   const navigate = useNavigate();
+  const usdRate = useUsdRate(DEFAULT_STOCKDESK_USD_CUP);
   const [moduleTab, setModuleTab] = useState<ModuleTab>('inventario');
-  const [billingMode, setBillingMode] = useState<'mensual' | 'vitalicia'>('vitalicia');
+  const [billingMode, setBillingMode] = useState<StockDeskModality>('vitalicia');
+  const [billingCurrency, setBillingCurrency] = useState<StockDeskBillingCurrency>('USD');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [ctrlOpen, setCtrlOpen] = useState(false);
@@ -94,7 +105,7 @@ export function StockDeskPage() {
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const [inqPlanCode, setInqPlanCode] = useState('profesional-v-cup-1');
-  const [inqPlan, setInqPlan] = useState('Profesional · Vitalicia (16.000 CUP)');
+  const [inqPlan, setInqPlan] = useState('Profesional · Pago único ($145 USD · 137.750 CUP)');
   const [inqName, setInqName] = useState('');
   const [inqBusiness, setInqBusiness] = useState('');
   const [inqContact, setInqContact] = useState('');
@@ -117,16 +128,25 @@ export function StockDeskPage() {
     try {
       const live = await fetchStockDeskCatalog(coupon);
       setCatalog(live);
-      const selected = live.planes.find((p) => p.code === inqPlanCode) ?? live.planes[0];
-      if (selected) setInqPlan(formatPlanCupOption(selected));
     } catch {
       /* mantiene caché local o respaldo de catálogo sin interrumpir la vista */
     }
-  }, [inqPlanCode]);
+  }, []);
 
   useEffect(() => {
     void loadCatalog(appliedCoupon);
   }, [loadCatalog, appliedCoupon]);
+
+  const selectedCatalogPlan = useMemo(
+    () => catalog.planes.find((p) => p.code === inqPlanCode) ?? catalog.planes[0],
+    [catalog.planes, inqPlanCode],
+  );
+
+  useEffect(() => {
+    if (selectedCatalogPlan) {
+      setInqPlan(formatPlanOptionLabel(selectedCatalogPlan, billingCurrency, usdRate));
+    }
+  }, [selectedCatalogPlan, billingCurrency, usdRate]);
 
   const groupedPlans = useMemo(() => groupStockDeskPlans(catalog.planes), [catalog.planes]);
 
@@ -168,11 +188,6 @@ export function StockDeskPage() {
     }
   };
 
-  const selectedCatalogPlan = useMemo(
-    () => catalog.planes.find((p) => p.code === inqPlanCode) ?? catalog.planes[0],
-    [catalog.planes, inqPlanCode],
-  );
-
   const onSubmitDirectOrder = async () => {
     if (!selectedCatalogPlan) return;
     setOrderNotice(null);
@@ -189,11 +204,13 @@ export function StockDeskPage() {
         contacto: inqContact.trim(),
         metodo_pago: inqPayment === 'Transfermóvil' ? 'transfermovil' : 'otro',
         cupon: appliedCoupon,
+        tasa_usd_cup: usdRate,
         referencia: inqMessage.trim() || undefined,
       });
+      const usdPart = typeof res.monto_usd === 'number' ? ` (${formatUsdAmount(res.monto_usd)})` : '';
       setOrderNotice({
         kind: 'ok',
-        text: `Pedido registrado (${res.folio}) en StockDesk DB por ${formatCup(res.monto_cup)}. Escríbenos por WhatsApp indicando el folio para emitir tu licencia.`,
+        text: `Pedido registrado (${res.folio}) en StockDesk DB por ${formatCup(res.monto_cup)}${usdPart}. Escríbenos por WhatsApp indicando el folio para emitir tu licencia.`,
       });
     } catch (err) {
       setOrderNotice({
@@ -326,6 +343,8 @@ export function StockDeskPage() {
     const lines = [
       'Hola, consulto disponibilidad de StockDesk en Studio Lexair.',
       `Plan de interés: ${inqPlan}`,
+      `Incluye: ${PRIVATE_DB_LABEL}`,
+      `Tasa aplicada en Studio Lexair: 1 USD = ${usdRate} CUP`,
       appliedCoupon && catalog.cupon.valido ? `Cupón promocional: ${appliedCoupon}` : '',
       activeBanner ? `Evento vigente: ${activeBanner.titulo} (${activeBanner.badge_texto})` : '',
       inqName.trim() ? `Nombre: ${inqName.trim()}` : '',
@@ -348,7 +367,19 @@ export function StockDeskPage() {
       { id: 'sd.mod.inventario', scope: 'stockdesk', group: 'Simulador', label: 'Pestaña Inventario', description: 'Muestra existencias y reposición en vivo.', defaultKey: 'Alt+1', onRun: () => setModuleTab('inventario') },
       { id: 'sd.mod.ventas', scope: 'stockdesk', group: 'Simulador', label: 'Pestaña Ventas', description: 'Simula ventas rápidas en caja.', defaultKey: 'Alt+2', onRun: () => setModuleTab('ventas') },
       { id: 'sd.mod.reportes', scope: 'stockdesk', group: 'Simulador', label: 'Pestaña Reportes', description: 'Consulta ingresos y árbol en vivo.', defaultKey: 'Alt+3', onRun: () => setModuleTab('reportes') },
-      { id: 'sd.billing', scope: 'stockdesk', group: 'Planes', label: 'Alternar Mensual / Vitalicia', description: 'Cambia entre pago mensual y único.', defaultKey: 'Alt+T', onRun: () => setBillingMode((m) => (m === 'vitalicia' ? 'mensual' : 'vitalicia')) },
+      {
+        id: 'sd.billing',
+        scope: 'stockdesk',
+        group: 'Planes',
+        label: 'Cambiar ciclo de pago',
+        description: 'Alterna entre Mensual, 3 meses, 6 meses, Anual y Pago único.',
+        defaultKey: 'Alt+T',
+        onRun: () =>
+          setBillingMode((m) => {
+            const idx = STOCKDESK_MODALITIES.findIndex((item) => item.id === m);
+            return STOCKDESK_MODALITIES[(idx + 1) % STOCKDESK_MODALITIES.length].id;
+          }),
+      },
     ],
     { enabled: true, paused: ctrlOpen },
   );
@@ -449,7 +480,7 @@ export function StockDeskPage() {
           <a className="sd-slide-drawer__item" href="#producto-stockdesk" onClick={() => setMobileMenuOpen(false)}>Producto</a>
           <a className="sd-slide-drawer__item" href="#arbol-stockdesk" onClick={() => setMobileMenuOpen(false)}>Árbol Madre-Hijos</a>
           <a className="sd-slide-drawer__item" href="#descargas-stockdesk" onClick={() => setMobileMenuOpen(false)}>Descargas</a>
-          <a className="sd-slide-drawer__item" href="#planes-stockdesk" onClick={() => setMobileMenuOpen(false)}>Planes CUP</a>
+          <a className="sd-slide-drawer__item" href="#planes-stockdesk" onClick={() => setMobileMenuOpen(false)}>Planes y precios</a>
           <a className="sd-slide-drawer__item" href="#acceso-stockdesk" onClick={() => setMobileMenuOpen(false)}>Acceso y Tokens</a>
           <a className="sd-slide-drawer__item" href="#preguntas-stockdesk" onClick={() => setMobileMenuOpen(false)}>Preguntas</a>
           <button
@@ -488,7 +519,8 @@ export function StockDeskPage() {
                 <span className="eyebrow">StockDesk · Para todo tipo de negocio</span>
                 <h1>Tu negocio, en orden.</h1>
                 <p>
-                  Controla inventario, ventas y múltiples cajas desde un mismo árbol conectado. Planes claros en CUP y{' '}
+                  Controla inventario, ventas y múltiples cajas desde un mismo árbol conectado. Cada plan incluye{' '}
+                  <strong>configuración propia de BD privada aparte</strong>, precios en USD o CUP según la tasa del sitio y{' '}
                   <strong>3 meses gratis</strong> para colaboradores Studio Lexair.
                 </p>
 
@@ -508,7 +540,7 @@ export function StockDeskPage() {
                         <Icon name="rocket" size={16} /> Entrar o activar caja
                       </a>
                       <a href="#planes-stockdesk" className="btn btn--ghost">
-                        Ver planes CUP
+                        Ver planes y precios
                       </a>
                     </>
                   )}
@@ -820,55 +852,86 @@ export function StockDeskPage() {
           <div className="container">
             <div className="section-head">
               <p className="eyebrow">Esencial · Profesional · Negocio</p>
-              <h2>Planes en CUP</h2>
+              <h2>Planes con BD privada aparte</h2>
               <div className="sd-plans-controls">
-                <div className="seg" role="tablist" aria-label="Modalidad de pago StockDesk" style={{ display: 'inline-flex' }}>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={billingMode === 'mensual'}
-                    className={billingMode === 'mensual' ? 'seg__btn is-on' : 'seg__btn'}
-                    onClick={() => setBillingMode('mensual')}
-                  >
-                    Mensual
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={billingMode === 'vitalicia'}
-                    className={billingMode === 'vitalicia' ? 'seg__btn is-on' : 'seg__btn'}
-                    onClick={() => setBillingMode('vitalicia')}
-                  >
-                    Vitalicia · pago único
-                  </button>
+                <div className="sd-plans-topbar">
+                  <div className="sd-currency-bar">
+                    <div className="seg" role="radiogroup" aria-label="Moneda de visualización StockDesk">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={billingCurrency === 'USD'}
+                        className={billingCurrency === 'USD' ? 'seg__btn is-on' : 'seg__btn'}
+                        onClick={() => setBillingCurrency('USD')}
+                      >
+                        USD
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={billingCurrency === 'CUP'}
+                        className={billingCurrency === 'CUP' ? 'seg__btn is-on' : 'seg__btn'}
+                        onClick={() => setBillingCurrency('CUP')}
+                      >
+                        CUP
+                      </button>
+                    </div>
+                    <span className="sd-rate-pill" aria-label="Tasa de cambio activa">
+                      Tasa Studio Lexair: 1 USD = {usdRate} CUP
+                    </span>
+                  </div>
+
+                  <form className="sd-coupon-bar" onSubmit={(e) => void onApplyCoupon(e)}>
+                    <input
+                      type="text"
+                      value={couponDraft}
+                      onChange={(e) => setCouponDraft(e.target.value.toUpperCase())}
+                      placeholder="Código de cupón (opcional)"
+                      aria-label="Código promocional de StockDesk"
+                      maxLength={24}
+                    />
+                    <button type="submit" className="btn btn--ghost btn--small" disabled={couponLoading}>
+                      {couponLoading ? 'Validando…' : 'Aplicar'}
+                    </button>
+                    {appliedCoupon && (
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--small"
+                        onClick={() => {
+                          setCouponDraft('');
+                          setAppliedCoupon(null);
+                        }}
+                      >
+                        Quitar
+                      </button>
+                    )}
+                  </form>
                 </div>
 
-                <form className="sd-coupon-bar" onSubmit={(e) => void onApplyCoupon(e)}>
-                  <input
-                    type="text"
-                    value={couponDraft}
-                    onChange={(e) => setCouponDraft(e.target.value.toUpperCase())}
-                    placeholder="Código de cupón (opcional)"
-                    aria-label="Código promocional de StockDesk"
-                    maxLength={24}
-                  />
-                  <button type="submit" className="btn btn--ghost btn--small" disabled={couponLoading}>
-                    {couponLoading ? 'Validando…' : 'Aplicar'}
-                  </button>
-                  {appliedCoupon && (
+                <div className="seg sd-mod-tabs" role="tablist" aria-label="Modalidad de pago StockDesk">
+                  {STOCKDESK_MODALITIES.map((mod) => (
                     <button
+                      key={mod.id}
                       type="button"
-                      className="btn btn--ghost btn--small"
-                      onClick={() => {
-                        setCouponDraft('');
-                        setAppliedCoupon(null);
-                      }}
+                      role="tab"
+                      aria-selected={billingMode === mod.id}
+                      className={`seg__btn sd-mod-tab${billingMode === mod.id ? ' is-on' : ''}`}
+                      onClick={() => setBillingMode(mod.id)}
                     >
-                      Quitar
+                      <span>{mod.label}</span>
+                      {mod.badgeHint && <span className="sd-tab-hint">{mod.badgeHint}</span>}
                     </button>
-                  )}
-                </form>
+                  ))}
+                </div>
               </div>
+
+              <div className="sd-private-db-banner" role="note">
+                <Icon name="shield" size={17} />
+                <span>
+                  <strong>{PRIVATE_DB_LABEL}:</strong> cada cliente cuenta con su propia configuración y base de datos aislada para su negocio y sus cajas.
+                </span>
+              </div>
+
               {catalog.cupon.mensaje && (
                 <p
                   className={`adm-small ${catalog.cupon.valido ? 'sd-coupon-msg is-ok' : 'sd-coupon-msg is-err'}`}
@@ -899,53 +962,93 @@ export function StockDeskPage() {
 
             <div className="grid grid-3">
               {groupedPlans.map((p) => {
-                const activePlan = billingMode === 'mensual' ? p.monthly : p.lifetime;
-                const hasDiscount = activePlan.ahorro_cup > 0 && activePlan.precio_final_cup < activePlan.precio_base_cup;
-                const suffix = billingMode === 'mensual' ? '/mes' : '';
-                const baseFormatted = `${formatCup(activePlan.precio_base_cup)}${suffix}`;
-                const finalFormatted = `${formatCup(activePlan.precio_final_cup)}${suffix}`;
+                const activePlan = p.byModality[billingMode];
+                const resolved = resolveStockDeskPlanPricing(activePlan, usdRate);
+                const modMeta = modalityMeta(billingMode);
+                const suffix = modMeta.cycleSuffix;
+
+                const mainPrice =
+                  billingCurrency === 'USD'
+                    ? `${formatUsdAmount(resolved.finalUsd)}${suffix}`
+                    : `${formatCup(resolved.finalCup)}${suffix}`;
+                const oldPrice =
+                  billingCurrency === 'USD'
+                    ? resolved.oldUsd !== null && resolved.oldUsd > resolved.finalUsd
+                      ? `${formatUsdAmount(resolved.oldUsd)}${suffix}`
+                      : null
+                    : resolved.oldCup !== null && resolved.oldCup > resolved.finalCup
+                      ? `${formatCup(resolved.oldCup)}${suffix}`
+                      : null;
+                const altPrice =
+                  billingCurrency === 'USD'
+                    ? `Equivalente: ${formatCup(resolved.finalCup)}${suffix}`
+                    : `Equivalente: ${formatUsdAmount(resolved.finalUsd)}${suffix}`;
+                const monthlyEqHint =
+                  resolved.monthlyEquivalentCup !== null && resolved.monthlyEquivalentUsd !== null
+                    ? billingCurrency === 'USD'
+                      ? ` · ${formatUsdAmount(resolved.monthlyEquivalentUsd)}/mes`
+                      : ` · ${formatCup(resolved.monthlyEquivalentCup)}/mes`
+                    : '';
+
+                const savingsText =
+                  resolved.savingsCup > 0
+                    ? `Ahorras ${billingCurrency === 'USD' ? formatUsdAmount(resolved.savingsUsd) : formatCup(resolved.savingsCup)}${
+                        activePlan.evento_aplicado
+                          ? ` · ${activePlan.evento_aplicado.titulo}`
+                          : billingMode === 'mensual'
+                            ? ' · Rebaja 50% aplicada'
+                            : ' · Ahorro por ciclo'
+                      }`
+                    : billingMode === 'vitalicia'
+                      ? 'Pago único · sin cuotas ni renovaciones'
+                      : null;
 
                 return (
                   <article key={p.id} className={`card sd-plan-card${p.featured ? ' sd-plan-card--featured' : ''}`}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <h3 style={{ margin: 0 }}>{p.name}</h3>
                       <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                        {hasDiscount && activePlan.descuento_pct > 0 && (
-                          <span className="badge sd-badge-discount">-{activePlan.descuento_pct}%</span>
+                        {resolved.effectiveDiscountPct > 0 && (
+                          <span className="badge sd-badge-discount">-{resolved.effectiveDiscountPct}%</span>
                         )}
                         {p.featured && <span className="badge badge--sd">{p.badge || 'Recomendado'}</span>}
                         {!p.featured && p.badge && <span className="badge">{p.badge}</span>}
                       </div>
                     </div>
 
+                    <div className="sd-private-db-pill">
+                      <Icon name="lock" size={13} />
+                      <span>{PRIVATE_DB_LABEL}</span>
+                    </div>
+
                     <div className="sd-plan-price-wrap">
-                      {hasDiscount && (
-                        <s className="sd-plan-price-old">{baseFormatted}</s>
-                      )}
-                      <p className="sd-plan-price">{finalFormatted}</p>
-                      {hasDiscount && (
-                        <span className="adm-small sd-plan-saving">
-                          Ahorras {formatCup(activePlan.ahorro_cup)}
-                          {activePlan.evento_aplicado ? ` · ${activePlan.evento_aplicado.titulo}` : ''}
-                        </span>
-                      )}
+                      {oldPrice && <s className="sd-plan-price-old">{oldPrice}</s>}
+                      <p className="sd-plan-price">{mainPrice}</p>
+                      <span className="sd-plan-price-alt">
+                        {altPrice}
+                        {monthlyEqHint}
+                      </span>
+                      {savingsText && <span className="adm-small sd-plan-saving">{savingsText}</span>}
                     </div>
 
                     <p className="adm-small adm-muted" style={{ margin: 0 }}>{p.subtitle}</p>
                     <ul className="adm-small" style={{ margin: 0, paddingLeft: '1.1rem', display: 'grid', gap: '0.3rem' }}>
+                      <li>{PRIVATE_DB_LABEL}</li>
                       <li>{p.usersLabel}</li>
                       <li>{p.devicesLabel}</li>
-                      {p.benefits.slice(2, 4).map((b) => (
-                        <li key={b}>{b}</li>
-                      ))}
-                      {p.benefits.length <= 2 && <li>Sincronización en árbol Madre ↔ Cajas</li>}
+                      {p.benefits
+                        .filter((b) => !/BD privada|usuarios por equipo|Máquina Madre/i.test(b))
+                        .slice(0, 2)
+                        .map((b) => (
+                          <li key={b}>{b}</li>
+                        ))}
                     </ul>
                     <a
                       href="#consulta-stockdesk"
                       className={p.featured ? 'btn btn--primary btn--small' : 'btn btn--ghost btn--small'}
                       onClick={() => {
                         setInqPlanCode(activePlan.code);
-                        setInqPlan(formatPlanCupOption(activePlan));
+                        setInqPlan(formatPlanOptionLabel(activePlan, billingCurrency, usdRate));
                       }}
                     >
                       {activePlan.estado === 'disponible' ? 'Adquirir plan' : 'Consultar plan'}
@@ -955,46 +1058,60 @@ export function StockDeskPage() {
               })}
             </div>
 
-            {recommendedPlan && (
-              <div id="calculador-stockdesk" className="card sd-roi-calc">
-                <div className="sd-roi-calc__inputs">
-                  <p className="eyebrow" style={{ marginBottom: '0.2rem' }}>Calculador inteligente</p>
-                  <h3 style={{ margin: '0 0 0.35rem' }}>Calcula qué plan y modalidad te conviene más</h3>
-                  <div className="sd-roi-sliders">
-                    <label className="field">
-                      <span>Equipos / cajas a conectar: <strong>{calcDevices}</strong></span>
-                      <input type="range" min={1} max={11} value={calcDevices} onChange={(e) => setCalcDevices(Number(e.target.value))} />
-                    </label>
-                    <label className="field">
-                      <span>Cajeros / usuarios en tienda: <strong>{calcUsers}</strong></span>
-                      <input type="range" min={1} max={50} value={calcUsers} onChange={(e) => setCalcUsers(Number(e.target.value))} />
-                    </label>
+            {recommendedPlan && (() => {
+              const recLife = resolveStockDeskPlanPricing(recommendedPlan.lifetime, usdRate);
+              const recAnnual = resolveStockDeskPlanPricing(recommendedPlan.annual, usdRate);
+              const recMonthly = resolveStockDeskPlanPricing(recommendedPlan.monthly, usdRate);
+              const annualVsMonthlySavingsCup = Math.max(0, recMonthly.finalCup * 12 - recAnnual.finalCup);
+              const annualVsMonthlySavingsUsd = Math.max(0, Math.round((recMonthly.finalUsd * 12 - recAnnual.finalUsd) * 100) / 100);
+
+              return (
+                <div id="calculador-stockdesk" className="card sd-roi-calc">
+                  <div className="sd-roi-calc__inputs">
+                    <p className="eyebrow" style={{ marginBottom: '0.2rem' }}>Calculador inteligente</p>
+                    <h3 style={{ margin: '0 0 0.35rem' }}>Calcula qué plan y modalidad te conviene más</h3>
+                    <div className="sd-roi-sliders">
+                      <label className="field">
+                        <span>Equipos / cajas a conectar: <strong>{calcDevices}</strong></span>
+                        <input type="range" min={1} max={11} value={calcDevices} onChange={(e) => setCalcDevices(Number(e.target.value))} />
+                      </label>
+                      <label className="field">
+                        <span>Cajeros / usuarios en tienda: <strong>{calcUsers}</strong></span>
+                        <input type="range" min={1} max={50} value={calcUsers} onChange={(e) => setCalcUsers(Number(e.target.value))} />
+                      </label>
+                    </div>
+                  </div>
+                  <div className="sd-roi-calc__result">
+                    <span className="badge badge--sd">Recomendado: {recommendedPlan.name} · BD privada aparte</span>
+                    <strong>
+                      {billingCurrency === 'USD'
+                        ? `${formatUsdAmount(recLife.finalUsd)} pago único · ${formatUsdAmount(recAnnual.finalUsd)} / año · ${formatUsdAmount(recMonthly.finalUsd)}/mes`
+                        : `${formatCup(recLife.finalCup)} pago único · ${formatCup(recAnnual.finalCup)} / año · ${formatCup(recMonthly.finalCup)}/mes`}
+                    </strong>
+                    <p className="adm-small adm-muted" style={{ margin: 0 }}>
+                      Con el plan anual (-20%) ahorras{' '}
+                      <strong>
+                        {billingCurrency === 'USD'
+                          ? formatUsdAmount(annualVsMonthlySavingsUsd)
+                          : formatCup(annualVsMonthlySavingsCup)}
+                      </strong>{' '}
+                      frente al pago mensual, o elige Pago único ({formatUsdAmount(recLife.finalUsd)} / {formatCup(recLife.finalCup)}) sin renovaciones.
+                    </p>
+                    <a
+                      href="#consulta-stockdesk"
+                      className="btn btn--primary btn--small"
+                      onClick={() => {
+                        const target = recommendedPlan.byModality[billingMode];
+                        setInqPlanCode(target.code);
+                        setInqPlan(formatPlanOptionLabel(target, billingCurrency, usdRate));
+                      }}
+                    >
+                      Elegir {recommendedPlan.name} ({modalityMeta(billingMode).label})
+                    </a>
                   </div>
                 </div>
-                <div className="sd-roi-calc__result">
-                  <span className="badge badge--sd">Recomendado: {recommendedPlan.name}</span>
-                  <strong>
-                    {formatCup(recommendedPlan.lifetime.precio_final_cup)} pago único vs {formatCup(recommendedPlan.monthly.precio_final_cup)}/mes
-                  </strong>
-                  <p className="adm-small adm-muted" style={{ margin: 0 }}>
-                    {recommendedPlan.monthly.precio_final_cup > 0
-                      ? `Tu licencia Vitalicia se paga sola en ${(recommendedPlan.lifetime.precio_final_cup / recommendedPlan.monthly.precio_final_cup).toFixed(1)} meses y ahorras ${formatCup(Math.max(0, recommendedPlan.monthly.precio_final_cup * 12 - recommendedPlan.lifetime.precio_final_cup))} en tu primer año.`
-                      : 'Cobertura multi-equipo lista para tu negocio.'}
-                  </p>
-                  <a
-                    href="#consulta-stockdesk"
-                    className="btn btn--primary btn--small"
-                    onClick={() => {
-                      const target = billingMode === 'mensual' ? recommendedPlan.monthly : recommendedPlan.lifetime;
-                      setInqPlanCode(target.code);
-                      setInqPlan(formatPlanCupOption(target));
-                    }}
-                  >
-                    Elegir {recommendedPlan.name}
-                  </a>
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </section>
 
@@ -1034,7 +1151,7 @@ export function StockDeskPage() {
                   <p className="eyebrow">Hablemos</p>
                   <h2 style={{ marginBottom: '0.4rem' }}>Activa StockDesk en tu negocio</h2>
                   <p className="adm-small adm-muted">
-                    Escríbenos directamente por WhatsApp o prepara tu consulta rápida. Pagos por Transfermóvil o efectivo previa coordinación.
+                    Escríbenos directamente por WhatsApp o prepara tu consulta rápida. Pagos en USD o CUP (tasa actual {usdRate} CUP/USD) por Transfermóvil o efectivo previa coordinación.
                   </p>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', marginTop: '1rem' }}>
                     <a className="btn btn--whatsapp btn--small" href={whatsappLink('Hola, quiero consultar sobre StockDesk.')} target="_blank" rel="noopener noreferrer">
@@ -1055,15 +1172,18 @@ export function StockDeskPage() {
                         const code = e.target.value;
                         setInqPlanCode(code);
                         const match = catalog.planes.find((pl) => pl.code === code);
-                        if (match) setInqPlan(formatPlanCupOption(match));
+                        if (match) setInqPlan(formatPlanOptionLabel(match, billingCurrency, usdRate));
                       }}
                     >
-                      {catalog.planes.map((pl) => (
-                        <option key={pl.code} value={pl.code}>
-                          {formatPlanCupOption(pl)}
-                          {pl.ahorro_cup > 0 ? ` · -${pl.descuento_pct}%` : ''}
-                        </option>
-                      ))}
+                      {catalog.planes.map((pl) => {
+                        const res = resolveStockDeskPlanPricing(pl, usdRate);
+                        return (
+                          <option key={pl.code} value={pl.code}>
+                            {formatPlanOptionLabel(pl, billingCurrency, usdRate)}
+                            {res.effectiveDiscountPct > 0 ? ` · -${res.effectiveDiscountPct}%` : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </label>
                   <div className="adm-row">

@@ -2872,9 +2872,54 @@ a.trust-strip__item:hover { border-color: var(--blue); }
 .sd-admin__shortcut { border-left: 4px solid #f97316; }
 
 .sd-plans-controls {
-  margin-top: 0.85rem; display: flex; flex-wrap: wrap; align-items: center;
-  justify-content: space-between; gap: 0.75rem;
+  margin-top: 0.85rem; display: grid; gap: 0.7rem;
 }
+.sd-plans-topbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.7rem;
+}
+.sd-currency-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem;
+}
+.sd-rate-pill {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.32rem 0.7rem; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2);
+  font-size: 0.78rem; color: var(--muted); font-weight: 600;
+}
+.sd-mod-tabs {
+  display: inline-flex; flex-wrap: wrap; gap: 0.25rem; max-width: 100%;
+}
+.sd-mod-tab {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+}
+.sd-tab-hint {
+  display: inline-flex; align-items: center;
+  padding: 0.1rem 0.42rem; border-radius: 999px;
+  font-size: 0.7rem; font-weight: 800; line-height: 1.25;
+  background: var(--sd-accent-soft); color: var(--sd-accent);
+}
+.seg__btn.is-on .sd-tab-hint,
+.seg__btn[aria-selected="true"] .sd-tab-hint {
+  background: rgba(255, 255, 255, 0.22); color: #fff;
+}
+[data-theme="dark"] .sd-tab-hint { color: #fdba74; }
+[data-theme="dark"] .seg__btn.is-on .sd-tab-hint,
+[data-theme="dark"] .seg__btn[aria-selected="true"] .sd-tab-hint { color: #fff; }
+.sd-private-db-banner {
+  margin: 0.85rem 0 1.15rem; padding: 0.75rem 1rem; border-radius: 14px;
+  border: 1px solid rgba(234, 88, 12, 0.28); background: var(--sd-accent-soft);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem;
+  font-size: 0.86rem; color: var(--text);
+}
+.sd-private-db-banner strong { color: var(--sd-accent); }
+[data-theme="dark"] .sd-private-db-banner strong { color: #fdba74; }
+.sd-private-db-pill {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.28rem 0.65rem; border-radius: 999px; width: fit-content;
+  border: 1px solid rgba(16, 185, 129, 0.32); background: rgba(16, 185, 129, 0.1);
+  color: #047857; font-size: 0.76rem; font-weight: 700;
+}
+[data-theme="dark"] .sd-private-db-pill { color: #6ee7b7; border-color: rgba(110, 231, 183, 0.35); }
 .sd-coupon-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
 .sd-coupon-bar input {
   min-height: 36px; padding: 0.35rem 0.7rem; border-radius: 10px;
@@ -2911,7 +2956,9 @@ a.trust-strip__item:hover { border-color: var(--blue); }
 
 .sd-plan-price-wrap { display: grid; gap: 0.15rem; }
 .sd-plan-price-old { font-size: 0.92rem; color: var(--muted); }
+.sd-plan-price-alt { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
 .sd-plan-saving { color: #15803d; font-weight: 700; }
+[data-theme="dark"] .sd-plan-saving { color: #4ade80; }
 .sd-badge-discount { background: #dc2626; color: #fff; border-color: #dc2626; }
 
 .sd-roi-calc {

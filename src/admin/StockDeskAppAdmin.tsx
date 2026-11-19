@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { formatCup } from '../data/repo';
+import { useUsdRate } from '../data/settings';
 import { logAdminAction } from '../lib/audit';
 import { notifyAdminToast } from './AdminToast';
 import {
@@ -25,7 +26,14 @@ import {
   type StockDeskDiscountRowAdmin,
   type StockDeskUsdPlanAdmin,
 } from '../lib/stockdeskAdmin';
-import type { DiscountBannerTheme } from '../lib/stockdeskCatalog';
+import {
+  DEFAULT_STOCKDESK_USD_CUP,
+  formatUsdAmount,
+  modalityMeta,
+  STOCKDESK_MODALITIES,
+  type DiscountBannerTheme,
+  type StockDeskModality,
+} from '../lib/stockdeskCatalog';
 
 export type StockDeskAdminSubTab = 'planes' | 'descuentos' | 'licencias' | 'datos' | 'auditoria';
 
@@ -57,7 +65,9 @@ export function StockDeskAppAdmin({
 }: {
   initialSubTab?: StockDeskAdminSubTab;
 } = {}) {
+  const usdRate = useUsdRate(DEFAULT_STOCKDESK_USD_CUP);
   const [subTab, setSubTab] = useState<StockDeskAdminSubTab>(initialSubTab);
+  const [modalityFilter, setModalityFilter] = useState<'all' | StockDeskModality>('all');
   const [data, setData] = useState<StockDeskAdminOverview | null>(null);
   const [cupDrafts, setCupDrafts] = useState<StockDeskCatalogRowAdmin[]>([]);
   const [usdDrafts, setUsdDrafts] = useState<StockDeskUsdPlanAdmin[]>([]);
@@ -74,7 +84,7 @@ export function StockDeskAppAdmin({
   const [evTipo, setEvTipo] = useState<'porcentaje' | 'monto_cup'>('porcentaje');
   const [evValor, setEvValor] = useState('20');
   const [evFamilias, setEvFamilias] = useState<string[]>(['esencial', 'profesional', 'negocio']);
-  const [evModalidades, setEvModalidades] = useState<string[]>(['mensual', 'vitalicia']);
+  const [evModalidades, setEvModalidades] = useState<string[]>(['mensual', 'trimestral', 'semestral', 'anual', 'vitalicia']);
   const [evCupon, setEvCupon] = useState('');
   const [evStarts, setEvStarts] = useState('');
   const [evEnds, setEvEnds] = useState('');
@@ -202,7 +212,7 @@ export function StockDeskAppAdmin({
     setEvTipo('porcentaje');
     setEvValor('20');
     setEvFamilias(['esencial', 'profesional', 'negocio']);
-    setEvModalidades(['mensual', 'vitalicia']);
+    setEvModalidades(['mensual', 'trimestral', 'semestral', 'anual', 'vitalicia']);
     setEvCupon('');
     setEvStarts('');
     setEvEnds('');
@@ -221,7 +231,11 @@ export function StockDeskAppAdmin({
     setEvTipo(ev.tipo_descuento);
     setEvValor(String(ev.valor_descuento));
     setEvFamilias(ev.aplica_familias?.length ? ev.aplica_familias : ['esencial', 'profesional', 'negocio']);
-    setEvModalidades(ev.aplica_modalidades?.length ? ev.aplica_modalidades : ['mensual', 'vitalicia']);
+    setEvModalidades(
+      ev.aplica_modalidades?.length
+        ? ev.aplica_modalidades
+        : ['mensual', 'trimestral', 'semestral', 'anual', 'vitalicia'],
+    );
     setEvCupon(ev.codigo_cupon || '');
     setEvStarts(toDatetimeLocal(ev.starts_at));
     setEvEnds(toDatetimeLocal(ev.ends_at));
@@ -474,9 +488,9 @@ export function StockDeskAppAdmin({
           <article className="adm-card">
             <div className="adm-section-head">
               <div>
-                <h3>Catálogo comercial CUP (/stockdesk y StockDesk Online)</h3>
+                <h3>Catálogo comercial CUP / USD (/stockdesk y StockDesk Online)</h3>
                 <p className="adm-muted adm-small">
-                  Los cambios se guardan en <code>catalogo_stockdesk</code> de la base de StockDesk y se reflejan de inmediato en la web y la puerta de acceso del POS.
+                  Los cambios se guardan en <code>catalogo_stockdesk</code> de la base de StockDesk y usan la tasa de Studio Lexair (<strong>1 USD = {usdRate} CUP</strong>).
                 </p>
               </div>
               <div className="adm-row-actions">
@@ -498,131 +512,240 @@ export function StockDeskAppAdmin({
                 </button>
               </div>
             </div>
+            <div className="seg seg--wrap" role="tablist" aria-label="Filtrar planes por modalidad" style={{ marginTop: '0.75rem' }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modalityFilter === 'all'}
+                className={modalityFilter === 'all' ? 'seg__btn is-on' : 'seg__btn'}
+                onClick={() => setModalityFilter('all')}
+              >
+                Todos ({cupDrafts.length})
+              </button>
+              {STOCKDESK_MODALITIES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={modalityFilter === m.id}
+                  className={modalityFilter === m.id ? 'seg__btn is-on' : 'seg__btn'}
+                  onClick={() => setModalityFilter(m.id)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </article>
 
           <div className="sd-admin__plans-grid">
-            {cupDrafts.map((plan) => (
-              <article key={plan.code} className={`adm-card sd-admin__plan-card${plan.destacado ? ' is-featured' : ''}`}>
-                <div className="adm-section-head">
-                  <div>
-                    <span className="adm-small adm-muted"><code>{plan.code}</code> · {plan.modalidad.toUpperCase()}</span>
-                    <h3 style={{ margin: '0.15rem 0 0' }}>{plan.nombre} · {plan.modalidad === 'vitalicia' ? 'Vitalicia' : 'Mensual'}</h3>
-                  </div>
-                  <span className={`adm-status-pill ${plan.estado === 'disponible' ? 'adm-status-pill--cerrado' : 'adm-status-pill--nuevo'}`}>
-                    {plan.estado === 'disponible' ? 'Disponible' : 'En preparación'}
-                  </span>
-                </div>
+            {cupDrafts
+              .filter((plan) => modalityFilter === 'all' || plan.modalidad === modalityFilter)
+              .map((plan) => {
+                const modInfo = modalityMeta(plan.modalidad);
+                const isUsdBase = plan.moneda_base === 'USD';
+                const eqUsd = isUsdBase
+                  ? Number(plan.precio_usd || 0)
+                  : Math.round((Number(plan.precio_cup || 0) / usdRate) * 100) / 100;
 
-                <div className="adm-row">
-                  <label className="field">
-                    <span>Nombre comercial</span>
-                    <input value={plan.nombre} onChange={(e) => patchCupDraft(plan.code, { nombre: e.target.value })} />
-                  </label>
-                  <label className="field">
-                    <span>Precio (CUP)</span>
-                    <input
-                      type="number"
-                      min={500}
-                      step={500}
-                      value={plan.precio_cup}
-                      onChange={(e) => patchCupDraft(plan.code, { precio_cup: Number(e.target.value) })}
-                    />
-                  </label>
-                </div>
+                return (
+                  <article key={plan.code} className={`adm-card sd-admin__plan-card${plan.destacado ? ' is-featured' : ''}`}>
+                    <div className="adm-section-head">
+                      <div>
+                        <span className="adm-small adm-muted">
+                          <code>{plan.code}</code> · {modInfo.label.toUpperCase()} · Base {isUsdBase ? 'USD' : 'CUP'}
+                        </span>
+                        <h3 style={{ margin: '0.15rem 0 0' }}>{plan.nombre} · {modInfo.label}</h3>
+                      </div>
+                      <span className={`adm-status-pill ${plan.estado === 'disponible' ? 'adm-status-pill--cerrado' : 'adm-status-pill--nuevo'}`}>
+                        {plan.estado === 'disponible' ? 'Disponible' : 'En preparación'}
+                      </span>
+                    </div>
 
-                <div className="adm-row">
-                  <label className="field">
-                    <span>Usuarios / equipo</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={500}
-                      value={plan.usuarios_por_equipo}
-                      onChange={(e) => patchCupDraft(plan.code, { usuarios_por_equipo: Number(e.target.value) })}
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Cajas extra (+1 Madre)</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={200}
-                      value={plan.dispositivos_por_licencia}
-                      onChange={(e) => patchCupDraft(plan.code, { dispositivos_por_licencia: Number(e.target.value) })}
-                    />
-                  </label>
-                </div>
+                    <div className="adm-row">
+                      <label className="field">
+                        <span>Nombre comercial</span>
+                        <input value={plan.nombre} onChange={(e) => patchCupDraft(plan.code, { nombre: e.target.value })} />
+                      </label>
+                      <label className="field">
+                        <span>Moneda base</span>
+                        <select
+                          value={plan.moneda_base === 'USD' ? 'USD' : 'CUP'}
+                          onChange={(e) => {
+                            const nextBase = e.target.value === 'USD' ? 'USD' : 'CUP';
+                            patchCupDraft(plan.code, {
+                              moneda_base: nextBase,
+                              precio_usd:
+                                nextBase === 'USD'
+                                  ? plan.precio_usd ?? Math.round((Number(plan.precio_cup || 0) / usdRate) * 100) / 100
+                                  : null,
+                            });
+                          }}
+                        >
+                          <option value="CUP">CUP (convierte a USD)</option>
+                          <option value="USD">USD oficial (convierte a CUP)</option>
+                        </select>
+                      </label>
+                    </div>
 
-                <div className="adm-row">
-                  <label className="field">
-                    <span>Estado de venta</span>
-                    <select
-                      value={plan.estado}
-                      onChange={(e) => patchCupDraft(plan.code, { estado: e.target.value as StockDeskCatalogRowAdmin['estado'] })}
-                    >
-                      <option value="disponible">Disponible (compra directa activa)</option>
-                      <option value="en_preparacion">En preparación (solo consulta)</option>
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span>Etiqueta / Badge</span>
-                    <input
-                      value={plan.badge ?? ''}
-                      placeholder="Más popular"
-                      onChange={(e) => patchCupDraft(plan.code, { badge: e.target.value })}
-                    />
-                  </label>
-                </div>
+                    <div className="adm-row">
+                      {isUsdBase && (
+                        <label className="field">
+                          <span>Precio oficial (USD)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            step="0.01"
+                            value={plan.precio_usd ?? ''}
+                            onChange={(e) => {
+                              const usdVal = Number(e.target.value) || 0;
+                              patchCupDraft(plan.code, {
+                                precio_usd: usdVal,
+                                precio_cup: Math.round(usdVal * usdRate),
+                              });
+                            }}
+                          />
+                        </label>
+                      )}
+                      <label className="field">
+                        <span>Precio (CUP)</span>
+                        <input
+                          type="number"
+                          min={500}
+                          step={50}
+                          value={plan.precio_cup}
+                          onChange={(e) => patchCupDraft(plan.code, { precio_cup: Number(e.target.value) })}
+                        />
+                        <small className="adm-muted">Equivalente: {formatUsdAmount(eqUsd)} (@ {usdRate})</small>
+                      </label>
+                      <label className="field">
+                        <span>Precio anterior tachado (CUP)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={50}
+                          placeholder="Opcional"
+                          value={plan.precio_anterior_cup ?? ''}
+                          onChange={(e) =>
+                            patchCupDraft(plan.code, {
+                              precio_anterior_cup: e.target.value ? Number(e.target.value) : null,
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
 
-                <label className="field">
-                  <span>Descripción corta</span>
-                  <input value={plan.subtitulo ?? ''} onChange={(e) => patchCupDraft(plan.code, { subtitulo: e.target.value })} />
-                </label>
+                    <div className="adm-row">
+                      <label className="field">
+                        <span>Usuarios / equipo</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={500}
+                          value={plan.usuarios_por_equipo}
+                          onChange={(e) => patchCupDraft(plan.code, { usuarios_por_equipo: Number(e.target.value) })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Cajas extra (+1 Madre)</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={200}
+                          value={plan.dispositivos_por_licencia}
+                          onChange={(e) => patchCupDraft(plan.code, { dispositivos_por_licencia: Number(e.target.value) })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Rebaja base (%)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={95}
+                          value={plan.descuento_base_pct ?? 0}
+                          onChange={(e) => patchCupDraft(plan.code, { descuento_base_pct: Number(e.target.value) || 0 })}
+                        />
+                      </label>
+                    </div>
 
-                <label className="field">
-                  <span>Beneficios (uno por línea, máx 4)</span>
-                  <textarea
-                    rows={3}
-                    value={(plan.beneficios ?? []).join('\n')}
-                    onChange={(e) =>
-                      patchCupDraft(plan.code, {
-                        beneficios: e.target.value.split('\n').slice(0, 6),
-                      })
-                    }
-                  />
-                </label>
+                    <div className="adm-row">
+                      <label className="field">
+                        <span>Estado de venta</span>
+                        <select
+                          value={plan.estado}
+                          onChange={(e) => patchCupDraft(plan.code, { estado: e.target.value as StockDeskCatalogRowAdmin['estado'] })}
+                        >
+                          <option value="disponible">Disponible (compra directa activa)</option>
+                          <option value="en_preparacion">En preparación (solo consulta)</option>
+                        </select>
+                      </label>
+                      <label className="field">
+                        <span>Etiqueta / Badge</span>
+                        <input
+                          value={plan.badge ?? ''}
+                          placeholder="Más popular"
+                          onChange={(e) => patchCupDraft(plan.code, { badge: e.target.value })}
+                        />
+                      </label>
+                    </div>
 
-                <div className="adm-row">
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={plan.destacado}
-                      onChange={(e) => patchCupDraft(plan.code, { destacado: e.target.checked })}
-                    />
-                    Destacar tarjeta
-                  </label>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={plan.actualizaciones_vitalicias_incluidas}
-                      onChange={(e) => patchCupDraft(plan.code, { actualizaciones_vitalicias_incluidas: e.target.checked })}
-                    />
-                    Actualizaciones incluidas
-                  </label>
-                </div>
+                    <label className="field">
+                      <span>Descripción corta</span>
+                      <input value={plan.subtitulo ?? ''} onChange={(e) => patchCupDraft(plan.code, { subtitulo: e.target.value })} />
+                    </label>
 
-                <div className="adm-actions">
-                  <button
-                    type="button"
-                    className="btn btn--primary btn--small"
-                    disabled={busyKey === `cup:${plan.code}`}
-                    onClick={() => void onSaveCupPlan(plan)}
-                  >
-                    {busyKey === `cup:${plan.code}` ? 'Guardando...' : 'Guardar en StockDesk DB'}
-                  </button>
-                </div>
-              </article>
-            ))}
+                    <label className="field">
+                      <span>Beneficios (uno por línea, máx 4)</span>
+                      <textarea
+                        rows={3}
+                        value={(plan.beneficios ?? []).join('\n')}
+                        onChange={(e) =>
+                          patchCupDraft(plan.code, {
+                            beneficios: e.target.value.split('\n').slice(0, 6),
+                          })
+                        }
+                      />
+                    </label>
+
+                    <div className="adm-row">
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={plan.incluye_bd_privada !== false}
+                          onChange={(e) => patchCupDraft(plan.code, { incluye_bd_privada: e.target.checked })}
+                        />
+                        BD privada aparte
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={plan.destacado}
+                          onChange={(e) => patchCupDraft(plan.code, { destacado: e.target.checked })}
+                        />
+                        Destacar tarjeta
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={plan.actualizaciones_vitalicias_incluidas}
+                          onChange={(e) => patchCupDraft(plan.code, { actualizaciones_vitalicias_incluidas: e.target.checked })}
+                        />
+                        Actualizaciones incluidas
+                      </label>
+                    </div>
+
+                    <div className="adm-actions">
+                      <button
+                        type="button"
+                        className="btn btn--primary btn--small"
+                        disabled={busyKey === `cup:${plan.code}`}
+                        onClick={() => void onSaveCupPlan(plan)}
+                      >
+                        {busyKey === `cup:${plan.code}` ? 'Guardando...' : 'Guardar en StockDesk DB'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
           </div>
 
           <article className="adm-card">
@@ -642,7 +765,7 @@ export function StockDeskAppAdmin({
                         <input
                           type="number"
                           min={0}
-                          step={1}
+                          step="0.01"
                           style={{ width: 90 }}
                           value={u.precio_usd}
                           onChange={(e) => patchUsdDraft(u.code, { precio_usd: Number(e.target.value) })}
@@ -770,18 +893,18 @@ export function StockDeskAppAdmin({
 
               <fieldset className="sd-admin__fieldset">
                 <legend>Modalidad</legend>
-                {(['mensual', 'vitalicia'] as const).map((mod) => (
-                  <label key={mod} className="check">
+                {STOCKDESK_MODALITIES.map((mod) => (
+                  <label key={mod.id} className="check">
                     <input
                       type="checkbox"
-                      checked={evModalidades.includes(mod)}
+                      checked={evModalidades.includes(mod.id)}
                       onChange={(e) =>
                         setEvModalidades((cur) =>
-                          e.target.checked ? [...new Set([...cur, mod])] : cur.filter((x) => x !== mod),
+                          e.target.checked ? [...new Set([...cur, mod.id])] : cur.filter((x) => x !== mod.id),
                         )
                       }
                     />
-                    {mod}
+                    {mod.shortLabel}
                   </label>
                 ))}
               </fieldset>

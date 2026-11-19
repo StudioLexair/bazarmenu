@@ -11,7 +11,12 @@ export interface StockDeskCatalogRowAdmin {
   nombre: string;
   modalidad: StockDeskModality;
   moneda: string;
+  moneda_base?: 'CUP' | 'USD';
   precio_cup: number;
+  precio_usd?: number | null;
+  precio_anterior_cup?: number | null;
+  descuento_base_pct?: number;
+  incluye_bd_privada?: boolean;
   usuarios_por_equipo: number;
   dispositivos_por_licencia: number;
   actualizaciones_vitalicias_incluidas: boolean;

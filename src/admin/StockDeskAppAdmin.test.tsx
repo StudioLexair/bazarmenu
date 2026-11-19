@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
   importStockDeskAppPayload: vi.fn(),
 }));
 
+vi.mock('../data/settings', async (orig) => {
+  const actual = await orig<typeof import('../data/settings')>();
+  return {
+    ...actual,
+    useUsdRate: () => 950,
+  };
+});
+
 vi.mock('../lib/stockdeskAdmin', async (orig) => {
   const actual = await orig<typeof import('../lib/stockdeskAdmin')>();
   return {
@@ -30,7 +38,7 @@ function sampleOverview(): StockDeskAdminOverview {
   return {
     ok: true,
     isolated: true,
-    generatedAt: '2026-11-18T21:00:00Z',
+    generatedAt: '2026-11-19T12:00:00Z',
     database: {
       ref: 'bfuywgwaabzigghhonyq',
       host: 'bfuywgwaabzigghhonyq.supabase.co',
@@ -45,24 +53,52 @@ function sampleOverview(): StockDeskAdminOverview {
         nombre: 'Esencial',
         modalidad: 'mensual',
         moneda: 'CUP',
-        precio_cup: 7500,
+        moneda_base: 'CUP',
+        precio_cup: 3750,
+        precio_usd: null,
+        precio_anterior_cup: 7500,
+        descuento_base_pct: 50,
+        incluye_bd_privada: true,
         usuarios_por_equipo: 2,
         dispositivos_por_licencia: 1,
         actualizaciones_vitalicias_incluidas: true,
         estado: 'en_preparacion',
-        subtitulo: 'Ordena catálogo y ventas.',
+        subtitulo: 'Ordena catálogo y ventas con BD privada aparte.',
         badge: null,
         destacado: false,
-        beneficios: ['1 Madre + 1 Caja'],
+        beneficios: ['Configuración propia de BD privada aparte', '1 Madre + 1 Caja'],
         orden: 1,
+      },
+      {
+        code: 'esencial-v-cup-1',
+        version: '2026-10-21-cup-1',
+        familia: 'esencial',
+        nombre: 'Esencial',
+        modalidad: 'vitalicia',
+        moneda: 'CUP',
+        moneda_base: 'USD',
+        precio_cup: 99750,
+        precio_usd: 105,
+        precio_anterior_cup: null,
+        descuento_base_pct: 0,
+        incluye_bd_privada: true,
+        usuarios_por_equipo: 2,
+        dispositivos_por_licencia: 1,
+        actualizaciones_vitalicias_incluidas: true,
+        estado: 'en_preparacion',
+        subtitulo: 'Pago único con BD privada aparte.',
+        badge: null,
+        destacado: false,
+        beneficios: ['Configuración propia de BD privada aparte', '1 Madre + 1 Caja'],
+        orden: 13,
       },
     ],
     planesUsd: [
       {
         code: 'profesional-v',
-        nombre: 'Vitalicia Profesional',
+        nombre: 'Pago único Profesional · BD privada',
         modalidad: 'vitalicia',
-        precio_usd: 249,
+        precio_usd: 145,
         cupos_dispositivos: 5,
         dias_licencia: null,
         activo: true,
@@ -121,36 +157,58 @@ describe('StockDeskAppAdmin · consola aislada', () => {
     }));
   });
 
-  it('muestra la base aislada bfuywgwaabzigghhonyq y permite editar planes CUP de StockDesk', async () => {
+  it('muestra la base aislada bfuywgwaabzigghhonyq, filtros de los 5 ciclos y permite editar CUP/USD', async () => {
     render(<StockDeskAppAdmin initialSubTab="planes" />);
 
     expect(await screen.findByText(/App StockDesk \(stockdesk-licencias\)/i)).toBeInTheDocument();
     expect(screen.getByText('bfuywgwaabzigghhonyq')).toBeInTheDocument();
+    expect(screen.getByText(/1 USD = 950 CUP/i)).toBeInTheDocument();
 
-    const priceInput = screen.getByLabelText('Precio (CUP)');
-    fireEvent.change(priceInput, { target: { value: '8200' } });
-    fireEvent.click(screen.getByRole('button', { name: /Guardar en StockDesk DB/i }));
+    expect(screen.getByRole('tab', { name: 'Cada 3 meses' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Cada 6 meses' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Al año' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Pago único' })).toBeInTheDocument();
+
+    const priceInputs = screen.getAllByLabelText(/Precio \(CUP\)/i);
+    fireEvent.change(priceInputs[0], { target: { value: '4200' } });
+    const saveButtons = screen.getAllByRole('button', { name: /Guardar en StockDesk DB/i });
+    fireEvent.click(saveButtons[0]);
 
     await waitFor(() =>
       expect(mocks.updateStockDeskCupPlan).toHaveBeenCalledWith(
-        expect.objectContaining({ code: 'esencial-m-cup-1', precio_cup: 8200 }),
+        expect.objectContaining({ code: 'esencial-m-cup-1', precio_cup: 4200 }),
+      ),
+    );
+
+    // Al editar precio oficial USD del plan Pago único sincroniza su equivalente CUP a tasa 950
+    const usdInput = screen.getByLabelText('Precio oficial (USD)');
+    fireEvent.change(usdInput, { target: { value: '110' } });
+    fireEvent.click(saveButtons[1]);
+
+    await waitFor(() =>
+      expect(mocks.updateStockDeskCupPlan).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'esencial-v-cup-1', precio_usd: 110, precio_cup: 104500 }),
       ),
     );
   });
 
-  it('permite previsualizar y crear un evento de descuento y cargar datos POS por separado', async () => {
+  it('permite previsualizar y crear un evento de descuento en todas las modalidades y cargar datos POS', async () => {
     render(<StockDeskAppAdmin initialSubTab="descuentos" />);
 
     await screen.findByText(/Crear evento de descuento de planes/i);
     fireEvent.change(screen.getByLabelText(/Título de la campaña/i), {
       target: { value: 'Black StockDesk' },
     });
-    expect(screen.getByText('6.000 CUP')).toBeInTheDocument(); // 7500 - 20% en el simulador en vivo
+    expect(screen.getByText('3.000 CUP')).toBeInTheDocument(); // 3750 - 20% en el simulador en vivo
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar evento de descuento/i }));
     await waitFor(() =>
       expect(mocks.saveStockDeskDiscountEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ titulo: 'Black StockDesk', valor_descuento: 20 }),
+        expect.objectContaining({
+          titulo: 'Black StockDesk',
+          valor_descuento: 20,
+          aplica_modalidades: ['mensual', 'trimestral', 'semestral', 'anual', 'vitalicia'],
+        }),
       ),
     );
 

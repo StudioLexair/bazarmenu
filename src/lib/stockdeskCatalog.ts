@@ -2,6 +2,7 @@
 // Conecta EXCLUSIVAMENTE con la base de datos propia de StockDesk (bfuywgwaabzigghhonyq · stockdesk-licencias),
 // sin mezclar tablas ni precios con Studio Lexair.
 import { formatCup } from '../data/repo';
+import { groupThousands } from './currency';
 
 export const STOCKDESK_DB_REF = 'bfuywgwaabzigghhonyq';
 export const STOCKDESK_DB_NAME = 'stockdesk-licencias';
@@ -11,11 +12,30 @@ export const STOCKDESK_PUBLISHABLE_KEY =
   import.meta.env.VITE_STOCKDESK_PUBLISHABLE_KEY || 'sb_publishable_mBF-ckPrNzV6q_cQIV9Ftg_RvLcnQw6';
 export const STOCKDESK_POS_SYNC_URL = `${STOCKDESK_DB_URL}/functions/v1/stockdesk-pos-sync`;
 
-const CATALOG_CACHE_KEY = 'stockdesk_catalog_cache_v1';
+const CATALOG_CACHE_KEY = 'stockdesk_catalog_cache_v2';
+export const DEFAULT_STOCKDESK_USD_CUP = 950;
 
 export type StockDeskFamily = 'esencial' | 'profesional' | 'negocio';
-export type StockDeskModality = 'mensual' | 'vitalicia';
+export type StockDeskModality = 'mensual' | 'trimestral' | 'semestral' | 'anual' | 'vitalicia';
+export type StockDeskBillingCurrency = 'USD' | 'CUP';
 export type DiscountBannerTheme = 'naranja' | 'esmeralda' | 'dorado' | 'oscuro' | 'carmesi';
+
+export const STOCKDESK_MODALITIES: ReadonlyArray<{
+  id: StockDeskModality;
+  label: string;
+  shortLabel: string;
+  cycleSuffix: string;
+  badgeHint: string | null;
+  months: number | null;
+}> = [
+  { id: 'mensual', label: 'Mensual', shortLabel: 'Mensual', cycleSuffix: '/mes', badgeHint: '-50%', months: 1 },
+  { id: 'trimestral', label: 'Cada 3 meses', shortLabel: '3 meses', cycleSuffix: ' / 3 meses', badgeHint: '-10%', months: 3 },
+  { id: 'semestral', label: 'Cada 6 meses', shortLabel: '6 meses', cycleSuffix: ' / 6 meses', badgeHint: '-15%', months: 6 },
+  { id: 'anual', label: 'Al año', shortLabel: 'Anual', cycleSuffix: ' / año', badgeHint: '-20%', months: 12 },
+  { id: 'vitalicia', label: 'Pago único', shortLabel: 'Pago único', cycleSuffix: '', badgeHint: 'BD privada', months: null },
+];
+
+export const PRIVATE_DB_LABEL = 'Configuración propia de BD privada aparte';
 
 export interface StockDeskAppliedEvent {
   id: string;
@@ -55,6 +75,12 @@ export interface StockDeskCatalogPlan {
   nombre: string;
   modalidad: StockDeskModality;
   moneda: string;
+  moneda_base?: 'CUP' | 'USD';
+  precio_usd?: number | null;
+  precio_usd_final?: number | null;
+  precio_anterior_cup?: number | null;
+  descuento_base_pct?: number;
+  incluye_bd_privada?: boolean;
   precio_base_cup: number;
   precio_final_cup: number;
   ahorro_cup: number;
@@ -109,145 +135,169 @@ export interface StockDeskGroupedPlan {
   totalDevices: number;
   usersLabel: string;
   devicesLabel: string;
+  privateDbIncluded: boolean;
   benefits: string[];
+  byModality: Record<StockDeskModality, StockDeskCatalogPlan>;
   monthly: StockDeskCatalogPlan;
+  quarterly: StockDeskCatalogPlan;
+  semiannual: StockDeskCatalogPlan;
+  annual: StockDeskCatalogPlan;
   lifetime: StockDeskCatalogPlan;
 }
 
-export const FALLBACK_CATALOG_PLANS: StockDeskCatalogPlan[] = [
+interface PlanSpec {
+  familia: StockDeskFamily;
+  nombre: string;
+  usuarios: number;
+  cajasExtra: number;
+  badge: string | null;
+  destacado: boolean;
+  subtitleBase: string;
+  extraBenefit: string;
+}
+
+const FAMILY_SPECS: PlanSpec[] = [
   {
-    code: 'esencial-m-cup-1',
-    version: '2026-10-21-cup-1',
     familia: 'esencial',
     nombre: 'Esencial',
-    modalidad: 'mensual',
-    moneda: 'CUP',
-    precio_base_cup: 7500,
-    precio_final_cup: 7500,
-    ahorro_cup: 0,
-    descuento_pct: 0,
-    usuarios_por_equipo: 2,
-    dispositivos_por_licencia: 1,
-    actualizaciones_vitalicias_incluidas: true,
-    estado: 'en_preparacion',
-    subtitulo: 'Ideal para ordenar catálogo, ventas diarias y caja.',
+    usuarios: 2,
+    cajasExtra: 1,
     badge: null,
     destacado: false,
-    beneficios: ['1 Máquina Madre + 1 Caja conectada', 'Hasta 2 usuarios por equipo', 'Inventario, ventas diarias y kardex'],
-    orden: 1,
-    evento_aplicado: null,
+    subtitleBase: 'Ideal para ordenar catálogo, ventas diarias y caja con configuración propia de BD privada aparte.',
+    extraBenefit: 'Inventario, ventas diarias y kardex',
   },
   {
-    code: 'profesional-m-cup-1',
-    version: '2026-10-21-cup-1',
     familia: 'profesional',
     nombre: 'Profesional',
-    modalidad: 'mensual',
-    moneda: 'CUP',
-    precio_base_cup: 9000,
-    precio_final_cup: 9000,
-    ahorro_cup: 0,
-    descuento_pct: 0,
-    usuarios_por_equipo: 10,
-    dispositivos_por_licencia: 5,
-    actualizaciones_vitalicias_incluidas: true,
-    estado: 'en_preparacion',
-    subtitulo: 'Para equipos con varios cajeros y control en vivo.',
+    usuarios: 10,
+    cajasExtra: 5,
     badge: 'Más popular',
     destacado: true,
-    beneficios: ['1 Máquina Madre + 5 Cajas conectadas', 'Hasta 10 usuarios por equipo', 'Sincronización automática y reportes avanzados'],
-    orden: 2,
-    evento_aplicado: null,
+    subtitleBase: 'Para equipos con varios cajeros, control en vivo y configuración propia de BD privada aparte.',
+    extraBenefit: 'Sincronización automática y reportes avanzados',
   },
   {
-    code: 'negocio-m-cup-1',
-    version: '2026-10-21-cup-1',
     familia: 'negocio',
     nombre: 'Negocio',
-    modalidad: 'mensual',
-    moneda: 'CUP',
-    precio_base_cup: 11000,
-    precio_final_cup: 11000,
-    ahorro_cup: 0,
-    descuento_pct: 0,
-    usuarios_por_equipo: 50,
-    dispositivos_por_licencia: 10,
-    actualizaciones_vitalicias_incluidas: true,
-    estado: 'en_preparacion',
-    subtitulo: 'Operación multi-sucursal con alto volumen y almacenes.',
+    usuarios: 50,
+    cajasExtra: 10,
     badge: null,
     destacado: false,
-    beneficios: ['1 Máquina Madre + 10 Cajas conectadas', 'Hasta 50 usuarios por equipo', 'Multi-sucursal, almacenes y respaldo nube'],
-    orden: 3,
-    evento_aplicado: null,
-  },
-  {
-    code: 'esencial-v-cup-1',
-    version: '2026-10-21-cup-1',
-    familia: 'esencial',
-    nombre: 'Esencial',
-    modalidad: 'vitalicia',
-    moneda: 'CUP',
-    precio_base_cup: 12500,
-    precio_final_cup: 12500,
-    ahorro_cup: 0,
-    descuento_pct: 0,
-    usuarios_por_equipo: 2,
-    dispositivos_por_licencia: 1,
-    actualizaciones_vitalicias_incluidas: true,
-    estado: 'en_preparacion',
-    subtitulo: 'Ideal para ordenar catálogo, ventas diarias y caja.',
-    badge: null,
-    destacado: false,
-    beneficios: ['1 Máquina Madre + 1 Caja conectada', 'Hasta 2 usuarios por equipo', 'Inventario, ventas diarias y kardex'],
-    orden: 4,
-    evento_aplicado: null,
-  },
-  {
-    code: 'profesional-v-cup-1',
-    version: '2026-10-21-cup-1',
-    familia: 'profesional',
-    nombre: 'Profesional',
-    modalidad: 'vitalicia',
-    moneda: 'CUP',
-    precio_base_cup: 16000,
-    precio_final_cup: 16000,
-    ahorro_cup: 0,
-    descuento_pct: 0,
-    usuarios_por_equipo: 10,
-    dispositivos_por_licencia: 5,
-    actualizaciones_vitalicias_incluidas: true,
-    estado: 'en_preparacion',
-    subtitulo: 'Para equipos con varios cajeros y control en vivo.',
-    badge: 'Más popular',
-    destacado: true,
-    beneficios: ['1 Máquina Madre + 5 Cajas conectadas', 'Hasta 10 usuarios por equipo', 'Sincronización automática y reportes avanzados'],
-    orden: 5,
-    evento_aplicado: null,
-  },
-  {
-    code: 'negocio-v-cup-1',
-    version: '2026-10-21-cup-1',
-    familia: 'negocio',
-    nombre: 'Negocio',
-    modalidad: 'vitalicia',
-    moneda: 'CUP',
-    precio_base_cup: 20000,
-    precio_final_cup: 20000,
-    ahorro_cup: 0,
-    descuento_pct: 0,
-    usuarios_por_equipo: 50,
-    dispositivos_por_licencia: 10,
-    actualizaciones_vitalicias_incluidas: true,
-    estado: 'en_preparacion',
-    subtitulo: 'Operación multi-sucursal con alto volumen y almacenes.',
-    badge: null,
-    destacado: false,
-    beneficios: ['1 Máquina Madre + 10 Cajas conectadas', 'Hasta 50 usuarios por equipo', 'Multi-sucursal, almacenes y respaldo nube'],
-    orden: 6,
-    evento_aplicado: null,
+    subtitleBase: 'Operación multi-sucursal, almacenes y configuración propia de BD privada aparte.',
+    extraBenefit: 'Multi-sucursal, almacenes y respaldo nube',
   },
 ];
+
+function makeFallbackRows(): StockDeskCatalogPlan[] {
+  const rows: StockDeskCatalogPlan[] = [];
+  const monthlyCup: Record<StockDeskFamily, { price: number; prev: number }> = {
+    esencial: { price: 3750, prev: 7500 },
+    profesional: { price: 4500, prev: 9000 },
+    negocio: { price: 5500, prev: 11000 },
+  };
+  const lifetimeUsd: Record<StockDeskFamily, number> = {
+    esencial: 105,
+    profesional: 145,
+    negocio: 185,
+  };
+
+  let orden = 1;
+  const cycleDefs: Array<{
+    mod: StockDeskModality;
+    short: string;
+    mult: number;
+    pct: number;
+  }> = [
+    { mod: 'mensual', short: 'm', mult: 1, pct: 50 },
+    { mod: 'trimestral', short: 't', mult: 3, pct: 10 },
+    { mod: 'semestral', short: 's', mult: 6, pct: 15 },
+    { mod: 'anual', short: 'a', mult: 12, pct: 20 },
+  ];
+
+  for (const cy of cycleDefs) {
+    for (const sp of FAMILY_SPECS) {
+      const m = monthlyCup[sp.familia];
+      const prevCup = cy.mod === 'mensual' ? m.prev : m.price * cy.mult;
+      const finalCup = cy.mod === 'mensual' ? m.price : Math.round((prevCup * (100 - cy.pct)) / 100);
+      rows.push({
+        code: `${sp.familia}-${cy.short}-cup-1`,
+        version: '2026-10-21-cup-1',
+        familia: sp.familia,
+        nombre: sp.nombre,
+        modalidad: cy.mod,
+        moneda: 'CUP',
+        moneda_base: 'CUP',
+        precio_usd: null,
+        precio_usd_final: null,
+        precio_anterior_cup: prevCup,
+        descuento_base_pct: cy.pct,
+        incluye_bd_privada: true,
+        precio_base_cup: finalCup,
+        precio_final_cup: finalCup,
+        ahorro_cup: 0,
+        descuento_pct: 0,
+        usuarios_por_equipo: sp.usuarios,
+        dispositivos_por_licencia: sp.cajasExtra,
+        actualizaciones_vitalicias_incluidas: true,
+        estado: 'en_preparacion',
+        subtitulo: sp.subtitleBase,
+        badge: sp.badge,
+        destacado: sp.destacado,
+        beneficios: [
+          PRIVATE_DB_LABEL,
+          `1 Máquina Madre + ${sp.cajasExtra} ${sp.cajasExtra === 1 ? 'Caja conectada' : 'Cajas conectadas'}`,
+          `Hasta ${sp.usuarios} usuarios por equipo`,
+          sp.extraBenefit,
+        ],
+        orden: orden++,
+        evento_aplicado: null,
+      });
+    }
+  }
+
+  for (const sp of FAMILY_SPECS) {
+    const usd = lifetimeUsd[sp.familia];
+    const cupAt950 = Math.round(usd * DEFAULT_STOCKDESK_USD_CUP);
+    rows.push({
+      code: `${sp.familia}-v-cup-1`,
+      version: '2026-10-21-cup-1',
+      familia: sp.familia,
+      nombre: sp.nombre,
+      modalidad: 'vitalicia',
+      moneda: 'CUP',
+      moneda_base: 'USD',
+      precio_usd: usd,
+      precio_usd_final: usd,
+      precio_anterior_cup: null,
+      descuento_base_pct: 0,
+      incluye_bd_privada: true,
+      precio_base_cup: cupAt950,
+      precio_final_cup: cupAt950,
+      ahorro_cup: 0,
+      descuento_pct: 0,
+      usuarios_por_equipo: sp.usuarios,
+      dispositivos_por_licencia: sp.cajasExtra,
+      actualizaciones_vitalicias_incluidas: true,
+      estado: 'en_preparacion',
+      subtitulo: `Pago único con ${PRIVATE_DB_LABEL.toLowerCase()}.`,
+      badge: sp.badge,
+      destacado: sp.destacado,
+      beneficios: [
+        PRIVATE_DB_LABEL,
+        `1 Máquina Madre + ${sp.cajasExtra} ${sp.cajasExtra === 1 ? 'Caja conectada' : 'Cajas conectadas'}`,
+        `Hasta ${sp.usuarios} usuarios por equipo`,
+        sp.extraBenefit,
+      ],
+      orden: orden++,
+      evento_aplicado: null,
+    });
+  }
+
+  return rows;
+}
+
+export const FALLBACK_CATALOG_PLANS: StockDeskCatalogPlan[] = makeFallbackRows();
 
 export function fallbackCatalogResponse(): StockDeskCatalogResponse {
   return {
@@ -307,53 +357,207 @@ export async function fetchStockDeskCatalog(couponCode?: string | null): Promise
 
 export function groupStockDeskPlans(planes: StockDeskCatalogPlan[]): StockDeskGroupedPlan[] {
   const order: StockDeskFamily[] = ['esencial', 'profesional', 'negocio'];
-  const byFamily = new Map<StockDeskFamily, { monthly?: StockDeskCatalogPlan; lifetime?: StockDeskCatalogPlan }>();
+  const byFamily = new Map<StockDeskFamily, Partial<Record<StockDeskModality, StockDeskCatalogPlan>>>();
 
   for (const item of planes) {
     const fam = item.familia;
     const entry = byFamily.get(fam) ?? {};
-    if (item.modalidad === 'mensual') entry.monthly = item;
-    else entry.lifetime = item;
+    entry[item.modalidad] = item;
     byFamily.set(fam, entry);
   }
 
-  return order
-    .map((fam) => {
-      const pair = byFamily.get(fam);
-      const fallbackM = FALLBACK_CATALOG_PLANS.find((p) => p.familia === fam && p.modalidad === 'mensual')!;
-      const fallbackV = FALLBACK_CATALOG_PLANS.find((p) => p.familia === fam && p.modalidad === 'vitalicia')!;
-      const monthly = pair?.monthly ?? fallbackM;
-      const lifetime = pair?.lifetime ?? fallbackV;
-      const primary = lifetime ?? monthly;
-      const extraDevices = Math.max(1, Number(primary.dispositivos_por_licencia || 1));
-      const totalDevices = extraDevices + 1; // 1 Máquina Madre + cajas adicionales
-      const users = Math.max(1, Number(primary.usuarios_por_equipo || 2));
+  return order.map((fam) => {
+    const bag = byFamily.get(fam) ?? {};
+    const fb = (mod: StockDeskModality) =>
+      FALLBACK_CATALOG_PLANS.find((p) => p.familia === fam && p.modalidad === mod)!;
 
-      return {
-        id: fam,
-        name: primary.nombre || fallbackM.nombre,
-        subtitle: primary.subtitulo || fallbackM.subtitulo,
-        badge: primary.badge ?? monthly.badge ?? null,
-        featured: Boolean(primary.destacado || monthly.destacado),
-        usersPerTeam: users,
-        extraDevices,
-        totalDevices,
-        usersLabel: `${users} usuarios por equipo`,
-        devicesLabel: `${totalDevices} equipos (1 Madre + ${extraDevices} ${extraDevices === 1 ? 'Caja' : 'Cajas'})`,
-        benefits:
-          Array.isArray(primary.beneficios) && primary.beneficios.length > 0
-            ? primary.beneficios
-            : fallbackM.beneficios,
-        monthly,
-        lifetime,
-      };
-    });
+    const mensual = bag.mensual ?? fb('mensual');
+    const trimestral = bag.trimestral ?? fb('trimestral');
+    const semestral = bag.semestral ?? fb('semestral');
+    const anual = bag.anual ?? fb('anual');
+    const vitalicia = bag.vitalicia ?? fb('vitalicia');
+
+    const primary = vitalicia ?? mensual;
+    const extraDevices = Math.max(1, Number(primary.dispositivos_por_licencia || 1));
+    const totalDevices = extraDevices + 1; // 1 Máquina Madre + cajas adicionales
+    const users = Math.max(1, Number(primary.usuarios_por_equipo || 2));
+
+    return {
+      id: fam,
+      name: primary.nombre || fb('mensual').nombre,
+      subtitle: primary.subtitulo || fb('mensual').subtitulo,
+      badge: primary.badge ?? mensual.badge ?? null,
+      featured: Boolean(primary.destacado || mensual.destacado),
+      usersPerTeam: users,
+      extraDevices,
+      totalDevices,
+      usersLabel: `Hasta ${users} usuarios por equipo`,
+      devicesLabel: `${totalDevices} equipos (1 Madre + ${extraDevices} ${extraDevices === 1 ? 'Caja' : 'Cajas'})`,
+      privateDbIncluded: primary.incluye_bd_privada !== false,
+      benefits:
+        Array.isArray(primary.beneficios) && primary.beneficios.length > 0
+          ? primary.beneficios
+          : fb('mensual').beneficios,
+      byModality: {
+        mensual,
+        trimestral,
+        semestral,
+        anual,
+        vitalicia,
+      },
+      monthly: mensual,
+      quarterly: trimestral,
+      semiannual: semestral,
+      annual: anual,
+      lifetime: vitalicia,
+    };
+  });
 }
 
-export function formatPlanCupOption(plan: StockDeskCatalogPlan): string {
-  const price = `${formatCup(plan.precio_final_cup)}${plan.modalidad === 'mensual' ? '/mes' : ''}`;
-  const modLabel = plan.modalidad === 'mensual' ? 'Mensual' : 'Vitalicia';
-  return `${plan.nombre} · ${modLabel} (${price})`;
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+export function formatUsdAmount(amount: number): string {
+  const clean = Math.max(0, round2(Number(amount) || 0));
+  if (Math.abs(clean - Math.round(clean)) < 0.005) {
+    return `$${groupThousands(Math.round(clean))} USD`;
+  }
+  return `$${clean.toFixed(2)} USD`;
+}
+
+export function modalityMeta(mod: StockDeskModality) {
+  return STOCKDESK_MODALITIES.find((m) => m.id === mod) ?? STOCKDESK_MODALITIES[4];
+}
+
+export interface ResolvedStockDeskPlanPrice {
+  isUsdBase: boolean;
+  usdRate: number;
+  baseCup: number;
+  finalCup: number;
+  oldCup: number | null;
+  baseUsd: number;
+  finalUsd: number;
+  oldUsd: number | null;
+  savingsCup: number;
+  savingsUsd: number;
+  baseDiscountPct: number;
+  promoDiscountPct: number;
+  effectiveDiscountPct: number;
+  monthlyEquivalentCup: number | null;
+  monthlyEquivalentUsd: number | null;
+}
+
+/**
+ * Resuelve precios finales y equivalencias en USD y CUP usando la tasa en vivo de Studio Lexair
+ * (actualmente 950 CUP por 1 USD, editable en /admin).
+ */
+export function resolveStockDeskPlanPricing(
+  plan: StockDeskCatalogPlan,
+  usdRate: number,
+): ResolvedStockDeskPlanPrice {
+  const safeRate = Number.isFinite(usdRate) && usdRate > 0 ? usdRate : DEFAULT_STOCKDESK_USD_CUP;
+  const meta = modalityMeta(plan.modalidad);
+  const isUsdBase = plan.moneda_base === 'USD' || (plan.modalidad === 'vitalicia' && typeof plan.precio_usd === 'number');
+
+  if (isUsdBase) {
+    const baseUsd =
+      typeof plan.precio_usd === 'number' && plan.precio_usd > 0
+        ? round2(plan.precio_usd)
+        : round2(plan.precio_base_cup / safeRate);
+    const promoPct = Math.max(0, Number(plan.descuento_pct || 0));
+    const finalUsd =
+      typeof plan.precio_usd_final === 'number' && plan.precio_usd_final >= 0
+        ? round2(plan.precio_usd_final)
+        : promoPct > 0
+          ? round2((baseUsd * (100 - promoPct)) / 100)
+          : baseUsd;
+    const baseCup = Math.round(baseUsd * safeRate);
+    const finalCup = Math.round(finalUsd * safeRate);
+    const hasPromo = finalUsd < baseUsd;
+
+    return {
+      isUsdBase: true,
+      usdRate: safeRate,
+      baseCup,
+      finalCup,
+      oldCup: hasPromo ? baseCup : null,
+      baseUsd,
+      finalUsd,
+      oldUsd: hasPromo ? baseUsd : null,
+      savingsCup: Math.max(0, baseCup - finalCup),
+      savingsUsd: Math.max(0, round2(baseUsd - finalUsd)),
+      baseDiscountPct: Math.max(0, Number(plan.descuento_base_pct || 0)),
+      promoDiscountPct: promoPct,
+      effectiveDiscountPct: hasPromo ? promoPct : 0,
+      monthlyEquivalentCup: null,
+      monthlyEquivalentUsd: null,
+    };
+  }
+
+  const baseCup = Math.round(Number(plan.precio_base_cup || 0));
+  const finalCup = Math.round(Number(plan.precio_final_cup || baseCup));
+  const listPrevCup =
+    typeof plan.precio_anterior_cup === 'number' && plan.precio_anterior_cup > finalCup
+      ? Math.round(plan.precio_anterior_cup)
+      : null;
+  const oldCup = plan.ahorro_cup > 0 ? (listPrevCup ?? baseCup) : listPrevCup;
+
+  const baseUsd = round2(baseCup / safeRate);
+  const finalUsd = round2(finalCup / safeRate);
+  const oldUsd = oldCup !== null ? round2(oldCup / safeRate) : null;
+
+  const savingsCup = oldCup !== null ? Math.max(0, oldCup - finalCup) : Math.max(0, Math.round(plan.ahorro_cup || 0));
+  const savingsUsd = oldUsd !== null ? Math.max(0, round2(oldUsd - finalUsd)) : 0;
+
+  const baseDiscountPct = Math.max(0, Number(plan.descuento_base_pct || 0));
+  const promoDiscountPct = Math.max(0, Number(plan.descuento_pct || 0));
+  const effectiveDiscountPct =
+    oldCup !== null && oldCup > finalCup
+      ? Math.max(1, Math.round(((oldCup - finalCup) * 100) / oldCup))
+      : promoDiscountPct || baseDiscountPct;
+
+  const months = meta.months && meta.months > 1 ? meta.months : null;
+
+  return {
+    isUsdBase: false,
+    usdRate: safeRate,
+    baseCup,
+    finalCup,
+    oldCup,
+    baseUsd,
+    finalUsd,
+    oldUsd,
+    savingsCup,
+    savingsUsd,
+    baseDiscountPct,
+    promoDiscountPct,
+    effectiveDiscountPct,
+    monthlyEquivalentCup: months ? Math.round(finalCup / months) : null,
+    monthlyEquivalentUsd: months ? round2(finalUsd / months) : null,
+  };
+}
+
+export function formatPlanOptionLabel(
+  plan: StockDeskCatalogPlan,
+  currency: StockDeskBillingCurrency = 'USD',
+  usdRate = DEFAULT_STOCKDESK_USD_CUP,
+): string {
+  const meta = modalityMeta(plan.modalidad);
+  const resolved = resolveStockDeskPlanPricing(plan, usdRate);
+  const mainPrice =
+    currency === 'USD'
+      ? `${formatUsdAmount(resolved.finalUsd)}${meta.cycleSuffix}`
+      : `${formatCup(resolved.finalCup)}${meta.cycleSuffix}`;
+  const altPrice =
+    currency === 'USD'
+      ? formatCup(resolved.finalCup)
+      : formatUsdAmount(resolved.finalUsd);
+  return `${plan.nombre} · ${meta.label} (${mainPrice} · ${altPrice})`;
+}
+
+export function formatPlanCupOption(plan: StockDeskCatalogPlan, usdRate = DEFAULT_STOCKDESK_USD_CUP): string {
+  return formatPlanOptionLabel(plan, 'CUP', usdRate);
 }
 
 export interface SubmitStockDeskOrderInput {
@@ -363,12 +567,21 @@ export interface SubmitStockDeskOrderInput {
   contacto: string;
   metodo_pago?: 'transfermovil' | 'enzona' | 'usdt' | 'otro';
   cupon?: string | null;
+  tasa_usd_cup?: number;
   referencia?: string;
 }
 
 export async function submitStockDeskOrder(
   input: SubmitStockDeskOrderInput,
-): Promise<{ ok: boolean; pedido_id: string; folio: string; plan_code: string; monto_cup: number; descuento_cup: number }> {
+): Promise<{
+  ok: boolean;
+  pedido_id: string;
+  folio: string;
+  plan_code: string;
+  monto_cup: number;
+  monto_usd?: number;
+  descuento_cup: number;
+}> {
   const res = await fetch(`${STOCKDESK_DB_URL}/rest/v1/rpc/crear_pedido_con_descuento`, {
     method: 'POST',
     headers: {
@@ -382,7 +595,15 @@ export async function submitStockDeskOrder(
   if (!res.ok) {
     throw new Error((body && body.message) || 'No se pudo registrar el pedido en StockDesk.');
   }
-  return body as { ok: boolean; pedido_id: string; folio: string; plan_code: string; monto_cup: number; descuento_cup: number };
+  return body as {
+    ok: boolean;
+    pedido_id: string;
+    folio: string;
+    plan_code: string;
+    monto_cup: number;
+    monto_usd?: number;
+    descuento_cup: number;
+  };
 }
 
 export function formatDiscountCountdown(endsAt: string | null | undefined, nowMs = Date.now()): string | null {

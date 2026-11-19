@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getSupabase } from '../lib/supabase';
-import { MLC_KEY, MLC_MAX, RATE_KEY, RATE_MAX, RATE_MIN, isMlcRate, isRate } from '../data/settings';
+import { writeCache } from '../lib/cache';
+import { MLC_KEY, MLC_MAX, RATE_KEY, RATE_MAX, RATE_MIN, USD_RATE_EVENT, isMlcRate, isRate } from '../data/settings';
 import { USD_REFERENCE_CUP } from '../lib/currency';
 
 /** Tasas de referencia CUP por USD y CUP por MLC que muestran /planes y las tarjetas PNG. Se cambian desde el admin. */
@@ -52,8 +53,10 @@ export function RateEditor() {
     setBusy(false);
     if (error) return setMsg({ kind: 'err', text: error.message });
     setSavedUsd(usdRate);
+    writeCache('web_usd_rate', usdRate);
+    window.dispatchEvent(new CustomEvent(USD_RATE_EVENT, { detail: usdRate }));
     if (hasMlc) setSavedMlc(mlcRate);
-    setMsg({ kind: 'ok', text: 'Tasas guardadas. /planes ya muestra los nuevos valores.' });
+    setMsg({ kind: 'ok', text: 'Tasas guardadas. /planes y /stockdesk ya muestran los nuevos valores.' });
   };
 
   return (

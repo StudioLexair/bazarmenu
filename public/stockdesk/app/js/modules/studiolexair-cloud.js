@@ -15,7 +15,9 @@ const StudioLexairCloud = {
   LICENSE_KEY: 'stockdesk_licencia',
   MACHINE_AUTH_KEY: 'stockdesk_machine_auth',
   PENDING_SALES_KEY: 'stockdesk_pending_child_sales',
-  CATALOG_CACHE_KEY: 'stockdesk_catalog_cache_v1',
+  CATALOG_CACHE_KEY: 'stockdesk_catalog_cache_v2',
+  USD_RATE_CACHE_KEY: 'stockdesk_usd_rate_v1',
+  DEFAULT_USD_RATE: 950,
   WID_KEY: 'stockdesk_wid',
   WHATSAPP: '5352678747',
 
@@ -57,6 +59,29 @@ const StudioLexairCloud = {
       throw new Error(msg);
     }
     return body || {};
+  },
+
+  async fetchLiveUsdRate() {
+    try {
+      const r = await fetch(this.SUPABASE_URL + '/rest/v1/web_site_settings?key=eq.usd_reference_cup&select=value', {
+        headers: this._headers(null),
+      });
+      if (r.ok) {
+        const rows = await r.json();
+        const val = Array.isArray(rows) && rows[0] ? Number(rows[0].value) : NaN;
+        if (Number.isInteger(val) && val >= 100 && val <= 5000) {
+          try {
+            localStorage.setItem(this.USD_RATE_CACHE_KEY, String(val));
+          } catch (_) {}
+          return val;
+        }
+      }
+    } catch (_) {}
+    try {
+      const cached = Number(localStorage.getItem(this.USD_RATE_CACHE_KEY));
+      if (Number.isInteger(cached) && cached >= 100 && cached <= 5000) return cached;
+    } catch (_) {}
+    return this.DEFAULT_USD_RATE || 950;
   },
 
   async fetchLiveCatalog(couponCode) {

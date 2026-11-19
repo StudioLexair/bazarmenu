@@ -14,6 +14,7 @@ import { NETWORK_TIMEOUT_MS, type LoadResult } from './repo';
 import { useCachedData } from './useRepoData';
 
 export const RATE_KEY = 'usd_reference_cup';
+export const USD_RATE_EVENT = 'lexair:usd-rate';
 export const RATE_MIN = 100;
 export const RATE_MAX = 5000;
 
@@ -21,9 +22,9 @@ export function isRate(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v >= RATE_MIN && v <= RATE_MAX;
 }
 
-export async function loadUsdRate(signal?: AbortSignal): Promise<LoadResult<number>> {
+export async function loadUsdRate(signal?: AbortSignal, fallback = USD_REFERENCE_CUP): Promise<LoadResult<number>> {
   const sb = getSupabase();
-  if (!sb) return { data: USD_REFERENCE_CUP, source: 'respaldo' };
+  if (!sb) return { data: fallback, source: 'respaldo' };
   try {
     const { data, error } = await sb
       .from('web_site_settings')
@@ -31,16 +32,28 @@ export async function loadUsdRate(signal?: AbortSignal): Promise<LoadResult<numb
       .eq('key', RATE_KEY)
       .abortSignal(signal ?? new AbortController().signal)
       .maybeSingle();
-    if (error || !data || !isRate(data.value)) return { data: USD_REFERENCE_CUP, source: 'respaldo' };
+    if (error || !data || !isRate(data.value)) return { data: fallback, source: 'respaldo' };
     return { data: data.value, source: 'supabase' };
   } catch {
-    return { data: USD_REFERENCE_CUP, source: 'respaldo' };
+    return { data: fallback, source: 'respaldo' };
   }
 }
 
 /** Tasa de referencia para mostrar precios en USD. Pinta al instante lo guardado y luego pide la versión en vivo. */
-export function useUsdRate(): number {
-  return useCachedData('web_usd_rate', USD_REFERENCE_CUP, isRate, loadUsdRate);
+export function useUsdRate(fallback = USD_REFERENCE_CUP): number {
+  const loaded = useCachedData('web_usd_rate', fallback, isRate, (sig) => loadUsdRate(sig, fallback));
+  const [liveOverride, setLiveOverride] = useState<number | null>(null);
+
+  useEffect(() => {
+    const onUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<unknown>).detail;
+      if (isRate(detail)) setLiveOverride(detail);
+    };
+    window.addEventListener(USD_RATE_EVENT, onUpdated);
+    return () => window.removeEventListener(USD_RATE_EVENT, onUpdated);
+  }, []);
+
+  return liveOverride ?? loaded;
 }
 
 export const MLC_KEY = 'mlc_reference_cup';

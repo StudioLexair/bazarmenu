@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   activateStockDeskToken: vi.fn(),
   fetchStockDeskCatalog: vi.fn(),
   submitStockDeskOrder: vi.fn(),
+  usdRate: 950,
 }));
 
 vi.mock('../lib/collab', async (orig) => {
@@ -17,6 +18,14 @@ vi.mock('../lib/collab', async (orig) => {
     ...actual,
     currentUser: mocks.currentUser,
     onAuthChange: mocks.onAuthChange,
+  };
+});
+
+vi.mock('../data/settings', async (orig) => {
+  const actual = await orig<typeof import('../data/settings')>();
+  return {
+    ...actual,
+    useUsdRate: () => mocks.usdRate,
   };
 });
 
@@ -49,6 +58,7 @@ import { StockDeskPage } from './StockDeskPage';
 describe('StockDeskPage producto visual e interactivo', () => {
   beforeEach(() => {
     localStorage.clear();
+    mocks.usdRate = 950;
     mocks.currentUser.mockReset();
     mocks.fetchStockDeskAccess.mockReset().mockResolvedValue(null);
     mocks.activateStockDeskToken.mockReset();
@@ -56,7 +66,7 @@ describe('StockDeskPage producto visual e interactivo', () => {
     mocks.submitStockDeskOrder.mockReset();
   });
 
-  it('muestra la página comercial visual con simulador interactivo, ilustraciones y planes en CUP', async () => {
+  it('muestra la página comercial visual, BD privada aparte, USD/CUP dinámicos y los 5 ciclos de pago', async () => {
     mocks.currentUser.mockResolvedValue(null);
     const { container } = render(
       <MemoryRouter>
@@ -70,7 +80,7 @@ describe('StockDeskPage producto visual e interactivo', () => {
     expect(container.querySelector('img[src="/brand/stockdesk/hero-stockdesk.webp"]')).toBeInTheDocument();
     expect(container.querySelector('img[src="/brand/stockdesk/tree-sync-stockdesk.webp"]')).toBeInTheDocument();
     expect(screen.getAllByText(/3 meses gratis/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/todo tipo de negocio/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Configuración propia de BD privada aparte/i).length).toBeGreaterThanOrEqual(3);
 
     expect(screen.getByRole('heading', { name: 'Tu negocio, en orden.' })).toBeInTheDocument();
     expect(screen.getByText('42 uds')).toBeInTheDocument();
@@ -81,19 +91,69 @@ describe('StockDeskPage producto visual e interactivo', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Ventas' }));
     expect(screen.getByText('Ticket #019')).toBeInTheDocument();
 
-    expect(screen.getByText('12.500 CUP')).toBeInTheDocument();
-    expect(screen.getByText('16.000 CUP')).toBeInTheDocument();
-    expect(screen.getByText('20.000 CUP')).toBeInTheDocument();
+    // Por defecto muestra Pago único en USD con equivalencia CUP según tasa Studio Lexair (950 CUP/USD)
+    expect(screen.getByText('$105 USD')).toBeInTheDocument();
+    expect(screen.getByText('$145 USD')).toBeInTheDocument();
+    expect(screen.getByText('$185 USD')).toBeInTheDocument();
+    expect(screen.getByText('Equivalente: 99.750 CUP')).toBeInTheDocument();
+    expect(screen.getByText('Equivalente: 137.750 CUP')).toBeInTheDocument();
+    expect(screen.getByText('Equivalente: 175.750 CUP')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Mensual' }));
+    // Al cambiar el selector de moneda a CUP muestra los montos convertidos
+    fireEvent.click(screen.getByRole('radio', { name: 'CUP' }));
+    expect(screen.getByText('99.750 CUP')).toBeInTheDocument();
+    expect(screen.getByText('137.750 CUP')).toBeInTheDocument();
+    expect(screen.getByText('175.750 CUP')).toBeInTheDocument();
+
+    // Mensual (-50% sobre 7.500 / 9.000 / 11.000 CUP)
+    fireEvent.click(screen.getByRole('tab', { name: /Mensual/i }));
+    expect(screen.getByText('3.750 CUP/mes')).toBeInTheDocument();
+    expect(screen.getByText('4.500 CUP/mes')).toBeInTheDocument();
+    expect(screen.getByText('5.500 CUP/mes')).toBeInTheDocument();
     expect(screen.getByText('7.500 CUP/mes')).toBeInTheDocument();
-    expect(screen.getByText('9.000 CUP/mes')).toBeInTheDocument();
-    expect(screen.getByText('11.000 CUP/mes')).toBeInTheDocument();
+
+    // Cada 3 meses (-10%), Cada 6 meses (-15%) y Al año (-20%)
+    fireEvent.click(screen.getByRole('tab', { name: /Cada 3 meses/i }));
+    expect(screen.getByText('10.125 CUP / 3 meses')).toBeInTheDocument();
+    expect(screen.getByText('12.150 CUP / 3 meses')).toBeInTheDocument();
+    expect(screen.getByText('14.850 CUP / 3 meses')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Cada 6 meses/i }));
+    expect(screen.getByText('19.125 CUP / 6 meses')).toBeInTheDocument();
+    expect(screen.getByText('22.950 CUP / 6 meses')).toBeInTheDocument();
+    expect(screen.getByText('28.050 CUP / 6 meses')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Al año/i }));
+    expect(screen.getByText('36.000 CUP / año')).toBeInTheDocument();
+    expect(screen.getByText('43.200 CUP / año')).toBeInTheDocument();
+    expect(screen.getByText('52.800 CUP / año')).toBeInTheDocument();
+
+    // Volver a USD muestra mensual equivalente a 950 CUP/USD
+    fireEvent.click(screen.getByRole('radio', { name: 'USD' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Mensual/i }));
+    expect(screen.getByText('$3.95 USD/mes')).toBeInTheDocument();
+    expect(screen.getByText('$4.74 USD/mes')).toBeInTheDocument();
+    expect(screen.getByText('$5.79 USD/mes')).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText('Nombre'), { target: { value: 'Carlos' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preparar consulta' }));
     expect(screen.getByRole('link', { name: 'Enviar por WhatsApp' })).toHaveAttribute('href', expect.stringContaining('Carlos'));
     expect(screen.getByRole('link', { name: 'Enviar por correo' })).toHaveAttribute('href', expect.stringContaining('mailto:stockdesk.oficial@gmail.com'));
+  });
+
+  it('recalcula automáticamente equivalencias en CUP cuando cambia la tasa USD configurada en Studio Lexair', async () => {
+    mocks.usdRate = 1000;
+    mocks.currentUser.mockResolvedValue(null);
+    render(
+      <MemoryRouter>
+        <StockDeskPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/1 USD = 1000 CUP/i)).toBeInTheDocument();
+    expect(screen.getByText('Equivalente: 105.000 CUP')).toBeInTheDocument();
+    expect(screen.getByText('Equivalente: 145.000 CUP')).toBeInTheDocument();
+    expect(screen.getByText('Equivalente: 185.000 CUP')).toBeInTheDocument();
   });
 
   it('mantiene bloqueada una cuenta normal sin código o compra vinculada', async () => {
@@ -229,7 +289,6 @@ describe('StockDeskPage producto visual e interactivo', () => {
     expect(drawer).toHaveAttribute('aria-hidden', 'false');
     expect(drawer).toHaveClass('is-open');
 
-    // Al abrir Configuración y Controles desde el panel deslizante, abre modal local en StockDesk
     fireEvent.click(screen.getByRole('button', { name: /Configuración y Controles StockDesk/i }));
     expect(screen.getByRole('dialog', { name: /Mapa funcional de controles · StockDesk/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Cerrar mapa de controles/i }));
@@ -239,7 +298,7 @@ describe('StockDeskPage producto visual e interactivo', () => {
     expect(faqBtn).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('muestra precios editados, evento de descuento en vivo, cupón y calculador de conveniencia', async () => {
+  it('muestra evento de descuento en vivo en USD/CUP, cupón y calculador de conveniencia', async () => {
     mocks.currentUser.mockResolvedValue(null);
     const base = fallbackCatalogResponse();
     base.fromFallback = false;
@@ -247,11 +306,11 @@ describe('StockDeskPage producto visual e interactivo', () => {
       id: 'ev-1',
       slug: 'black-stockdesk',
       titulo: 'Semana Flash StockDesk',
-      subtitulo: '25% menos en planes vitalicios',
-      badge_texto: '-25% FLASH',
+      subtitulo: '20% menos en pago único',
+      badge_texto: '-20% FLASH',
       banner_tema: 'esmeralda',
       tipo_descuento: 'porcentaje',
-      valor_descuento: 25,
+      valor_descuento: 20,
       aplica_familias: ['profesional'],
       aplica_modalidades: ['vitalicia'],
       aplica_plan_codes: [],
@@ -264,10 +323,12 @@ describe('StockDeskPage producto visual e interactivo', () => {
       p.code === 'profesional-v-cup-1'
         ? {
             ...p,
-            precio_base_cup: 16000,
-            precio_final_cup: 12000,
-            ahorro_cup: 4000,
-            descuento_pct: 25,
+            precio_usd: 145,
+            precio_usd_final: 116,
+            precio_base_cup: 137750,
+            precio_final_cup: 110200,
+            ahorro_cup: 27550,
+            descuento_pct: 20,
             estado: 'disponible',
           }
         : p,
@@ -281,9 +342,9 @@ describe('StockDeskPage producto visual e interactivo', () => {
     );
 
     expect(await screen.findByText('Semana Flash StockDesk')).toBeInTheDocument();
-    expect(screen.getByText('12.000 CUP')).toBeInTheDocument();
-    expect(screen.getByText('16.000 CUP')).toBeInTheDocument();
-    expect(screen.getByText(/Ahorras 4\.000 CUP/i)).toBeInTheDocument();
+    expect(screen.getByText('$116 USD')).toBeInTheDocument();
+    expect(screen.getByText('$145 USD')).toBeInTheDocument();
+    expect(screen.getByText(/Ahorras \$29 USD/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Código promocional de StockDesk/i), {
       target: { value: 'verano25' },

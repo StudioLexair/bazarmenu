@@ -1,7 +1,6 @@
-// Conversión referencial de CUP a USD y MLC para clientes que pagan desde el extranjero.
-// Son valores de referencia, no tarifas: Yolexis los cambia desde /admin cuando los confirme.
-// Referencia usada para USD: tasa oficial del BCC (segmento III, población) publicada el 4-nov-2026
-// (781 CUP por USD). El mercado informal está más alto (alrededor de 915 CUP por USD).
+// Conversión referencial entre CUP, USD y MLC para clientes dentro y fuera de Cuba.
+// Son valores configurables desde /admin (web_site_settings.usd_reference_cup).
+// Valor de respaldo base en Studio Lexair: 781 CUP por USD (BCC); StockDesk usa 950 como fallback inicial.
 // La tasa MLC no tiene valor por defecto: hasta que se guarde, el botón MLC aparece deshabilitado.
 export const USD_REFERENCE_CUP = 781;
 
