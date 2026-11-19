@@ -888,6 +888,27 @@ const StudioLexairCloud = {
             return (Number(a.id) || 0) - (Number(b.id) || 0);
           });
           nextVal = deduped;
+        } else if (preserveLocalPendingCatalog && k === Store.KEYS.TRANSACTIONS && Array.isArray(v)) {
+          const pending = this._getPendingChildSales();
+          if (pending.length > 0) {
+            const seenTx = new Set(v.map((t) => (t && t.sync_uid ? String(t.sync_uid) : `${t?.id ?? ''}|${t?.date ?? ''}`)));
+            const extraTx = pending
+              .map((e) => e && e.transaction)
+              .filter((t) => t && (!t.sync_uid || !seenTx.has(String(t.sync_uid))));
+            if (extraTx.length > 0) nextVal = [...v, ...extraTx];
+          }
+        } else if (preserveLocalPendingCatalog && k === Store.KEYS.KARDEX && Array.isArray(v)) {
+          const pending = this._getPendingChildSales();
+          if (pending.length > 0) {
+            const seenKx = new Set(v.map((x) => (x && x.sync_uid ? String(x.sync_uid) : `${x?.id ?? ''}|${x?.date ?? ''}`)));
+            const extraKx = [];
+            pending.forEach((e) => {
+              (Array.isArray(e && e.kardexEntries) ? e.kardexEntries : []).forEach((kx) => {
+                if (kx && (!kx.sync_uid || !seenKx.has(String(kx.sync_uid)))) extraKx.push(kx);
+              });
+            });
+            if (extraKx.length > 0) nextVal = [...v, ...extraKx];
+          }
         }
         const nextStr = JSON.stringify(nextVal);
         if (prevStr !== nextStr) {

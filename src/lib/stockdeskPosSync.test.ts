@@ -176,13 +176,42 @@ describe('stockdesk POS sync & sequence invariants', () => {
     expect(Store.sales.getAll()[0].id).toBe(4);
   });
 
-  it('Edge Function stockdesk-pos-sync incluye sync_head, descuento de missingSales y actualización de stockdesk_seq', () => {
+  it('en Caja hija offline preserva ventas, transacciones y kardex pendientes hasta que suban sin doble descuento', () => {
+    const { Store, Cloud } = loadPosRuntime();
+    Store.init();
+    Cloud._savePendingChildSales([
+      {
+        sale: { id: 9, date: '2026-11-19T21:00:00Z', total: 100, sync_uid: 'pending-u9' },
+        items: [{ productId: 1, quantity: 1 }],
+        transaction: { id: 101, sync_uid: 'tx-pending-u9', type: 'income', amount: 100, description: 'Venta #9' },
+        kardexEntries: [{ id: 201, sync_uid: 'kx-pending-u9', productId: 1, type: 'salida', quantity: 1, reason: 'Venta #9' }],
+      },
+    ]);
+
+    Cloud._applyRemoteSnapshot(
+      {
+        stockdesk_products: [{ id: 1, name: 'LLave', price: 100, stock: 3, category: 'General', active: true }],
+        stockdesk_sales: [{ id: 8, date: '2026-11-19T20:50:00Z', total: 50, sync_uid: 'server-u8' }],
+        stockdesk_transactions: [{ id: 100, sync_uid: 'tx-server-u8', type: 'income', amount: 50, description: 'Venta #8' }],
+        stockdesk_kardex: [{ id: 200, sync_uid: 'kx-server-u8', productId: 1, type: 'salida', quantity: 1, reason: 'Venta #8' }],
+      },
+      { preserveLocalPendingCatalog: true },
+    );
+
+    expect(Store.products.getAll()[0].stock).toBe(2);
+    expect(Store.sales.getAll().map((s: any) => s.id)).toEqual([8, 9]);
+    expect(Store.transactions.getAll().some((t: any) => t.sync_uid === 'tx-pending-u9')).toBe(true);
+    expect(Store.kardex.getAll().some((k: any) => k.sync_uid === 'kx-pending-u9')).toBe(true);
+  });
+
+  it('Edge Function stockdesk-pos-sync incluye sync_head, descuento de missingSales, renumeración offline y stockdesk_seq', () => {
     const fnCode = readFileSync(
       resolve(process.cwd(), 'supabase/stockdesk-functions/stockdesk-pos-sync/index.ts'),
       'utf-8',
     );
     expect(fnCode).toContain("if (action === 'sync_head')");
     expect(fnCode).toContain('missingSales');
+    expect(fnCode).toContain('usedServerIds');
     expect(fnCode).toContain('editedAtMs > 0 && saleTimeMs > 0 && editedAtMs > saleTimeMs');
     expect(fnCode).toContain('dataJson.stockdesk_seq');
     expect(fnCode).toContain('merged.stockdesk_seq');

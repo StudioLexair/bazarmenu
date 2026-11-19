@@ -1355,10 +1355,37 @@ Deno.serve(async (req) => {
       }
 
       const exSales = Array.isArray(exData.stockdesk_sales) ? (exData.stockdesk_sales as Array<Record<string, unknown>>) : [];
+      const exSaleKeys = new Set(exSales.map(saleKey));
       const missingSales = exSales.filter((s) => !seenIncSaleKeys.has(saleKey(s)));
 
       if (missingSales.length > 0) {
-        const combinedSales = [...incSales, ...missingSales];
+        const exSeqTmp = (exData.stockdesk_seq && typeof exData.stockdesk_seq === 'object'
+          ? exData.stockdesk_seq
+          : {}) as Record<string, unknown>;
+        const usedServerIds = new Set(
+          exSales.map((s) => Number(s.id)).filter((n) => Number.isFinite(n) && n > 0),
+        );
+        let maxUsedSaleId = Math.max(
+          maxArrId(exSales),
+          maxArrId(incSales),
+          Number(exSeqTmp.sales || 0),
+        );
+        const renamedSales = new Map<string, { oldId: number; newId: number }>();
+        const normalizedIncSales = incSales.map((raw) => {
+          const s = { ...raw };
+          const curId = Number(s.id);
+          if (!exSaleKeys.has(saleKey(s)) && Number.isFinite(curId) && usedServerIds.has(curId)) {
+            maxUsedSaleId += 1;
+            if (typeof s.sync_uid === 'string' && s.sync_uid.trim()) {
+              renamedSales.set(s.sync_uid.trim(), { oldId: curId, newId: maxUsedSaleId });
+            }
+            s.id = maxUsedSaleId;
+          }
+          if (Number.isFinite(Number(s.id)) && Number(s.id) > 0) usedServerIds.add(Number(s.id));
+          return s;
+        });
+
+        const combinedSales = [...normalizedIncSales, ...missingSales];
         combinedSales.sort((a, b) => {
           const ta = Date.parse(String(a.date ?? '')) || 0;
           const tb = Date.parse(String(b.date ?? '')) || 0;
@@ -1369,25 +1396,44 @@ Deno.serve(async (req) => {
 
         // Fusionar transacciones de caja hija que la Madre aún no había descargado
         const incTx = Array.isArray(merged.stockdesk_transactions)
-          ? (merged.stockdesk_transactions as Array<Record<string, unknown>>)
+          ? (merged.stockdesk_transactions as Array<Record<string, unknown>>).map((raw) => {
+              const t = { ...raw };
+              const su = typeof t.sync_uid === 'string' ? t.sync_uid.trim() : '';
+              const saleUid = su.startsWith('tx-') ? su.slice(3) : '';
+              const ren = saleUid ? renamedSales.get(saleUid) : undefined;
+              if (ren) t.description = `Venta #${ren.newId}`;
+              return t;
+            })
           : [];
         const exTx = Array.isArray(exData.stockdesk_transactions)
           ? (exData.stockdesk_transactions as Array<Record<string, unknown>>)
           : [];
         const incTxKeys = new Set(incTx.map(txKey));
         const missingTx = exTx.filter((t) => !incTxKeys.has(txKey(t)));
-        if (missingTx.length > 0) merged.stockdesk_transactions = [...incTx, ...missingTx];
+        merged.stockdesk_transactions = missingTx.length > 0 ? [...incTx, ...missingTx] : incTx;
 
         // Fusionar kardex de caja hija que la Madre aún no había descargado
-        const incKx = Array.isArray(merged.stockdesk_kardex)
-          ? (merged.stockdesk_kardex as Array<Record<string, unknown>>)
-          : [];
+        const oldToNewReason = new Map<string, string>();
+        renamedSales.forEach(({ oldId, newId }) => {
+          oldToNewReason.set(`Venta #${oldId}`, `Venta #${newId}`);
+        });
         const exKx = Array.isArray(exData.stockdesk_kardex)
           ? (exData.stockdesk_kardex as Array<Record<string, unknown>>)
           : [];
+        const exKxKeys = new Set(exKx.map(kxKey));
+        const incKx = Array.isArray(merged.stockdesk_kardex)
+          ? (merged.stockdesk_kardex as Array<Record<string, unknown>>).map((raw) => {
+              const k = { ...raw };
+              const replacement = typeof k.reason === 'string' ? oldToNewReason.get(k.reason) : undefined;
+              if (replacement && !exKxKeys.has(kxKey(k))) {
+                k.reason = replacement;
+              }
+              return k;
+            })
+          : [];
         const incKxKeys = new Set(incKx.map(kxKey));
         const missingKx = exKx.filter((k) => !incKxKeys.has(kxKey(k)));
-        if (missingKx.length > 0) merged.stockdesk_kardex = [...incKx, ...missingKx];
+        merged.stockdesk_kardex = missingKx.length > 0 ? [...incKx, ...missingKx] : incKx;
 
         // CRÍTICO: descontar de stockdesk_products las unidades vendidas en missingSales
         // (salvo que la Madre haya reabastecido/editado manualmente ese producto después de esa venta).
