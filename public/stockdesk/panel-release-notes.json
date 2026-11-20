@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.20-sd-panel-v4",
-  "releasedAt": "2026-11-20T21:00:00Z",
-  "title": "StockDesk Panel sincronizado con versiones v1.0.2",
-  "description": "Mejoramos el control de compilaciones multiplataforma y la sincronización de equipos desde cualquier dispositivo.",
+  "version": "2026.11.20-sd-panel-v5",
+  "releasedAt": "2026-11-20T22:00:00Z",
+  "title": "StockDesk Panel sincronizado con v1.0.3 todo-en-uno",
+  "description": "Actualizamos el panel de administración y los enlaces oficiales a la nueva versión todo-en-uno v1.0.3 para Windows y Android.",
   "features": [
     "Control centralizado de versiones por canal desde /versions.json",
-    "Sincronización bidireccional segura de productos y reabastecimientos",
-    "Enlaces directos a los instaladores corregidos v1.0.2"
+    "Instalador Windows v1.0.3 con todas las DLLs y WebView2 offline integrado",
+    "Sincronización bidireccional segura de productos, ventas y reabastecimientos"
   ]
 }

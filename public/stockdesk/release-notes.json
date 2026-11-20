@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.20-sd-web-v4",
-  "releasedAt": "2026-11-20T21:00:00Z",
-  "title": "StockDesk Web y lanzamientos nativos actualizados",
-  "description": "Actualizamos las descargas oficiales de Windows (.exe y portátil .zip) y Android (.apk) junto con la detección automática de versiones.",
+  "version": "2026.11.20-sd-web-v5",
+  "releasedAt": "2026-11-20T22:00:00Z",
+  "title": "Instalador Windows todo-en-uno v1.0.3",
+  "description": "Actualizamos StockDesk para Windows con todas las librerías del sistema (.dll) y el motor Microsoft Edge WebView2 integrados para abrir sin errores ni descargas manuales.",
   "features": [
-    "Instalador de Windows v1.0.2 con verificación de integridad corregida",
-    "Logo de arranque instantáneo sin depender de caché previa",
-    "Controlador unificado de versiones web y nativas en tiempo real"
+    "Instalador StockDesk-Setup-x64.exe v1.0.3 con WebView2 offline + 60 DLLs del sistema integradas",
+    "Versión portátil ligera con librerías del sistema y auto-reparación de WebView2",
+    "Logo de arranque instantáneo y detección automática de actualizaciones"
   ]
 }

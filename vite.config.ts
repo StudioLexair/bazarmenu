@@ -180,9 +180,9 @@ function serviceWorkerPrecache(buildIds: {
             sizeLabel: winBuild?.sizeLabel,
             portableSizeLabel: winBuild?.portableSizeLabel,
             features: [
-              'Verificación de integridad SHA-256 garantizada en Windows',
-              'Instalador rápido y versión portátil sin instalación',
-              'Sincronización bidireccional Madre ↔ Cajas',
+              'Incluye todas las librerías del sistema (.dll) y WebView2 offline integrado',
+              'Autoinstalación y reparación silenciosa de entorno al primer arranque',
+              'Instalador todo-en-uno y versión portátil ligera en un clic',
             ],
           },
           'stockdesk-android': {
