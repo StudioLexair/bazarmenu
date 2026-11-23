@@ -180,8 +180,8 @@ function serviceWorkerPrecache(buildIds: {
             sizeLabel: winBuild?.sizeLabel,
             portableSizeLabel: winBuild?.portableSizeLabel,
             features: [
-              'Incluye todas las librerías del sistema (.dll) y WebView2 offline integrado',
-              'Autoinstalación y reparación silenciosa de entorno al primer arranque',
+              'Motor visual WebView2 autónomo integrado dentro de StockDesk-Setup-x64.exe',
+              'Compatibilidad limpia con Windows 10 y recuperación automática ante errores de arranque',
               'Instalador todo-en-uno y versión portátil ligera en un clic',
             ],
           },

@@ -1,5 +1,5 @@
-// Metadatos reales del lanzamiento oficial v1.0.3 compilado y verificado en GitHub Actions
-// sobre StudioLexair/stockdesk-flutter (commit 92cd87d9da83c606ade2593125cbd7c674b9c438, run #44740207378).
+// Metadatos reales del lanzamiento oficial v1.0.4 compilado y verificado en GitHub Actions
+// sobre StudioLexair/stockdesk-flutter (commit 26d3febe313252fad29b37ff4ab1ff5a538523a7, run #45196730187).
 // Las descargas binarias se sirven directamente desde /stockdesk/downloads/* para iniciar al instante en la misma pestaña.
 
 export type DetectedClientPlatform = 'windows' | 'android' | 'web';
@@ -38,12 +38,12 @@ export interface StockDeskDownloadVariant {
   actionLabel: string;
 }
 
-export const STOCKDESK_WORKFLOW_RUN = 'https://github.com/StudioLexair/stockdesk-flutter/actions/runs/44740207378';
+export const STOCKDESK_WORKFLOW_RUN = 'https://github.com/StudioLexair/stockdesk-flutter/actions/runs/45196730187';
 
-export const STOCKDESK_RELEASE_TAG = 'v1.0.3';
+export const STOCKDESK_RELEASE_TAG = 'v1.0.4';
 
 export const STOCKDESK_SHA256_SUMS_URL =
-  'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.3/SHA256SUMS.txt';
+  'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.4/SHA256SUMS.txt';
 
 export const STOCKDESK_CUENTA_URL = '/stockdesk/panel';
 
@@ -51,7 +51,7 @@ export const STOCKDESK_DEVICE_BUILDS: StockDeskDeviceBuild[] = [
   {
     id: 'android',
     platform: 'Android',
-    badge: 'v1.0.3 · 29,0 MB',
+    badge: 'v1.0.4 · 29,0 MB',
     title: 'App móvil oficial',
     subtitle: 'Lleva tu inventario, caja y ventas desde tu teléfono o tablet, incluso sin conexión.',
     actionLabel: 'Descargar',
@@ -60,29 +60,29 @@ export const STOCKDESK_DEVICE_BUILDS: StockDeskDeviceBuild[] = [
     external: false,
     fileName: 'StockDesk-arm64.apk',
     sizeLabel: '29,0 MB',
-    sha256: '9f5d67a77d028e9404b2b94e5cc15137502764a58ec41aff88d9aa98e88600a2',
+    sha256: '337f5d6f5cc66db4c88abf3afb01b92a621539298f725352854950210b597fcc',
     workflowRun: STOCKDESK_WORKFLOW_RUN,
     licenseNote: 'Actívala con tu cuenta, código LEX o Token SDK y trabaja con o sin internet.',
   },
   {
     id: 'windows',
     platform: 'Windows',
-    badge: 'v1.0.3 · 296,6 MB',
+    badge: 'v1.0.4 · 324,4 MB',
     title: 'App oficial para PC',
-    subtitle: 'Instalador todo-en-uno con todos los componentes y librerías del sistema integrados para abrir al instante en Windows 10 y 11, incluso sin internet.',
+    subtitle: 'Instalador todo-en-uno con motor visual autónomo y librerías integradas para abrir al instante en Windows 10 y 11 sin depender de componentes externos.',
     actionLabel: 'Descargar',
     status: 'ready',
     url: '/stockdesk/downloads/StockDesk-Setup-x64.exe',
     external: false,
     fileName: 'StockDesk-Setup-x64.exe',
-    sizeLabel: '296,6 MB',
-    sha256: '58a3fa4e02e46843b519d18c0eb01316c5bdc5536aef110d7041720404879afb',
+    sizeLabel: '324,4 MB',
+    sha256: 'bffaccc7f2972798ec538ed329516a49cbc7f354128c10d7e74c1f6aa0d8578f',
     portableUrl: '/stockdesk/downloads/StockDesk-Windows-x64.zip',
     portableFileName: 'StockDesk-Windows-x64.zip',
-    portableSizeLabel: '19,7 MB',
-    portableSha256: 'd509ff29ebe3aff24f34fc3ea301da9cdc5e545bb49062a0a8a2a10b1ff8fc61',
+    portableSizeLabel: '18,7 MB',
+    portableSha256: 'dba2da720d21b6c074ae90fb696cdd049f471e489747a340469578b0905aecbb',
     workflowRun: STOCKDESK_WORKFLOW_RUN,
-    licenseNote: 'Incluye todas las librerías del sistema y motor visual integrados para Windows 10 y 11. Disponible todo-en-uno o portátil.',
+    licenseNote: 'Incluye motor visual autónomo y librerías compatibles con Windows 10 y 11. Disponible todo-en-uno o portátil.',
   },
   {
     id: 'web',
@@ -103,8 +103,8 @@ export const STOCKDESK_DOWNLOAD_VARIANTS: StockDeskDownloadVariant[] = [
     id: 'windows-installer',
     platform: 'windows',
     name: 'Windows · Instalador completo todo-en-uno',
-    description: 'Incluye todas las librerías del sistema y motor WebView2 integrados para funcionar al instante en cualquier Windows 10 u 11, incluso sin conexión.',
-    sizeLabel: '296,6 MB',
+    description: 'Integra su propio motor visual WebView2 autónomo y librerías compatibles para funcionar al instante en cualquier Windows 10 u 11, incluso sin conexión.',
+    sizeLabel: '324,4 MB',
     badge: 'Todo-en-uno offline',
     url: '/stockdesk/downloads/StockDesk-Setup-x64.exe',
     external: false,
@@ -115,8 +115,8 @@ export const STOCKDESK_DOWNLOAD_VARIANTS: StockDeskDownloadVariant[] = [
     id: 'windows-portable',
     platform: 'windows',
     name: 'Windows · Versión portátil ligera (.zip)',
-    description: 'Descomprime la carpeta y abre al instante con librerías del sistema incluidas y configuración automática si hace falta algún componente.',
-    sizeLabel: '19,7 MB',
+    description: 'Descomprime la carpeta y abre al instante con librerías compatibles incluidas y recuperación automática si hace falta algún componente.',
+    sizeLabel: '18,7 MB',
     badge: 'Ligera portátil',
     url: '/stockdesk/downloads/StockDesk-Windows-x64.zip',
     external: false,

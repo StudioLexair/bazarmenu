@@ -1,12 +1,12 @@
 // Descarga directa desde Studio Lexair (/stockdesk/downloads/<archivo>) para evitar abrir pestañas en GitHub.
-// Solo transmite los binarios oficiales verificados de StockDesk v1.0.3 mediante streaming sin almacenar en memoria.
+// Solo transmite los binarios oficiales verificados de StockDesk v1.0.4 mediante streaming sin almacenar en memoria.
 
 interface CfDownloadContext {
   params: { file?: string | string[] };
   request: Request;
 }
 
-const RELEASE_BASE = 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.3';
+const RELEASE_BASE = 'https://github.com/StudioLexair/stockdesk-releases/releases/download/v1.0.4';
 
 const ALLOWED_ASSETS: Record<string, { contentType: string; upstreamPath: string }> = {
   'StockDesk-Setup-x64.exe': {

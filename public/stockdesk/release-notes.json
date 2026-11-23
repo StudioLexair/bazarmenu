@@ -1,11 +1,11 @@
 {
-  "version": "2026.11.20-sd-web-v5",
-  "releasedAt": "2026-11-20T22:00:00Z",
-  "title": "Instalador Windows todo-en-uno v1.0.3",
-  "description": "Actualizamos StockDesk para Windows con todas las librerías del sistema (.dll) y el motor Microsoft Edge WebView2 integrados para abrir sin errores ni descargas manuales.",
+  "version": "2026.11.23-sd-web-v6",
+  "releasedAt": "2026-11-23T15:00:00Z",
+  "title": "Instalador Windows autónomo v1.0.4",
+  "description": "Actualizamos StockDesk para Windows con motor visual WebView2 autónomo integrado dentro de la propia aplicación, compatibilidad optimizada para Windows 10 y recuperación automática ante bloqueos de arranque.",
   "features": [
-    "Instalador StockDesk-Setup-x64.exe v1.0.3 con WebView2 offline + 60 DLLs del sistema integradas",
-    "Versión portátil ligera con librerías del sistema y auto-reparación de WebView2",
-    "Logo de arranque instantáneo y detección automática de actualizaciones"
+    "StockDesk-Setup-x64.exe v1.0.4 con motor WebView2 autónomo integrado (sin depender del runtime del sistema)",
+    "Compatibilidad limpia en Windows 10 y limpieza automática de librerías de versiones previas",
+    "Recuperación progresiva automática ante bloqueos de permisos, GPU o entorno visual"
   ]
 }
