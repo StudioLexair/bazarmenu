@@ -594,7 +594,7 @@ p { margin: 0 0 var(--space-3); max-width: 68ch; }
 .plan-art { display: block; width: 100%; max-width: 220px; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 12px; margin: 0 0 0.85rem; border: 1px solid var(--border); }
 .plan__number { margin: 0; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue); }
 .plan h3 { margin: 0; font-size: 1.15rem; line-height: 1.3; }
-.plan__price { margin: 0.2rem 0 0; font-size: 1.85rem; font-weight: 800; letter-spacing: -0.01em; color: var(--text); }
+.plan__price { margin: 0.2rem 0 0; font-size: clamp(1.55rem, 2.3vw, 1.85rem); font-weight: 800; letter-spacing: -0.01em; color: var(--text); white-space: nowrap; }
 .plan__ref { color: var(--muted); font-size: 0.85rem; margin: 0.2rem 0 0; }
 .plan__mode { margin: 0.2rem 0 0; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--blue); }
 .plan__subtitle { margin: 0; color: var(--muted); font-size: 0.93rem; line-height: 1.5; }
@@ -3526,6 +3526,285 @@ a.trust-strip__item:hover { border-color: var(--blue); }
   background: linear-gradient(135deg, #f97316, #ea580c);
   border-color: #ea580c;
 }
+
+/* ===== Portada Hero mejorada · Escaparate en vivo & Oferta 20% DTO ===== */
+.hero__top-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.hero-promo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  background: rgba(21, 128, 61, 0.12);
+  border: 1px solid rgba(21, 128, 61, 0.35);
+  color: var(--ok);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+[data-theme="dark"] .hero-promo-pill {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.38);
+  color: #4ade80;
+}
+.hero-promo-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+[data-theme="dark"] .hero-promo-pill:hover {
+  color: #86efac;
+}
+.hero-promo-pill__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.hero-showcase {
+  display: grid;
+  gap: 0.75rem;
+  padding: clamp(0.75rem, 1.8vw, 1rem);
+  border-radius: 20px;
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(180deg, var(--card) 0%, var(--surface-2) 100%);
+  box-shadow: var(--shadow-lg);
+}
+.hero-showcase__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.hero-showcase__tab {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.34rem 0.78rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.hero-showcase__tab:hover {
+  border-color: var(--blue);
+  color: var(--text);
+}
+.hero-showcase__tab.is-on {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+}
+.hero-showcase__window {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.hero-showcase__chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.48rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 0.75rem;
+}
+.hero-showcase__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.hero-showcase__dots i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.hero-showcase__dots i:first-child { background: #ef4444; }
+.hero-showcase__dots i:nth-child(2) { background: #f59e0b; }
+.hero-showcase__dots i:nth-child(3) { background: #22c55e; }
+.hero-showcase__url {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hero-showcase__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  flex: none;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--ok);
+  background: rgba(34, 197, 94, 0.12);
+}
+[data-theme="dark"] .hero-showcase__live { color: #4ade80; }
+.hero-showcase__screen {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: var(--surface);
+  overflow: hidden;
+}
+.hero-showcase__screen img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+.hero-showcase__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.2rem 0.15rem 0;
+}
+.hero-showcase__info {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.hero-showcase__info strong {
+  font-size: 0.94rem;
+  color: var(--text);
+  line-height: 1.25;
+}
+.hero-showcase__info > span {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.hero-showcase__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+.hero-showcase__chips span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.52rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+}
+.hero-showcase__chips span.is-promo {
+  color: var(--ok);
+  border-color: rgba(34, 197, 94, 0.36);
+  background: rgba(34, 197, 94, 0.1);
+}
+[data-theme="dark"] .hero-showcase__chips span.is-promo { color: #4ade80; }
+.hero-showcase__action {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* ===== Banner promocional de Planes & Descuentos ===== */
+.promo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem 0.9rem;
+  max-width: 820px;
+  margin: 0 auto 1.25rem;
+  padding: 0.75rem 1.15rem;
+  border-radius: 14px;
+  border: 1px solid rgba(34, 197, 94, 0.36);
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.1) 0%, var(--sky) 100%);
+  text-align: center;
+}
+.promo-banner__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.26rem 0.72rem;
+  border-radius: 999px;
+  background: var(--ok);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.promo-banner__copy {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text);
+  max-width: none;
+}
+.promo-banner__old {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.plan__meta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.plan__discount-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  color: var(--ok);
+}
+[data-theme="dark"] .plan__discount-pill { color: #4ade80; }
+.plan__old-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.plan__old-price del {
+  font-weight: 600;
+  color: var(--muted);
+}
+.plan__old-price span {
+  font-weight: 700;
+  color: var(--ok);
+}
+[data-theme="dark"] .plan__old-price span { color: #4ade80; }
+.plan__saving {
+  margin: 0.1rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ok);
+}
+[data-theme="dark"] .plan__saving { color: #4ade80; }
+
 
 
 

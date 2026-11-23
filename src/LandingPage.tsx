@@ -1,5 +1,5 @@
 import { ComparisonVisual } from './components/Art';
-import { CarePlan, PayModeSwitch, PlanCards } from './components/Plans';
+import { CarePlan, PayModeSwitch, PlanCards, PlansPromoBanner } from './components/Plans';
 import { CurrencySwitch } from './components/CurrencyConverter';
 import { RoiCalculator } from './components/RoiCalculator';
 import { DEFAULT_OPTION, type PaymentOption } from './data/pricing';
@@ -21,6 +21,7 @@ import {
   LANDING_SUBTITLE,
   LANDING_TITLE,
 } from './landing';
+import { effectivePlanPriceCup, formatCup } from './data/repo';
 import { usePlans, useProjects } from './data/useRepoData';
 import { useRates } from './data/settings';
 import { rateFor, type Currency } from './lib/currency';
@@ -50,14 +51,56 @@ const GUARANTEES = [
 ] as const;
 
 const HERO_RUBROS = [
-  { id: 'tiendas-de-ropa', label: 'Tienda / Calzado', hint: 'Catálogo con tallas, carrito y pedido directo a tu WhatsApp.' },
-  { id: 'restaurantes-y-reposteria', label: 'Restaurante / Dulcería', hint: 'Menú digital visual con combos, horarios y QR para mesas.' },
-  { id: 'servicios-y-reservas', label: 'Servicios / Turnos', hint: 'Lista clara de servicios, reseñas y atención automática 24/7.' },
-  { id: 'ferreteria-y-hogar', label: 'Ferretería / Hogar', hint: 'Buscador instantáneo de artículos y consulta rápida de stock.' },
-  { id: 'inventarios-pwa', label: 'Inventario / Sistema', hint: 'App instalable (PWA) para controlar stock, ventas y turnos.' },
+  { id: 'tiendas-de-ropa', label: 'Tienda / Calzado', hint: 'Catálogo con tallas, carrito y pedido directo a tu WhatsApp.', showcase: 'tienda' as const },
+  { id: 'restaurantes-y-reposteria', label: 'Restaurante / Dulcería', hint: 'Menú digital visual con combos, horarios y QR para mesas.', showcase: 'catalogo' as const },
+  { id: 'servicios-y-reservas', label: 'Servicios / Turnos', hint: 'Lista clara de servicios, reseñas y atención automática 24/7.', showcase: 'catalogo' as const },
+  { id: 'ferreteria-y-hogar', label: 'Ferretería / Hogar', hint: 'Buscador instantáneo de artículos y consulta rápida de stock.', showcase: 'tienda' as const },
+  { id: 'inventarios-pwa', label: 'Inventario / Sistema', hint: 'App instalable (PWA) para controlar stock, ventas y turnos.', showcase: 'stockdesk' as const },
 ] as const;
 
+const HERO_SHOWCASES = [
+  {
+    id: 'catalogo' as const,
+    tab: 'Catálogo WhatsApp',
+    domain: 'menis-cake.vercel.app',
+    title: "Meñi's Cake · Santa Clara",
+    subtitle: 'Catálogo offline con precios claros, Asesora Dulce y pedido directo por WhatsApp.',
+    image: '/portfolio/menis-cake-desktop.webp',
+    alt: "Vista real del catálogo interactivo de Meñi's Cake en Santa Clara desarrollado por Studio Lexair",
+    metrics: ['Funciona sin internet (PWA)', 'Pedidos directo a WhatsApp'],
+    href: '#repositorio',
+    ctaLabel: 'Probar en vivo',
+  },
+  {
+    id: 'tienda' as const,
+    tab: 'Tienda CUP / USD',
+    domain: 'pequemodas.vercel.app',
+    title: 'PequeModas-Juguetería',
+    subtitle: 'Buscador instantáneo, variantes por talla/edad, chat en vivo y carrito en CUP y USD.',
+    image: '/portfolio/pequemodas-desktop.webp',
+    alt: 'Vista real de la tienda en línea PequeModas-Juguetería con buscador y catálogo en CUP y USD',
+    metrics: ['Buscador y categorías', 'Chat en vivo + carrito'],
+    href: '/catalogo/plantilla',
+    ctaLabel: 'Probar 12 plantillas',
+  },
+  {
+    id: 'stockdesk' as const,
+    tab: 'StockDesk v1.0.4',
+    domain: 'studiolexair.ddns.net/stockdesk',
+    title: 'StockDesk · Inventario y Cajas',
+    subtitle: 'Control de stock, ventas por turno y Árbol Madre y Cajas en Windows, Android y web.',
+    image: '/portfolio/stockdesk-desktop.webp',
+    alt: 'Vista real de StockDesk, sistema de inventario, ventas y múltiples cajas por Studio Lexair',
+    metrics: ['Windows · Android · Web', 'Sincronización en vivo'],
+    href: '/stockdesk',
+    ctaLabel: 'Explorar StockDesk',
+  },
+] as const;
+
+type ShowcaseId = (typeof HERO_SHOWCASES)[number]['id'];
+
 function Hero() {
+  const plans = usePlans();
   const [selectedRubro, setSelectedRubro] = useState<string>(() => {
     try {
       const r = new URLSearchParams(window.location.search).get('rubro')?.toLowerCase() ?? '';
@@ -66,13 +109,41 @@ function Hero() {
       return '';
     }
   });
+  const [showcaseId, setShowcaseId] = useState<ShowcaseId>('catalogo');
   const activeRubro = HERO_RUBROS.find((x) => x.id === selectedRubro);
+  const activeShot = HERO_SHOWCASES.find((s) => s.id === showcaseId) ?? HERO_SHOWCASES[0];
+
+  const promoInfo = useMemo(() => {
+    const active = plans.map((p) => ({ plan: p, eff: effectivePlanPriceCup(p) })).filter((x) => x.eff.hasDiscount);
+    if (active.length === 0) return null;
+    const minItem = active.reduce((a, b) => (b.eff.finalCup < a.eff.finalCup ? b : a), active[0]);
+    const pct = Math.max(...active.map((x) => x.eff.discountPct));
+    const label = active.find((x) => x.plan.discount_label)?.plan.discount_label ?? `${pct}% DTO · Hasta el 1 de enero`;
+    return { pct, label, minFinalCup: minItem.eff.finalCup, minBaseCup: minItem.eff.baseCup };
+  }, [plans]);
+
+  const handleSelectRubro = (r: (typeof HERO_RUBROS)[number]) => {
+    setSelectedRubro((cur) => {
+      const next = cur === r.id ? '' : r.id;
+      if (next) setShowcaseId(r.showcase);
+      return next;
+    });
+  };
 
   return (
     <section className="hero" aria-labelledby="landing-title">
       <div className="container hero__grid">
         <div className="hero__inner">
-          <span className="eyebrow-pill">{LANDING_BADGE}</span>
+          <div className="hero__top-badges">
+            <span className="eyebrow-pill">{LANDING_BADGE}</span>
+            {promoInfo && (
+              <a href="#precios" className="hero-promo-pill">
+                <span className="hero-promo-pill__dot" aria-hidden="true" />
+                <span>{promoInfo.label}</span>
+                <Icon name="arrow" size={12} />
+              </a>
+            )}
+          </div>
           <h1 id="landing-title" className="hero__title">
             {LANDING_TITLE}
           </h1>
@@ -84,7 +155,7 @@ function Hero() {
                 type="button"
                 className={`hero-chip${selectedRubro === r.id ? ' is-on' : ''}`}
                 aria-pressed={selectedRubro === r.id}
-                onClick={() => setSelectedRubro((cur) => (cur === r.id ? '' : r.id))}
+                onClick={() => handleSelectRubro(r)}
               >
                 {r.label}
               </button>
@@ -97,7 +168,7 @@ function Hero() {
           </div>
           <div className="hero__ctas">
             <a className="btn btn--primary btn--lg" href="#precios">
-              Ver Planes y Precios
+              {promoInfo ? `Ver Planes (-${promoInfo.pct}% hasta el 1 ene)` : 'Ver Planes y Precios'}
             </a>
             <a className="btn btn--ghost btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
               Hablar con Yolexis por WhatsApp
@@ -120,16 +191,65 @@ function Hero() {
           </ul>
         </div>
         <figure className="hero__visual">
-          <div className="hero__frame">
-            <img
-              src="/brand/hero-editorial.webp"
-              width={1200}
-              height={778}
-              alt="Panel de métricas, catálogo interactivo y asistente digital en navegador y teléfono móvil"
-              loading="eager"
-              fetchPriority="high"
-              decoding="async"
-            />
+          <div className="hero-showcase" aria-label="Escaparate real de proyectos desarrollados por Studio Lexair">
+            <div className="hero-showcase__tabs" role="tablist" aria-label="Ejemplos reales en producción">
+              {HERO_SHOWCASES.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={showcaseId === s.id}
+                  className={`hero-showcase__tab${showcaseId === s.id ? ' is-on' : ''}`}
+                  onClick={() => setShowcaseId(s.id)}
+                >
+                  {s.tab}
+                </button>
+              ))}
+            </div>
+            <div className="hero-showcase__window">
+              <div className="hero-showcase__chrome" aria-hidden="true">
+                <span className="hero-showcase__dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="hero-showcase__url">{activeShot.domain}</span>
+                <span className="hero-showcase__live">En producción</span>
+              </div>
+              <div className="hero-showcase__screen">
+                <img
+                  key={activeShot.id}
+                  src={activeShot.image}
+                  width={1280}
+                  height={800}
+                  alt={activeShot.alt}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              </div>
+            </div>
+            <figcaption className="hero-showcase__foot">
+              <div className="hero-showcase__info">
+                <strong>{activeShot.title}</strong>
+                <span>{activeShot.subtitle}</span>
+                <div className="hero-showcase__chips">
+                  {activeShot.metrics.map((m) => (
+                    <span key={m}>{m}</span>
+                  ))}
+                  {promoInfo && <span className="is-promo">Desde {formatCup(promoInfo.minFinalCup)} (-{promoInfo.pct}%)</span>}
+                </div>
+              </div>
+              {activeShot.href.startsWith('/') ? (
+                <Link to={activeShot.href} className="btn btn--primary btn--small hero-showcase__action">
+                  {activeShot.ctaLabel} <Icon name="arrow" size={14} />
+                </Link>
+              ) : (
+                <a href={activeShot.href} className="btn btn--primary btn--small hero-showcase__action">
+                  {activeShot.ctaLabel} <Icon name="arrow" size={14} />
+                </a>
+              )}
+            </figcaption>
           </div>
         </figure>
       </div>
@@ -139,6 +259,8 @@ function Hero() {
 
 function TrustStrip({ summary }: { summary: ReviewSummary }) {
   const projects = useProjects();
+  const plans = usePlans();
+  const activePromo = useMemo(() => plans.map((p) => effectivePlanPriceCup(p)).find((e) => e.hasDiscount), [plans]);
   return (
     <section className="trust-strip" aria-label="Indicadores de confianza StudioLexair">
       <div className="container trust-strip__grid">
@@ -160,13 +282,13 @@ function TrustStrip({ summary }: { summary: ReviewSummary }) {
             <span>Solo de cuentas reales de StudioLexair</span>
           </div>
         </a>
-        <div className="trust-strip__item">
+        <a href="#precios" className="trust-strip__item">
           <span className="trust-strip__icon"><Icon name="shield_check" size={18} /></span>
           <div>
-            <strong>Contrato y entrega por fases</strong>
-            <span>Sin pagos ocultos ni letras pequeñas</span>
+            <strong>{activePromo ? `${activePromo.discountPct}% DTO hasta el 1 de enero` : 'Contrato y entrega por fases'}</strong>
+            <span>{activePromo ? 'Sin pagos ocultos · Código 100% tuyo' : 'Sin pagos ocultos ni letras pequeñas'}</span>
           </div>
-        </div>
+        </a>
         <a href="/catalogo/plantilla" className="trust-strip__item">
           <span className="trust-strip__icon"><Icon name="layout" size={18} /></span>
           <div>
@@ -236,6 +358,7 @@ function Plans() {
             Planes claros en CUP
           </h2>
         </header>
+        <PlansPromoBanner plans={plans} currency={currency} rate={rate} />
         <div className="home-plan-bar">
           <PayModeSwitch option={option} onOptionChange={setOption} />
           <CurrencySwitch value={currency} onChange={setCurrency} mlcAvailable={rates.mlc !== null} />

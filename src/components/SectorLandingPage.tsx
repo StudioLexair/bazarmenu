@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { formatCup, FALLBACK_PLANS, planLink } from '../data/repo';
+import { formatCup, effectivePlanPriceCup, FALLBACK_PLANS, planLink } from '../data/repo';
 import { TEMPLATES } from '../editor/templates';
 import { setRobots } from '../lib/pageMeta';
 import { Icon } from './Icon';
@@ -128,7 +128,7 @@ export function SectorLandingPage() {
                 Probar demo interactiva <Icon name="arrow" size={16} />
               </a>
               <a href={planLink(plan)} target="_blank" rel="noopener noreferrer" className="btn btn--ghost">
-                Solicitar desde {formatCup(plan.price_cup)}
+                Solicitar desde {formatCup(effectivePlanPriceCup(plan).finalCup)}
               </a>
             </div>
           </div>

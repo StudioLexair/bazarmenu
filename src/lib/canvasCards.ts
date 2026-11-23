@@ -1,6 +1,6 @@
 // Imágenes generadas en el navegador con <canvas>: tarjeta de planes (para WhatsApp) y cartel QR.
 // No usan imágenes externas ni emojis: todo se dibuja con formas y texto.
-import type { RepoPlan } from '../data/repo';
+import { effectiveInstallmentCup, effectivePlanPriceCup, type RepoPlan } from '../data/repo';
 import { formatReference, type Currency } from './currency';
 import { qrMatrix } from './qr';
 import { CYCLES, DEFAULT_OPTION, PLAN_PRICING, type PaymentOption } from '../data/pricing';
@@ -116,14 +116,22 @@ export function drawPlansCard(
     // Mismos importes que la web: pago único = precio de la base de datos (price_cup);
     // pago inicial + cuota = importes de data/pricing.ts para el periodo elegido.
     const pr = PLAN_PRICING[plan.code];
+    const eff = effectivePlanPriceCup(plan);
     if (option.mode === 'cuotas' && pr) {
       const cycle = CYCLES.find((c) => c.id === option.cycle) ?? CYCLES[0];
-      add(F.caption, COLORS.muted, 'Pago inicial', 40);
-      add(F.price, COLORS.cyan, money(pr.inicial), 66);
+      const effInicial = effectiveInstallmentCup(plan, pr.inicial);
+      add(F.caption, COLORS.muted, eff.hasDiscount ? `Pago inicial (${plan.discount_label ?? `-${eff.discountPct}%`})` : 'Pago inicial', 40);
+      add(F.price, COLORS.cyan, money(eff.hasDiscount ? effInicial : pr.inicial), 66);
+      if (eff.hasDiscount && effInicial < pr.inicial) {
+        add(F.caption, COLORS.muted, `Antes ${money(pr.inicial)}`, 32);
+      }
       wrapped(F.small, COLORS.muted, `Luego, cuota ${cycle.phrase} de ${money(pr.cuota[cycle.id])} para renovar hosting y dominio.`, 40);
     } else {
-      add(F.caption, COLORS.muted, 'Pago único', 40);
-      add(F.price, COLORS.cyan, money(plan.price_cup), 66);
+      add(F.caption, COLORS.muted, eff.hasDiscount ? `Pago único (${plan.discount_label ?? `-${eff.discountPct}%`})` : 'Pago único', 40);
+      add(F.price, COLORS.cyan, money(eff.finalCup), 66);
+      if (eff.hasDiscount) {
+        add(F.caption, COLORS.muted, `Antes ${money(eff.baseCup)} · Ahorras ${money(eff.savingCup)}`, 32);
+      }
     }
     wrapped(F.small, COLORS.muted, plan.subtitle, 44);
     for (const point of plan.points) {

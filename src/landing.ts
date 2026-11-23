@@ -1,17 +1,18 @@
 // Textos cortos de portada. Los planes y precios viven en src/data/repo.ts (Supabase con respaldo).
 import { whatsappLink } from './content';
 
-export const LANDING_BADGE = 'Studio Lexair';
-export const LANDING_TITLE = 'Multiplica las ventas de tu negocio con web propia.';
-export const LANDING_SUBTITLE = 'Catálogos, sistemas y atención automática hechos a tu medida.';
+export const LANDING_BADGE = 'Studio Lexair · Cuba';
+export const LANDING_TITLE = 'Tu negocio vendiendo 24/7 con web y sistema propios.';
+export const LANDING_SUBTITLE =
+  'Catálogos con pedidos directos a tu WhatsApp, asistentes con IA y control de inventario a tu medida. Entrega por fases en CUP y código 100 % tuyo.';
 
 export const GENERIC_MESSAGE = 'Hola Yolexis, quiero información para mi negocio.';
 export const GENERIC_LINK = whatsappLink(GENERIC_MESSAGE);
 
 export const LANDING_BENEFITS = [
-  { icon: 'cloud', title: 'Abierto 24/7' },
-  { icon: 'clock', title: 'Menos mensajes manuales' },
-  { icon: 'sparkle', title: 'Diseño propio' },
+  { icon: 'clock', title: 'Entrega en 5–10 días' },
+  { icon: 'shield_check', title: '0 % comisiones por venta' },
+  { icon: 'bolt', title: 'Rápida en datos móviles' },
 ] as const;
 
 export const LANDING_RUBROS = [

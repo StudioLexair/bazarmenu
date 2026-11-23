@@ -5,7 +5,7 @@ import { Configurator } from './components/Configurator';
 import { ContactForm } from './components/ContactForm';
 import { GlyphTile, PhaseArt, type GlyphTone } from './components/Art';
 import { Icon } from './components/Icon';
-import { CarePlan, PlanCards, PlanCompare, PlanToolbar } from './components/Plans';
+import { CarePlan, PlanCards, PlanCompare, PlanToolbar, PlansPromoBanner } from './components/Plans';
 import { PlansIdleNudge } from './components/PlansIdleNudge';
 import { CalculadoraRetorno, DiagnosticoTres, DobleEspejo, PersonalizadorNegocio } from './components/SalesTools';
 import { QuotesSection } from './components/Quotes';
@@ -18,7 +18,7 @@ import {
   BRAND, CANCELLATION, CHANGE_TYPES, CLIENT_MATERIAL, COMMUNITY_LINKS, EXTRA_COSTS, FAQ_ITEMS, INCLUDED_ALWAYS,
   NEVER_INCLUDED, OWNERSHIP, PAYMENT_SPLIT, PROCESS_STEPS, SCOPE_NOTE, SERVICES, STAR_SERVICES, WARRANTY, whatsappLink,
 } from './content';
-import { formatCup, type RepoPlan } from './data/repo';
+import { effectiveInstallmentCup, effectivePlanPriceCup, formatCup, type RepoPlan } from './data/repo';
 import { usePlans } from './data/useRepoData';
 import { liveInstallmentsFor } from './lib/livePdf';
 import { LandingPage } from './LandingPage';
@@ -326,6 +326,7 @@ export function PlansPage() {
 
       <section className="section" aria-label="Los cuatro planes">
         <div className="container">
+          <PlansPromoBanner plans={plans} currency={currency} rate={rate} />
           <PlanToolbar plans={plans} currency={currency} rate={rate} onChange={setCurrency} option={option} onOptionChange={setOption} mlcAvailable={rates.mlc !== null} />
           <PlanCards plans={plans} currency={currency} rate={rate} option={option} />
         </div>
@@ -493,9 +494,13 @@ export function ConditionsPage() {
   const [scenarioId, setScenarioId] = useState<string>(CONDITION_SCENARIOS[0].id);
 
   const selectedPlan = plans.find((p) => p.code === simPlanCode) ?? plans[1] ?? plans[0];
-  const halfCup = Math.round(selectedPlan.price_cup / 2);
-  const restCup = selectedPlan.price_cup - halfCup;
-  const installments = liveInstallmentsFor(selectedPlan);
+  const effectiveTotalCup = effectivePlanPriceCup(selectedPlan).finalCup;
+  const halfCup = Math.round(effectiveTotalCup / 2);
+  const restCup = effectiveTotalCup - halfCup;
+  const rawInstallments = liveInstallmentsFor(selectedPlan);
+  const installments = rawInstallments
+    ? { ...rawInstallments, inicial: effectiveInstallmentCup(selectedPlan, rawInstallments.inicial) }
+    : null;
   const scenario = CONDITION_SCENARIOS.find((s) => s.id === scenarioId) ?? CONDITION_SCENARIOS[0];
 
   return (

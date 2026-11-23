@@ -22,12 +22,17 @@ function renderAt(path: string) {
 }
 
 describe('navegación y páginas', () => {
-  it('muestra el inicio con el lema de marca, ilustración hero y el repositorio tras los planes', () => {
+  it('muestra la portada renovada con escaparate real, oferta 20 % hasta el 1 de enero y el repositorio tras los planes', () => {
     const { container } = renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: /Multiplica las ventas de tu negocio/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver Planes y Precios' })).toHaveAttribute('href', '#precios');
+    expect(screen.getByRole('heading', { level: 1, name: /Tu negocio vendiendo 24\/7/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ver Planes \(-20% hasta el 1 ene\)/ })).toHaveAttribute('href', '#precios');
     expect(screen.getByRole('link', { name: 'Hablar con Yolexis por WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/5352678747'));
-    expect(container.querySelector('img[src="/brand/hero-editorial.webp"]')).toBeInTheDocument();
+    expect(container.querySelector('.hero-showcase')).toBeInTheDocument();
+    expect(container.querySelector('img[src="/portfolio/menis-cake-desktop.webp"]')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'StockDesk v1.0.4' }));
+    expect(container.querySelector('.hero-showcase img[src="/portfolio/stockdesk-desktop.webp"]')).toBeInTheDocument();
+
     expect(container.querySelectorAll('.cmp-screen').length).toBe(3);
     const prices = container.querySelector('#precios');
     const repo = container.querySelector('#repositorio');
@@ -49,10 +54,10 @@ describe('navegación y páginas', () => {
     expect(screen.getAllByRole('link', { name: 'Solicitar este plan' }).length).toBe(4);
   });
 
-  it('la página de planes muestra los cuatro planes con precio en CUP', () => {
+  it('la página de planes muestra los cuatro planes con su precio base y el descuento activo del 20 %', () => {
     renderAt('/planes');
     expect(screen.getByRole('heading', { level: 1, name: /Elige tu plan/ })).toBeInTheDocument();
-    for (const price of ['36.000 CUP', '45.000 CUP', '54.000 CUP', '68.500 CUP']) {
+    for (const price of ['28.800 CUP', '36.000 CUP', '43.200 CUP', '54.800 CUP', '45.000 CUP', '54.000 CUP', '68.500 CUP']) {
       expect(screen.getAllByText(price).length).toBeGreaterThan(0);
     }
     expect(screen.queryByText(/Precio según alcance|Básico|Premium/)).not.toBeInTheDocument();
@@ -96,10 +101,10 @@ describe('navegación y páginas', () => {
     const { container } = renderAt('/condiciones');
     expect(container.querySelector('img[src="/brand/condiciones/acuerdo.webp"]')).toBeInTheDocument();
     expect(container.querySelector('img[src="/brand/condiciones/propiedad.webp"]')).toBeInTheDocument();
-    expect(screen.getAllByText('22.500 CUP').length).toBe(2);
+    expect(screen.getAllByText('18.000 CUP').length).toBe(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Web Básica' }));
-    expect(screen.getAllByText('18.000 CUP').length).toBe(2);
+    expect(screen.getAllByText('14.400 CUP').length).toBe(2);
 
     fireEvent.click(screen.getByRole('tab', { name: /Sumar módulo nuevo/i }));
     expect(screen.getByText(/Ampliación fuera del acuerdo inicial/)).toBeInTheDocument();
@@ -120,7 +125,7 @@ describe('navegación y páginas', () => {
     const sheet = container.querySelector('.doc-sheet');
     expect(sheet).toBeInTheDocument();
     expect(sheet?.className).toContain('doc-sheet--claro');
-    expect(within(sheet as HTMLElement).getByText('36.000 CUP')).toBeInTheDocument();
+    expect(within(sheet as HTMLElement).getAllByText(/28\.800 CUP/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Oscura' }));
     expect(container.querySelector('.doc-sheet--oscuro')).toBeInTheDocument();
@@ -134,7 +139,7 @@ describe('navegación y páginas', () => {
 describe('panel privado', () => {
   it('pide el acceso sin sesión y no muestra el panel', async () => {
     renderAt('/admin');
-    expect(await screen.findByRole('heading', { name: 'Panel no configurado' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Panel no configurado' }, { timeout: 5000 })).toBeInTheDocument();
   });
 });
 

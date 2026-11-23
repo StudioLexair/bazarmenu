@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import logoSquareInline from '../assets/logo-square-256.webp?inline';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
+import { FALLBACK_PLANS, effectivePlanPriceCup, formatCup } from '../data/repo';
 import { getInstallSnapshot, openInstallModal, resolveAppChannel, subscribeInstall } from '../pwa';
 import { Icon } from './Icon';
 import { SiteAds } from './SiteAds';
@@ -192,7 +193,13 @@ export function Layout() {
     { id: 'config', group: 'Configuración', label: 'Configuración de la plataforma', hint: 'Tema y controles', keywords: 'configuracion controles tema atajos', onSelect: () => nav('/configuracion') },
     { id: 'ctrl-map', group: 'Configuración', label: 'Abrir mapa rápido de controles', hint: 'Alt+M', keywords: 'atajos teclas mapeo controles', onSelect: () => setCtrlOpen(true) },
     { id: 'home', group: 'Inicio', label: 'Portada Studio Lexair', keywords: 'inicio precios reseñas', onSelect: () => nav('/') },
-    { id: 'planes', group: 'Precios', label: 'Ver planes y comparativa', hint: '36.000 – 68.500 CUP', keywords: 'planes precios cuotas', onSelect: () => nav('/planes') },
+    { id: 'planes', group: 'Precios', label: 'Ver planes y comparativa', hint: (() => {
+      const prices = FALLBACK_PLANS.map((p) => effectivePlanPriceCup(p));
+      const min = Math.min(...prices.map((x) => x.finalCup));
+      const max = Math.max(...prices.map((x) => x.finalCup));
+      const hasDisc = prices.some((x) => x.hasDiscount);
+      return `${formatCup(min)} – ${formatCup(max)}${hasDisc ? ' (-20%)' : ''}`;
+    })(), keywords: 'planes precios cuotas', onSelect: () => nav('/planes') },
     { id: 'plantillas', group: 'Demos', label: '12 plantillas interactivas', hint: 'Probar gratis', keywords: 'catalogo tienda demo', onSelect: () => { window.location.assign('/catalogo/plantilla'); } },
     { id: 'servicios', group: 'Servicios', label: 'Catálogos, Bots IA y Sistemas PWA', onSelect: () => nav('/servicios') },
     { id: 'portafolio', group: 'Demos', label: 'Portafolio de proyectos en vivo', onSelect: () => nav('/portafolio') },

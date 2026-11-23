@@ -22,6 +22,8 @@ import {
   FALLBACK_PLANS,
   FALLBACK_PROJECTS,
   PLAN_FEATURES,
+  effectiveInstallmentCup,
+  effectivePlanPriceCup,
   formatCup,
   type RepoPlan,
   type RepoProject,
@@ -148,17 +150,21 @@ export function buildDocumentModel(docId: DocId, input: LiveDocData = {}): Built
   const blocks: DocBlock[] = [];
 
   if (docId === 'comparacion') {
-    blocks.push({ kind: 'h2', text: 'Los cuatro planes vigentes' });
+    const anyDisc = plans.some((pl) => effectivePlanPriceCup(pl).hasDiscount);
+    blocks.push({ kind: 'h2', text: anyDisc ? 'Los cuatro planes vigentes (20 % DTO hasta el 1 de enero)' : 'Los cuatro planes vigentes' });
     blocks.push({
       kind: 'table',
       headers: ['Plan', 'Pago único', 'Ref. USD', 'Para qué sirve'],
       colWeights: [0.27, 0.17, 0.14, 0.42],
-      rows: plans.map((pl) => [
-        pl.badge ? `${pl.name} (${pl.badge})` : pl.name,
-        formatCup(pl.price_cup),
-        formatReference(pl.price_cup, 'USD', rates.usd),
-        pl.subtitle,
-      ]),
+      rows: plans.map((pl) => {
+        const eff = effectivePlanPriceCup(pl);
+        return [
+          pl.badge ? `${pl.name} (${pl.badge})` : pl.name,
+          eff.hasDiscount ? `${formatCup(eff.finalCup)} (-${eff.discountPct}%)` : formatCup(eff.baseCup),
+          formatReference(eff.finalCup, 'USD', rates.usd),
+          pl.subtitle,
+        ];
+      }),
     });
 
     blocks.push({ kind: 'h2', text: 'Pago inicial + cuotas de renovación' });
@@ -172,7 +178,7 @@ export function buildDocumentModel(docId: DocId, input: LiveDocData = {}): Built
       if (!inst) continue;
       installmentRows.push([
         pl.name,
-        formatCup(inst.inicial),
+        formatCup(effectiveInstallmentCup(pl, inst.inicial)),
         ...CYCLES.map((cy) => formatCup(inst.cuota[cy.id])),
       ]);
     }
@@ -210,7 +216,7 @@ export function buildDocumentModel(docId: DocId, input: LiveDocData = {}): Built
     blocks.push({
       kind: 'callout',
       title: 'Cómo elegir rápido',
-      text: plans.map((pl) => `${pl.name} (${formatCup(pl.price_cup)}): ${pl.points[0] ?? pl.subtitle}`).join(' · '),
+      text: plans.map((pl) => `${pl.name} (${formatCup(effectivePlanPriceCup(pl).finalCup)}): ${pl.points[0] ?? pl.subtitle}`).join(' · '),
     });
   } else if (docId === 'fases') {
     PROCESS_STEPS.forEach((step, idx) => {
@@ -228,12 +234,15 @@ export function buildDocumentModel(docId: DocId, input: LiveDocData = {}): Built
       kind: 'table',
       headers: ['Plan', 'Pago único vigente', 'Al confirmar (50 %)', 'En la entrega (50 %)'],
       colWeights: [0.36, 0.22, 0.21, 0.21],
-      rows: plans.map((pl) => [
-        pl.name,
-        formatCup(pl.price_cup),
-        formatCup(Math.round(pl.price_cup / 2)),
-        formatCup(pl.price_cup - Math.round(pl.price_cup / 2)),
-      ]),
+      rows: plans.map((pl) => {
+        const finalCup = effectivePlanPriceCup(pl).finalCup;
+        return [
+          pl.name,
+          formatCup(finalCup),
+          formatCup(Math.round(finalCup / 2)),
+          formatCup(finalCup - Math.round(finalCup / 2)),
+        ];
+      }),
     });
     blocks.push({
       kind: 'p',

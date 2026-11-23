@@ -51,6 +51,10 @@ export type RepoPlan = {
   active: boolean;
 };
 
+export const PROMO_20_STARTS_AT = '2026-11-16T00:00:00Z';
+export const PROMO_20_ENDS_AT = '2027-01-02T04:59:59Z';
+export const PROMO_20_LABEL = '20% DTO · Hasta el 1 de enero';
+
 export function effectivePlanPriceCup(plan: RepoPlan, nowMs = Date.now()): {
   baseCup: number;
   finalCup: number;
@@ -73,6 +77,13 @@ export function effectivePlanPriceCup(plan: RepoPlan, nowMs = Date.now()): {
   return { baseCup, finalCup, savingCup, discountPct, hasDiscount: savingCup > 0 };
 }
 
+export function effectiveInstallmentCup(plan: RepoPlan, baseInicialCup: number, nowMs = Date.now()): number {
+  const base = Math.max(0, Math.round(Number(baseInicialCup) || 0));
+  const eff = effectivePlanPriceCup(plan, nowMs);
+  if (!eff.hasDiscount || eff.baseCup <= 0) return base;
+  return Math.max(0, Math.round((base * eff.finalCup) / eff.baseCup));
+}
+
 export const MODULES = [
   { id: 'pwa', label: 'PWA Instalable', icon: 'phone' },
   { id: 'inventario', label: 'Inventario y Ventas', icon: 'panel' },
@@ -85,38 +96,38 @@ export const MODULES = [
 export const FALLBACK_PROJECTS: RepoProject[] = [
   {
     id: 'fb-avs', slug: 'avs', title: 'AVS · Segundo Espacio en Android',
-    description: 'Aplicación para usar dos cuentas de tus apps favoritas en el mismo teléfono, separar trabajo y vida personal y proteger tus espacios privados con huella digital.',
+    description: 'Aplicación Android (v2.1.0) con motor contenedor y máquina virtual para duplicar apps, separar trabajo y vida personal y proteger espacios con huella digital.',
     project_url: 'https://studiolexair.ddns.net/avs/', image_url: '/portfolio/avs-desktop.webp',
-    category: 'Herramienta Digital', tags: ['Android', 'Dos cuentas', 'Privacidad', 'Gratis'],
-    note: 'Página oficial de AVS por Studio Lexair, con descarga directa y gratuita para Android.', embeddable: true, featured: true, active: true, sort_order: 0,
+    category: 'Herramienta Digital', tags: ['Android', 'Dos cuentas', 'Máquina virtual', 'Gratis'],
+    note: 'Página oficial de AVS 2.1.0 por Studio Lexair, con descarga directa y gratuita para Android.', embeddable: true, featured: true, active: true, sort_order: 0,
   },
   {
     id: 'fb-stock-desk', slug: 'stockdesk', title: 'StockDesk',
-    description: 'Inventario, ventas, kardex, reportes y control para tu negocio en Android ARM64, Windows x64 y web comercial.',
+    description: 'Sistema integral de inventario, ventas, kardex y múltiples cajas en tiempo real con Árbol Madre y Cajas. Disponible para Windows todo-en-uno offline, Android y navegador.',
     project_url: 'https://studiolexair.ddns.net/stockdesk', image_url: '/portfolio/stockdesk-desktop.webp',
-    category: 'Sistema BD / PWA', tags: ['Inventario', 'Ventas', 'Android', 'Windows'],
-    note: 'Web comercial oficial de StockDesk integrada en Studio Lexair (/stockdesk). Cliente nativo conectado a StudioLexair Ads.', embeddable: true, featured: true, active: true, sort_order: 1,
+    category: 'Sistema BD / PWA', tags: ['Inventario', 'Ventas', 'Windows', 'Android', 'PWA'],
+    note: 'Web comercial oficial de StockDesk v1.0.4 integrada en Studio Lexair (/stockdesk), con sincronización Madre y Cajas y BD privada.', embeddable: true, featured: true, active: true, sort_order: 1,
   },
   {
     id: 'fb-carimarshow', slug: 'carimarshow', title: 'CarimarShow',
-    description: 'Catálogo informativo de películas, series y personas para descubrir títulos y guardar tu lista. Disponible como aplicación web, Android y Windows.',
+    description: 'Catálogo audiovisual de películas, series y personas para explorar títulos, seguir actores y guardar tu lista sin registro. Disponible como app web, Android y Windows.',
     project_url: 'https://carimarshow.vercel.app/', image_url: '/portfolio/carimarshow-desktop.webp',
     category: 'Catálogo Avanzado', tags: ['PWA', 'Catálogo', 'Android', 'Windows'],
     note: 'Presentado como referencia externa. La relación de autoría no está confirmada en este sitio.', embeddable: true, featured: true, active: true, sort_order: 2,
   },
   {
     id: 'fb-lexiai', slug: 'lexiai', title: 'LexiAI',
-    description: 'Asistente de IA para Android que funciona en el teléfono: los modelos se ejecutan localmente, sin cuentas ni nube.',
+    description: 'Asistente de IA local para Android con diagnóstico de hardware y robot compañero: los modelos corren en el dispositivo sin cuentas ni nube.',
     project_url: 'https://lexiai-web-studio.vercel.app/', image_url: '/portfolio/lexiai-desktop.webp',
     category: 'Web + Bot', tags: ['IA local', 'Android', 'Sin nube'],
-    note: 'Página oficial del proyecto, con la descarga para Android.', embeddable: true, featured: true, active: true, sort_order: 3,
+    note: 'Página oficial del proyecto, con descarga directa para Android.', embeddable: true, featured: true, active: true, sort_order: 3,
   },
   {
     id: 'fb-forgeapk', slug: 'forgeapk', title: 'ForgeAPK',
-    description: 'Convierte proyectos Flutter, web, React o Vue en un APK o AAB de Android desde Windows, sin usar la línea de comandos.',
+    description: 'Aplicación de escritorio para Windows que convierte carpetas web, React, Vue, Vite o Flutter en un ejecutable .exe independiente que abre con doble clic, con o sin internet.',
     project_url: 'https://forgeapk.vercel.app/', image_url: '/portfolio/forgeapk-desktop.webp',
-    category: 'Herramienta Digital', tags: ['Windows', 'Android', 'Código abierto'],
-    note: 'Página oficial del proyecto, con la descarga para Windows.', embeddable: false, featured: false, active: true, sort_order: 4,
+    category: 'Herramienta Digital', tags: ['Windows', 'Ejecutable .exe', 'Offline'],
+    note: 'Página oficial de ForgeAPK (v0.3.10) para Windows.', embeddable: false, featured: false, active: true, sort_order: 4,
   },
   {
     id: 'fb-cataloga', slug: 'cataloga', title: 'Cataloga',
@@ -127,17 +138,17 @@ export const FALLBACK_PROJECTS: RepoProject[] = [
   },
   {
     id: 'fb-menis-cake', slug: 'menis-cake', title: "Meñi's Cake",
-    description: 'Repostería artesanal en La Habana con catálogo oficial de cakes: sabores, formatos de 1 a 3 pisos y encargos personalizados.',
+    description: 'Repostería casera por encargo en Santa Clara (por Eilin). Catálogo offline-first con Cakes de Nata, Pistacho, Cremas Velas, dulces finos, formatos de 1 a 3 pisos y Asesora Dulce.',
     project_url: 'https://menis-cake.vercel.app/', image_url: '/portfolio/menis-cake-desktop.webp',
-    category: 'Catálogo Avanzado', tags: ['Catálogo', 'Encargos', 'Domicilio'],
-    note: 'Página oficial del proyecto, con la carta de sabores y el armado de cakes a medida.', embeddable: true, featured: false, active: true, sort_order: 6,
+    category: 'Catálogo Avanzado', tags: ['Santa Clara', 'Catálogo Offline', 'Repostería', 'Encargos'],
+    note: "Catálogo oficial offline-first de Meñi's Cake en Santa Clara, con Asesora Dulce y pedidos por WhatsApp.", embeddable: true, featured: true, active: true, sort_order: 6,
   },
   {
     id: 'fb-pequemodas', slug: 'pequemodas', title: 'PequeModas-Juguetería',
-    description: 'Tienda infantil en línea con catálogo de juguetes, ropa y accesorios en CUP y USD, variantes claras, chat en vivo y pedidos directos por WhatsApp.',
+    description: 'Tienda infantil en línea con buscador rápido, categorías por edad, catálogo de juguetes y ropa en CUP y USD, carrito, chat con la tienda y pedidos por WhatsApp.',
     project_url: 'https://pequemodas.vercel.app/', image_url: '/portfolio/pequemodas-desktop.webp',
-    category: 'Catálogo Avanzado', tags: ['Catálogo', 'Chat en vivo', 'Pedidos por WhatsApp', 'PWA'],
-    note: 'Página oficial del proyecto, con variantes en CUP y USD, chat en vivo y pedidos por WhatsApp.', embeddable: true, featured: true, active: true, sort_order: 7,
+    category: 'Catálogo Avanzado', tags: ['Catálogo CUP/USD', 'Buscador', 'Chat en vivo', 'WhatsApp'],
+    note: 'Catálogo oficial de PequeModas-Juguetería con buscador instantáneo, variantes CUP/USD, chat en vivo y WhatsApp.', embeddable: true, featured: true, active: true, sort_order: 7,
   },
   {
     id: 'fb-lexairdownload', slug: 'lexairdownload', title: 'Lexair Download',
@@ -151,14 +162,30 @@ export const FALLBACK_PROJECTS: RepoProject[] = [
 const PRICE = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} CUP`;
 
 export const FALLBACK_PLANS: RepoPlan[] = [
-  { code: 'basica', position: 1, name: 'Web Básica', subtitle: 'Presencia profesional en Internet.', price_cup: 36000, badge: null,
-    points: ['Diseño único personalizado', 'Presentación visual', 'Contacto directo'], active: true },
-  { code: 'avanzada', position: 2, name: 'Web Avanzada', subtitle: 'Catálogo dinámico e interactivo.', price_cup: 45000, badge: 'Más popular',
-    points: ['Catálogo con identidad propia', 'Animaciones y pedidos directos', 'Pensada para vender'], active: true },
-  { code: 'bots', position: 3, name: 'Web con Bots', subtitle: 'Atención al cliente automatizada 24/7.', price_cup: 54000, badge: null,
-    points: ['Diseño exclusivo', 'Asistente inteligente 24/7', 'Atención y ventas automatizadas'], active: true },
-  { code: 'sistema', position: 4, name: 'Web + Sistema de Gestión y Base de Datos', subtitle: 'Control y administración total de tu negocio.', price_cup: 68500, badge: null,
-    points: ['Web o PWA completa', 'Panel de administración privado', 'Base de datos propia en vivo'], active: true },
+  {
+    code: 'basica', position: 1, name: 'Web Básica', subtitle: 'Presencia profesional en Internet.',
+    price_cup: 36000, discount_percent: 20, discount_cup: 0,
+    discount_starts_at: PROMO_20_STARTS_AT, discount_ends_at: PROMO_20_ENDS_AT, discount_label: PROMO_20_LABEL,
+    badge: null, points: ['Diseño único personalizado', 'Presentación visual', 'Contacto directo'], active: true,
+  },
+  {
+    code: 'avanzada', position: 2, name: 'Web Avanzada', subtitle: 'Catálogo dinámico e interactivo.',
+    price_cup: 45000, discount_percent: 20, discount_cup: 0,
+    discount_starts_at: PROMO_20_STARTS_AT, discount_ends_at: PROMO_20_ENDS_AT, discount_label: PROMO_20_LABEL,
+    badge: 'Más popular', points: ['Catálogo con identidad propia', 'Animaciones y pedidos directos', 'Pensada para vender'], active: true,
+  },
+  {
+    code: 'bots', position: 3, name: 'Web con Bots', subtitle: 'Atención al cliente automatizada 24/7.',
+    price_cup: 54000, discount_percent: 20, discount_cup: 0,
+    discount_starts_at: PROMO_20_STARTS_AT, discount_ends_at: PROMO_20_ENDS_AT, discount_label: PROMO_20_LABEL,
+    badge: null, points: ['Diseño exclusivo', 'Asistente inteligente 24/7', 'Atención y ventas automatizadas'], active: true,
+  },
+  {
+    code: 'sistema', position: 4, name: 'Web + Sistema de Gestión y Base de Datos', subtitle: 'Control y administración total de tu negocio.',
+    price_cup: 68500, discount_percent: 20, discount_cup: 0,
+    discount_starts_at: PROMO_20_STARTS_AT, discount_ends_at: PROMO_20_ENDS_AT, discount_label: PROMO_20_LABEL,
+    badge: null, points: ['Web o PWA completa', 'Panel de administración privado', 'Base de datos propia en vivo'], active: true,
+  },
 ];
 
 /** Lista completa del plan 4 (la portada muestra solo tres puntos en los demás planes). */
@@ -177,17 +204,35 @@ export function formatCup(n: number): string {
   return PRICE(n);
 }
 
-export function planMessage(plan: Pick<RepoPlan, 'code' | 'position' | 'name' | 'price_cup'>, option: PaymentOption = DEFAULT_OPTION): string {
+export function planMessage(
+  plan: Pick<RepoPlan, 'code' | 'position' | 'name' | 'price_cup' | 'discount_percent' | 'discount_cup' | 'discount_starts_at' | 'discount_ends_at'>,
+  option: PaymentOption = DEFAULT_OPTION,
+  nowMs = Date.now(),
+): string {
+  const fullPlan = { ...plan, subtitle: '', badge: null, points: [], active: true } as RepoPlan;
+  const eff = effectivePlanPriceCup(fullPlan, nowMs);
   const head = `Hola Yolexis, me interesa el PLAN ${plan.position} - ${plan.name}`;
-  if (option.mode === 'unico') return `${head} de ${formatCup(plan.price_cup)} (pago único) para mi negocio`;
+  if (option.mode === 'unico') {
+    return eff.hasDiscount
+      ? `${head} de ${formatCup(eff.finalCup)} (${eff.discountPct}% DTO hasta el 1 de enero, antes ${formatCup(eff.baseCup)} · pago único) para mi negocio`
+      : `${head} de ${formatCup(eff.baseCup)} (pago único) para mi negocio`;
+  }
   const p = PLAN_PRICING[plan.code];
-  if (!p) return `${head} de ${formatCup(plan.price_cup)} para mi negocio`;
+  if (!p) {
+    return eff.hasDiscount
+      ? `${head} de ${formatCup(eff.finalCup)} (${eff.discountPct}% DTO hasta el 1 de enero, antes ${formatCup(eff.baseCup)}) para mi negocio`
+      : `${head} de ${formatCup(eff.baseCup)} para mi negocio`;
+  }
   const cycle = CYCLES.find((c) => c.id === option.cycle) ?? CYCLES[0];
+  const initCup = effectiveInstallmentCup(fullPlan, p.inicial, nowMs);
+  if (eff.hasDiscount && initCup < p.inicial) {
+    return `${head} con pago inicial de ${formatCup(initCup)} (${eff.discountPct}% DTO hasta el 1 de enero, antes ${formatCup(p.inicial)}) y cuota ${cycle.phrase} de ${formatCup(p.cuota[option.cycle])} (renovación de hosting y dominio) para mi negocio`;
+  }
   return `${head} con pago inicial de ${formatCup(p.inicial)} y cuota ${cycle.phrase} de ${formatCup(p.cuota[option.cycle])} (renovación de hosting y dominio) para mi negocio`;
 }
 
-export function planLink(plan: RepoPlan, option: PaymentOption = DEFAULT_OPTION): string {
-  return whatsappLink(planMessage(plan, option));
+export function planLink(plan: RepoPlan, option: PaymentOption = DEFAULT_OPTION, nowMs = Date.now()): string {
+  return whatsappLink(planMessage(plan, option, nowMs));
 }
 
 export function projectLink(project: Pick<RepoProject, 'title'>): string {

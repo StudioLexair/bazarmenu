@@ -64,9 +64,16 @@ describe('formato y enlaces', () => {
     expect(formatCup(999)).toBe('999 CUP');
   });
 
-  it('el mensaje de plan usa número, nombre y precio', () => {
+  it('el mensaje de plan usa número, nombre y precio con o sin descuento vigente', () => {
     const avanzada = FALLBACK_PLANS.find((p) => p.code === 'avanzada')!;
-    expect(planMessage(avanzada)).toBe('Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 45.000 CUP (pago único) para mi negocio');
+    const inPromo = new Date('2026-12-01T12:00:00Z').getTime();
+    const expired = new Date('2027-01-02T05:00:00Z').getTime();
+    expect(planMessage(avanzada, undefined, inPromo)).toBe(
+      'Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 36.000 CUP (20% DTO hasta el 1 de enero, antes 45.000 CUP · pago único) para mi negocio',
+    );
+    expect(planMessage(avanzada, undefined, expired)).toBe(
+      'Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 45.000 CUP (pago único) para mi negocio',
+    );
     const url = new URL(planLink(avanzada));
     expect(url.searchParams.get('text')).toBe(planMessage(avanzada));
   });

@@ -2,7 +2,16 @@
 import { useRef, useState } from 'react';
 import { GENERIC_LINK, LANDING_RECURRING } from '../landing';
 import { BRAND } from '../content';
-import { PLAN_DETAILS, PLAN_FEATURES, formatCup, planLink, type PlanCode, type RepoPlan } from '../data/repo';
+import {
+  PLAN_DETAILS,
+  PLAN_FEATURES,
+  effectiveInstallmentCup,
+  effectivePlanPriceCup,
+  formatCup,
+  planLink,
+  type PlanCode,
+  type RepoPlan,
+} from '../data/repo';
 import { CYCLES, DEFAULT_OPTION, PAY_MODE_LABEL, PLAN_PRICING, type Cycle, type PayMode, type PaymentOption } from '../data/pricing';
 import { submitLead } from '../lib/leads';
 import { formatReference, type Currency } from '../lib/currency';
@@ -24,6 +33,29 @@ function money(cup: number, currency: Currency, rate?: number): string {
   return currency === 'CUP' ? formatCup(cup) : formatReference(cup, currency, rate);
 }
 
+export function PlansPromoBanner({ plans, currency = 'CUP', rate }: { plans: RepoPlan[]; currency?: Currency; rate?: number }) {
+  const discounted = plans
+    .map((p) => ({ plan: p, eff: effectivePlanPriceCup(p) }))
+    .filter((x) => x.eff.hasDiscount);
+  if (discounted.length === 0) return null;
+  const maxPct = Math.max(...discounted.map((x) => x.eff.discountPct));
+  const lowest = discounted.reduce((min, cur) => (cur.eff.finalCup < min.eff.finalCup ? cur : min), discounted[0]);
+  const label = discounted.find((x) => x.plan.discount_label)?.plan.discount_label || `${maxPct}% DTO · Hasta el 1 de enero`;
+
+  return (
+    <div className="promo-banner" role="status" aria-label={`Oferta activa: ${label}`}>
+      <span className="promo-banner__badge">
+        <Icon name="sparkle" size={14} /> {label}
+      </span>
+      <p className="promo-banner__copy">
+        Todos los planes con <strong>{maxPct}% de descuento directo</strong> hasta el 1 de enero. Arranca desde{' '}
+        <strong>{money(lowest.eff.finalCup, currency, rate)}</strong>{' '}
+        <span className="promo-banner__old">(antes {money(lowest.eff.baseCup, currency, rate)})</span>.
+      </p>
+    </div>
+  );
+}
+
 export function PlanCard({ plan, currency = 'CUP', rate, option = DEFAULT_OPTION }: { plan: RepoPlan; currency?: Currency; rate?: number; option?: PaymentOption }) {
   // El plan 4 (sistema) va destacado y muestra su lista completa; los demás, tres puntos.
   const full = PLAN_DETAILS[plan.code as PlanCode];
@@ -32,23 +64,52 @@ export function PlanCard({ plan, currency = 'CUP', rate, option = DEFAULT_OPTION
   const pricing = PLAN_PRICING[plan.code];
   const cuotas = option.mode === 'cuotas' && pricing;
   const cycle = CYCLES.find((c) => c.id === option.cycle) ?? CYCLES[0];
+  const eff = effectivePlanPriceCup(plan);
+  const effInicial = pricing ? effectiveInstallmentCup(plan, pricing.inicial) : 0;
+
   return (
-    <article className={`plan${featured ? ' plan--featured' : ''}${full ? ' plan--sistema' : ''}`} aria-labelledby={`plan-${plan.code}`}>
+    <article className={`plan${featured ? ' plan--featured' : ''}${full ? ' plan--sistema' : ''}${eff.hasDiscount ? ' plan--promo' : ''}`} aria-labelledby={`plan-${plan.code}`}>
       {(plan.badge || full) && <span className="plan__badge">{plan.badge ?? 'Suite completa'}</span>}
       <PlanArt code={plan.code as PlanCode} />
-      <p className="plan__number">Plan {plan.position}</p>
+      <div className="plan__meta-top">
+        <p className="plan__number">Plan {plan.position}</p>
+        {eff.hasDiscount && (
+          <span className="plan__discount-pill" title={plan.discount_label ?? `-${eff.discountPct}% hasta el 1 de enero`}>
+            -{eff.discountPct}%
+          </span>
+        )}
+      </div>
       <h3 id={`plan-${plan.code}`}>{plan.name}</h3>
       {cuotas ? (
         <>
           <p className="plan__mode">Pago inicial</p>
-          <p className="plan__price">{money(pricing.inicial, currency, rate)}</p>
+          {eff.hasDiscount && effInicial < pricing.inicial && (
+            <p className="plan__old-price">
+              <del>{money(pricing.inicial, currency, rate)}</del>
+              <span>{plan.discount_label ?? `-${eff.discountPct}% hasta el 1 ene`}</span>
+            </p>
+          )}
+          <p className="plan__price">{money(eff.hasDiscount ? effInicial : pricing.inicial, currency, rate)}</p>
           <p className="plan__ref">Luego, cuota {cycle.phrase} de {money(pricing.cuota[cycle.id], currency, rate)} para renovar hosting y dominio.</p>
         </>
       ) : (
         <>
-          <p className="plan__price">{money(plan.price_cup, currency, rate)}</p>
-          {full && pricing && <p className="plan__mode">Pago inicial {money(pricing.inicial, currency, rate)}</p>}
-          {currency !== 'CUP' && <p className="plan__ref">Referencia en {currency}. El precio oficial es {formatCup(plan.price_cup)}.</p>}
+          {eff.hasDiscount && (
+            <p className="plan__old-price">
+              <del>{money(eff.baseCup, currency, rate)}</del>
+              <span>{plan.discount_label ?? `-${eff.discountPct}% hasta el 1 ene`}</span>
+            </p>
+          )}
+          <p className="plan__price">{money(eff.finalCup, currency, rate)}</p>
+          {eff.hasDiscount && (
+            <p className="plan__saving">Ahorras {money(eff.savingCup, currency, rate)} hasta el 1 de enero</p>
+          )}
+          {full && pricing && (
+            <p className="plan__mode">Pago inicial {money(eff.hasDiscount ? effInicial : pricing.inicial, currency, rate)}</p>
+          )}
+          {currency !== 'CUP' && (
+            <p className="plan__ref">Referencia en {currency}. El precio oficial es {formatCup(eff.finalCup)}.</p>
+          )}
         </>
       )}
       <p className="plan__subtitle">{plan.subtitle}</p>
@@ -176,16 +237,20 @@ export function PlanCompare({ plans, option = DEFAULT_OPTION }: { plans: RepoPla
         <thead>
           <tr>
             <th scope="col" className="pc-table__feature">Qué incluye</th>
-            {plans.map((p) => (
-              <th key={p.code} scope="col">
-                <span className="pc-head">
-                  <span className="pc-head__name">{PLAN_SHORT[p.code as PlanCode] ?? p.name}</span>
-                  <span className="pc-head__price">
-                    {option.mode === 'cuotas' && PLAN_PRICING[p.code] ? `Inicial ${formatCup(PLAN_PRICING[p.code].inicial)}` : formatCup(p.price_cup)}
+            {plans.map((p) => {
+              const eff = effectivePlanPriceCup(p);
+              const inicial = PLAN_PRICING[p.code] ? effectiveInstallmentCup(p, PLAN_PRICING[p.code].inicial) : 0;
+              return (
+                <th key={p.code} scope="col">
+                  <span className="pc-head">
+                    <span className="pc-head__name">{PLAN_SHORT[p.code as PlanCode] ?? p.name}</span>
+                    <span className="pc-head__price">
+                      {option.mode === 'cuotas' && PLAN_PRICING[p.code] ? `Inicial ${formatCup(inicial)}` : formatCup(eff.finalCup)}
+                    </span>
                   </span>
-                </span>
-              </th>
-            ))}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>

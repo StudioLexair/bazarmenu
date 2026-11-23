@@ -11,7 +11,9 @@ function latin1Decode(bytes: Uint8Array): string {
 describe('generador de documentos y PDF en vivo', () => {
   it('refleja al instante precios editados de web_plans y tasas en el modelo y en el PDF binario', () => {
     const editedPlans = FALLBACK_PLANS.map((p) =>
-      p.code === 'basica' ? { ...p, name: 'Web Turbo', price_cup: 99000 } : p,
+      p.code === 'basica'
+        ? { ...p, name: 'Web Turbo', price_cup: 99000, discount_percent: 0, discount_ends_at: null }
+        : p,
     );
     const editedProjects = FALLBACK_PROJECTS.slice(0, 3);
     const model = buildDocumentModel('comparacion', {
@@ -26,6 +28,7 @@ describe('generador de documentos y PDF en vivo', () => {
     const serialized = JSON.stringify(model);
     expect(serialized).toContain('Web Turbo');
     expect(serialized).toContain('99.000 CUP');
+    expect(serialized).toContain('36.000 CUP (-20%)');
 
     const bytes = buildLivePdfBytes('comparacion', 'claro', {
       plans: editedPlans,
@@ -40,6 +43,7 @@ describe('generador de documentos y PDF en vivo', () => {
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
     expect(text).toContain('Web Turbo');
     expect(text).toContain('99.000 CUP');
+    expect(text).toContain('36.000 CUP \\(-20%\\)');
     expect(text).toContain('1 USD = 850 CUP');
   });
 

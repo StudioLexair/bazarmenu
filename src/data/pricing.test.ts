@@ -27,10 +27,20 @@ describe('precios aprobados', () => {
     }
   });
 
-  it('el mensaje de WhatsApp refleja la modalidad elegida', () => {
+  it('el mensaje de WhatsApp refleja la modalidad elegida y el 20 % DTO hasta el 1 de enero', () => {
     const basica = FALLBACK_PLANS[0];
-    expect(planMessage(basica)).toBe('Hola Yolexis, me interesa el PLAN 1 - Web Básica de 36.000 CUP (pago único) para mi negocio');
-    expect(planMessage(basica, { mode: 'cuotas', cycle: 'trimestral' })).toBe(
+    const inPromo = new Date('2026-12-01T12:00:00Z').getTime();
+    const expired = new Date('2027-01-02T05:00:00Z').getTime();
+    expect(planMessage(basica, undefined, inPromo)).toBe(
+      'Hola Yolexis, me interesa el PLAN 1 - Web Básica de 28.800 CUP (20% DTO hasta el 1 de enero, antes 36.000 CUP · pago único) para mi negocio',
+    );
+    expect(planMessage(basica, { mode: 'cuotas', cycle: 'trimestral' }, inPromo)).toBe(
+      'Hola Yolexis, me interesa el PLAN 1 - Web Básica con pago inicial de 9.600 CUP (20% DTO hasta el 1 de enero, antes 12.000 CUP) y cuota cada 3 meses de 3.500 CUP (renovación de hosting y dominio) para mi negocio',
+    );
+    expect(planMessage(basica, undefined, expired)).toBe(
+      'Hola Yolexis, me interesa el PLAN 1 - Web Básica de 36.000 CUP (pago único) para mi negocio',
+    );
+    expect(planMessage(basica, { mode: 'cuotas', cycle: 'trimestral' }, expired)).toBe(
       'Hola Yolexis, me interesa el PLAN 1 - Web Básica con pago inicial de 12.000 CUP y cuota cada 3 meses de 3.500 CUP (renovación de hosting y dominio) para mi negocio',
     );
     expect(planLink(basica, { mode: 'cuotas', cycle: 'anual' })).toContain('wa.me');

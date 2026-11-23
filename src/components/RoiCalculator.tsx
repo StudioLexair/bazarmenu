@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { whatsappLink } from '../content';
-import { formatCup } from '../data/repo';
+import { FALLBACK_PLANS, effectivePlanPriceCup, formatCup } from '../data/repo';
 import { Icon } from './Icon';
 
 // Calculadora interactiva de retorno (CRO): compara ventas manuales por chat vs. catálogo interactivo / bot IA.
@@ -16,9 +16,12 @@ export function RoiCalculator() {
     const catalogCloses = Math.round(monthlyInquiries * 0.28);
     const extraCloses = Math.max(1, catalogCloses - manualCloses);
     const extraMonthlyCup = extraCloses * avgTicketCup;
+    const botsPlan = FALLBACK_PLANS.find((p) => p.code === 'bots');
+    const advPlan = FALLBACK_PLANS.find((p) => p.code === 'avanzada');
     const recommendedPlan =
-      weeklyChats >= 75 ? { name: 'Web con Bots IA', code: 'bots', price: 54000 }
-      : { name: 'Web Avanzada', code: 'avanzada', price: 45000 };
+      weeklyChats >= 75
+        ? { name: 'Web con Bots IA', code: 'bots', price: botsPlan ? effectivePlanPriceCup(botsPlan).finalCup : 54000 }
+        : { name: 'Web Avanzada', code: 'avanzada', price: advPlan ? effectivePlanPriceCup(advPlan).finalCup : 45000 };
     const paybackWeeks = Math.max(1, Math.ceil((recommendedPlan.price / Math.max(extraMonthlyCup, 1)) * 4));
     return { monthlyInquiries, manualCloses, catalogCloses, extraCloses, extraMonthlyCup, recommendedPlan, paybackWeeks };
   }, [weeklyChats, avgTicketCup]);
