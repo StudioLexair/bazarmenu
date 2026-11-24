@@ -28,13 +28,16 @@ describe('navegación y páginas', () => {
     expect(screen.getByRole('link', { name: /Ver Planes \(-20% hasta el 1 ene\)/ })).toHaveAttribute('href', '#precios');
     expect(screen.getByRole('link', { name: 'Hablar con Yolexis por WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/5352678747'));
     expect(container.querySelector('.hero-showcase')).toBeInTheDocument();
-    expect(container.querySelector('img[src="/portfolio/menis-cake-desktop.webp"]')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Tienda Online Cuba' }));
-    expect(container.querySelector('.hero-showcase img[src="/portfolio/yoleshop-desktop.webp"]')).toBeInTheDocument();
+    expect(container.querySelector('img[src="/portfolio/yoleshop-desktop.webp"]')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'StockDesk v1.0.4' }));
     expect(container.querySelector('.hero-showcase img[src="/portfolio/stockdesk-desktop.webp"]')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'PequeModas-Juguetería' }));
+    expect(container.querySelector('.hero-showcase img[src="/portfolio/pequemodas-desktop.webp"]')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: "Meñi's Cake" }));
+    expect(container.querySelector('.hero-showcase img[src="/portfolio/menis-cake-desktop.webp"]')).toBeInTheDocument();
 
     expect(container.querySelectorAll('.cmp-screen').length).toBe(3);
     const prices = container.querySelector('#precios');
@@ -220,14 +223,14 @@ describe('portafolio conectado', () => {
     expect(cards.length).toBe(10);
     fireEvent.click(cards[0]);
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByTitle('Vista en vivo de AVS · Segundo Espacio en Android')).toHaveAttribute('src', 'https://studiolexair.ddns.net/avs/');
+    expect(within(dialog).getByTitle('Vista en vivo de Yole Shop · Tienda Online para Cuba')).toHaveAttribute('src', 'https://yoleshop.ddns.net/');
     expect(within(dialog).getByRole('button', { name: 'PC' })).toBeInTheDocument();
   });
 
   it('abre Lexair Download dentro del visor integrado del portafolio', () => {
     renderAt('/portafolio');
     const cards = screen.getAllByRole('button', { name: 'Ver en vivo' });
-    fireEvent.click(cards[8]);
+    fireEvent.click(cards[6]);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByTitle('Vista en vivo de Lexair Download')).toHaveAttribute('src', 'https://studiolexair.ddns.net/lexairdownload/');
   });
@@ -242,7 +245,7 @@ describe('portafolio conectado', () => {
 
   it('un sitio que no permite iframe muestra su captura y un enlace de respaldo', () => {
     renderAt('/portafolio');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ver en vivo' })[4]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver en vivo' })[9]);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/no permite verse dentro de otra página/)).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Abrir el sitio en una pestaña nueva' })).toHaveAttribute('target', '_blank');

@@ -23,6 +23,7 @@ interface ReleaseNotes {
   version?: string;
   buildId?: string;
   releasedAt?: string;
+  mandatory?: boolean;
   title: string;
   description: string;
   features: string[];
@@ -108,7 +109,10 @@ export function PwaStatus({ pathname }: { pathname?: string } = {}) {
   const effectiveChannel: Exclude<AppChannel, 'private'> = channel === 'private' ? 'studio' : channel;
   const updateReady = updateSnap.pending && channel !== 'private';
 
+  const isMandatoryUpdate = Boolean(releaseNotes.mandatory ?? updateSnap.notes?.mandatory);
+
   const dismiss = () => {
+    if (isMandatoryUpdate) return;
     dismissActiveUpdateModal(effectiveChannel);
     setUpdateSnap(getActiveUpdateSnapshot(activePath));
   };
@@ -149,6 +153,7 @@ export function PwaStatus({ pathname }: { pathname?: string } = {}) {
         version: updateSnap.notes.version,
         buildId: updateSnap.notes.buildId,
         releasedAt: updateSnap.notes.releasedAt,
+        mandatory: updateSnap.notes.mandatory,
         title: updateSnap.notes.title || defaults.title,
         description: updateSnap.notes.description || defaults.description,
         features: updateSnap.notes.features,
@@ -181,6 +186,7 @@ export function PwaStatus({ pathname }: { pathname?: string } = {}) {
             version: typeof data.version === 'string' ? data.version.trim() : undefined,
             buildId: typeof data.buildId === 'string' ? data.buildId.trim() : undefined,
             releasedAt: typeof data.releasedAt === 'string' ? data.releasedAt.trim() : undefined,
+            mandatory: typeof data.mandatory === 'boolean' ? data.mandatory : undefined,
             title,
             description,
             features,
@@ -467,7 +473,7 @@ export function PwaStatus({ pathname }: { pathname?: string } = {}) {
         <div
           className="pwa-update"
           onClick={(event) => {
-            if (event.target === event.currentTarget && !updating) dismiss();
+            if (event.target === event.currentTarget && !updating && !isMandatoryUpdate) dismiss();
           }}
         >
           <section
@@ -507,16 +513,18 @@ export function PwaStatus({ pathname }: { pathname?: string } = {}) {
               </div>
             )}
 
-            <button
-              ref={closeButtonRef}
-              type="button"
-              className="pwa-update__close"
-              aria-label="Cerrar aviso de actualización"
-              disabled={updating}
-              onClick={dismiss}
-            >
-              <Icon name="close" size={19} />
-            </button>
+            {!isMandatoryUpdate && (
+              <button
+                ref={closeButtonRef}
+                type="button"
+                className="pwa-update__close"
+                aria-label="Cerrar aviso de actualización"
+                disabled={updating}
+                onClick={dismiss}
+              >
+                <Icon name="close" size={19} />
+              </button>
+            )}
 
             <div className="pwa-update__body">
               <div className="pwa-update__meta-row">
@@ -554,12 +562,17 @@ export function PwaStatus({ pathname }: { pathname?: string } = {}) {
                   <span>{updating ? 'Actualizando…' : 'Actualizar ahora'}</span>
                   <Icon name="arrow" size={18} />
                 </button>
-                <button type="button" className="pwa-update__later" disabled={updating} onClick={dismiss}>
-                  Ahora no
-                </button>
+                {!isMandatoryUpdate && (
+                  <button type="button" className="pwa-update__later" disabled={updating} onClick={dismiss}>
+                    Ahora no
+                  </button>
+                )}
               </div>
               <p className="pwa-update__note">
-                <Icon name="shield" size={14} /> Canal independiente · Tu sesión se mantiene intacta.
+                <Icon name="shield" size={14} />{' '}
+                {isMandatoryUpdate
+                  ? 'Actualización obligatoria para cargar las nuevas funciones sin perder tu sesión.'
+                  : 'Canal independiente · Tu sesión se mantiene intacta.'}
               </p>
             </div>
           </section>

@@ -21,6 +21,7 @@ export interface ReleaseNotesSnapshot {
   version?: string;
   buildId?: string;
   releasedAt?: string;
+  mandatory?: boolean;
   title?: string;
   description?: string;
   features?: string[];
@@ -415,6 +416,7 @@ function normalizeReleasePayload(raw: unknown): ReleaseNotesSnapshot | null {
     version: typeof data.version === 'string' ? data.version.trim() : undefined,
     buildId: typeof data.buildId === 'string' ? data.buildId.trim() : undefined,
     releasedAt: typeof data.releasedAt === 'string' ? data.releasedAt.trim() : undefined,
+    mandatory: typeof data.mandatory === 'boolean' ? data.mandatory : undefined,
     title: typeof data.title === 'string' ? data.title.trim() : undefined,
     description: typeof data.description === 'string' ? data.description.trim() : undefined,
     features: features.length > 0 ? features : undefined,

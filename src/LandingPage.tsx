@@ -51,7 +51,7 @@ const GUARANTEES = [
 ] as const;
 
 const HERO_RUBROS = [
-  { id: 'tiendas-de-ropa', label: 'Tienda / Calzado', hint: 'Catálogo con tallas, carrito y pedido directo a tu WhatsApp.', showcase: 'tienda' as const },
+  { id: 'tiendas-de-ropa', label: 'Tienda / Calzado', hint: 'Catálogo con tallas, carrito y pedido directo a tu WhatsApp.', showcase: 'tienda-cuba' as const },
   { id: 'restaurantes-y-reposteria', label: 'Restaurante / Dulcería', hint: 'Menú digital visual con combos, horarios y QR para mesas.', showcase: 'catalogo' as const },
   { id: 'servicios-y-reservas', label: 'Servicios / Turnos', hint: 'Lista clara de servicios, reseñas y atención automática 24/7.', showcase: 'catalogo' as const },
   { id: 'ferreteria-y-hogar', label: 'Ferretería / Hogar', hint: 'Buscador instantáneo de artículos y consulta rápida de stock.', showcase: 'tienda' as const },
@@ -60,37 +60,13 @@ const HERO_RUBROS = [
 
 const HERO_SHOWCASES = [
   {
-    id: 'catalogo' as const,
-    tab: 'Catálogo WhatsApp',
-    domain: 'menis-cake.vercel.app',
-    title: "Meñi's Cake · Santa Clara",
-    subtitle: 'Catálogo offline con precios claros, Asesora Dulce y pedido directo por WhatsApp.',
-    image: '/portfolio/menis-cake-desktop.webp',
-    alt: "Vista real del catálogo interactivo de Meñi's Cake en Santa Clara desarrollado por Studio Lexair",
-    metrics: ['Funciona sin internet (PWA)', 'Pedidos directo a WhatsApp'],
-    href: '#repositorio',
-    ctaLabel: 'Probar en vivo',
-  },
-  {
-    id: 'tienda' as const,
-    tab: 'Tienda CUP / USD',
-    domain: 'pequemodas.vercel.app',
-    title: 'PequeModas-Juguetería',
-    subtitle: 'Buscador instantáneo, variantes por talla/edad, chat en vivo y carrito en CUP y USD.',
-    image: '/portfolio/pequemodas-desktop.webp',
-    alt: 'Vista real de la tienda en línea PequeModas-Juguetería con buscador y catálogo en CUP y USD',
-    metrics: ['Buscador y categorías', 'Chat en vivo + carrito'],
-    href: '/catalogo/plantilla',
-    ctaLabel: 'Probar 12 plantillas',
-  },
-  {
     id: 'tienda-cuba' as const,
-    tab: 'Tienda Online Cuba',
+    tab: 'Yole Shop',
     domain: 'yoleshop.ddns.net',
-    title: 'Yole Shop · Tienda Online para Cuba',
+    title: 'Yole Shop · Tienda Online',
     subtitle: '+260 artículos en CUP y USD con tallas al día, buscador inteligente, panel admin y WhatsApp.',
     image: '/portfolio/yoleshop-desktop.webp',
-    alt: 'Vista real de Yole Shop, Tienda Online para Cuba desarrollada por Studio Lexair',
+    alt: 'Vista real de Yole Shop, Tienda Online desarrollada por Studio Lexair',
     metrics: ['+260 productos WebP', 'Buscador IA + WhatsApp'],
     href: '#repositorio',
     ctaLabel: 'Probar en vivo',
@@ -107,6 +83,30 @@ const HERO_SHOWCASES = [
     href: '/stockdesk',
     ctaLabel: 'Explorar StockDesk',
   },
+  {
+    id: 'tienda' as const,
+    tab: 'PequeModas-Juguetería',
+    domain: 'pequemodas.vercel.app',
+    title: 'PequeModas-Juguetería',
+    subtitle: 'Buscador instantáneo, variantes por talla/edad, chat en vivo y carrito en CUP y USD.',
+    image: '/portfolio/pequemodas-desktop.webp',
+    alt: 'Vista real de la tienda en línea PequeModas-Juguetería con buscador y catálogo en CUP y USD',
+    metrics: ['Buscador y categorías', 'Chat en vivo + carrito'],
+    href: '#repositorio',
+    ctaLabel: 'Probar en vivo',
+  },
+  {
+    id: 'catalogo' as const,
+    tab: "Meñi's Cake",
+    domain: 'menis-cake.vercel.app',
+    title: "Meñi's Cake · Santa Clara",
+    subtitle: 'Catálogo offline con precios claros, Asesora Dulce y pedido directo por WhatsApp.',
+    image: '/portfolio/menis-cake-desktop.webp',
+    alt: "Vista real del catálogo interactivo de Meñi's Cake en Santa Clara desarrollado por Studio Lexair",
+    metrics: ['Funciona sin internet (PWA)', 'Pedidos directo a WhatsApp'],
+    href: '#repositorio',
+    ctaLabel: 'Probar en vivo',
+  },
 ] as const;
 
 type ShowcaseId = (typeof HERO_SHOWCASES)[number]['id'];
@@ -121,7 +121,7 @@ function Hero() {
       return '';
     }
   });
-  const [showcaseId, setShowcaseId] = useState<ShowcaseId>('catalogo');
+  const [showcaseId, setShowcaseId] = useState<ShowcaseId>('tienda-cuba');
   const activeRubro = HERO_RUBROS.find((x) => x.id === selectedRubro);
   const activeShot = HERO_SHOWCASES.find((s) => s.id === showcaseId) ?? HERO_SHOWCASES[0];
 

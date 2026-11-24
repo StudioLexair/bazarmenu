@@ -1,11 +1,12 @@
 {
-  "version": "2026.11.20-studio-v8",
-  "releasedAt": "2026-11-20T21:00:00Z",
-  "title": "Control global de versiones y caché más estable",
-  "description": "Unificamos el monitoreo de versiones para Studio Lexair y StockDesk, mejoramos el arranque offline del Service Worker y actualizamos descargas nativas.",
+  "version": "2026.11.24-studio-v9",
+  "releasedAt": "2026-11-24T15:00:00Z",
+  "mandatory": true,
+  "title": "Nueva portada destacada y control de versiones",
+  "description": "Mostramos los proyectos más nuevos en portada (Yole Shop, StockDesk, PequeModas-Juguetería y Meñi's Cake) y activamos actualizaciones obligatorias dentro de la app.",
   "features": [
-    "Manifiesto central de versiones (/versions.json) para todas las plataformas",
-    "Precarga por lotes sin saturar la red ni corromper iconos al primer arranque",
-    "Panel /admin con control unificado de versiones web y nativas"
+    "Yole Shop, StockDesk y PequeModas-Juguetería destacados en portada y portafolio",
+    "Actualización obligatoria al instante cuando hay nuevas funciones",
+    "Precarga optimizada y visor en vivo más rápido"
   ]
 }
