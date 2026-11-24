@@ -36,6 +36,7 @@
     var host = (window.location.hostname || '').toLowerCase();
     var path = (window.location.pathname || '/').toLowerCase();
     if (host.indexOf('pequemodas') !== -1) return 'pequemodas';
+    if (host.indexOf('yoleshop') !== -1 || host.indexOf('yole-shop') !== -1) return 'yole-shop';
     if (host.indexOf('cataloga') !== -1) return 'cataloga';
     if (host.indexOf('stockdesk') !== -1) return 'stockdesk';
     if (host.indexOf('carimarshow') !== -1) return 'carimarshow';

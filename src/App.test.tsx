@@ -30,6 +30,9 @@ describe('navegación y páginas', () => {
     expect(container.querySelector('.hero-showcase')).toBeInTheDocument();
     expect(container.querySelector('img[src="/portfolio/menis-cake-desktop.webp"]')).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Tienda Online Cuba' }));
+    expect(container.querySelector('.hero-showcase img[src="/portfolio/yoleshop-desktop.webp"]')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('tab', { name: 'StockDesk v1.0.4' }));
     expect(container.querySelector('.hero-showcase img[src="/portfolio/stockdesk-desktop.webp"]')).toBeInTheDocument();
 
@@ -43,10 +46,11 @@ describe('navegación y páginas', () => {
   it('muestra el repositorio con los proyectos actuales', () => {
     renderAt('/');
     expect(screen.getByRole('heading', { name: /Pruébalo antes de elegir/ })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(9);
+    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(10);
     expect(screen.getByRole('heading', { level: 3, name: 'AVS · Segundo Espacio en Android' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'PequeModas-Juguetería' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Lexair Download' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Yole Shop · Tienda Online para Cuba' })).toBeInTheDocument();
   });
 
   it('muestra los cuatro planes en la portada', () => {
@@ -213,7 +217,7 @@ describe('portafolio conectado', () => {
   it('abre el visor integrado al pulsar Ver en vivo, sin salir de la web', async () => {
     renderAt('/portafolio');
     const cards = screen.getAllByRole('button', { name: 'Ver en vivo' });
-    expect(cards.length).toBe(9);
+    expect(cards.length).toBe(10);
     fireEvent.click(cards[0]);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByTitle('Vista en vivo de AVS · Segundo Espacio en Android')).toHaveAttribute('src', 'https://studiolexair.ddns.net/avs/');

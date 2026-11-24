@@ -84,6 +84,18 @@ const HERO_SHOWCASES = [
     ctaLabel: 'Probar 12 plantillas',
   },
   {
+    id: 'tienda-cuba' as const,
+    tab: 'Tienda Online Cuba',
+    domain: 'yoleshop.ddns.net',
+    title: 'Yole Shop · Tienda Online para Cuba',
+    subtitle: '+260 artículos en CUP y USD con tallas al día, buscador inteligente, panel admin y WhatsApp.',
+    image: '/portfolio/yoleshop-desktop.webp',
+    alt: 'Vista real de Yole Shop, Tienda Online para Cuba desarrollada por Studio Lexair',
+    metrics: ['+260 productos WebP', 'Buscador IA + WhatsApp'],
+    href: '#repositorio',
+    ctaLabel: 'Probar en vivo',
+  },
+  {
     id: 'stockdesk' as const,
     tab: 'StockDesk v1.0.4',
     domain: 'studiolexair.ddns.net/stockdesk',

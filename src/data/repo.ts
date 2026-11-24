@@ -157,6 +157,13 @@ export const FALLBACK_PROJECTS: RepoProject[] = [
     category: 'Herramienta Digital', tags: ['Windows', 'Vídeo', 'Audio', 'En desarrollo'],
     note: 'Página oficial del proyecto por Studio Lexair. La aplicación para Windows y la extensión están en desarrollo.', embeddable: true, featured: true, active: true, sort_order: 8,
   },
+  {
+    id: 'fb-yole-shop', slug: 'yole-shop', title: 'Yole Shop · Tienda Online para Cuba',
+    description: 'Tienda online para Cuba con más de 260 productos: calzado urbano, moda Shein y accesorios en CUP y USD, buscador inteligente, favoritos, carrito y pedidos directos por WhatsApp.',
+    project_url: 'https://yoleshop.ddns.net/', image_url: '/portfolio/yoleshop-desktop.webp',
+    category: 'Catálogo Avanzado', tags: ['Tienda Online para Cuba', 'CUP / USD', 'Buscador Inteligente', 'WhatsApp'],
+    note: 'Tienda online para Cuba (Santa Clara) desarrollada por Studio Lexair, con catálogo optimizado en WebP, buscador inteligente, panel administrativo, anuncios integrados y modo offline PWA.', embeddable: true, featured: true, active: true, sort_order: 9,
+  },
 ];
 
 const PRICE = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} CUP`;

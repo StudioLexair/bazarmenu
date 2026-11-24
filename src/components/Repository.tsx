@@ -11,6 +11,7 @@ type Filter = 'Todos' | ProjectCategory;
 const CASE_OUTCOMES: Record<string, { before: string; after: string }> = {
   'catamarca': { before: 'Solo fotos sueltas por chat', after: 'Catálogo web ordenado con carrito directo' },
   'pequemodas-jugueteria': { before: 'Pedidos manuales por mensajes', after: 'Tienda online con variantes CUP/USD y chat en vivo' },
+  'yole-shop': { before: 'Catálogo disperso en fotos de chat', after: 'Tienda online para Cuba (+260 artículos) con buscador inteligente y WhatsApp' },
   'stockdesk': { before: 'Hojas manuales sin control de turnos', after: 'Inventario, ventas y kardex en tiempo real' },
   'stock-desk': { before: 'Hojas manuales sin control de turnos', after: 'Inventario, ventas y kardex en tiempo real' },
   'avs': { before: 'Sin página ni canal oficial verificable', after: 'Descarga directa APK + SHA-256 verificable' },

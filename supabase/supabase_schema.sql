@@ -163,5 +163,10 @@ insert into public.web_projects
    'Plataforma modular para Windows en desarrollo orientada a trabajar con enlaces y descargar vídeo o audio autorizado desde fuentes compatibles.',
    'https://studiolexair.ddns.net/lexairdownload/', '/portfolio/lexairdownload-desktop.webp',
    'Herramienta Digital', array['Windows', 'Vídeo', 'Audio', 'En desarrollo'],
-   'Página oficial del proyecto por Studio Lexair. La aplicación para Windows y la extensión están en desarrollo.', true, true, 8)
+   'Página oficial del proyecto por Studio Lexair. La aplicación para Windows y la extensión están en desarrollo.', true, true, 8),
+  ('yole-shop', 'Yole Shop · Tienda Online para Cuba',
+   'Tienda online para Cuba con más de 260 productos: calzado urbano, moda Shein y accesorios en CUP y USD, buscador inteligente, favoritos, carrito y pedidos directos por WhatsApp.',
+   'https://yoleshop.ddns.net/', '/portfolio/yoleshop-desktop.webp',
+   'Catálogo Avanzado', array['Tienda Online para Cuba', 'CUP / USD', 'Buscador Inteligente', 'WhatsApp'],
+   'Tienda online para Cuba (Santa Clara) desarrollada por Studio Lexair, con catálogo optimizado en WebP, buscador inteligente, panel administrativo, anuncios integrados y modo offline PWA.', true, true, 9)
 on conflict (slug) do nothing;
