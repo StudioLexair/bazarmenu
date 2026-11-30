@@ -1,12 +1,12 @@
 {
-  "version": "2026.11.30-studio-wolf-v10",
-  "releasedAt": "2026-11-30T17:00:00Z",
+  "version": "2026.11.30-studio-wolf-v11",
+  "releasedAt": "2026-11-30T17:45:00Z",
   "mandatory": true,
-  "title": "Nueva identidad Studio Lexair + Bazar en vivo",
-  "description": "Estrenamos el nuevo diseño Lobo Azul Marino & Cian, las 3 formas de solución digital y el directorio Bazar Studio Lexair en vivo.",
+  "title": "Tema claro corregido + nuevo Bazar Studio Lexair",
+  "description": "Corregimos el contraste completo del tema claro en portada y lanzamos el nuevo Bazar Studio Lexair estilo marketplace con su propio logo.",
   "features": [
-    "Nuevo diseño completo en portada con logo Lobo Studio Lexair",
-    "Bazar Studio Lexair (/bazar) con 7 días gratis → 2.500 CUP/mes",
-    "Tienda Única + Bazar (inicial 3× menor) y Pago Único a medida"
+    "Tema claro y tema oscuro integrados con 100 % de legibilidad",
+    "Nuevo Bazar Studio Lexair (/bazar) estilo marketplace con logo propio",
+    "Negocios en tendencia verificados y productos de alta demanda en vivo"
   ]
 }

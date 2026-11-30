@@ -2,6 +2,7 @@ import { setRobots, isPrivatePath } from '../lib/pageMeta';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import logoSquareInline from '../assets/logo-square-256.webp?inline';
+import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { FALLBACK_PLANS, effectivePlanPriceCup, formatCup } from '../data/repo';
 import { getInstallSnapshot, openInstallModal, resolveAppChannel, subscribeInstall } from '../pwa';
@@ -31,12 +32,20 @@ const MORE_ITEMS = [
   { to: '/resumen', label: 'Resumen comercial', hint: 'Todo en una sola página' },
 ];
 
-export function Logo() {
+export function Logo({ isBazar = false }: { isBazar?: boolean }) {
   return (
-    <Link to="/" className="brand" aria-label={`${BRAND.name}, ir al inicio`}>
-      <img src={logoSquareInline} alt="" width={40} height={40} className="brand__icon" />
+    <Link to={isBazar ? '/bazar' : '/'} className="brand" aria-label={isBazar ? 'Bazar Studio Lexair, inicio del Bazar' : `${BRAND.name}, ir al inicio`}>
+      <img src={isBazar ? logoBazarInline : logoSquareInline} alt="" width={40} height={40} className="brand__icon" />
       <span className="brand__text">
-        STUDIO <strong>LEXAIR</strong>
+        {isBazar ? (
+          <>
+            BAZAR <strong>LEXAIR</strong>
+          </>
+        ) : (
+          <>
+            STUDIO <strong>LEXAIR</strong>
+          </>
+        )}
       </span>
     </Link>
   );
@@ -226,6 +235,12 @@ export function Layout() {
     if (desc && (meta?.description || pathname !== '/')) {
       desc.setAttribute('content', meta?.description ?? 'Página no encontrada en Studio Lexair.');
     }
+    const isBazarRoute = pathname.startsWith('/bazar');
+    const iconHref = isBazarRoute ? '/brand/logo-bazar-192.png' : '/icons/icon-192.png';
+    const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const touchLink = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+    if (iconLink) iconLink.href = iconHref;
+    if (touchLink) touchLink.href = iconHref;
   }, [pathname]);
   const [scrolled, setScrolled] = useState(false);
   // El botón de WhatsApp empieza con el texto completo y, tras unos segundos, se encoge a solo el icono.
@@ -279,7 +294,7 @@ export function Layout() {
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
         <div className="container header-inner">
-          <Logo />
+          <Logo isBazar={pathname.startsWith('/bazar')} />
           <button
             type="button"
             className="menu-toggle"

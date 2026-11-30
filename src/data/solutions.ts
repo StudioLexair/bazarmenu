@@ -164,27 +164,50 @@ export const SOLUTION_MODULES: readonly CustomSolutionModule[] = [
   },
 ] as const;
 
-export type BazarCategory = 'Todos' | 'Moda y Calzado' | 'Repostería y Comida' | 'Hogar y Tecnología' | 'Servicios y Gestión';
+export type BazarCategory =
+  | 'Todos'
+  | 'Tienda general'
+  | 'Moda y Calzado'
+  | 'Repostería y Comida'
+  | 'Hogar y Tecnología'
+  | 'Juguetería'
+  | 'Servicios y Gestión';
 
 export interface BazarStoreItem {
   slug: string;
   name: string;
   category: Exclude<BazarCategory, 'Todos'>;
   city: string;
+  deliveryLabel: string;
   tagline: string;
   highlights: readonly string[];
   url: string;
   image: string;
+  avatar: string;
   embeddable: boolean;
   verifiedLabel: string;
 }
 
-export const BAZAR_CATEGORIES: readonly BazarCategory[] = [
-  'Todos',
-  'Moda y Calzado',
-  'Repostería y Comida',
-  'Hogar y Tecnología',
-  'Servicios y Gestión',
+export interface BazarDemandProduct {
+  id: string;
+  title: string;
+  priceLabel: string;
+  storeSlug: string;
+  storeName: string;
+  storeAvatar: string;
+  storeUrl: string;
+  category: Exclude<BazarCategory, 'Todos'>;
+  image: string;
+}
+
+export const BAZAR_CATEGORIES: readonly { id: BazarCategory; label: string; icon: string }[] = [
+  { id: 'Todos', label: 'Todos', icon: 'store' },
+  { id: 'Tienda general', label: 'Tienda general', icon: 'grid2' },
+  { id: 'Moda y Calzado', label: 'Moda y Calzado', icon: 'cart' },
+  { id: 'Repostería y Comida', label: 'Repostería y Comida', icon: 'utensils' },
+  { id: 'Hogar y Tecnología', label: 'Hogar y Tecnología', icon: 'bolt' },
+  { id: 'Juguetería', label: 'Juguetería', icon: 'sparkle' },
+  { id: 'Servicios y Gestión', label: 'Servicios y Gestión', icon: 'database' },
 ];
 
 export const BAZAR_INITIAL_STORES: readonly BazarStoreItem[] = [
@@ -193,22 +216,26 @@ export const BAZAR_INITIAL_STORES: readonly BazarStoreItem[] = [
     name: 'Yole Shop',
     category: 'Moda y Calzado',
     city: 'Santa Clara · Envíos',
+    deliveryLabel: 'Envíos y domicilio',
     tagline: 'Más de 430 artículos de calzado urbano, moda Shein y accesorios en CUP y USD con pedidos directos a WhatsApp.',
     highlights: ['+430 productos WebP', 'Red de gestores', 'Precios CUP / USD'],
     url: 'https://yoleshop.ddns.net/',
     image: '/portfolio/yoleshop-desktop.webp',
+    avatar: '/portfolio/yoleshop-mark.webp',
     embeddable: true,
     verifiedLabel: 'Tienda única + Bazar',
   },
   {
     slug: 'pequemodas',
     name: 'PequeModas-Juguetería',
-    category: 'Moda y Calzado',
+    category: 'Juguetería',
     city: 'Cuba',
+    deliveryLabel: 'Envíos',
     tagline: 'Tienda infantil con juguetes y ropa por talla/edad, buscador instantáneo, chat en vivo y carrito WhatsApp.',
     highlights: ['Ropa infantil y juguetes', 'Filtros por edad/talla', 'CUP / USD'],
     url: 'https://pequemodas.vercel.app/',
     image: '/portfolio/pequemodas-desktop.webp',
+    avatar: '/portfolio/pequemodas-desktop.webp',
     embeddable: true,
     verifiedLabel: 'Tienda única + Bazar',
   },
@@ -217,24 +244,111 @@ export const BAZAR_INITIAL_STORES: readonly BazarStoreItem[] = [
     name: "Meñi's Cake",
     category: 'Repostería y Comida',
     city: 'Santa Clara',
+    deliveryLabel: 'Por encargo · Domicilio',
     tagline: 'Repostería artesanal por encargo en Santa Clara: cakes de nata, pistacho, dulces finos y Asesora Dulce.',
     highlights: ['Encargos 1–3 pisos', 'Catálogo offline rápido', 'WhatsApp directo'],
     url: 'https://menis-cake.vercel.app/',
     image: '/portfolio/menis-cake-desktop.webp',
+    avatar: '/portfolio/menis-b.webp',
     embeddable: true,
     verifiedLabel: 'Catálogo verificado',
   },
   {
     slug: 'stockdesk',
-    name: 'StockDesk · Sistema Comercial',
+    name: 'StockDesk · Inventario',
     category: 'Servicios y Gestión',
     city: 'Toda Cuba',
+    deliveryLabel: 'Windows · Android · Web',
     tagline: 'Control de inventario, ventas por turno, kardex y cajas múltiples para tiendas y almacenes.',
     highlights: ['Windows · Android · Web', 'Árbol de cajas', 'Sincronización en vivo'],
     url: 'https://studiolexair.ddns.net/stockdesk',
     image: '/portfolio/stockdesk-desktop.webp',
+    avatar: '/stockdesk/assets/icon-192.png',
     embeddable: true,
     verifiedLabel: 'Solución Studio Lexair',
+  },
+  {
+    slug: 'carimarshow',
+    name: 'CarimarShow',
+    category: 'Tienda general',
+    city: 'Cuba',
+    deliveryLabel: 'App Web · Android · PC',
+    tagline: 'Catálogo audiovisual rápido para explorar películas, series y guardar tu lista sin registro.',
+    highlights: ['PWA + Android + PC', 'Búsqueda al instante', 'Sin registro'],
+    url: 'https://carimarshow.vercel.app/',
+    image: '/portfolio/carimarshow-desktop.webp',
+    avatar: '/portfolio/carimarshow-b.webp',
+    embeddable: true,
+    verifiedLabel: 'Catálogo conectado',
+  },
+];
+
+export const BAZAR_DEMAND_PRODUCTS: readonly BazarDemandProduct[] = [
+  {
+    id: 'yole-calzado',
+    title: 'Tenis Urbanos Nike, Jordan & Adidas',
+    priceLabel: 'Desde 25.000 CUP',
+    storeSlug: 'yole-shop',
+    storeName: 'Yole Shop',
+    storeAvatar: '/portfolio/yoleshop-mark.webp',
+    storeUrl: 'https://yoleshop.ddns.net/',
+    category: 'Moda y Calzado',
+    image: '/portfolio/yoleshop-calzado.webp',
+  },
+  {
+    id: 'yole-shein',
+    title: 'Moda Shein · Ropa y Accesorios',
+    priceLabel: 'Catálogo CUP / USD',
+    storeSlug: 'yole-shop',
+    storeName: 'Yole Shop',
+    storeAvatar: '/portfolio/yoleshop-mark.webp',
+    storeUrl: 'https://yoleshop.ddns.net/',
+    category: 'Moda y Calzado',
+    image: '/portfolio/yoleshop-shein.webp',
+  },
+  {
+    id: 'yole-solares',
+    title: 'Kits Solares y Respaldo de Energía',
+    priceLabel: 'Ver disponibilidad',
+    storeSlug: 'yole-shop',
+    storeName: 'Yole Shop',
+    storeAvatar: '/portfolio/yoleshop-mark.webp',
+    storeUrl: 'https://yoleshop.ddns.net/',
+    category: 'Hogar y Tecnología',
+    image: '/portfolio/yoleshop-solares.webp',
+  },
+  {
+    id: 'yole-movilidad',
+    title: 'Movilidad Eléctrica y Accesorios',
+    priceLabel: 'Precios al día',
+    storeSlug: 'yole-shop',
+    storeName: 'Yole Shop',
+    storeAvatar: '/portfolio/yoleshop-mark.webp',
+    storeUrl: 'https://yoleshop.ddns.net/',
+    category: 'Hogar y Tecnología',
+    image: '/portfolio/yoleshop-movilidad.webp',
+  },
+  {
+    id: 'menis-cake-nata',
+    title: 'Cakes de Nata, Pistacho y Encargos',
+    priceLabel: '1 a 3 pisos · Santa Clara',
+    storeSlug: 'menis-cake',
+    storeName: "Meñi's Cake",
+    storeAvatar: '/portfolio/menis-b.webp',
+    storeUrl: 'https://menis-cake.vercel.app/',
+    category: 'Repostería y Comida',
+    image: '/portfolio/menis-c.webp',
+  },
+  {
+    id: 'peque-juguetes',
+    title: 'Ropa Infantil y Juguetería por Edad',
+    priceLabel: 'Catálogo CUP / USD',
+    storeSlug: 'pequemodas',
+    storeName: 'PequeModas',
+    storeAvatar: '/portfolio/pequemodas-desktop.webp',
+    storeUrl: 'https://pequemodas.vercel.app/',
+    category: 'Juguetería',
+    image: '/portfolio/pequemodas-desktop.webp',
   },
 ];
 
