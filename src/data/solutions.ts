@@ -167,16 +167,59 @@ export const SOLUTION_MODULES: readonly CustomSolutionModule[] = [
 export type BazarCategory =
   | 'Todos'
   | 'Tienda general'
-  | 'Moda y Calzado'
-  | 'Repostería y Comida'
-  | 'Hogar y Tecnología'
+  | 'Catálogo'
+  | 'Belleza'
+  | 'Combos'
+  | 'Tienda de regalos'
+  | 'Ropa'
+  | 'Restaurante'
+  | 'Cafetería y Comida rápida'
+  | 'Dulcería'
+  | 'Arte / Artesanías'
+  | 'Artículos de aseo'
+  | 'Bar'
+  | 'Hogar y decoración'
+  | 'Grocery o Bodegón'
+  | 'Ferretería'
+  | 'Perfumería'
+  | 'Cosmética natural'
+  | 'Ropa deportiva'
+  | 'Joyería y relojería'
+  | 'Salud / Farmacia'
+  | 'Carnicería'
+  | 'Gym'
+  | 'Café'
+  | 'Heladería'
+  | 'Tienda de mascotas'
+  | 'Pizzería'
+  | 'Impresión y personalización'
+  | 'Móviles y accesorios'
+  | 'Organización de eventos'
+  | 'Sex Shop'
   | 'Juguetería'
-  | 'Servicios y Gestión';
+  | 'Productos naturales'
+  | 'Marketing y publicidad'
+  | 'Computadoras y accesorios'
+  | 'Tiendas de videojuegos'
+  | 'Artículos para bebés'
+  | 'Hamburguesería'
+  | 'Panadería'
+  | 'Servicio informático'
+  | 'Enoteca'
+  | 'Floristería'
+  | 'Imprenta'
+  | 'Pescadería'
+  | 'Automotriz'
+  | 'Servicio de fotografía'
+  | 'Óptica'
+  | 'Academia'
+  | 'Consultoría';
 
 export interface BazarStoreItem {
   slug: string;
   name: string;
   category: Exclude<BazarCategory, 'Todos'>;
+  extraCategories?: readonly Exclude<BazarCategory, 'Todos'>[];
   city: string;
   deliveryLabel: string;
   tagline: string;
@@ -197,27 +240,71 @@ export interface BazarDemandProduct {
   storeAvatar: string;
   storeUrl: string;
   category: Exclude<BazarCategory, 'Todos'>;
+  extraCategories?: readonly Exclude<BazarCategory, 'Todos'>[];
   image: string;
 }
 
 export const BAZAR_CATEGORIES: readonly { id: BazarCategory; label: string; icon: string }[] = [
   { id: 'Todos', label: 'Todos', icon: 'store' },
-  { id: 'Tienda general', label: 'Tienda general', icon: 'grid2' },
-  { id: 'Moda y Calzado', label: 'Moda y Calzado', icon: 'cart' },
-  { id: 'Repostería y Comida', label: 'Repostería y Comida', icon: 'utensils' },
-  { id: 'Hogar y Tecnología', label: 'Hogar y Tecnología', icon: 'bolt' },
-  { id: 'Juguetería', label: 'Juguetería', icon: 'sparkle' },
-  { id: 'Servicios y Gestión', label: 'Servicios y Gestión', icon: 'database' },
+  { id: 'Tienda general', label: 'Tienda general', icon: 'shopbag' },
+  { id: 'Catálogo', label: 'Catálogo', icon: 'book' },
+  { id: 'Belleza', label: 'Belleza', icon: 'beauty' },
+  { id: 'Combos', label: 'Combos', icon: 'basket' },
+  { id: 'Tienda de regalos', label: 'Tienda de regalos', icon: 'gift' },
+  { id: 'Ropa', label: 'Ropa', icon: 'shirt' },
+  { id: 'Restaurante', label: 'Restaurante', icon: 'utensils' },
+  { id: 'Cafetería y Comida rápida', label: 'Cafetería y Comida rápida', icon: 'fastfood' },
+  { id: 'Dulcería', label: 'Dulcería', icon: 'candy' },
+  { id: 'Arte / Artesanías', label: 'Arte / Artesanías', icon: 'vase' },
+  { id: 'Artículos de aseo', label: 'Artículos de aseo', icon: 'cleaning' },
+  { id: 'Bar', label: 'Bar', icon: 'cocktail' },
+  { id: 'Hogar y decoración', label: 'Hogar y decoración', icon: 'lamp' },
+  { id: 'Grocery o Bodegón', label: 'Grocery o Bodegón', icon: 'grocery' },
+  { id: 'Ferretería', label: 'Ferretería', icon: 'hammer' },
+  { id: 'Perfumería', label: 'Perfumería', icon: 'perfume' },
+  { id: 'Cosmética natural', label: 'Cosmética natural', icon: 'mortar' },
+  { id: 'Ropa deportiva', label: 'Ropa deportiva', icon: 'sportwear' },
+  { id: 'Joyería y relojería', label: 'Joyería y relojería', icon: 'diamond' },
+  { id: 'Salud / Farmacia', label: 'Salud / Farmacia', icon: 'capsule' },
+  { id: 'Carnicería', label: 'Carnicería', icon: 'meat' },
+  { id: 'Gym', label: 'Gym', icon: 'dumbbell' },
+  { id: 'Café', label: 'Café', icon: 'coffee' },
+  { id: 'Heladería', label: 'Heladería', icon: 'icecream' },
+  { id: 'Tienda de mascotas', label: 'Tienda de mascotas', icon: 'paw' },
+  { id: 'Pizzería', label: 'Pizzería', icon: 'pizza' },
+  { id: 'Impresión y personalización', label: 'Impresión y personalización', icon: 'tshirtPrint' },
+  { id: 'Móviles y accesorios', label: 'Móviles y accesorios', icon: 'phone' },
+  { id: 'Organización de eventos', label: 'Organización de eventos', icon: 'eventCalendar' },
+  { id: 'Sex Shop', label: 'Sex Shop', icon: 'intimacy' },
+  { id: 'Juguetería', label: 'Juguetería', icon: 'teddy' },
+  { id: 'Productos naturales', label: 'Productos naturales', icon: 'leaves' },
+  { id: 'Marketing y publicidad', label: 'Marketing y publicidad', icon: 'megaphone' },
+  { id: 'Computadoras y accesorios', label: 'Computadoras y accesorios', icon: 'monitor' },
+  { id: 'Tiendas de videojuegos', label: 'Tiendas de videojuegos', icon: 'gamepad' },
+  { id: 'Artículos para bebés', label: 'Artículos para bebés', icon: 'babyBottle' },
+  { id: 'Hamburguesería', label: 'Hamburguesería', icon: 'burger' },
+  { id: 'Panadería', label: 'Panadería', icon: 'croissant' },
+  { id: 'Servicio informático', label: 'Servicio informático', icon: 'laptopClick' },
+  { id: 'Enoteca', label: 'Enoteca', icon: 'grapes' },
+  { id: 'Floristería', label: 'Floristería', icon: 'flower' },
+  { id: 'Imprenta', label: 'Imprenta', icon: 'printer' },
+  { id: 'Pescadería', label: 'Pescadería', icon: 'fish' },
+  { id: 'Automotriz', label: 'Automotriz', icon: 'car' },
+  { id: 'Servicio de fotografía', label: 'Servicio de fotografía', icon: 'camera' },
+  { id: 'Óptica', label: 'Óptica', icon: 'glasses' },
+  { id: 'Academia', label: 'Academia', icon: 'gradCap' },
+  { id: 'Consultoría', label: 'Consultoría', icon: 'chatDots' },
 ];
 
 export const BAZAR_INITIAL_STORES: readonly BazarStoreItem[] = [
   {
     slug: 'yole-shop',
     name: 'Yole Shop',
-    category: 'Moda y Calzado',
+    category: 'Ropa',
+    extraCategories: ['Tienda general', 'Ropa deportiva', 'Hogar y decoración', 'Automotriz'],
     city: 'Santa Clara · Envíos',
     deliveryLabel: 'Envíos y domicilio',
-    tagline: 'Más de 430 artículos de calzado urbano, moda Shein y accesorios en CUP y USD con pedidos directos a WhatsApp.',
+    tagline: 'Más de 430 artículos de calzado urbano, moda Shein, kits solares y accesorios en CUP y USD con pedidos directos a WhatsApp.',
     highlights: ['+430 productos WebP', 'Red de gestores', 'Precios CUP / USD'],
     url: 'https://yoleshop.ddns.net/',
     image: '/portfolio/yoleshop-desktop.webp',
@@ -229,6 +316,7 @@ export const BAZAR_INITIAL_STORES: readonly BazarStoreItem[] = [
     slug: 'pequemodas',
     name: 'PequeModas-Juguetería',
     category: 'Juguetería',
+    extraCategories: ['Artículos para bebés', 'Ropa', 'Tienda de regalos'],
     city: 'Cuba',
     deliveryLabel: 'Envíos',
     tagline: 'Tienda infantil con juguetes y ropa por talla/edad, buscador instantáneo, chat en vivo y carrito WhatsApp.',
@@ -242,7 +330,8 @@ export const BAZAR_INITIAL_STORES: readonly BazarStoreItem[] = [
   {
     slug: 'menis-cake',
     name: "Meñi's Cake",
-    category: 'Repostería y Comida',
+    category: 'Dulcería',
+    extraCategories: ['Cafetería y Comida rápida', 'Panadería', 'Organización de eventos'],
     city: 'Santa Clara',
     deliveryLabel: 'Por encargo · Domicilio',
     tagline: 'Repostería artesanal por encargo en Santa Clara: cakes de nata, pistacho, dulces finos y Asesora Dulce.',
@@ -256,7 +345,8 @@ export const BAZAR_INITIAL_STORES: readonly BazarStoreItem[] = [
   {
     slug: 'stockdesk',
     name: 'StockDesk · Inventario',
-    category: 'Servicios y Gestión',
+    category: 'Servicio informático',
+    extraCategories: ['Consultoría', 'Catálogo'],
     city: 'Toda Cuba',
     deliveryLabel: 'Windows · Android · Web',
     tagline: 'Control de inventario, ventas por turno, kardex y cajas múltiples para tiendas y almacenes.',
@@ -270,7 +360,8 @@ export const BAZAR_INITIAL_STORES: readonly BazarStoreItem[] = [
   {
     slug: 'carimarshow',
     name: 'CarimarShow',
-    category: 'Tienda general',
+    category: 'Catálogo',
+    extraCategories: ['Tienda general'],
     city: 'Cuba',
     deliveryLabel: 'App Web · Android · PC',
     tagline: 'Catálogo audiovisual rápido para explorar películas, series y guardar tu lista sin registro.',
@@ -292,7 +383,8 @@ export const BAZAR_DEMAND_PRODUCTS: readonly BazarDemandProduct[] = [
     storeName: 'Yole Shop',
     storeAvatar: '/portfolio/yoleshop-mark.webp',
     storeUrl: 'https://yoleshop.ddns.net/',
-    category: 'Moda y Calzado',
+    category: 'Ropa',
+    extraCategories: ['Ropa deportiva', 'Tienda general'],
     image: '/portfolio/yoleshop-calzado.webp',
   },
   {
@@ -303,7 +395,8 @@ export const BAZAR_DEMAND_PRODUCTS: readonly BazarDemandProduct[] = [
     storeName: 'Yole Shop',
     storeAvatar: '/portfolio/yoleshop-mark.webp',
     storeUrl: 'https://yoleshop.ddns.net/',
-    category: 'Moda y Calzado',
+    category: 'Ropa',
+    extraCategories: ['Belleza', 'Tienda de regalos'],
     image: '/portfolio/yoleshop-shein.webp',
   },
   {
@@ -314,7 +407,8 @@ export const BAZAR_DEMAND_PRODUCTS: readonly BazarDemandProduct[] = [
     storeName: 'Yole Shop',
     storeAvatar: '/portfolio/yoleshop-mark.webp',
     storeUrl: 'https://yoleshop.ddns.net/',
-    category: 'Hogar y Tecnología',
+    category: 'Hogar y decoración',
+    extraCategories: ['Ferretería', 'Tienda general'],
     image: '/portfolio/yoleshop-solares.webp',
   },
   {
@@ -325,7 +419,8 @@ export const BAZAR_DEMAND_PRODUCTS: readonly BazarDemandProduct[] = [
     storeName: 'Yole Shop',
     storeAvatar: '/portfolio/yoleshop-mark.webp',
     storeUrl: 'https://yoleshop.ddns.net/',
-    category: 'Hogar y Tecnología',
+    category: 'Automotriz',
+    extraCategories: ['Tienda general'],
     image: '/portfolio/yoleshop-movilidad.webp',
   },
   {
@@ -336,7 +431,8 @@ export const BAZAR_DEMAND_PRODUCTS: readonly BazarDemandProduct[] = [
     storeName: "Meñi's Cake",
     storeAvatar: '/portfolio/meniscake-mark.png',
     storeUrl: 'https://menis-cake.vercel.app/',
-    category: 'Repostería y Comida',
+    category: 'Dulcería',
+    extraCategories: ['Cafetería y Comida rápida', 'Panadería'],
     image: '/portfolio/menis-c.webp',
   },
   {
@@ -348,6 +444,7 @@ export const BAZAR_DEMAND_PRODUCTS: readonly BazarDemandProduct[] = [
     storeAvatar: '/portfolio/pequemodas-mark.png',
     storeUrl: 'https://pequemodas.vercel.app/',
     category: 'Juguetería',
+    extraCategories: ['Artículos para bebés', 'Ropa'],
     image: '/portfolio/pequemodas-desktop.webp',
   },
 ];

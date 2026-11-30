@@ -1,12 +1,12 @@
 {
-  "version": "2026.11.30-studio-wolf-v13",
-  "releasedAt": "2026-11-30T20:15:00Z",
+  "version": "2026.11.30-studio-wolf-v14",
+  "releasedAt": "2026-11-30T21:00:00Z",
   "mandatory": true,
-  "title": "Bazar Studio Lexair blanco limpio + azul clarito y enlace directo",
-  "description": "Cambiamos el Bazar al tema simple claro por defecto con azul clarito suave (sin neón), nuevo logo celeste de tienda/catálogo y apertura directa de cada tienda sin visor modal.",
+  "title": "Bazar centrado, 49 categorías con iconos y publicación directa",
+  "description": "Bloqueamos el Bazar en modo claro limpio con azul clarito y contraste perfecto, centramos categorías y Negocios en Tendencia, sumamos todos los iconos de rubros y activamos el formulario directo de publicación.",
   "features": [
-    "Tema blanco limpio por defecto con azul clarito suave estilo marketplace (sin neón)",
-    "Al tocar cualquier tienda o producto se abre directamente su dirección real sin ventana previsualizadora",
-    "Nuevo logo celeste de tienda/catálogo sin lobo y splash claro al instante"
+    "Solo tema claro limpio sin botón de tema oscuro y contraste corregido en todo el bloque inferior",
+    "Categorías centradas arriba con los 49 rubros e iconos propios y Negocios en Tendencia centrados",
+    "Formulario directo abajo para crear o conectar tu negocio en el Bazar en segundos (7 días gratis)"
   ]
 }

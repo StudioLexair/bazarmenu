@@ -65,19 +65,21 @@ describe('navegación y páginas', () => {
     expect(screen.getAllByText(/sin entrega de código fuente/).length).toBeGreaterThan(0);
   });
 
-  it('la ruta /bazar funciona como aplicación independiente clara estilo marketplace, sin barra corporativa ni modal previsualizador, abriendo cada tienda directo en su URL', async () => {
+  it('la ruta /bazar funciona como aplicación independiente solo clara, sin botón de tema ni modal previsualizador, con las 49 categorías y publicación directa', async () => {
     const { container } = renderAt('/bazar');
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1, name: /Bazar Studio Lexair/ })).toBeInTheDocument(),
     );
-    expect(container.querySelector('.bazar-market')).toHaveAttribute('data-bazar-theme', 'light');
+    expect(container.querySelector('.bazar-theme-toggle')).toBeNull();
     expect(screen.queryByRole('navigation', { name: /Principal/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Volver/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ver catálogo en vivo/i })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Yole Shop/ }).every((el) => el.getAttribute('href') === 'https://yoleshop.ddns.net/')).toBe(true);
+    expect(screen.getAllByRole('tab').length).toBeGreaterThanOrEqual(45);
+    expect(screen.getByRole('button', { name: /Publicar ahora · Activar 7 días gratis/ })).toBeInTheDocument();
     expect(screen.getByText(/7 días de prueba gratis/)).toBeInTheDocument();
     expect(screen.getByText('2.500 CUP')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Repostería y Comida' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Dulcería' }));
     expect(screen.getByRole('heading', { level: 3, name: "Meñi's Cake" })).toBeInTheDocument();
   });
 
