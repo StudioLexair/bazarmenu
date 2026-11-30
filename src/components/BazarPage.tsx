@@ -15,7 +15,6 @@ import { useProjects } from '../data/useRepoData';
 import { whatsappLink } from '../content';
 import { submitLead } from '../lib/leads';
 import { Icon } from './Icon';
-import { RepoViewer } from './RepoViewer';
 import { SiteAds } from './SiteAds';
 
 function mapDirectoryProject(p: RepoProject): BazarStoreItem | null {
@@ -53,19 +52,21 @@ export function BazarPage() {
   const [category, setCategory] = useState<BazarCategory>('Todos');
   const [query, setQuery] = useState('');
   const [cycleIdx, setCycleIdx] = useState(0);
-  const [viewerProject, setViewerProject] = useState<RepoProject | null>(null);
-  const [theme, setTheme] = useState<'dark' | 'light'>(() =>
-    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-  );
+  const [bazarTheme, setBazarTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('lexair-bazar-theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const catsRef = useRef<HTMLDivElement>(null);
   const trendingRef = useRef<HTMLDivElement>(null);
 
   const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
+    const next = bazarTheme === 'light' ? 'dark' : 'light';
+    setBazarTheme(next);
     try {
-      localStorage.setItem('lexair-theme', next);
+      localStorage.setItem('lexair-bazar-theme', next);
     } catch {
       /* almacenamiento no disponible */
     }
@@ -132,38 +133,17 @@ export function BazarPage() {
     el.scrollBy({ left: dir * 280, behavior: 'smooth' });
   };
 
-  const openPreview = (store: BazarStoreItem) => {
-    const match = projects.find((p) => p.slug === store.slug);
-    setViewerProject(
-      match ?? {
-        id: `bazar-${store.slug}`,
-        slug: store.slug,
-        title: store.name,
-        description: store.tagline,
-        project_url: store.url,
-        image_url: store.image,
-        category: 'Catálogo Avanzado',
-        tags: [...store.highlights],
-        note: `${store.verifiedLabel} · ${store.city}`,
-        embeddable: store.embeddable,
-        featured: true,
-        active: true,
-        sort_order: 0,
-      },
-    );
-  };
-
   return (
-    <div className="bazar-market">
-      {/* Cabecera independiente de Bazar Studio Lexair (sin barra corporativa ni Volver) */}
+    <div className="bazar-market" data-bazar-theme={bazarTheme}>
+      {/* Cabecera simple y limpia estilo marketplace con azul clarito */}
       <header className="bazar-market-top" aria-labelledby="bazar-title">
         <div className="container">
           <div className="bazar-top-bar">
             <Link to="/bazar" className="bazar-brand-pill" aria-label="Inicio de Bazar Studio Lexair">
-              <img src={logoBazarInline} alt="Logo Bazar Studio Lexair" width={46} height={46} className="bazar-brand-pill__img" />
+              <img src={logoBazarInline} alt="Logo Bazar Studio Lexair" width={42} height={42} className="bazar-brand-pill__img" />
               <div>
                 <h1 id="bazar-title" className="bazar-top-title">
-                  {highlightedStore ? `${highlightedStore.name} · Bazar Studio Lexair` : 'Bazar Studio Lexair'}
+                  {highlightedStore ? `${highlightedStore.name} · Bazar` : 'Bazar Studio Lexair'}
                 </h1>
                 <p className="bazar-top-sub">Catálogos y tiendas verificadas en Cuba</p>
               </div>
@@ -196,13 +176,13 @@ export function BazarPage() {
             </form>
 
             <div className="bazar-top-actions">
-              <a href="#bazar-planes" className="btn bazar-btn-primary btn--small">
+              <a href="#bazar-planes" className="btn bazar-btn-sky btn--small">
                 + Publicar negocio · 7 días gratis
               </a>
             </div>
           </div>
 
-          {/* Tira horizontal de categorías con iconos */}
+          {/* Tira horizontal limpia de categorías */}
           <div className="bazar-cats-wrap">
             <div ref={catsRef} className="bazar-cats-rail" role="tablist" aria-label="Categorías del Bazar">
               {BAZAR_CATEGORIES.map((cat) => (
@@ -238,9 +218,14 @@ export function BazarPage() {
           <section className="bazar-section" aria-label={`Ficha destacada de ${highlightedStore.name}`}>
             <div className="container">
               <article className="card bazar-spotlight">
-                <div className="bazar-spotlight__img">
-                  <img src={highlightedStore.image} alt={`Vista previa de ${highlightedStore.name}`} width={640} height={400} />
-                </div>
+                <a
+                  href={highlightedStore.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bazar-spotlight__img"
+                >
+                  <img src={highlightedStore.image} alt={`Catálogo de ${highlightedStore.name}`} width={640} height={400} />
+                </a>
                 <div className="bazar-spotlight__body">
                   <div className="bazar-card__badges">
                     <span className="bazar-tag">{highlightedStore.category}</span>
@@ -255,12 +240,9 @@ export function BazarPage() {
                     ))}
                   </ul>
                   <div className="bazar-card__actions">
-                    <a className="btn bazar-btn-primary" href={highlightedStore.url} target="_blank" rel="noopener noreferrer">
+                    <a className="btn bazar-btn-sky" href={highlightedStore.url} target="_blank" rel="noopener noreferrer">
                       Abrir tienda <Icon name="external" size={14} />
                     </a>
-                    <button type="button" className="btn btn--ghost" onClick={() => openPreview(highlightedStore)}>
-                      Vista previa aquí
-                    </button>
                     <Link to="/bazar" className="btn btn--ghost">
                       Ver todo el Bazar
                     </Link>
@@ -271,7 +253,7 @@ export function BazarPage() {
           </section>
         )}
 
-        {/* Negocios en Tendencia (avatares circulares con logos reales e insignia verificada) */}
+        {/* Negocios en Tendencia: al tocar abre DIRECTAMENTE la dirección del negocio */}
         <section className="bazar-section" aria-labelledby="bazar-trending-title">
           <div className="container">
             <div className="bazar-section__head">
@@ -291,11 +273,12 @@ export function BazarPage() {
 
             <div ref={trendingRef} className="bazar-trending-rail">
               {stores.map((store) => (
-                <button
+                <a
                   key={store.slug}
-                  type="button"
+                  href={store.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="bazar-circle-card"
-                  onClick={() => openPreview(store)}
                 >
                   <span className="bazar-circle-card__avatar">
                     <img src={store.avatar} alt={store.name} width={96} height={96} loading="lazy" />
@@ -307,12 +290,12 @@ export function BazarPage() {
                     </span>
                   </span>
                   <span className="bazar-circle-card__city">{store.city}</span>
-                </button>
+                </a>
               ))}
 
               <a href="#bazar-planes" className="bazar-circle-card bazar-circle-card--join">
                 <span className="bazar-circle-card__avatar is-dashed">
-                  <img src={logoBazarInline} alt="" width={62} height={62} />
+                  <img src={logoBazarInline} alt="" width={60} height={60} />
                 </span>
                 <span className="bazar-circle-card__name">
                   <span>Tu negocio aquí</span>
@@ -323,7 +306,7 @@ export function BazarPage() {
           </div>
         </section>
 
-        {/* Productos Alta Demanda */}
+        {/* Productos Alta Demanda: abre directo el catálogo correspondiente */}
         {filteredProducts.length > 0 && (
           <section className="bazar-section" aria-labelledby="bazar-demand-title">
             <div className="container">
@@ -367,13 +350,13 @@ export function BazarPage() {
           </section>
         )}
 
-        {/* Directorio completo de Tiendas */}
+        {/* Directorio de tiendas conectadas: enlace directo a cada tienda, sin modal de previsualización */}
         <section className="bazar-section" aria-labelledby="bazar-directory-title">
           <div className="container">
             <div className="bazar-section__head">
               <div>
                 <span className="bazar-section__eyebrow">Directorio activo</span>
-                <h2 id="bazar-directory-title">Negocios y vitrinas conectadas</h2>
+                <h2 id="bazar-directory-title">Tiendas y catálogos en vivo</h2>
               </div>
               <span className="bazar-section__hint">{filteredStores.length} tiendas visibles</span>
             </div>
@@ -396,7 +379,12 @@ export function BazarPage() {
               <div className="bazar-grid">
                 {filteredStores.map((store) => (
                   <article key={store.slug} className="card bazar-card">
-                    <div className="bazar-card__thumb">
+                    <a
+                      href={store.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bazar-card__thumb"
+                    >
                       <img
                         src={store.image}
                         alt={`Catálogo de ${store.name}`}
@@ -407,13 +395,17 @@ export function BazarPage() {
                       />
                       <span className="bazar-card__pill">{store.verifiedLabel}</span>
                       <span className="bazar-card__delivery">{store.deliveryLabel}</span>
-                    </div>
+                    </a>
                     <div className="bazar-card__body">
                       <div className="bazar-card__meta">
                         <span>{store.category}</span>
                         <span>{store.city}</span>
                       </div>
-                      <h3 className="bazar-card__title">{store.name}</h3>
+                      <h3 className="bazar-card__title">
+                        <a href={store.url} target="_blank" rel="noopener noreferrer">
+                          {store.name}
+                        </a>
+                      </h3>
                       <p className="bazar-card__desc">{store.tagline}</p>
                       <ul className="bazar-card__tags">
                         {store.highlights.map((h) => (
@@ -421,11 +413,8 @@ export function BazarPage() {
                         ))}
                       </ul>
                       <div className="bazar-card__actions">
-                        <button type="button" className="btn bazar-btn-primary btn--small" onClick={() => openPreview(store)}>
-                          Ver catálogo en vivo
-                        </button>
-                        <a className="btn btn--ghost btn--small" href={store.url} target="_blank" rel="noopener noreferrer">
-                          Ir al enlace <Icon name="external" size={13} />
+                        <a className="btn bazar-btn-sky btn--small btn--block" href={store.url} target="_blank" rel="noopener noreferrer">
+                          Abrir tienda <Icon name="external" size={13} />
                         </a>
                       </div>
                     </div>
@@ -436,19 +425,19 @@ export function BazarPage() {
           </div>
         </section>
 
-        {/* Bloque de alta para comerciantes */}
+        {/* Bloque limpio y luminoso para comerciantes */}
         <section id="bazar-planes" className="bazar-section bazar-merchant-band" aria-labelledby="bazar-merchant-title">
           <div className="container bazar-merchant-grid">
             <div className="bazar-merchant-copy">
               <div className="bazar-merchant-brand">
-                <img src={logoBazarInline} alt="" width={44} height={44} />
+                <img src={logoBazarInline} alt="" width={42} height={42} />
                 <span className="bazar-eyebrow-pill">Para dueños de negocios</span>
               </div>
               <h2 id="bazar-merchant-title">
                 Pon tu tienda en Bazar Studio Lexair hoy y pruébalo 7 días gratis.
               </h2>
               <p className="lead">
-                Muestra tus productos en una vitrina hecha para vender en Cuba, sin comisiones por venta. Si prefieres tu propio enlace exclusivo además de salir aquí, también puedes activar tu <strong>Tienda Única + Bazar</strong> desde 12.000 CUP iniciales.
+                Muestra tus productos en un bazar simple y rápido hecho para Cuba, sin comisiones por venta. Cuando un cliente toca tu negocio, entra directo a tu catálogo. Si prefieres tu propio enlace exclusivo además de salir aquí, activa tu <strong>Tienda Única + Bazar</strong> desde 12.000 CUP iniciales.
               </p>
               <div className="bazar-merchant-box__actions">
                 <Link to="/planes#configurador" className="btn btn--ghost btn--lg">
@@ -457,7 +446,7 @@ export function BazarPage() {
               </div>
             </div>
 
-            <aside className="bazar-offer-card bazar-offer-card--emerald" aria-label="Oferta para negocios en el Bazar">
+            <aside className="bazar-offer-card bazar-offer-card--sky" aria-label="Oferta para negocios en el Bazar">
               <div className="bazar-offer-card__head">
                 <span className="bazar-offer-card__badge">7 días de prueba gratis</span>
                 <span className="bazar-offer-card__meta">0 % comisiones por venta</span>
@@ -485,7 +474,7 @@ export function BazarPage() {
                   : 'Prueba 7 días reales gratis y continúa por 2.500 CUP/mes o ahorra pagando por ciclos.'}
               </p>
               <a
-                className="btn bazar-btn-amber btn--block"
+                className="btn bazar-btn-sky btn--block"
                 href={bazarJoinLink(activeCycle)}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -520,11 +509,11 @@ export function BazarPage() {
         type="button"
         className="theme-toggle bazar-theme-toggle"
         onClick={toggleTheme}
-        aria-pressed={theme === 'light'}
-        aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-        title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+        aria-pressed={bazarTheme === 'dark'}
+        aria-label={bazarTheme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'}
+        title={bazarTheme === 'light' ? 'Modo oscuro' : 'Modo claro'}
       >
-        <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={20} />
+        <Icon name={bazarTheme === 'light' ? 'moon' : 'sun'} size={20} />
       </button>
 
       <a
@@ -534,12 +523,10 @@ export function BazarPage() {
         rel="noopener noreferrer"
         aria-label="Escribir a Bazar Studio Lexair por WhatsApp"
       >
-        <Icon name="whatsapp" size={22} /> <span className="wa-float__label">Escribir por WhatsApp</span>
+        <Icon name="whatsapp" size={22} /> <span className="wa-float__label">WhatsApp</span>
       </a>
 
       <SiteAds projectSlug="studiolexair" slot="floating" />
-
-      {viewerProject && <RepoViewer project={viewerProject} onClose={() => setViewerProject(null)} />}
     </div>
   );
 }
