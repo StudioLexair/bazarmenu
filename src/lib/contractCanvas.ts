@@ -131,8 +131,8 @@ export function drawComprobante(canvas: HTMLCanvasElement, c: ContractView, opts
   ctx.fillRect(0, 0, W, totalH);
 
   const grad = ctx.createLinearGradient(0, 0, W, 220);
-  grad.addColorStop(0, '#38bdf8');
-  grad.addColorStop(1, '#1d4ed8');
+  grad.addColorStop(0, '#061629');
+  grad.addColorStop(1, '#0b335c');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, 220);
 

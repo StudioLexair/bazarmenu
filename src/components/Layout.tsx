@@ -13,6 +13,7 @@ import { useControlBindings, type BoundControl } from '../lib/controlMap';
 
 // Enlaces principales; Preguntas, Colaboradores y Embajadores van en «Más».
 const NAV_ITEMS = [
+  { to: '/bazar', label: 'Bazar' },
   { to: '/servicios', label: 'Servicios' },
   { to: '/portafolio', label: 'Portafolio' },
   { to: '/planes', label: 'Planes' },
@@ -120,11 +121,12 @@ function MoreMenu({ showInstall, onOpenInstall }: { showInstall: boolean; onOpen
 
 // Título y descripción propios de cada página (para buscadores y para las pestañas abiertas).
 const PAGE_META: Record<string, { title: string; description?: string }> = {
-  '/': { title: 'Desarrollo digital a tu medida', description: 'Studio Lexair crea páginas web, catálogos, bots con IA y sistemas de gestión únicos para tu negocio. Planes con precio claro en CUP y contacto directo por WhatsApp.' },
+  '/': { title: 'Soluciones digitales a tu medida', description: 'Studio Lexair: prueba 7 días gratis en nuestro Bazar (2.500 CUP/mes), lanza tu Tienda Única + Bazar por 3× menos al inicio, o encarga un sistema completo de pago único.' },
+  '/bazar': { title: 'Bazar Studio Lexair · Tiendas y catálogos activos en Cuba', description: 'Explora negocios y catálogos activos en Cuba o publica tu tienda en Bazar Studio Lexair con 7 días gratis y luego 2.500 CUP/mes.' },
   '/servicios': { title: 'Servicios', description: 'Catálogos y tiendas únicas, webs con bots e IA 24/7, sistemas de gestión con base de datos y apps instalables (PWA), Android y Windows.' },
-  '/planes': { title: 'Planes', description: 'Cuatro planes con precio claro en CUP: Web Básica, Web Avanzada, Web con Bots y Web + Sistema de Gestión. Compara y solicita el tuyo.' },
+  '/planes': { title: 'Soluciones y precios', description: 'Tres formas claras de empezar en CUP: Bazar (7 días gratis → 2.500 CUP/mes), Tienda Única + Bazar (desde 12.000 CUP inicial) o Pago Único a medida.' },
   '/proceso': { title: 'Proceso de trabajo', description: 'Cuatro fases con tu aprobación en cada una: análisis, desarrollo, revisión y entrega llave en mano.' },
-  '/condiciones': { title: 'Condiciones', description: 'Condiciones de contratación, cancelación, pagos y soporte de Studio Lexair.' },
+  '/condiciones': { title: 'Condiciones', description: 'Condiciones de contratación, propiedad de tu tienda y datos, cancelación, pagos y soporte de Studio Lexair.' },
   '/faq': { title: 'Preguntas frecuentes', description: 'Respuestas sobre precios, escalar de un plan a otro, propiedad del sistema y funcionamiento en conexiones lentas.' },
   '/contacto': { title: 'Contacto', description: 'Escribe a Studio Lexair por WhatsApp y cuéntanos tu proyecto.' },
   '/portafolio': { title: 'Portafolio', description: 'Proyectos publicados por Studio Lexair, con vista previa en vivo para celular, tableta y PC.' },
@@ -193,13 +195,13 @@ export function Layout() {
     { id: 'config', group: 'Configuración', label: 'Configuración de la plataforma', hint: 'Tema y controles', keywords: 'configuracion controles tema atajos', onSelect: () => nav('/configuracion') },
     { id: 'ctrl-map', group: 'Configuración', label: 'Abrir mapa rápido de controles', hint: 'Alt+M', keywords: 'atajos teclas mapeo controles', onSelect: () => setCtrlOpen(true) },
     { id: 'home', group: 'Inicio', label: 'Portada Studio Lexair', keywords: 'inicio precios reseñas', onSelect: () => nav('/') },
-    { id: 'planes', group: 'Precios', label: 'Ver planes y comparativa', hint: (() => {
+    { id: 'bazar', group: 'Bazar', label: 'Bazar Studio Lexair (/bazar)', hint: '7 días gratis · 2.500 CUP/mes', keywords: 'bazar directorio tiendas catalogo cuba', onSelect: () => nav('/bazar') },
+    { id: 'planes', group: 'Precios', label: 'Ver las 3 formas y comparativa', hint: (() => {
       const prices = FALLBACK_PLANS.map((p) => effectivePlanPriceCup(p));
       const min = Math.min(...prices.map((x) => x.finalCup));
       const max = Math.max(...prices.map((x) => x.finalCup));
-      const hasDisc = prices.some((x) => x.hasDiscount);
-      return `${formatCup(min)} – ${formatCup(max)}${hasDisc ? ' (-20%)' : ''}`;
-    })(), keywords: 'planes precios cuotas', onSelect: () => nav('/planes') },
+      return `Desde 2.500 CUP/mes · Pago único ${formatCup(min)}–${formatCup(max)}`;
+    })(), keywords: 'planes precios cuotas soluciones', onSelect: () => nav('/planes') },
     { id: 'plantillas', group: 'Demos', label: '12 plantillas interactivas', hint: 'Probar gratis', keywords: 'catalogo tienda demo', onSelect: () => { window.location.assign('/catalogo/plantilla'); } },
     { id: 'servicios', group: 'Servicios', label: 'Catálogos, Bots IA y Sistemas PWA', onSelect: () => nav('/servicios') },
     { id: 'portafolio', group: 'Demos', label: 'Portafolio de proyectos en vivo', onSelect: () => nav('/portafolio') },
@@ -380,7 +382,7 @@ export function Layout() {
 
           <div className="footer-col">
             <h2 className="footer-title">Contacto</h2>
-            <ul className="footer-contact">
+            <ul className="footer-contact" data-copiable="true">
               <li>
                 <span className="footer-contact__icon" aria-hidden="true"><Icon name="whatsapp" size={16} /></span>
                 <div>
@@ -398,8 +400,8 @@ export function Layout() {
               <li>
                 <span className="footer-contact__icon" aria-hidden="true"><Icon name="globe" size={16} /></span>
                 <div>
-                  <a href={BRAND.siteUrl}>{BRAND.siteUrl.replace('https://', '')}</a>
-                  <span className="footer-contact__meta">Portafolio y portal</span>
+                  <Link to="/bazar">studiolexair.ddns.net/bazar</Link>
+                  <span className="footer-contact__meta">Bazar oficial · 7 días gratis</span>
                 </div>
               </li>
             </ul>
@@ -408,10 +410,11 @@ export function Layout() {
           <div className="footer-col">
             <h2 className="footer-title">Explorar</h2>
             <ul className="footer-links">
+              <li><Link to="/bazar">Bazar Studio Lexair</Link></li>
               <li><Link to="/servicios">Servicios</Link></li>
               <li><Link to="/portafolio">Portafolio</Link></li>
               <li><Link to="/stockdesk">StockDesk</Link></li>
-              <li><Link to="/planes">Planes y precios</Link></li>
+              <li><Link to="/planes">Soluciones y precios</Link></li>
               <li><Link to="/proceso">Proceso</Link></li>
               <li><Link to="/embajadores">Embajadores</Link></li>
               <li><Link to="/colaboradores">Colaboradores</Link></li>

@@ -115,10 +115,12 @@ export function PageLoader({
     const started = Date.now();
     let leaveTimer: number | undefined;
     let maxTimer: number | undefined;
+    const minWaitMs = forceShow || isBridge ? LOADER_MIN_MS : 260;
+    const maxWaitMs = forceShow || isBridge ? LOADER_MAX_MS : 450;
 
     const triggerDismiss = () => {
       const elapsed = Date.now() - started;
-      const wait = Math.max(0, LOADER_MIN_MS - elapsed);
+      const wait = Math.max(0, minWaitMs - elapsed);
       window.clearTimeout(leaveTimer);
       leaveTimer = window.setTimeout(dismiss, wait);
     };
@@ -127,7 +129,7 @@ export function PageLoader({
       triggerDismiss();
     } else {
       window.addEventListener('load', triggerDismiss, { once: true });
-      maxTimer = window.setTimeout(dismiss, LOADER_MAX_MS);
+      maxTimer = window.setTimeout(dismiss, maxWaitMs);
     }
 
     return () => {

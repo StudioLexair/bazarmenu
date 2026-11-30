@@ -263,7 +263,11 @@ export default defineConfig({
     __SD_POS_VERSION__: JSON.stringify(SD_POS_VERSION),
     __SD_POS_BUILD_ID__: JSON.stringify(SD_POS_BUILD_ID),
   },
-  // Solo afecta a `vite preview` (revisión local). El build de producción no depende de esto.
+  // Solo afecta a `vite` / `vite preview` (revisión local). El build de producción no depende de esto.
+  server: {
+    host: '0.0.0.0',
+    allowedHosts: true,
+  },
   preview: {
     host: '0.0.0.0',
     allowedHosts: true,

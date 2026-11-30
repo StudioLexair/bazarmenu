@@ -22,11 +22,12 @@ function renderAt(path: string) {
 }
 
 describe('navegación y páginas', () => {
-  it('muestra la portada renovada con escaparate real, oferta 20 % hasta el 1 de enero y el repositorio tras los planes', () => {
+  it('muestra la portada rediseñada con las 3 formas de solución, escaparate real y repositorio en vivo', () => {
     const { container } = renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: /Tu negocio vendiendo 24\/7/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Ver Planes \(-20% hasta el 1 ene\)/ })).toHaveAttribute('href', '#precios');
-    expect(screen.getByRole('link', { name: 'Hablar con Yolexis por WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/5352678747'));
+    expect(screen.getByRole('heading', { level: 1, name: /Soluciones digitales reales/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver las 3 formas de empezar' })).toHaveAttribute('href', '#soluciones');
+    expect(screen.getAllByRole('link', { name: /Explorar Bazar en vivo/ }).every((el) => el.getAttribute('href') === '/bazar')).toBe(true);
+    expect(screen.getByRole('link', { name: /WhatsApp directo/ })).toHaveAttribute('href', expect.stringContaining('https://wa.me/5352678747'));
     expect(container.querySelector('.hero-showcase')).toBeInTheDocument();
     expect(container.querySelector('img[src="/portfolio/yoleshop-desktop.webp"]')).toBeInTheDocument();
 
@@ -40,31 +41,45 @@ describe('navegación y páginas', () => {
     expect(container.querySelector('.hero-showcase img[src="/portfolio/menis-cake-desktop.webp"]')).toBeInTheDocument();
 
     expect(container.querySelectorAll('.cmp-screen').length).toBe(3);
-    const prices = container.querySelector('#precios');
+    const solutions = container.querySelector('#soluciones');
     const repo = container.querySelector('#repositorio');
-    expect(prices && repo).toBeTruthy();
-    expect(Boolean(prices!.compareDocumentPosition(repo!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(solutions && repo).toBeTruthy();
+    expect(Boolean(solutions!.compareDocumentPosition(repo!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('muestra el repositorio con los proyectos actuales', () => {
     renderAt('/');
     expect(screen.getByRole('heading', { name: /Pruébalo antes de elegir/ })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(10);
+    expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBe(9);
     expect(screen.getByRole('heading', { level: 3, name: 'AVS · Segundo Espacio en Android' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'PequeModas-Juguetería' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Lexair Download' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Yole Shop · Tienda Online para Cuba' })).toBeInTheDocument();
   });
 
-  it('muestra los cuatro planes en la portada', () => {
+  it('muestra las 3 soluciones principales en la portada (Bazar, Tienda Única + Bazar, Pago Único)', () => {
     renderAt('/');
-    expect(screen.getAllByRole('link', { name: 'Solicitar este plan' }).length).toBe(4);
+    expect(screen.getByRole('heading', { level: 3, name: 'Bazar Studio Lexair' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Tu Tienda Única + Bazar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /Solución Completa · Pago Único/ })).toBeInTheDocument();
+    expect(screen.getAllByText(/sin entrega de código fuente/).length).toBeGreaterThan(0);
   });
 
-  it('la página de planes muestra los cuatro planes con su precio base y el descuento activo del 20 %', () => {
+  it('la ruta /bazar muestra el directorio en vivo, categorías y oferta de 7 días gratis → 2.500 CUP/mes', async () => {
+    renderAt('/bazar');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Bazar Studio Lexair/ })).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/7 días de prueba gratis/)).toBeInTheDocument();
+    expect(screen.getByText('2.500 CUP')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Repostería y Comida' }));
+    expect(screen.getByRole('heading', { level: 3, name: "Meñi's Cake" })).toBeInTheDocument();
+  });
+
+  it('la página de planes muestra las 3 formas de solución y las referencias modulares claras en CUP', () => {
     renderAt('/planes');
-    expect(screen.getByRole('heading', { level: 1, name: /Elige tu plan/ })).toBeInTheDocument();
-    for (const price of ['28.800 CUP', '36.000 CUP', '43.200 CUP', '54.800 CUP', '45.000 CUP', '54.000 CUP', '68.500 CUP']) {
+    expect(screen.getByRole('heading', { level: 1, name: /Elige cómo empezar/ })).toBeInTheDocument();
+    for (const price of ['36.000 CUP', '45.000 CUP', '54.000 CUP', '68.500 CUP']) {
       expect(screen.getAllByText(price).length).toBeGreaterThan(0);
     }
     expect(screen.queryByText(/Precio según alcance|Básico|Premium/)).not.toBeInTheDocument();
@@ -80,7 +95,7 @@ describe('navegación y páginas', () => {
   it('/comparacion redirige a la comparativa dentro de planes', async () => {
     renderAt('/comparacion');
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/planes#comparativa'));
-    expect(screen.getByRole('heading', { level: 1, name: /Elige tu plan/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Elige cómo empezar/ })).toBeInTheDocument();
   });
 
   it('muestra la página 404 para rutas desconocidas', () => {
@@ -108,10 +123,10 @@ describe('navegación y páginas', () => {
     const { container } = renderAt('/condiciones');
     expect(container.querySelector('img[src="/brand/condiciones/acuerdo.webp"]')).toBeInTheDocument();
     expect(container.querySelector('img[src="/brand/condiciones/propiedad.webp"]')).toBeInTheDocument();
-    expect(screen.getAllByText('18.000 CUP').length).toBe(2);
+    expect(screen.getAllByText('22.500 CUP').length).toBe(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Web Básica' }));
-    expect(screen.getAllByText('14.400 CUP').length).toBe(2);
+    expect(screen.getAllByText('18.000 CUP').length).toBe(2);
 
     fireEvent.click(screen.getByRole('tab', { name: /Sumar módulo nuevo/i }));
     expect(screen.getByText(/Ampliación fuera del acuerdo inicial/)).toBeInTheDocument();
@@ -125,14 +140,14 @@ describe('navegación y páginas', () => {
 
   it('el resumen comercial muestra vista previa viva de documentos PDF, precios y portafolio sin <object>', () => {
     const { container } = renderAt('/resumen');
-    expect(screen.getByRole('heading', { name: /Una aplicación grande/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Arma exactamente lo que tu negocio necesita/ })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Ver en vivo' }).length).toBeGreaterThan(0);
     expect(container.querySelector('object[type="application/pdf"]')).toBeNull();
 
     const sheet = container.querySelector('.doc-sheet');
     expect(sheet).toBeInTheDocument();
     expect(sheet?.className).toContain('doc-sheet--claro');
-    expect(within(sheet as HTMLElement).getAllByText(/28\.800 CUP/).length).toBeGreaterThan(0);
+    expect(within(sheet as HTMLElement).getAllByText(/36\.000 CUP/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Oscura' }));
     expect(container.querySelector('.doc-sheet--oscuro')).toBeInTheDocument();
@@ -183,9 +198,9 @@ describe('preguntas frecuentes', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('la primera pregunta compara los cuatro precios en CUP', () => {
+  it('la primera pregunta compara las tres formas en CUP', () => {
     renderAt('/faq');
-    expect(screen.getByText(/Web Básica 36\.000 CUP de pago único/)).toBeInTheDocument();
+    expect(screen.getByText(/2\.500 CUP\/mes.*12\.000 CUP.*36\.000 CUP/)).toBeInTheDocument();
   });
 });
 
@@ -220,7 +235,7 @@ describe('portafolio conectado', () => {
   it('abre el visor integrado al pulsar Ver en vivo, sin salir de la web', async () => {
     renderAt('/portafolio');
     const cards = screen.getAllByRole('button', { name: 'Ver en vivo' });
-    expect(cards.length).toBe(10);
+    expect(cards.length).toBe(9);
     fireEvent.click(cards[0]);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByTitle('Vista en vivo de Yole Shop · Tienda Online para Cuba')).toHaveAttribute('src', 'https://yoleshop.ddns.net/');
@@ -245,7 +260,7 @@ describe('portafolio conectado', () => {
 
   it('un sitio que no permite iframe muestra su captura y un enlace de respaldo', () => {
     renderAt('/portafolio');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ver en vivo' })[9]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver en vivo' })[8]);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/no permite verse dentro de otra página/)).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Abrir el sitio en una pestaña nueva' })).toHaveAttribute('target', '_blank');

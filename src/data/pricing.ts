@@ -31,9 +31,9 @@ export interface PlanPricing {
 
 export const PLAN_PRICING: Record<string, PlanPricing> = {
   basica: { unico: 36000, inicial: 12000, cuota: { mensual: 1250, trimestral: 3500, semestral: 6750, anual: 13000 } },
-  avanzada: { unico: 45000, inicial: 16000, cuota: { mensual: 1500, trimestral: 4250, semestral: 8250, anual: 16000 } },
-  bots: { unico: 54000, inicial: 24000, cuota: { mensual: 1900, trimestral: 5500, semestral: 10500, anual: 20000 } },
-  sistema: { unico: 68500, inicial: 32000, cuota: { mensual: 2500, trimestral: 7250, semestral: 14000, anual: 27000 } },
+  avanzada: { unico: 45000, inicial: 15000, cuota: { mensual: 1500, trimestral: 4250, semestral: 8250, anual: 16000 } },
+  bots: { unico: 54000, inicial: 18000, cuota: { mensual: 1900, trimestral: 5500, semestral: 10500, anual: 20000 } },
+  sistema: { unico: 68500, inicial: 22800, cuota: { mensual: 2500, trimestral: 7250, semestral: 14000, anual: 27000 } },
 };
 
 export const DEFAULT_OPTION: PaymentOption = { mode: 'unico', cycle: 'mensual' };

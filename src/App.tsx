@@ -7,6 +7,7 @@ import { PwaStatus } from './components/PwaStatus';
 import { SyncPill } from './components/SyncPill';
 import { clearServiceWorkerCachesAndReload, isChunkLoadError, lazyWithRetry } from './lib/lazyRetry';
 import { ResumenPage } from './SalesPages';
+const BazarPage = lazyWithRetry(() => import('./components/BazarPage').then((m) => ({ default: m.BazarPage })));
 const AdminPage = lazyWithRetry(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
 const EditorPage = lazyWithRetry(() => import('./components/EditorPage').then((m) => ({ default: m.EditorPage })));
 const TemplatesPage = lazyWithRetry(() => import('./components/TemplatesPage').then((m) => ({ default: m.TemplatesPage })));
@@ -203,6 +204,8 @@ export function AppRoutes() {
         <Route path="catalogo/:slug" element={<CatalogPage />} />
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
+          <Route path="bazar" element={<BazarPage />} />
+          <Route path="bazar/:slug" element={<BazarPage />} />
           <Route path="servicios" element={<ServicesPage />} />
           <Route path="planes" element={<PlansPage />} />
           {/* La comparativa vive ahora en la página de planes. */}

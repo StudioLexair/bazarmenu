@@ -32,7 +32,7 @@ const HOW_WE_START = [
 
 const TIES: { title: string; badge: string; text: string; icon: string; tone: GlyphTone; to: string }[] = [
   { title: 'Pagos por fases', badge: '50 % / 50 %', text: '50 % al confirmar y 50 % en la entrega (o inicial + cuotas de renovación).', icon: 'pin', tone: 'blue', to: '/condiciones' },
-  { title: 'Propiedad al pago final', badge: '100 % tuyo', text: 'Código, base de datos y claves a tu nombre.', icon: 'lock', tone: 'blue', to: '/condiciones' },
+  { title: 'Propiedad al pago final', badge: 'Tienda 100 % tuya', text: 'Tienda operando, marca y base de datos a tu nombre (sin entrega de código fuente).', icon: 'lock', tone: 'blue', to: '/condiciones' },
   { title: 'Cancelación clara', badge: 'Sin letra pequeña', text: 'Reglas transparentes en cada etapa.', icon: 'shield', tone: 'mint', to: '/condiciones' },
 ];
 

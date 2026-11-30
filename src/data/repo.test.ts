@@ -18,10 +18,10 @@ import {
 } from './repo';
 
 describe('proyectos de respaldo', () => {
-  it('conserva los diez proyectos actuales con slugs únicos', () => {
-    expect(FALLBACK_PROJECTS.length).toBe(10);
-    expect(new Set(FALLBACK_PROJECTS.map((p) => p.slug)).size).toBe(10);
-    expect(FALLBACK_PROJECTS.map((p) => p.title)).toEqual(expect.arrayContaining(['AVS · Segundo Espacio en Android', 'StockDesk', 'CarimarShow', 'LexiAI', 'ForgeAPK', 'Cataloga', "Meñi's Cake", 'PequeModas-Juguetería', 'Lexair Download', 'Yole Shop · Tienda Online para Cuba']));
+  it('conserva los nueve proyectos actuales con slugs únicos', () => {
+    expect(FALLBACK_PROJECTS.length).toBe(9);
+    expect(new Set(FALLBACK_PROJECTS.map((p) => p.slug)).size).toBe(9);
+    expect(FALLBACK_PROJECTS.map((p) => p.title)).toEqual(expect.arrayContaining(['AVS · Segundo Espacio en Android', 'StockDesk', 'CarimarShow', 'LexiAI', 'ForgeAPK', "Meñi's Cake", 'PequeModas-Juguetería', 'Lexair Download', 'Yole Shop · Tienda Online para Cuba']));
   });
 
   it('usa solo categorías válidas y enlaces https', () => {
@@ -64,15 +64,14 @@ describe('formato y enlaces', () => {
     expect(formatCup(999)).toBe('999 CUP');
   });
 
-  it('el mensaje de plan usa número, nombre y precio con o sin descuento vigente', () => {
+  it('el mensaje de plan usa número, nombre y precio limpio (o con descuento si se activa desde BD)', () => {
     const avanzada = FALLBACK_PLANS.find((p) => p.code === 'avanzada')!;
-    const inPromo = new Date('2026-12-01T12:00:00Z').getTime();
-    const expired = new Date('2027-01-02T05:00:00Z').getTime();
-    expect(planMessage(avanzada, undefined, inPromo)).toBe(
-      'Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 36.000 CUP (20% DTO hasta el 1 de enero, antes 45.000 CUP · pago único) para mi negocio',
-    );
-    expect(planMessage(avanzada, undefined, expired)).toBe(
+    expect(planMessage(avanzada)).toBe(
       'Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 45.000 CUP (pago único) para mi negocio',
+    );
+    const withPromo = { ...avanzada, discount_percent: 20, discount_starts_at: null, discount_ends_at: null };
+    expect(planMessage(withPromo)).toBe(
+      'Hola Yolexis, me interesa el PLAN 2 - Web Avanzada de 36.000 CUP (20% DTO hasta el 1 de enero, antes 45.000 CUP · pago único) para mi negocio',
     );
     const url = new URL(planLink(avanzada));
     expect(url.searchParams.get('text')).toBe(planMessage(avanzada));

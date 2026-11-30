@@ -1,6 +1,5 @@
-// Edge Middleware anticlonación, antiarchivadores y separación de metadatos PWA por app en Cloudflare Pages.
-// Sirve el manifiesto/logo propio de StockDesk en /stockdesk y /stockdesk/panel,
-// y omite el manifiesto público en consolas privadas (/admin, /embajadores/panel, /colaboradores/panel).
+// Edge Middleware anticlonación, antiarchivadores, separación de metadatos PWA e inyección SEO por ruta en Cloudflare Pages.
+// Inyecta títulos, descripciones, canonical y JSON-LD desde el borde para /bazar y rutas principales (Googlebot y WhatsApp).
 
 interface CfContext {
   request: Request;
@@ -21,6 +20,54 @@ const OPEN_MEDIA_PATH_RE = /^\/(?:portfolio\/|brand\/|ads\.js$|r\/|avs\/|downloa
 const PRIVATE_CONSOLE_RE = /^\/(?:admin|embajadores\/panel|colaboradores\/panel|para|contrato)(?:\/|$)/i;
 const STOCKDESK_PLATFORM_RE = /^\/stockdesk(?:\/panel(?:\/.*)?)?$/i;
 
+interface RouteSeoMeta {
+  title: string;
+  description: string;
+  canonical: string;
+  jsonLd?: string;
+}
+
+const PUBLIC_SEO_ROUTES: Record<string, RouteSeoMeta> = {
+  '/bazar': {
+    title: 'Bazar Studio Lexair · Tiendas y catálogos activos en Cuba',
+    description: 'Explora tiendas verificadas en Cuba o publica tu catálogo en Bazar Studio Lexair: 7 días gratis, luego 2.500 CUP/mes (descuentos en 3, 6 y 12 meses).',
+    canonical: 'https://studiolexair.ddns.net/bazar',
+    jsonLd: JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Bazar Studio Lexair',
+      url: 'https://studiolexair.ddns.net/bazar',
+      description: 'Directorio de tiendas y catálogos digitales en Cuba con pedidos directos por WhatsApp.',
+      offers: {
+        '@type': 'Offer',
+        name: 'Suscripción Bazar Studio Lexair (7 días gratis)',
+        priceCurrency: 'CUP',
+        price: '2500',
+      },
+    }),
+  },
+  '/planes': {
+    title: 'Soluciones y precios · Studio Lexair',
+    description: 'Tres formas claras de empezar: Bazar (7 días gratis → 2.500 CUP/mes), Tienda Única + Bazar (inicial desde 12.000 CUP) o Pago Único a medida.',
+    canonical: 'https://studiolexair.ddns.net/planes',
+  },
+  '/servicios': {
+    title: 'Servicios · Studio Lexair',
+    description: 'Tiendas interactivas, catálogos WhatsApp, bots IA 24/7 y sistemas de gestión e inventario para Cuba.',
+    canonical: 'https://studiolexair.ddns.net/servicios',
+  },
+  '/portafolio': {
+    title: 'Portafolio en vivo · Studio Lexair',
+    description: 'Prueba Yole Shop, StockDesk, PequeModas-Juguetería y Meñi\'s Cake en vivo desde tu móvil o PC.',
+    canonical: 'https://studiolexair.ddns.net/portafolio',
+  },
+  '/condiciones': {
+    title: 'Condiciones · Studio Lexair',
+    description: 'Propiedad de tu tienda y datos, pagos por fases, garantía técnica y reglas claras antes de empezar.',
+    canonical: 'https://studiolexair.ddns.net/condiciones',
+  },
+};
+
 function isAuthorizedOriginUrl(rawUrl: string): boolean {
   try {
     const h = new URL(rawUrl).hostname.toLowerCase();
@@ -28,6 +75,10 @@ function isAuthorizedOriginUrl(rawUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+function escapeAttr(val: string): string {
+  return val.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function patchHtmlForRoute(html: string, pathname: string): string {
@@ -46,7 +97,31 @@ function patchHtmlForRoute(html: string, pathname: string): string {
   if (PRIVATE_CONSOLE_RE.test(pathname)) {
     return html.replace(/<link rel="manifest"[^>]*href="[^"]*"\s*\/?>\s*/i, '');
   }
-  return html;
+
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
+  const seo = normalized.startsWith('/bazar/') ? {
+    ...PUBLIC_SEO_ROUTES['/bazar'],
+    canonical: `https://studiolexair.ddns.net${normalized}`,
+  } : PUBLIC_SEO_ROUTES[normalized];
+
+  if (!seo) return html;
+
+  let patched = html
+    .replace(/<title>[^<]*<\/title>/i, `<title>${escapeAttr(seo.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapeAttr(seo.description)}" />`)
+    .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeAttr(seo.canonical)}" />`)
+    .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapeAttr(seo.title)}" />`)
+    .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapeAttr(seo.description)}" />`)
+    .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeAttr(seo.canonical)}" />`)
+    .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapeAttr(seo.title)}" />`);
+
+  if (seo.jsonLd) {
+    patched = patched.replace(
+      /<\/head>/i,
+      `<script type="application/ld+json">${seo.jsonLd}</script>\n</head>`,
+    );
+  }
+  return patched;
 }
 
 export async function onRequest(context: CfContext): Promise<Response> {
@@ -94,7 +169,14 @@ export async function onRequest(context: CfContext): Promise<Response> {
   }
 
   const ct = (headers.get('content-type') || '').toLowerCase();
-  if (ct.includes('text/html') && (STOCKDESK_PLATFORM_RE.test(path) || PRIVATE_CONSOLE_RE.test(path))) {
+  const normalizedPath = path.length > 1 ? path.replace(/\/+$/, '') : '/';
+  const shouldPatchSeo =
+    STOCKDESK_PLATFORM_RE.test(path) ||
+    PRIVATE_CONSOLE_RE.test(path) ||
+    normalizedPath.startsWith('/bazar') ||
+    Boolean(PUBLIC_SEO_ROUTES[normalizedPath]);
+
+  if (ct.includes('text/html') && shouldPatchSeo) {
     const originalHtml = await res.text();
     const patchedHtml = patchHtmlForRoute(originalHtml, path);
     headers.delete('content-length');

@@ -1,3 +1,4 @@
+import logoSquareInline from './assets/logo-square-256.webp?inline';
 import { SiteStatus } from './components/SiteStatus';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Icon } from './components/Icon';
@@ -552,7 +553,7 @@ export function AdminPage() {
             </span>
           </button>
           <a href="/" className="adm-brand" aria-label="Volver a la web">
-            <span className="adm-brand__mark">SL</span>
+            <img src={logoSquareInline} alt="" width={36} height={36} className="adm-brand__logo" />
             <span>Panel <strong>StudioLexair</strong></span>
           </a>
           <span className="adm-breadcrumb" aria-current="page">
@@ -779,7 +780,7 @@ function AuthShell({ children }: { children: React.ReactNode }) {
     <div className="adm">
       <header className="adm-top">
         <a href="/" className="adm-brand" aria-label="Volver a la web">
-          <span className="adm-brand__mark">SL</span>
+          <img src={logoSquareInline} alt="" width={36} height={36} className="adm-brand__logo" />
           <span>Panel <strong>StudioLexair</strong></span>
         </a>
       </header>

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AccordionItem } from './components/Accordion';
 import { Configurator } from './components/Configurator';
+import { SolutionsShowcase } from './components/SolutionsShowcase';
 import { ContactForm } from './components/ContactForm';
 import { GlyphTile, PhaseArt, type GlyphTone } from './components/Art';
 import { Icon } from './components/Icon';
@@ -320,12 +321,18 @@ export function PlansPage() {
 
   return (
     <>
-      <Hero eyebrow="Planes" title="Elige tu plan," highlight="con precio claro en CUP">
-        <p className="lead">Cuatro niveles para empezar o escalar cuando lo necesites.</p>
+      <Hero eyebrow="Soluciones" title="Elige cómo empezar," highlight="con precio claro en CUP">
+        <p className="lead">Bazar 7 días gratis, Tienda Única + Bazar con inicial 3× menor, o Pago Único a medida.</p>
       </Hero>
 
-      <section className="section" aria-label="Los cuatro planes">
+      <SolutionsShowcase currency={currency} rate={rate} />
+
+      <section className="section section--alt" aria-label="Referencias modulares">
         <div className="container">
+          <header className="section-head section-head--center">
+            <span className="eyebrow-pill">Referencias modulares</span>
+            <h2 className="section-title section-title--sm">Alcances de pago único o inicial 3× menor + cuotas</h2>
+          </header>
           <PlansPromoBanner plans={plans} currency={currency} rate={rate} />
           <PlanToolbar plans={plans} currency={currency} rate={rate} onChange={setCurrency} option={option} onOptionChange={setOption} mlcAvailable={rates.mlc !== null} />
           <PlanCards plans={plans} currency={currency} rate={rate} option={option} />
@@ -524,7 +531,7 @@ export function ConditionsPage() {
               <ul className="cond-hero-badges">
                 <li><Icon name="check" size={15} /> Recibo en cada pago</li>
                 <li><Icon name="check" size={15} /> Aprobación por fase</li>
-                <li><Icon name="check" size={15} /> Código a tu nombre</li>
+                <li><Icon name="check" size={15} /> Tienda y datos a tu nombre</li>
               </ul>
             </div>
             <div className="cond-hero-strip__art">

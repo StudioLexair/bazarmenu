@@ -30,8 +30,8 @@ export function BentoOneplace() {
             />
           </div>
           <article className="bento__card bento__card--b">
-            <h3>Propiedad total</h3>
-            <p>Tu dominio, tus datos y tu código son tuyos.</p>
+            <h3>Tu tienda a tu nombre</h3>
+            <p>Tu marca, tus productos y tus datos quedan contigo; incluye enlace limpio o presencia en el Bazar.</p>
           </article>
           <article className="bento__card bento__card--c">
             <h3>Ligera en red lenta</h3>

@@ -28,7 +28,7 @@ describe('generador de documentos y PDF en vivo', () => {
     const serialized = JSON.stringify(model);
     expect(serialized).toContain('Web Turbo');
     expect(serialized).toContain('99.000 CUP');
-    expect(serialized).toContain('36.000 CUP (-20%)');
+    expect(serialized).toContain('45.000 CUP');
 
     const bytes = buildLivePdfBytes('comparacion', 'claro', {
       plans: editedPlans,
@@ -43,7 +43,7 @@ describe('generador de documentos y PDF en vivo', () => {
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
     expect(text).toContain('Web Turbo');
     expect(text).toContain('99.000 CUP');
-    expect(text).toContain('36.000 CUP \\(-20%\\)');
+    expect(text).toContain('45.000 CUP');
     expect(text).toContain('1 USD = 850 CUP');
   });
 

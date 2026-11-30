@@ -1,12 +1,12 @@
 {
-  "version": "2026.11.24-studio-v9",
-  "releasedAt": "2026-11-24T15:00:00Z",
+  "version": "2026.11.30-studio-wolf-v10",
+  "releasedAt": "2026-11-30T17:00:00Z",
   "mandatory": true,
-  "title": "Nueva portada destacada y control de versiones",
-  "description": "Mostramos los proyectos más nuevos en portada (Yole Shop, StockDesk, PequeModas-Juguetería y Meñi's Cake) y activamos actualizaciones obligatorias dentro de la app.",
+  "title": "Nueva identidad Studio Lexair + Bazar en vivo",
+  "description": "Estrenamos el nuevo diseño Lobo Azul Marino & Cian, las 3 formas de solución digital y el directorio Bazar Studio Lexair en vivo.",
   "features": [
-    "Yole Shop, StockDesk y PequeModas-Juguetería destacados en portada y portafolio",
-    "Actualización obligatoria al instante cuando hay nuevas funciones",
-    "Precarga optimizada y visor en vivo más rápido"
+    "Nuevo diseño completo en portada con logo Lobo Studio Lexair",
+    "Bazar Studio Lexair (/bazar) con 7 días gratis → 2.500 CUP/mes",
+    "Tienda Única + Bazar (inicial 3× menor) y Pago Único a medida"
   ]
 }

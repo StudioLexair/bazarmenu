@@ -1,3 +1,4 @@
+import logoSquareInline from '../assets/logo-square-256.webp?inline';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { currentUser, currentUserIsAdmin, onAuthChange, signOut, type PortalUser } from '../lib/collab';
 import {
@@ -381,7 +382,7 @@ export function AmbassadorPortalPage() {
             </span>
           </button>
           <a href="/" className="adm-brand" aria-label="Volver a StudioLexair">
-            <span className="adm-brand__mark">SL</span>
+            <img src={logoSquareInline} alt="" width={36} height={36} className="adm-brand__logo" />
             <span>Embajador <strong>StudioLexair</strong></span>
           </a>
           <span className="adm-breadcrumb" aria-current="page">
@@ -805,7 +806,7 @@ function PortalGateShell({
     <div className="adm">
       <header className="adm-top">
         <a href="/embajadores" className="adm-brand" aria-label="Volver al programa de embajadores">
-          <span className="adm-brand__mark">SL</span>
+          <img src={logoSquareInline} alt="" width={36} height={36} className="adm-brand__logo" />
           <span>Panel <strong>Embajador</strong></span>
         </a>
         <div className="adm-session">

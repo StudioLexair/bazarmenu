@@ -1,13 +1,10 @@
 import { ComparisonVisual } from './components/Art';
-import { CarePlan, PayModeSwitch, PlanCards, PlansPromoBanner } from './components/Plans';
-import { CurrencySwitch } from './components/CurrencyConverter';
-import { RoiCalculator } from './components/RoiCalculator';
-import { DEFAULT_OPTION, type PaymentOption } from './data/pricing';
+import { SolutionsShowcase } from './components/SolutionsShowcase';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BentoOneplace } from './components/BentoOneplace';
 import { EmbajadoresTeaser } from './components/EmbajadoresTeaser';
-import { Configurator } from './components/Configurator';
+import { Configurator, type BuilderMode } from './components/Configurator';
 import { Icon } from './components/Icon';
 import { Repository } from './components/Repository';
 import { ReviewsSection } from './components/ReviewsSection';
@@ -21,32 +18,33 @@ import {
   LANDING_SUBTITLE,
   LANDING_TITLE,
 } from './landing';
-import { effectivePlanPriceCup, formatCup } from './data/repo';
-import { usePlans, useProjects } from './data/useRepoData';
+import { useProjects } from './data/useRepoData';
 import { useRates } from './data/settings';
 import { rateFor, type Currency } from './lib/currency';
+import { CurrencySwitch } from './components/CurrencyConverter';
 import { loadPublicReviews, summarizeReviews, type ReviewSummary, type WebReview } from './lib/reviews';
+import logoSquareInline from './assets/logo-square-256.webp?inline';
 
 const GUARANTEES = [
   {
     icon: 'eye',
     title: 'Ves el avance real antes de cerrar',
-    desc: 'Pruebas tu web funcionando en móvil y computadora por fases, sin sorpresas al final.',
+    desc: 'Pruebas tu solución funcionando en móvil y computadora por fases, sin sorpresas al final.',
   },
   {
     icon: 'doc',
-    title: 'Contrato digital y propiedad total',
-    desc: 'Al completar el pago final te entregamos tu web lista, tu dominio y libertad total sobre tu marca.',
+    title: 'Tu tienda y datos 100 % tuyos',
+    desc: 'Al completar el pago único tu tienda operando, tu marca y tu base de datos son tuyas sin cuotas obligatorias (sin entrega de código fuente).',
   },
   {
     icon: 'bolt',
-    title: 'Ligera para cualquier conexión',
-    desc: 'Peso optimizado, imágenes WebP y carga instantánea incluso con datos móviles lentos.',
+    title: 'Ligera con datos móviles lentos',
+    desc: 'Imágenes WebP comprimidas y carga rápida pensada para redes de Cuba, evitando enviar fotos pesadas por WhatsApp.',
   },
   {
     icon: 'shield_check',
-    title: 'Panel privado y soporte continuo',
-    desc: 'Controlas visitas, clics a WhatsApp, código QR y solicitudes de ajuste desde tu cuenta.',
+    title: 'Doble exposición con el Bazar',
+    desc: 'Si eliges Tienda Única en cuotas, además de tu propio enlace apareces destacado dentro de Bazar Studio Lexair.',
   },
 ] as const;
 
@@ -64,12 +62,12 @@ const HERO_SHOWCASES = [
     tab: 'Yole Shop',
     domain: 'yoleshop.ddns.net',
     title: 'Yole Shop · Tienda Online',
-    subtitle: '+260 artículos en CUP y USD con tallas al día, buscador inteligente, panel admin y WhatsApp.',
+    subtitle: '+430 artículos en CUP y USD con tallas al día, gestores con enlace propio, panel admin y WhatsApp.',
     image: '/portfolio/yoleshop-desktop.webp',
     alt: 'Vista real de Yole Shop, Tienda Online desarrollada por Studio Lexair',
-    metrics: ['+260 productos WebP', 'Buscador IA + WhatsApp'],
-    href: '#repositorio',
-    ctaLabel: 'Probar en vivo',
+    metrics: ['+430 productos WebP', 'Gestores + WhatsApp'],
+    href: '/bazar/yole-shop',
+    ctaLabel: 'Ver en el Bazar',
   },
   {
     id: 'stockdesk' as const,
@@ -92,8 +90,8 @@ const HERO_SHOWCASES = [
     image: '/portfolio/pequemodas-desktop.webp',
     alt: 'Vista real de la tienda en línea PequeModas-Juguetería con buscador y catálogo en CUP y USD',
     metrics: ['Buscador y categorías', 'Chat en vivo + carrito'],
-    href: '#repositorio',
-    ctaLabel: 'Probar en vivo',
+    href: '/bazar/pequemodas',
+    ctaLabel: 'Ver en el Bazar',
   },
   {
     id: 'catalogo' as const,
@@ -104,15 +102,14 @@ const HERO_SHOWCASES = [
     image: '/portfolio/menis-cake-desktop.webp',
     alt: "Vista real del catálogo interactivo de Meñi's Cake en Santa Clara desarrollado por Studio Lexair",
     metrics: ['Funciona sin internet (PWA)', 'Pedidos directo a WhatsApp'],
-    href: '#repositorio',
-    ctaLabel: 'Probar en vivo',
+    href: '/bazar/menis-cake',
+    ctaLabel: 'Ver en el Bazar',
   },
 ] as const;
 
 type ShowcaseId = (typeof HERO_SHOWCASES)[number]['id'];
 
 function Hero() {
-  const plans = usePlans();
   const [selectedRubro, setSelectedRubro] = useState<string>(() => {
     try {
       const r = new URLSearchParams(window.location.search).get('rubro')?.toLowerCase() ?? '';
@@ -125,15 +122,6 @@ function Hero() {
   const activeRubro = HERO_RUBROS.find((x) => x.id === selectedRubro);
   const activeShot = HERO_SHOWCASES.find((s) => s.id === showcaseId) ?? HERO_SHOWCASES[0];
 
-  const promoInfo = useMemo(() => {
-    const active = plans.map((p) => ({ plan: p, eff: effectivePlanPriceCup(p) })).filter((x) => x.eff.hasDiscount);
-    if (active.length === 0) return null;
-    const minItem = active.reduce((a, b) => (b.eff.finalCup < a.eff.finalCup ? b : a), active[0]);
-    const pct = Math.max(...active.map((x) => x.eff.discountPct));
-    const label = active.find((x) => x.plan.discount_label)?.plan.discount_label ?? `${pct}% DTO · Hasta el 1 de enero`;
-    return { pct, label, minFinalCup: minItem.eff.finalCup, minBaseCup: minItem.eff.baseCup };
-  }, [plans]);
-
   const handleSelectRubro = (r: (typeof HERO_RUBROS)[number]) => {
     setSelectedRubro((cur) => {
       const next = cur === r.id ? '' : r.id;
@@ -143,18 +131,20 @@ function Hero() {
   };
 
   return (
-    <section className="hero" aria-labelledby="landing-title">
+    <section className="hero hero--wolf" aria-labelledby="landing-title">
+      <div className="hero__wolf-bg" aria-hidden="true" />
       <div className="container hero__grid">
         <div className="hero__inner">
-          <div className="hero__top-badges">
-            <span className="eyebrow-pill">{LANDING_BADGE}</span>
-            {promoInfo && (
-              <a href="#precios" className="hero-promo-pill">
+          <div className="hero__wolf-banner">
+            <img src={logoSquareInline} alt="" width={54} height={54} className="hero__wolf-emblem" />
+            <div className="hero__wolf-meta">
+              <span className="hero__wolf-kicker">{LANDING_BADGE}</span>
+              <Link to="/bazar" className="hero-promo-pill">
                 <span className="hero-promo-pill__dot" aria-hidden="true" />
-                <span>{promoInfo.label}</span>
+                <span>Bazar · 7 días gratis → 2.500 CUP/mes</span>
                 <Icon name="arrow" size={12} />
-              </a>
-            )}
+              </Link>
+            </div>
           </div>
           <h1 id="landing-title" className="hero__title">
             {LANDING_TITLE}
@@ -179,16 +169,19 @@ function Hero() {
             )}
           </div>
           <div className="hero__ctas">
-            <a className="btn btn--primary btn--lg" href="#precios">
-              {promoInfo ? `Ver Planes (-${promoInfo.pct}% hasta el 1 ene)` : 'Ver Planes y Precios'}
+            <a className="btn btn--primary btn--lg hero__btn-cyan" href="#soluciones">
+              Ver las 3 formas de empezar
             </a>
-            <a className="btn btn--ghost btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
-              Hablar con Yolexis por WhatsApp
+            <Link className="btn btn--ghost btn--lg hero__btn-glass" to="/bazar">
+              Explorar Bazar en vivo
+            </Link>
+            <a className="btn btn--whatsapp btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
+              <Icon name="whatsapp" size={18} /> WhatsApp directo
             </a>
           </div>
           <p className="hero__template-hint">
-            <a href="/catalogo/plantilla">
-              Probar 12 plantillas interactivas gratis <Icon name="arrow" size={14} />
+            <a href="#configurador">
+              Armar mi solución a medida en 1 minuto <Icon name="arrow" size={14} />
             </a>
           </p>
           <ul className="hero__benefits" aria-label="Beneficios">
@@ -203,7 +196,7 @@ function Hero() {
           </ul>
         </div>
         <figure className="hero__visual">
-          <div className="hero-showcase" aria-label="Escaparate real de proyectos desarrollados por Studio Lexair">
+          <div className="hero-showcase hero-showcase--wolf" aria-label="Escaparate real de proyectos desarrollados por Studio Lexair">
             <div className="hero-showcase__tabs" role="tablist" aria-label="Ejemplos reales en producción">
               {HERO_SHOWCASES.map((s) => (
                 <button
@@ -249,21 +242,43 @@ function Hero() {
                   {activeShot.metrics.map((m) => (
                     <span key={m}>{m}</span>
                   ))}
-                  {promoInfo && <span className="is-promo">Desde {formatCup(promoInfo.minFinalCup)} (-{promoInfo.pct}%)</span>}
+                  <span className="is-promo">En línea hoy</span>
                 </div>
               </div>
-              {activeShot.href.startsWith('/') ? (
-                <Link to={activeShot.href} className="btn btn--primary btn--small hero-showcase__action">
-                  {activeShot.ctaLabel} <Icon name="arrow" size={14} />
-                </Link>
-              ) : (
-                <a href={activeShot.href} className="btn btn--primary btn--small hero-showcase__action">
-                  {activeShot.ctaLabel} <Icon name="arrow" size={14} />
-                </a>
-              )}
+              <Link to={activeShot.href} className="btn btn--primary btn--small hero-showcase__action hero__btn-cyan">
+                {activeShot.ctaLabel} <Icon name="arrow" size={14} />
+              </Link>
             </figcaption>
           </div>
         </figure>
+      </div>
+      <div className="container hero__modes-wrap">
+        <div className="hero__modes-strip" aria-label="Resumen rápido de las 3 rutas">
+          <Link to="/bazar" className="hero-mode-pill">
+            <span className="hero-mode-pill__num">01</span>
+            <div>
+              <strong>Bazar Studio Lexair</strong>
+              <span>7 días gratis · 2.500 CUP/mes</span>
+            </div>
+            <Icon name="arrow" size={14} />
+          </Link>
+          <a href="#soluciones" className="hero-mode-pill is-highlight">
+            <span className="hero-mode-pill__num">02</span>
+            <div>
+              <strong>Tienda Única + Bazar</strong>
+              <span>Desde 12.000 CUP inicial (3× menor)</span>
+            </div>
+            <Icon name="arrow" size={14} />
+          </a>
+          <a href="#configurador" className="hero-mode-pill">
+            <span className="hero-mode-pill__num">03</span>
+            <div>
+              <strong>Solución a Medida · Pago Único</strong>
+              <span>Desde 36.000 CUP · 100 % tuya</span>
+            </div>
+            <Icon name="arrow" size={14} />
+          </a>
+        </div>
       </div>
     </section>
   );
@@ -271,41 +286,43 @@ function Hero() {
 
 function TrustStrip({ summary }: { summary: ReviewSummary }) {
   const projects = useProjects();
-  const plans = usePlans();
-  const activePromo = useMemo(() => plans.map((p) => effectivePlanPriceCup(p)).find((e) => e.hasDiscount), [plans]);
   return (
-    <section className="trust-strip" aria-label="Indicadores de confianza StudioLexair">
+    <section className="trust-strip" aria-label="Indicadores de Studio Lexair">
       <div className="container trust-strip__grid">
+        <Link to="/bazar" className="trust-strip__item">
+          <span className="trust-strip__icon"><Icon name="store" size={18} /></span>
+          <div>
+            <strong>Bazar Studio Lexair</strong>
+            <span>7 días gratis → 2.500 CUP/mes</span>
+          </div>
+        </Link>
+        <a href="#soluciones" className="trust-strip__item">
+          <span className="trust-strip__icon"><Icon name="bolt" size={18} /></span>
+          <div>
+            <strong>Tienda Única + Bazar</strong>
+            <span>Inicial 3× menos (desde 12.000 CUP)</span>
+          </div>
+        </a>
         <a href="#repositorio" className="trust-strip__item">
           <span className="trust-strip__icon"><Icon name="grid" size={18} /></span>
           <div>
-            <strong>{projects.length} proyectos activos</strong>
+            <strong>{projects.length} proyectos en línea</strong>
             <span>Míralos en vivo en móvil o PC</span>
           </div>
         </a>
-        <a href="#resenas" className="trust-strip__item">
-          <span className="trust-strip__icon"><Icon name="star" size={18} /></span>
-          <div>
-            <strong>
-              {summary.count > 0
-                ? `${summary.average.toFixed(1)} / 5 (${summary.count} ${summary.count === 1 ? 'reseña' : 'reseñas'})`
-                : 'Reseñas verificadas'}
-            </strong>
-            <span>Solo de cuentas reales de StudioLexair</span>
-          </div>
-        </a>
-        <a href="#precios" className="trust-strip__item">
+        <a href="#condiciones" className="trust-strip__item">
           <span className="trust-strip__icon"><Icon name="shield_check" size={18} /></span>
           <div>
-            <strong>{activePromo ? `${activePromo.discountPct}% DTO hasta el 1 de enero` : 'Contrato y entrega por fases'}</strong>
-            <span>{activePromo ? 'Sin pagos ocultos · Código 100% tuyo' : 'Sin pagos ocultos ni letras pequeñas'}</span>
-          </div>
-        </a>
-        <a href="/catalogo/plantilla" className="trust-strip__item">
-          <span className="trust-strip__icon"><Icon name="layout" size={18} /></span>
-          <div>
-            <strong>12 catálogos de ejemplo</strong>
-            <span>Listos para personalizar en línea</span>
+            <strong>
+              {summary.count >= 2
+                ? `${summary.average.toFixed(1)} / 5 (${summary.count} reseñas)`
+                : 'Pago único sin cuotas'}
+            </strong>
+            <span>
+              {summary.count >= 2
+                ? 'Opiniones de cuentas reales'
+                : 'Tu tienda y datos 100 % tuyos'}
+            </span>
           </div>
         </a>
       </div>
@@ -320,7 +337,7 @@ function Comparison() {
         <header className="section-head section-head--center">
           <span className="eyebrow-pill">Diferencia</span>
           <h2 id="cmp-title" className="section-title">
-            Tu marca no es una plantilla repetida.
+            Tu negocio no es una plantilla repetida.
           </h2>
         </header>
         <Reveal>
@@ -355,49 +372,12 @@ function Rubros() {
   );
 }
 
-function Plans() {
-  const plans = usePlans();
-  const rates = useRates();
-  const [currency, setCurrency] = useState<Currency>('CUP');
-  const rate = rateFor(currency, rates);
-  const [option, setOption] = useState<PaymentOption>(DEFAULT_OPTION);
-  return (
-    <section id="precios" className="section" aria-labelledby="precios-title">
-      <div className="container">
-        <header className="section-head section-head--center">
-          <span className="eyebrow-pill">Planes</span>
-          <h2 id="precios-title" className="section-title">
-            Planes claros en CUP
-          </h2>
-        </header>
-        <PlansPromoBanner plans={plans} currency={currency} rate={rate} />
-        <div className="home-plan-bar">
-          <PayModeSwitch option={option} onOptionChange={setOption} />
-          <CurrencySwitch value={currency} onChange={setCurrency} mlcAvailable={rates.mlc !== null} />
-        </div>
-        {currency !== 'CUP' && rate !== undefined && (
-          <p className="plan-tools__note" style={{ textAlign: 'center', marginBottom: 14 }}>
-            Tasa de referencia: {rate} CUP por {currency}. El precio oficial se mantiene en CUP.
-          </p>
-        )}
-        <PlanCards plans={plans} currency={currency} rate={rate} option={option} />
-        <div className="mt">
-          <RoiCalculator />
-        </div>
-        <div className="mt">
-          <CarePlan />
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function TrustGuarantees() {
   return (
-    <section id="garantias" className="section section--tight" aria-labelledby="garantias-title">
+    <section id="condiciones" className="section section--tight" aria-labelledby="garantias-title">
       <div className="container">
         <header className="section-head section-head--center">
-          <span className="eyebrow-pill">Respaldo real</span>
+          <span className="eyebrow-pill">Reglas claras</span>
           <h2 id="garantias-title" className="section-title">
             Tu inversión protegida en cada paso.
           </h2>
@@ -424,12 +404,17 @@ function FinalCta() {
       <div className="container">
         <Reveal>
           <div className="final">
-            <h2 id="cierre-title">¿No sabes qué plan elegir?</h2>
-            <p>Escríbenos y te orientamos gratis según tu negocio y tu presupuesto.</p>
-            <a className="btn btn--primary btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
-              <Icon name="whatsapp" size={18} /> Escribir por WhatsApp
-            </a>
-            <p className="final__contact">
+            <h2 id="cierre-title">¿Quieres empezar con los 7 días gratis o armar tu Tienda Única?</h2>
+            <p>Escríbenos hoy por WhatsApp y elegimos contigo la ruta más rentable para tu negocio.</p>
+            <div className="btn-row center" style={{ justifyContent: 'center' }}>
+              <a className="btn btn--primary btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
+                <Icon name="whatsapp" size={18} /> Escribir por WhatsApp
+              </a>
+              <Link className="btn btn--ghost btn--lg" to="/bazar">
+                Ver Bazar Studio Lexair
+              </Link>
+            </div>
+            <p className="final__contact" data-copiable="true">
               <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
             </p>
           </div>
@@ -440,6 +425,10 @@ function FinalCta() {
 }
 
 export function LandingPage() {
+  const rates = useRates();
+  const [currency, setCurrency] = useState<Currency>('CUP');
+  const rate = rateFor(currency, rates);
+  const [builderMode, setBuilderMode] = useState<BuilderMode>('unica_bazar');
   const [reviews, setReviews] = useState<WebReview[]>([]);
 
   useEffect(() => {
@@ -455,7 +444,7 @@ export function LandingPage() {
   useEffect(() => {
     const id = 'lexair-aggregate-rating';
     const existing = document.getElementById(id);
-    if (summary.count === 0) {
+    if (summary.count < 2) {
       existing?.remove();
       return;
     }
@@ -485,15 +474,22 @@ export function LandingPage() {
     <>
       <Hero />
       <TrustStrip summary={summary} />
+      <div id="precios" className="container home-currency-wrap">
+        <CurrencySwitch value={currency} onChange={setCurrency} mlcAvailable={rates.mlc !== null} />
+      </div>
+      <SolutionsShowcase
+        currency={currency}
+        rate={rate}
+        onSelectCustomBuilder={(m) => setBuilderMode(m)}
+      />
       <BentoOneplace />
       <Comparison />
-      <Plans />
+      <Configurator preferredMode={builderMode} />
       <Repository />
-      <ReviewsSection reviews={reviews} onReviewsChanged={setReviews} />
+      {summary.count >= 2 && <ReviewsSection reviews={reviews} onReviewsChanged={setReviews} />}
       <EmbajadoresTeaser />
       <Rubros />
       <TrustGuarantees />
-      <Configurator />
       <FinalCta />
     </>
   );

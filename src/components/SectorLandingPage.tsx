@@ -82,7 +82,7 @@ export const SECTORS: Record<string, SectorConfig> = {
     ],
     faqs: [
       { q: '¿Cuánto tarda estar en línea?', a: 'Entre 5 y 10 días hábiles según el tamaño del catálogo y las entregas de contenido.' },
-      { q: '¿La web queda a mi nombre?', a: 'Al completar el pago final, tu web, tu código y tus cuentas son 100% tuyos.' },
+      { q: '¿La web queda a mi nombre?', a: 'Al completar el pago final, tu tienda operando, tu marca y todos tus datos quedan 100 % a tu nombre (sin entrega de código fuente).' },
     ],
   },
   'inventarios-pwa': {
@@ -99,7 +99,7 @@ export const SECTORS: Record<string, SectorConfig> = {
     ],
     faqs: [
       { q: '¿Incluye capacitación para el equipo?', a: 'Sí, en la fase de revisión probamos todo contigo y capacitamos a quienes lo van a usar.' },
-      { q: '¿Cómo es el esquema de pago?', a: 'Puedes elegir pago único de 68.500 CUP o inicial de 32.000 CUP más cuota de renovación.' },
+      { q: '¿Cómo es el esquema de pago?', a: 'Puedes elegir pago único a medida desde 68.500 CUP (sin cuotas mensuales) o iniciar con Tienda Única + cuotas desde 22.800 CUP.' },
     ],
   },
 };

@@ -122,44 +122,44 @@ export const PROCESS_STEPS = [
 
 export const FAQ_ITEMS = [
   {
-    q: '¿Qué plan me conviene?',
-    a: 'Web Básica para presencia y contacto; Web Avanzada para catálogo; Web con Bots para atención 24/7; Sistema de Gestión para inventario y ventas.',
+    q: '¿Qué modalidad me conviene para empezar?',
+    a: 'Si quieres probar sin inversión inicial, entra al Bazar (7 días gratis, luego 2.500 CUP/mes). Si quieres tu enlace propio pagando 3 veces menos al inicio (desde 12.000 CUP) más presencia en el Bazar, elige Tienda Única + cuotas. Si prefieres cero cuotas mensuales desde el cierre, elige Pago Único a medida (desde 36.000 CUP).',
   },
   {
-    q: '¿Qué son los contratos a medida?',
-    a: 'Aplicaciones grandes con los módulos que eliges en el configurador. Se cotizan según el alcance.',
+    q: '¿Qué son las soluciones a medida?',
+    a: 'Sistemas armados según los módulos que necesita tu negocio (catálogo, variantes CUP/USD, gestores, bot IA, inventario StockDesk). Se cotizan según el alcance real, no con plantillas rígidas.',
   },
   {
-    q: '¿Puedo empezar con un plan y luego subir de nivel?',
-    a: 'Sí. Amplías cuando quieras y migramos lo que ya tienes publicado.',
+    q: '¿Puedo empezar en el Bazar y luego subir de nivel?',
+    a: 'Sí. Empiezas en studiolexair.ddns.net/bazar y cuando quieras migramos tus productos y pedidos a tu propia Tienda Única o sistema completo.',
   },
   {
-    q: '¿Mi web se parecerá a otras?',
-    a: 'No. Cada sitio se diseña desde cero, sin plantilla repetida.',
+    q: '¿Mi tienda se parecerá a otras?',
+    a: 'No. Tu tienda única se diseña con tu identidad visual, logotipo y colores propios, además de aparecer en el Bazar para atraer más compradores.',
   },
   {
     q: '¿Funciona con una conexión lenta?',
-    a: 'Sí. Guardan lo esencial en el teléfono (PWA) para abrir rápido incluso en conexiones lentas.',
+    a: 'Sí. Imágenes WebP ligeras y caché inteligente para cargar rápido con datos móviles y sin consumir saldo enviando fotos una por una.',
   },
   {
-    q: '¿El sistema es mío al final?',
-    a: 'Sí. Al pago final recibes el código fuente, base de datos, imágenes y claves a tu nombre.',
+    q: '¿La tienda es mía al completar el pago único?',
+    a: 'Sí. Al pago final tu tienda operando, tu marca, tus productos y todos tus datos son 100 % tuyos sin mensualidades obligatorias; el código fuente y la tecnología base pertenecen a Studio Lexair.',
   },
   {
     q: '¿Tengo que pagar algo cada mes?',
-    a: 'El mantenimiento mensual es opcional; la renovación en cuotas cubre hosting y dominio.',
+    a: 'En el Bazar pagas 2.500 CUP/mes (con descuentos de 3, 6 y 12 meses). En Tienda Única + cuotas pagas inicial 3× menor y cuota periódica. En Pago Único completo no hay cuotas mensuales obligatorias.',
   },
   {
     q: '¿La aplicación estará en Play Store o App Store?',
-    a: 'No. Se instala desde tu propia web (Android directo y iPhone como PWA).',
+    a: 'No. Se instala directo desde tu web (Android directo y iPhone como PWA) sin comisiones ni bloqueos de tiendas externas.',
   },
   {
     q: '¿Qué pasa si cancelo?',
-    a: 'No hay devolución de lo abonado; recibes el trabajo realizado hasta esa fase.',
+    a: 'No hay devolución de lo abonado; entregamos los avances y respaldos de tu catálogo realizados hasta esa fase.',
   },
   {
     q: '¿Cuánto tarda un proyecto?',
-    a: 'La fecha se fija por escrito en la primera fase según el alcance aprobado.',
+    a: 'En el Bazar activas tu catálogo en horas tras los 7 días de prueba; las tiendas únicas y sistemas a medida se entregan con fecha escrita en la primera fase.',
   },
 ] as const;
 
@@ -174,20 +174,20 @@ export const WARRANTY = {
 } as const;
 
 export const OWNERSHIP = [
-  { title: 'Tuyo al pago final', text: 'Sistema completo, código fuente, base de datos y cuentas pasan a tu nombre.' },
-  { title: 'Nuestro hasta completar el pago', text: 'El código es de Studio Lexair hasta liquidar el acuerdo.' },
-  { title: 'Confidencialidad', text: 'Nunca compartimos tus precios, clientes ni datos internos.' },
+  { title: 'Tuyo al completar el pago', text: 'Tu tienda operativa, tu marca, tu catálogo, tus clientes y tu base de datos quedan 100 % a tu nombre sin entrega de código fuente.' },
+  { title: 'Tecnología licenciada', text: 'El código fuente, arquitectura y motor propietario pertenecen a Studio Lexair bajo licencia de uso exclusivo para tu tienda.' },
+  { title: 'Confidencialidad', text: 'Nunca compartimos tus precios, ventas, clientes ni datos internos con terceros.' },
 ] as const;
 
-export const SCOPE_NOTE = 'Se construye lo firmado en el acuerdo. Todo añadido fuera de alcance se cotiza aparte antes de hacerse.';
+export const SCOPE_NOTE = 'Se construye la solución acordada por escrito. Todo módulo extra fuera de alcance se cotiza aparte antes de hacerse.';
 
-export const UPGRADE_NOTE = 'Puedes subir de plan en cualquier momento pagando la diferencia de alcance.';
+export const UPGRADE_NOTE = 'Puedes pasar del Bazar a Tienda Única o a Pago Único en cualquier momento abonando la diferencia.';
 
 export const INCLUDED_ALWAYS = [
-  'Diseño propio con tu marca y logotipo (sin plantillas compradas).',
-  'Código fuente documentado y publicación en línea.',
-  'Instalación móvil (Android / PWA) probada en red lenta.',
-  'Capacitación en vivo y entrega de claves al pago final.',
+  'Diseño adaptado a tu marca, productos y forma de vender (sin plantillas repetidas).',
+  'Publicación segura en línea con respaldo operativo de tu tienda y datos.',
+  'Instalación móvil (Android / PWA) optimizada para datos móviles lentos.',
+  'Capacitación en vivo y entrega de accesos administrativos al completar el pago.',
 ];
 
 export const NEVER_INCLUDED = [

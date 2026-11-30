@@ -19,8 +19,8 @@ describe('planes oficiales', () => {
     expect(FALLBACK_PLANS.map((p) => formatCup(p.price_cup))).toEqual(['36.000 CUP', '45.000 CUP', '54.000 CUP', '68.500 CUP']);
   });
 
-  it('el plan Web Avanzada es el único más popular', () => {
-    expect(FALLBACK_PLANS.filter((p) => p.badge === 'Más popular').map((p) => p.code)).toEqual(['avanzada']);
+  it('el plan Web Avanzada es el único destacado como Más elegida', () => {
+    expect(FALLBACK_PLANS.filter((p) => p.badge === 'Más elegida').map((p) => p.code)).toEqual(['avanzada']);
   });
 
   it('cada plan tiene como máximo tres puntos cortos', () => {
@@ -80,8 +80,9 @@ describe('textos de la web', () => {
     expect(ALL_COPY).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
-  it('el mantenimiento se describe como opcional', () => {
-    expect(LANDING_RECURRING).toMatch(/hosting y el dominio/);
+  it('las cuotas y ciclos cubren Bazar y Tienda Única sin ser obligatorias en Pago Único', () => {
+    expect(LANDING_RECURRING).toMatch(/2\.500 CUP/);
+    expect(LANDING_RECURRING).toMatch(/Pago Único/);
   });
 
   it('el WhatsApp de contacto es el documentado y codifica el mensaje', () => {
@@ -89,8 +90,9 @@ describe('textos de la web', () => {
     expect(whatsappLink('Hola, ¿cuánto cuesta? 100%')).toBe('https://wa.me/5352678747?text=Hola%2C%20%C2%BFcu%C3%A1nto%20cuesta%3F%20100%25');
   });
 
-  it('la garantía y la propiedad son explícitas', () => {
+  it('la garantía y la propiedad (tienda tuya, sin entrega de código fuente) son explícitas', () => {
     expect(WARRANTY.covers).toMatch(/sin costo/);
-    expect(OWNERSHIP[0].text).toMatch(/código fuente/);
+    expect(OWNERSHIP[0].text).toMatch(/sin entrega de código fuente/);
+    expect(OWNERSHIP[1].text).toMatch(/Studio Lexair/);
   });
 });

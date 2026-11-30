@@ -11,6 +11,7 @@ import { enforceOriginLock } from './lib/antiClone';
 import './styles.css';
 import './portal.css';
 import './polish.css';
+import './wolf-redesign.css';
 
 // Bloquea ejecución en clones o copias descargadas antes de hidratar la aplicación.
 enforceOriginLock();

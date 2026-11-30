@@ -12,7 +12,7 @@ describe('visor integrado', () => {
   it('carga el sitio en un iframe y cambia de vista', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const project = FALLBACK_PROJECTS.find((p) => p.slug === 'cataloga')!;
+    const project = FALLBACK_PROJECTS.find((p) => p.slug === 'pequemodas')!;
     render(<RepoViewer project={project} onClose={onClose} />);
     const frame = screen.getByTitle(`Vista en vivo de ${project.title}`);
     expect(frame).toHaveAttribute('src', project.project_url);
@@ -49,24 +49,26 @@ describe('visor integrado', () => {
   });
 });
 
-describe('configurador de apps', () => {
-  it('no envía una solicitud vacía', async () => {
+describe('configurador de soluciones', () => {
+  it('no envía una solicitud vacía si se desmarcan los módulos', async () => {
     const user = userEvent.setup();
     render(<Configurator />);
-    await user.click(screen.getByRole('button', { name: 'Enviar solicitud por WhatsApp' }));
+    await user.click(screen.getByRole('button', { name: /Tienda única con carrito a WhatsApp/i }));
+    await user.click(screen.getByRole('button', { name: /Presencia destacada en Bazar Studio Lexair/i }));
+    await user.click(screen.getByRole('button', { name: 'Enviar mi solución por WhatsApp' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Elige al menos un módulo');
   });
 
-  it('marca los módulos elegidos y abre WhatsApp con la solicitud', async () => {
+  it('marca los módulos elegidos y abre WhatsApp con la solución configurada', async () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<Configurator />);
-    await user.click(screen.getByRole('button', { name: 'PWA Instalable' }));
-    expect(screen.getByRole('button', { name: 'PWA Instalable' })).toHaveAttribute('aria-pressed', 'true');
-    await user.type(screen.getByPlaceholderText('Qué vendes, qué quieres automatizar...'), 'Una tienda de ropa');
-    await user.click(screen.getByRole('button', { name: 'Enviar solicitud por WhatsApp' }));
+    await user.click(screen.getByRole('button', { name: /Red de gestores con enlaces propios/i }));
+    expect(screen.getByRole('button', { name: /Red de gestores con enlaces propios/i })).toHaveAttribute('aria-pressed', 'true');
+    await user.type(screen.getByPlaceholderText(/Ej\. Tengo tienda de ropa/), 'Una tienda de ropa');
+    await user.click(screen.getByRole('button', { name: 'Enviar mi solución por WhatsApp' }));
     expect(open).toHaveBeenCalledTimes(1);
-    expect(new URL(String(open.mock.calls[0][0])).searchParams.get('text')).toContain('PWA Instalable');
+    expect(new URL(String(open.mock.calls[0][0])).searchParams.get('text')).toContain('Red de gestores con enlaces propios');
     open.mockRestore();
   });
 });

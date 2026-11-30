@@ -151,13 +151,6 @@ export const FALLBACK_PROJECTS: RepoProject[] = [
     note: 'Página oficial del proyecto, con descarga directa para Android.', embeddable: true, featured: true, active: true, sort_order: 7,
   },
   {
-    id: 'fb-cataloga', slug: 'cataloga', title: 'Cataloga',
-    description: 'Catálogos digitales interactivos para mostrar tus productos, recibir pedidos por WhatsApp y ver cuántas personas los visitan.',
-    project_url: 'https://getcataloga.vercel.app/', image_url: '/portfolio/cataloga-desktop.webp',
-    category: 'Catálogo Avanzado', tags: ['Pedidos por WhatsApp', 'QR', 'Estadísticas'],
-    note: 'Página oficial del proyecto, con catálogo de referencia y planes.', embeddable: true, featured: true, active: true, sort_order: 8,
-  },
-  {
     id: 'fb-forgeapk', slug: 'forgeapk', title: 'ForgeAPK',
     description: 'Aplicación de escritorio para Windows que convierte carpetas web, React, Vue, Vite o Flutter en un ejecutable .exe independiente que abre con doble clic, con o sin internet.',
     project_url: 'https://forgeapk.vercel.app/', image_url: '/portfolio/forgeapk-desktop.webp',
@@ -170,28 +163,28 @@ const PRICE = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.
 
 export const FALLBACK_PLANS: RepoPlan[] = [
   {
-    code: 'basica', position: 1, name: 'Web Básica', subtitle: 'Presencia profesional en Internet.',
-    price_cup: 36000, discount_percent: 20, discount_cup: 0,
-    discount_starts_at: PROMO_20_STARTS_AT, discount_ends_at: PROMO_20_ENDS_AT, discount_label: PROMO_20_LABEL,
-    badge: null, points: ['Diseño único personalizado', 'Presentación visual', 'Contacto directo'], active: true,
+    code: 'basica', position: 1, name: 'Web Básica', subtitle: 'Presencia y pedidos directos.',
+    price_cup: 36000, discount_percent: 0, discount_cup: 0,
+    discount_starts_at: null, discount_ends_at: null, discount_label: null,
+    badge: null, points: ['Diseño único para tu negocio', 'Catálogo o presentación ligera', 'Pedidos directos a WhatsApp'], active: true,
   },
   {
-    code: 'avanzada', position: 2, name: 'Web Avanzada', subtitle: 'Catálogo dinámico e interactivo.',
-    price_cup: 45000, discount_percent: 20, discount_cup: 0,
-    discount_starts_at: PROMO_20_STARTS_AT, discount_ends_at: PROMO_20_ENDS_AT, discount_label: PROMO_20_LABEL,
-    badge: 'Más popular', points: ['Catálogo con identidad propia', 'Animaciones y pedidos directos', 'Pensada para vender'], active: true,
+    code: 'avanzada', position: 2, name: 'Web Avanzada', subtitle: 'Tienda única con catálogo e inclusión en Bazar.',
+    price_cup: 45000, discount_percent: 0, discount_cup: 0,
+    discount_starts_at: null, discount_ends_at: null, discount_label: null,
+    badge: 'Más elegida', points: ['Tienda propia + presencia en Bazar', 'Tallas, buscador y CUP/USD', 'Pensada para cerrar ventas'], active: true,
   },
   {
-    code: 'bots', position: 3, name: 'Web con Bots', subtitle: 'Atención al cliente automatizada 24/7.',
-    price_cup: 54000, discount_percent: 20, discount_cup: 0,
-    discount_starts_at: PROMO_20_STARTS_AT, discount_ends_at: PROMO_20_ENDS_AT, discount_label: PROMO_20_LABEL,
-    badge: null, points: ['Diseño exclusivo', 'Asistente inteligente 24/7', 'Atención y ventas automatizadas'], active: true,
+    code: 'bots', position: 3, name: 'Web con Bots', subtitle: 'Tienda con atención automatizada 24/7.',
+    price_cup: 54000, discount_percent: 0, discount_cup: 0,
+    discount_starts_at: null, discount_ends_at: null, discount_label: null,
+    badge: null, points: ['Diseño exclusivo de marca', 'Asistente IA 24/7 con tu catálogo', 'Captura automática de clientes'], active: true,
   },
   {
-    code: 'sistema', position: 4, name: 'Web + Sistema de Gestión y Base de Datos', subtitle: 'Control y administración total de tu negocio.',
-    price_cup: 68500, discount_percent: 20, discount_cup: 0,
-    discount_starts_at: PROMO_20_STARTS_AT, discount_ends_at: PROMO_20_ENDS_AT, discount_label: PROMO_20_LABEL,
-    badge: null, points: ['Web o PWA completa', 'Panel de administración privado', 'Base de datos propia en vivo'], active: true,
+    code: 'sistema', position: 4, name: 'Web + Sistema de Gestión y Base de Datos', subtitle: 'Operación completa a medida.',
+    price_cup: 68500, discount_percent: 0, discount_cup: 0,
+    discount_starts_at: null, discount_ends_at: null, discount_label: null,
+    badge: null, points: ['Web o PWA completa', 'Panel privado, roles e inventario', 'Base de datos en vivo y gestores'], active: true,
   },
 ];
 

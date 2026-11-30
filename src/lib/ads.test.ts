@@ -119,7 +119,7 @@ describe('sistema de anuncios multi-proyecto (ads.ts)', () => {
     const code = buildEmbedCode('pequemodas');
     expect(code).toContain('https://studiolexair.ddns.net/ads.js');
     expect(code).toContain('data-project="pequemodas"');
-    const withSlot = buildEmbedCode('cataloga', true);
+    const withSlot = buildEmbedCode('yole-shop', true);
     expect(withSlot).toContain('data-lexair-ad-slot="inline"');
     const apiCode = buildJsonApiExample('mi-app-android');
     expect(apiCode).toContain('functions/v1/ads-feed?project=mi-app-android');

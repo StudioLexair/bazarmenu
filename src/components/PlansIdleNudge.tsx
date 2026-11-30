@@ -25,8 +25,8 @@ export function PlansIdleNudge({ targetId = 'diag-title' }: { targetId?: string 
       <span className="idle-nudge__badge">
         <Icon name="sparkle" size={13} /> Ayuda rápida
       </span>
-      <strong>¿Dudas entre Web Avanzada y Bots IA?</strong>
-      <p>Responde 3 toques abajo y te decimos cuál encaja mejor con tus ventas.</p>
+      <strong>¿Dudas entre el Bazar, Tienda Única o Pago Único?</strong>
+      <p>Responde 3 toques abajo y te orientamos según tu presupuesto y ventas.</p>
       <a
         href={`#${targetId}`}
         className="btn btn--primary btn--small"

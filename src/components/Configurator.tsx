@@ -1,14 +1,18 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Icon } from './Icon';
-import { MODULES, configuratorLink } from '../data/repo';
+import { formatCup } from '../data/repo';
+import { SOLUTION_MODULES, bazarJoinLink } from '../data/solutions';
+import { whatsappLink } from '../content';
 import { submitLead, validateLead } from '../lib/leads';
 import { RATE_MAX_SENDS, RATE_WINDOW_MS, checkRate, formatWait, registerAttempt } from '../lib/guard';
 import { Honeypot } from './Honeypot';
 
-// Configurador de apps a medida en 3 pasos guiados (con vista accesible de módulos, contacto y confirmación).
-export function Configurator() {
+export type BuilderMode = 'bazar' | 'unica_bazar' | 'pago_unico';
+
+export function Configurator({ preferredMode }: { preferredMode?: BuilderMode }) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [mode, setMode] = useState<BuilderMode>(preferredMode ?? 'unica_bazar');
+  const [pickedIds, setPickedIds] = useState<string[]>(['catalogo_wa', 'bazar_plus']);
   const [phone, setPhone] = useState('');
   const [idea, setIdea] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -17,8 +21,45 @@ export function Configurator() {
   const [hp, setHp] = useState('');
   const startedAt = useRef(Date.now());
 
-  const toggle = (label: string) =>
-    setPicked((cur) => (cur.includes(label) ? cur.filter((x) => x !== label) : [...cur, label]));
+  // Sync preferred mode when clicked from SolutionsShowcase
+  const effectiveMode = preferredMode && step === 1 && pickedIds.length <= 2 ? preferredMode : mode;
+
+  const pickedLabels = useMemo(
+    () => SOLUTION_MODULES.filter((m) => pickedIds.includes(m.id)).map((m) => m.label),
+    [pickedIds],
+  );
+
+  const estimate = useMemo(() => {
+    const selected = SOLUTION_MODULES.filter((m) => pickedIds.includes(m.id));
+    if (selected.length === 0) return { unicaInicial: 12000, pagoUnico: 36000 };
+    const unicaSum = selected.reduce((acc, m) => acc + m.unicaInitialAddCup, 0);
+    const fullSum = selected.reduce((acc, m) => acc + m.fullPriceAddCup, 0);
+    return {
+      unicaInicial: Math.max(12000, Math.min(24800, unicaSum)),
+      pagoUnico: Math.max(36000, fullSum),
+    };
+  }, [pickedIds]);
+
+  const toggle = (id: string) => {
+    setPickedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+    setSentOk(false);
+  };
+
+  const buildWhatsappHref = () => {
+    if (effectiveMode === 'bazar') return bazarJoinLink();
+    const modeLabel =
+      effectiveMode === 'unica_bazar'
+        ? `Forma 2 (Tienda Única + Bazar · inicial aprox. ${formatCup(estimate.unicaInicial)} + cuota)`
+        : `Forma 3 (Pago Único a medida · aprox. ${formatCup(estimate.pagoUnico)}, sin cuotas)`;
+    const lines = [
+      'Hola Yolexis, armé mi solución en la web:',
+      `• Modalidad: ${modeLabel}`,
+      pickedLabels.length > 0 ? `• Módulos: ${pickedLabels.join(', ')}` : '• Módulos: Por definir juntos',
+      phone.trim() ? `• Mi WhatsApp: ${phone.trim()}` : '',
+      idea.trim() ? `• Mi negocio / idea: ${idea.trim()}` : '',
+    ].filter(Boolean);
+    return whatsappLink(lines.join('\n'));
+  };
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -27,8 +68,8 @@ export function Configurator() {
       setError(problem);
       return;
     }
-    if (picked.length === 0 && !idea.trim()) {
-      setError('Elige al menos un módulo o cuéntanos tu idea.');
+    if (pickedIds.length === 0 && !idea.trim()) {
+      setError('Elige al menos un módulo o cuéntanos qué necesita tu negocio.');
       return;
     }
     const limit = checkRate('configurador', RATE_MAX_SENDS, RATE_WINDOW_MS);
@@ -38,11 +79,16 @@ export function Configurator() {
     }
     registerAttempt('configurador', RATE_WINDOW_MS);
     setError(null);
-    // Se abre WhatsApp de inmediato (dentro del gesto del usuario, para que el navegador no lo bloquee).
-    // El guardado en la base va después y no impide la solicitud si falla.
-    window.open(configuratorLink(picked, phone.trim(), idea.trim()), '_blank', 'noopener,noreferrer');
+    window.open(buildWhatsappHref(), '_blank', 'noopener,noreferrer');
     setBusy(true);
-    await submitLead({ source: 'configurador', phone, modules: picked, message: idea, hp, startedAt: startedAt.current });
+    await submitLead({
+      source: 'configurador',
+      phone,
+      modules: [effectiveMode, ...pickedLabels],
+      message: idea,
+      hp,
+      startedAt: startedAt.current,
+    });
     setBusy(false);
     setSentOk(true);
     setStep(3);
@@ -52,18 +98,18 @@ export function Configurator() {
     <section id="configurador" className="section section--config" aria-labelledby="config-title">
       <div className="container config">
         <header className="section-head">
-          <span className="eyebrow-pill">A medida</span>
+          <span className="eyebrow-pill">Solución a tu medida</span>
           <h2 id="config-title" className="section-title">
-            Una aplicación grande, hecha a tu medida.
+            Arma exactamente lo que tu negocio necesita hoy.
           </h2>
-          <p className="lead">Elige módulos y envíanos tu idea por WhatsApp en 3 pasos.</p>
+          <p className="lead">Marca los módulos que quieres resolver y compara al instante Tienda Única en cuotas frente a Pago Único.</p>
         </header>
 
         <ol className="config-steps" aria-label="Progreso del configurador">
           {[
-            { n: 1 as const, label: '1. Módulos' },
-            { n: 2 as const, label: '2. Contacto e idea' },
-            { n: 3 as const, label: '3. Confirmación' },
+            { n: 1 as const, label: '1. Modalidad y módulos' },
+            { n: 2 as const, label: '2. Tu negocio' },
+            { n: 3 as const, label: '3. Envío directo' },
           ].map((s) => (
             <li key={s.n} className={step === s.n ? 'is-on' : step > s.n ? 'is-done' : ''}>
               <button type="button" onClick={() => setStep(s.n)} aria-current={step === s.n ? 'step' : undefined}>
@@ -75,10 +121,38 @@ export function Configurator() {
 
         <form className="config__form" onSubmit={submit} noValidate>
           <Honeypot value={hp} onChange={setHp} />
+
+          <div className="config-mode-bar" role="group" aria-label="Modalidad preferida">
+            <button
+              type="button"
+              className={`seg__btn${effectiveMode === 'bazar' ? ' is-on' : ''}`}
+              aria-pressed={effectiveMode === 'bazar'}
+              onClick={() => setMode('bazar')}
+            >
+              Forma 1 · Bazar (7 días gratis)
+            </button>
+            <button
+              type="button"
+              className={`seg__btn${effectiveMode === 'unica_bazar' ? ' is-on' : ''}`}
+              aria-pressed={effectiveMode === 'unica_bazar'}
+              onClick={() => setMode('unica_bazar')}
+            >
+              Forma 2 · Tienda Única + Bazar (~3× menos inicial)
+            </button>
+            <button
+              type="button"
+              className={`seg__btn${effectiveMode === 'pago_unico' ? ' is-on' : ''}`}
+              aria-pressed={effectiveMode === 'pago_unico'}
+              onClick={() => setMode('pago_unico')}
+            >
+              Forma 3 · Pago Único (sin cuotas)
+            </button>
+          </div>
+
           <fieldset className={`config__modules${step === 2 ? ' is-compact' : ''}`}>
-            <legend className="visually-hidden">Módulos</legend>
-            {MODULES.map((m) => {
-              const on = picked.includes(m.label);
+            <legend className="visually-hidden">Módulos de tu solución</legend>
+            {SOLUTION_MODULES.map((m) => {
+              const on = pickedIds.includes(m.id);
               return (
                 <button
                   key={m.id}
@@ -86,19 +160,44 @@ export function Configurator() {
                   className={`module${on ? ' module--on' : ''}`}
                   aria-pressed={on}
                   onClick={() => {
-                    toggle(m.label);
+                    toggle(m.id);
                     if (step === 1) setStep(2);
                   }}
                 >
                   <span className="module__icon">
                     <Icon name={m.icon} size={22} />
                   </span>
-                  <span>{m.label}</span>
+                  <span className="module__copy">
+                    <strong>{m.label}</strong>
+                    <small>{m.shortDesc}</small>
+                  </span>
                   {on && <Icon name="check" size={16} />}
                 </button>
               );
             })}
           </fieldset>
+
+          <div className="config-estimate" data-copiable="true">
+            <div>
+              <span className="config-estimate__label">Referencia estimada según tu selección</span>
+              {effectiveMode === 'bazar' ? (
+                <strong className="config-estimate__val">7 días gratis → 2.500 CUP / mes</strong>
+              ) : effectiveMode === 'unica_bazar' ? (
+                <strong className="config-estimate__val">
+                  Inicial aprox. {formatCup(estimate.unicaInicial)} + cuota (incluye presencia en Bazar)
+                </strong>
+              ) : (
+                <strong className="config-estimate__val">
+                  Pago único aprox. {formatCup(estimate.pagoUnico)} (tienda y datos 100 % tuyos, sin cuotas)
+                </strong>
+              )}
+            </div>
+            <span className="config-estimate__note">
+              {effectiveMode === 'pago_unico'
+                ? 'Sin entrega de código fuente · 50 % al iniciar / 50 % al entregar.'
+                : 'Descuentos reales pagando cada 3, 6 o 12 meses.'}
+            </span>
+          </div>
 
           <div className="config__fields">
             <label className="field">
@@ -117,10 +216,10 @@ export function Configurator() {
               />
             </label>
             <label className="field field--wide">
-              <span>Cuéntanos tu idea</span>
+              <span>Cuéntanos qué vende tu negocio</span>
               <textarea
                 rows={3}
-                placeholder="Qué vendes, qué quieres automatizar..."
+                placeholder="Ej. Tengo tienda de ropa en Santa Clara, vendo en CUP/USD y quiero catálogo + gestores..."
                 value={idea}
                 onChange={(e) => {
                   setIdea(e.target.value);
@@ -131,9 +230,9 @@ export function Configurator() {
             </label>
           </div>
 
-          {picked.length > 0 && (
+          {pickedLabels.length > 0 && (
             <p className="config__summary" aria-live="polite">
-              <Icon name="checkCircle" size={15} /> {picked.length} {picked.length === 1 ? 'módulo seleccionado' : 'módulos seleccionados'}: {picked.join(' · ')}
+              <Icon name="checkCircle" size={15} /> {pickedLabels.length} {pickedLabels.length === 1 ? 'capacidad elegida' : 'capacidades elegidas'}: {pickedLabels.join(' · ')}
             </p>
           )}
 
@@ -145,13 +244,13 @@ export function Configurator() {
 
           {sentOk && (
             <p className="portal-note portal-note--ok" role="status">
-              Solicitud registrada. Ya abrimos WhatsApp con tus módulos e idea.
+              Solicitud registrada. Ya abrimos WhatsApp con tu solución configurada.
             </p>
           )}
 
           <button type="submit" className="btn btn--whatsapp btn--lg config__submit" disabled={busy}>
             <Icon name="send" size={18} />
-            {busy ? 'Enviando...' : 'Enviar solicitud por WhatsApp'}
+            {busy ? 'Enviando...' : 'Enviar mi solución por WhatsApp'}
           </button>
         </form>
       </div>

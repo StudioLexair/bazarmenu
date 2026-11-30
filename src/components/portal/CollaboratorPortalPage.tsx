@@ -1,3 +1,4 @@
+import logoSquareInline from '../../assets/logo-square-256.webp?inline';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { formatCup } from '../../data/repo';
 import { repoProjectFromSummary, useAnalytics, useCollabProjects, useRequests } from '../../data/useCollab';
@@ -309,7 +310,7 @@ function CollaboratorShell({ user }: { user: PortalUser }) {
             </span>
           </button>
           <a href="/" className="adm-brand" aria-label="Volver a StudioLexair">
-            <span className="adm-brand__mark">SL</span>
+            <img src={logoSquareInline} alt="" width={36} height={36} className="adm-brand__logo" />
             <span>Colaborador <strong>StudioLexair</strong></span>
           </a>
           <span className="adm-breadcrumb" aria-current="page">
@@ -932,7 +933,7 @@ function CollabGateShell({ children }: { children: ReactNode }) {
     <div className="adm">
       <header className="adm-top">
         <a href="/colaboradores" className="adm-brand" aria-label="Volver al portal de colaboradores">
-          <span className="adm-brand__mark">SL</span>
+          <img src={logoSquareInline} alt="" width={36} height={36} className="adm-brand__logo" />
           <span>Portal <strong>Colaborador</strong></span>
         </a>
         <div className="adm-session">
