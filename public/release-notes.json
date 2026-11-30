@@ -1,12 +1,12 @@
 {
-  "version": "2026.11.30-studio-wolf-v16",
-  "releasedAt": "2026-11-30T23:55:00Z",
-  "mandatory": true,
-  "title": "Bazar Studio Lexair v16: Registro centrado, Mapa Leaflet real, Multimoneda y Colorimetría perfecta",
-  "description": "Registro centrado sin tablas de planes, mapa callejero interactivo con búsqueda, creador de monedas personalizadas, botón hamburguesa en el panel y corrección total de campos claros, iconos de flechas y contrastes.",
+  "version": "2026.11.30-studio-wolf-v17",
+  "releasedAt": "2026-11-30T21:00:00Z",
+  "mandatory": false,
+  "title": "Bazar Studio Lexair v17: Enlaces directos, Banderas, Logotipos de monedas y Panel completo",
+  "description": "Enlaces directos /bazar/tu-tienda, selector de países con banderas reales, iconos en categorías y monedas, panel acordeón mejorado y gráficas en vivo.",
   "features": [
-    "Página /bazar/registro centrada con bienvenida visual en azul clarito y formulario directo",
-    "Mapa callejero interactivo OpenStreetMap/Leaflet con búsqueda de dirección, zoom y GPS",
-    "Creador de múltiples monedas y tasas en vivo + menú lateral desplegable con botón hamburguesa"
+    "Enlaces cortos /bazar/tu-negocio, banderas reales en todos los países y logos de 18 monedas",
+    "Panel de comercio con menús desplegables, gráficas semanales, QR y redes sociales",
+    "Modal de actualización aislado y controles inteligentes en el carrusel de categorías"
   ]
 }

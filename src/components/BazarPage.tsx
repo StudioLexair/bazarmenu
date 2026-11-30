@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BAZAR_CATEGORIES,
@@ -23,7 +23,34 @@ export function BazarPage() {
   const [liveStores, setLiveStores] = useState<BazarStoreItem[]>([]);
   const [liveProducts, setLiveProducts] = useState<BazarDemandProduct[]>([]);
   const [loadingLive, setLoadingLive] = useState(true);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
   const catRailRef = useRef<HTMLDivElement | null>(null);
+
+  const syncCatScroll = useCallback(() => {
+    const el = catRailRef.current;
+    if (!el) return;
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    if (scrollWidth <= 0 || clientWidth <= 0) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    setCanScrollLeft(scrollLeft > 4);
+    setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    syncCatScroll();
+    const el = catRailRef.current;
+    window.addEventListener('resize', syncCatScroll);
+    const ro = typeof ResizeObserver !== 'undefined' && el ? new ResizeObserver(syncCatScroll) : null;
+    if (el && ro) ro.observe(el);
+    return () => {
+      window.removeEventListener('resize', syncCatScroll);
+      ro?.disconnect();
+    };
+  }, [syncCatScroll]);
 
   useEffect(() => {
     let mounted = true;
@@ -184,16 +211,23 @@ export function BazarPage() {
           </div>
 
           <div className="bazar-cat-wrap">
-            <button
-              type="button"
-              className="bazar-cat-arrow"
-              aria-label="Desplazar categorías hacia la izquierda"
-              onClick={() => scrollCategories(-1)}
-            >
-              <Icon name="chevronLeft" size={16} />
-            </button>
+            {canScrollLeft && (
+              <button
+                type="button"
+                className="bazar-cat-arrow is-left"
+                aria-label="Desplazar categorías hacia la izquierda"
+                onClick={() => scrollCategories(-1)}
+              >
+                <Icon name="chevronLeft" size={16} />
+              </button>
+            )}
 
-            <nav ref={catRailRef} className="bazar-cat-rail" aria-label="Categorías del Bazar">
+            <nav
+              ref={catRailRef}
+              onScroll={syncCatScroll}
+              className="bazar-cat-rail"
+              aria-label="Categorías del Bazar"
+            >
               {BAZAR_CATEGORIES.map((c) => {
                 const active = activeCat === c.id;
                 return (
@@ -213,14 +247,16 @@ export function BazarPage() {
               })}
             </nav>
 
-            <button
-              type="button"
-              className="bazar-cat-arrow"
-              aria-label="Desplazar categorías hacia la derecha"
-              onClick={() => scrollCategories(1)}
-            >
-              <Icon name="chevronRight" size={16} />
-            </button>
+            {canScrollRight && (
+              <button
+                type="button"
+                className="bazar-cat-arrow is-right"
+                aria-label="Desplazar categorías hacia la derecha"
+                onClick={() => scrollCategories(1)}
+              >
+                <Icon name="chevronRight" size={16} />
+              </button>
+            )}
           </div>
         </div>
       </header>

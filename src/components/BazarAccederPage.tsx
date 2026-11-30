@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { whatsappLink } from '../content';
 import { signInBazarMerchant, signOutBazarMerchant } from '../lib/bazar';
 import { getSupabase } from '../lib/supabase';
@@ -55,19 +56,33 @@ export function BazarAccederPage() {
       <main className="bazar-auth-main">
         <div className="container">
           <div className="bazar-login-wrap">
-            <section className="bazar-reg-card">
-              <div className="bazar-reg-card__head">
-                <span className="bazar-pill-sky">Panel de gestión comercial</span>
-                <h1>Acceder a tu negocio</h1>
-                <p>Administra tu catálogo, pedidos, inventario y créditos de permanencia.</p>
+            <section className="bazar-reg-card bazar-login-card">
+              <div className="bazar-login-brand">
+                <img src={logoBazarInline} alt="Bazar Studio Lexair" width={54} height={54} className="bazar-brand-pill__img" />
+                <div>
+                  <span className="bazar-pill-sky">Panel comercial verificado</span>
+                  <h1>Acceder a tu negocio</h1>
+                  <p>Gestiona productos, monedas, ubicación en mapa, QR y pedidos.</p>
+                </div>
+              </div>
+
+              <div className="bazar-login-highlights" aria-label="Herramientas incluidas en tu panel">
+                <span><Icon name="shopbag" size={14} /> Catálogo</span>
+                <span><Icon name="wallet" size={14} /> Monedas</span>
+                <span><Icon name="globe" size={14} /> Mapa real</span>
+                <span><Icon name="qr" size={14} /> Código QR</span>
               </div>
 
               {activeEmail ? (
                 <div className="bazar-active-session-box">
-                  <Icon name="user" size={24} />
+                  <div className="bazar-active-session-box__avatar">
+                    <Icon name="store" size={24} />
+                  </div>
                   <p>Ya tienes sesión iniciada como <strong>{activeEmail}</strong>.</p>
                   <div className="bazar-empty-state__actions">
-                    <Link to="/bazar/panel" className="btn bazar-btn-sky">Ir a mi panel</Link>
+                    <Link to="/bazar/panel" className="btn bazar-btn-sky">
+                      <Icon name="home" size={15} /> Ir a mi panel
+                    </Link>
                     <button
                       type="button"
                       className="btn btn--ghost"

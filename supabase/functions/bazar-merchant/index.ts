@@ -1,5 +1,5 @@
 // Edge Function de Bazar Studio Lexair:
-// - GET  ?check=slug               -> Comprueba disponibilidad del enlace /bazar/tienda/<slug>
+// - GET  ?check=slug               -> Comprueba disponibilidad del enlace /bazar/<slug>
 // - POST ?action=signup            -> Crea cuenta confirmada (o valida contraseña si el correo ya existe),
 //                                     abre el negocio con 7 días de prueba gratis (583.33 CUP de permanencia)
 //                                     y registra el bono inicial en bazar_credit_ledger.
@@ -86,7 +86,7 @@ async function provisionBusiness(ownerId: string, payload: Record<string, unknow
   const check = await isSlugAvailable(slug);
   if (!check.available) {
     if (payload.slug && String(payload.slug).trim()) {
-      throw new Error(`El enlace /bazar/tienda/${slug} ya está en uso. Elige otro nombre o agrega tu ciudad.`);
+      throw new Error(`El enlace /bazar/${slug} ya está en uso. Elige otro nombre o agrega tu ciudad.`);
     }
     slug = `${slug.slice(0, 40)}-${crypto.randomUUID().slice(0, 4)}`;
   }

@@ -110,6 +110,8 @@ export function resolveAppChannel(pathname?: string): AppChannel {
   if (p === '/stockdesk/panel' || p.startsWith('/stockdesk/panel/')) return 'stockdesk-panel';
   if (p === '/stockdesk' || p === '/stockdesk/') return 'stockdesk-web';
   if (
+    p === '/bazar' ||
+    p.startsWith('/bazar/') ||
     p === '/admin' ||
     p.startsWith('/admin/') ||
     p === '/embajadores/panel' ||

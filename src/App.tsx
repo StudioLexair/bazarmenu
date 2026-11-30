@@ -211,7 +211,7 @@ export function AppRoutes() {
         <Route path="bazar/panel" element={<BazarPanelPage />} />
         <Route path="bazar/ayuda" element={<BazarAyudaPage />} />
         <Route path="bazar/tienda/:slug" element={<BazarStorefrontPage />} />
-        <Route path="bazar/:slug" element={<BazarPage />} />
+        <Route path="bazar/:slug" element={<BazarStorefrontPage />} />
         {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
         <Route path="editor" element={<EditorPage />} />
         {/* Catálogo temporal de 24 h con nombre propio (enlace compartido, solo lectura). */}

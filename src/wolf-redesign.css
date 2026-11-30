@@ -4278,5 +4278,645 @@
   }
 }
 
+/* =========================================================
+   BAZAR V17 · FOOTER DISTINTO, BANDERAS, MONEDAS CON LOGOS, ACORDEÓN Y GRÁFICAS
+   ========================================================= */
+.bazar-footer--rich {
+  background: linear-gradient(180deg, #0c4a6e 0%, #082f49 100%) !important;
+  color: #e0f2fe !important;
+  border-top: 3px solid #38bdf8 !important;
+  margin-top: 2.5rem;
+}
+
+.bazar-footer--rich h3,
+.bazar-footer--rich strong,
+.bazar-footer--rich .bazar-footer__brand strong {
+  color: #ffffff !important;
+}
+
+.bazar-footer--rich p,
+.bazar-footer--rich span,
+.bazar-footer--rich .bazar-footer__desc {
+  color: #bae6fd !important;
+}
+
+.bazar-footer--rich a {
+  color: #e0f2fe !important;
+}
+
+.bazar-footer--rich a:hover {
+  color: #38bdf8 !important;
+}
+
+.bazar-footer--rich .bazar-footer__bottom {
+  border-top-color: rgba(186, 230, 253, 0.2) !important;
+}
+
+/* Emblema limpio y bloque de ventajas original en /bazar/registro */
+.bazar-signup-hero__emblem {
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  padding: 5px;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.22);
+  display: grid;
+  place-items: center;
+}
+
+.bazar-signup-hero__emblem img {
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  object-fit: cover;
+}
+
+.bazar-why-grid {
+  width: 100%;
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.35rem 0 0.45rem;
+}
+
+.bazar-why-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #bae6fd;
+  color: #0284c7;
+}
+
+.bazar-why-item strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.bazar-why-item small {
+  display: block;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+/* Selectores custom con banderas SVG e iconos */
+.bazar-custom-select {
+  position: relative;
+}
+
+.bazar-custom-select__btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.58rem 0.82rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.bazar-custom-select__btn:hover {
+  border-color: #38bdf8;
+}
+
+.bazar-custom-select__val {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52rem;
+  min-width: 0;
+}
+
+.bazar-custom-select__val small {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.bazar-custom-select__menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 60;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14);
+  padding: 0.35rem;
+  max-height: 250px;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.bazar-custom-select__menu--cats {
+  max-height: 310px;
+  overflow: hidden;
+  grid-template-rows: auto 1fr;
+}
+
+.bazar-custom-select__search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.55rem;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 0.25rem;
+  color: #64748b;
+}
+
+.bazar-custom-select__search input {
+  border: 0 !important;
+  padding: 0.25rem !important;
+  font-size: 0.86rem !important;
+  outline: none;
+  width: 100%;
+}
+
+.bazar-custom-select__scroll {
+  overflow-y: auto;
+  max-height: 240px;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.bazar-custom-select__opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.48rem 0.62rem;
+  border-radius: 8px;
+  border: 0;
+  background: transparent !important;
+  color: #0f172a !important;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bazar-custom-select__opt small {
+  margin-left: auto;
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
+.bazar-custom-select__opt:hover,
+.bazar-custom-select__opt.is-active {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  font-weight: 700;
+}
+
+.bazar-custom-select__empty {
+  padding: 0.75rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.bazar-cat-badge-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #e0f2fe;
+  color: #0284c7;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.bazar-flag-svg {
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.bazar-phone-prefix {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.68rem;
+  background: #f8fafc;
+  border-right: 1px solid #cbd5e1;
+  color: #0f172a;
+  font-size: 0.86rem;
+}
+
+/* Acceder visual upgrade */
+.bazar-login-card {
+  display: grid;
+  gap: 1.05rem;
+}
+
+.bazar-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.bazar-login-brand h1 {
+  margin: 0.25rem 0 0.15rem;
+  font-size: 1.38rem;
+}
+
+.bazar-login-brand p {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.bazar-login-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.bazar-login-highlights span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.34rem 0.68rem;
+  border-radius: 999px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0369a1;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.bazar-active-session-box__avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: #e0f2fe;
+  color: #0284c7;
+  display: grid;
+  place-items: center;
+}
+
+/* Sidebar Acordeón + Panel General Charts */
+.bazar-panel-accordion {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.bazar-panel-accordion__trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.56rem 0.68rem;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.bazar-panel-accordion__trigger:hover,
+.bazar-panel-accordion__trigger.has-active {
+  background: #f0f9ff;
+  color: #0284c7;
+}
+
+.bazar-panel-accordion__lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.bazar-panel-accordion__chev {
+  display: grid;
+  place-items: center;
+  transition: transform 0.16s ease;
+  color: #64748b;
+}
+
+.bazar-panel-accordion__chev.is-open {
+  transform: rotate(180deg);
+}
+
+.bazar-panel-accordion__body {
+  display: grid;
+  gap: 0.12rem;
+  padding-left: 0.72rem;
+  border-left: 2px solid #e0f2fe;
+  margin-left: 0.82rem;
+}
+
+.bazar-panel-nav__btn.is-sub {
+  font-size: 0.84rem;
+  padding: 0.45rem 0.65rem;
+}
+
+.bazar-panel-shell.is-collapsed .bazar-panel-accordion__chev,
+.bazar-panel-shell.is-collapsed .bazar-panel-accordion__lbl span {
+  display: none;
+}
+
+.bazar-panel-shell.is-collapsed .bazar-panel-accordion__trigger {
+  justify-content: center;
+  padding: 0.62rem;
+}
+
+.bazar-quick-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 0.78rem 1rem;
+}
+
+.bazar-quick-strip__lbl {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.bazar-quick-strip__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.bazar-chart-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.bazar-chart-card__title {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.bazar-chart-card__num {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.bazar-chart-card__avg {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0284c7;
+  background: #f0f9ff;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+
+.bazar-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Info del negocio + Categoría buscador + Moneda logos */
+.bazar-field-toprow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.bazar-cat-search-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #64748b;
+}
+
+.bazar-cat-search-mini input {
+  border: 0 !important;
+  padding: 0.15rem !important;
+  width: 150px !important;
+  font-size: 0.8rem !important;
+  outline: none;
+}
+
+.bazar-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.bazar-color-presets {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.bazar-color-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #cbd5e1;
+  cursor: pointer;
+}
+
+.bazar-color-dot.is-active {
+  box-shadow: 0 0 0 2px #0f172a;
+  transform: scale(1.1);
+}
+
+.bazar-no-logo-box,
+.bazar-biz-initial {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: #e0f2fe;
+  color: #0369a1;
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.bazar-biz-initial {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.bazar-form-subhead {
+  margin: 0.65rem 0 0.15rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.bazar-activity-card {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.bazar-activity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.68rem 0.85rem;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.bazar-activity-row strong {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.bazar-activity-row strong.is-mod {
+  color: #b91c1c;
+}
+
+.bazar-activity-row strong.is-created {
+  color: #15803d;
+}
+
+.bazar-activity-row span {
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.bazar-activity-date {
+  text-align: right;
+}
+
+/* Catálogo visual de monedas */
+.bazar-currency-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.bazar-cur-preset-card {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bazar-cur-preset-card:hover {
+  border-color: #38bdf8;
+}
+
+.bazar-cur-preset-card.is-active {
+  background: #f0f9ff !important;
+  border-color: #0284c7 !important;
+}
+
+.bazar-cur-preset-card__meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.bazar-cur-preset-card__meta strong {
+  display: block;
+  font-size: 0.86rem;
+  color: #0f172a;
+}
+
+.bazar-cur-preset-card__meta small {
+  display: block;
+  font-size: 0.73rem;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bazar-cur-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.bazar-cur-check.is-on {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.bazar-cur-row__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.bazar-cur-mlc-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.bazar-cur-mlc-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #0284c7;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #ffffff;
+}
+
+.bazar-cur-switch-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+
 
 

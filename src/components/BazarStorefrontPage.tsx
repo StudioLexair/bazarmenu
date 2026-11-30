@@ -12,6 +12,7 @@ import {
   type BazarStoreCategory,
 } from '../lib/bazar';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
+import { CurrencyBadgeIcon } from './BazarVisualControls';
 import { Icon } from './Icon';
 
 interface CartRow {
@@ -225,16 +226,19 @@ export function BazarStorefrontPage() {
               <img src={business.cover_url || '/portfolio/yoleshop-desktop.webp'} alt={business.name} />
             </div>
             <div className="bazar-store-hero__info">
-              <img
-                src={business.logo_url || '/brand/logo-bazar-192.png'}
-                alt={business.name}
-                className="bazar-store-hero__avatar"
-                width={84}
-                height={84}
-              />
+              {business.logo_url !== 'none' && (
+                <img
+                  src={business.logo_url || '/brand/logo-bazar-192.png'}
+                  alt={business.name}
+                  className="bazar-store-hero__avatar"
+                  width={84}
+                  height={84}
+                />
+              )}
               <div className="bazar-store-hero__copy">
                 <div className="bazar-store-hero__badges">
                   <span className="bazar-pill-sky">{business.categories[0] || 'Tienda'}</span>
+                  {business.specialty_badge && <span className="bazar-pill-sky">{business.specialty_badge}</span>}
                   {business.verified && <span className="bazar-pill-green">Verificado</span>}
                   {business.delivery_enabled && <span className="bazar-pill-muted">Domicilio</span>}
                   {business.pickup_enabled && <span className="bazar-pill-muted">Recogida</span>}
@@ -251,6 +255,21 @@ export function BazarStorefrontPage() {
                       rel="noopener noreferrer"
                     >
                       <Icon name="whatsapp" size={14} /> {business.whatsapp_phone}
+                    </a>
+                  )}
+                  {business.socials_json?.instagram && (
+                    <a href={`https://instagram.com/${business.socials_json.instagram.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer">
+                      Instagram
+                    </a>
+                  )}
+                  {business.socials_json?.facebook && (
+                    <a href={`https://facebook.com/${business.socials_json.facebook.replace(/^\//, '')}`} target="_blank" rel="noopener noreferrer">
+                      Facebook
+                    </a>
+                  )}
+                  {business.socials_json?.telegram && (
+                    <a href={`https://t.me/${business.socials_json.telegram.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer">
+                      Telegram
                     </a>
                   )}
                 </div>
@@ -313,10 +332,11 @@ export function BazarStorefrontPage() {
                       <button
                         key={c.code}
                         type="button"
-                        className={activeCurrency.code === c.code ? 'is-active' : ''}
+                        className={`bazar-cur-switch-btn ${activeCurrency.code === c.code ? 'is-active' : ''}`}
                         onClick={() => setSelectedCurCode(c.code)}
                       >
-                        {c.code}
+                        <CurrencyBadgeIcon code={c.code} size={16} />
+                        <span>{c.code}</span>
                       </button>
                     ))}
                   </div>

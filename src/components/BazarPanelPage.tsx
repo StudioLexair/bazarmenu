@@ -7,6 +7,7 @@ import { formatCup } from '../data/repo';
 import { BAZAR_CATEGORIES, type BazarCategory } from '../data/solutions';
 import {
   BAZAR_COUNTRIES,
+  BAZAR_CURRENCY_PRESETS,
   BAZAR_RECHARGE_PACKAGES,
   CUBA_PROVINCES,
   compressBazarImage,
@@ -25,17 +26,21 @@ import {
   updateBazarBusiness,
   updateBazarOrderStatus,
   updateBazarPassword,
+  type BazarBillingInfo,
   type BazarBusiness,
   type BazarCreditEntry,
   type BazarCurrencyEntry,
+  type BazarNotificationPrefs,
   type BazarOrder,
   type BazarOrderStatus,
   type BazarProduct,
+  type BazarSocials,
   type BazarStoreCategory,
 } from '../lib/bazar';
 import { getSupabase } from '../lib/supabase';
 import { useBazarHead } from './BazarChrome';
 import { BazarMapPicker } from './BazarMapPicker';
+import { CountryFlagIcon, CountryFlagSelect, CurrencyBadgeIcon } from './BazarVisualControls';
 import { Icon } from './Icon';
 
 type PanelTab =
@@ -48,21 +53,78 @@ type PanelTab =
   | 'orders'
   | 'promotions'
   | 'billing'
-  | 'account';
+  | 'account-billing'
+  | 'account-notifications'
+  | 'account-security';
+
+type NavGroupId = 'settings' | 'catalog' | 'sales' | 'account';
 
 const REG_CATS = BAZAR_CATEGORIES.filter((c) => c.id !== 'Todos') as readonly {
   id: Exclude<BazarCategory, 'Todos'>;
   label: string;
+  icon: string;
 }[];
 
 const LEDGER_LABELS: Record<BazarCreditEntry['kind'], string> = {
-  bono_prueba: 'Bono inicial',
+  bono_prueba: 'Saldo inicial',
   recarga: 'Recarga acreditada',
   consumo_diario: 'Consumo diario',
   ajuste_admin: 'Ajuste',
   referido: 'Referido',
   solicitud_recarga: 'Solicitud',
 };
+
+const ACCENT_PRESETS = ['#0ea5e9', '#0284c7', '#16a34a', '#7c3aed', '#e11d48', '#0f172a'] as const;
+
+function WeeklyMiniChart({
+  title,
+  totalValue,
+  avgLabel,
+  points,
+  color = '#0284c7',
+}: {
+  title: string;
+  totalValue: number;
+  avgLabel: string;
+  points: number[];
+  color?: string;
+}) {
+  const days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const maxVal = Math.max(1, ...points);
+  const coords = points.map((v, i) => {
+    const x = 16 + (i * 268) / Math.max(1, points.length - 1);
+    const y = 94 - (v / maxVal) * 72;
+    return { x, y };
+  });
+  const polyline = coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const area = `16,96 ${polyline} 284,96`;
+
+  return (
+    <section className="bazar-panel-card bazar-chart-card">
+      <div className="bazar-chart-card__head">
+        <div>
+          <span className="bazar-chart-card__title">{title}</span>
+          <strong className="bazar-chart-card__num">{totalValue}</strong>
+        </div>
+        <span className="bazar-chart-card__avg">{avgLabel}</span>
+      </div>
+
+      <svg viewBox="0 0 300 118" className="bazar-chart-svg" role="img" aria-label={title}>
+        {[22, 46, 70, 96].map((y) => (
+          <line key={y} x1="12" y1={y} x2="288" y2={y} stroke="#e2e8f0" strokeDasharray="3 3" strokeWidth="1" />
+        ))}
+        <polygon points={area} fill={color} opacity="0.12" />
+        <polyline points={polyline} fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        {coords.map((p, idx) => (
+          <g key={days[idx]}>
+            <circle cx={p.x} cy={p.y} r="3.4" fill="#ffffff" stroke={color} strokeWidth="2" />
+            <text x={p.x} y="112" textAnchor="middle" fill="#64748b" fontSize="9">{days[idx]}</text>
+          </g>
+        ))}
+      </svg>
+    </section>
+  );
+}
 
 export function BazarPanelPage() {
   useBazarHead('Panel de Negocio · Bazar Studio Lexair');
@@ -75,6 +137,12 @@ export function BazarPanelPage() {
   const [tab, setTab] = useState<PanelTab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<NavGroupId, boolean>>({
+    settings: true,
+    catalog: true,
+    sales: false,
+    account: true,
+  });
 
   const [categories, setCategories] = useState<BazarStoreCategory[]>([]);
   const [products, setProducts] = useState<BazarProduct[]>([]);
@@ -138,24 +206,35 @@ export function BazarPanelPage() {
     if (biz?.id) void reloadStoreData(biz.id);
   }, [biz?.id, reloadStoreData]);
 
-  // Genera QR del enlace público de la tienda para compartir rápido desde Resumen
   useEffect(() => {
     if (!biz) return;
     if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return;
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://studiolexair.ddns.net';
-    const url = biz.catalog_mode === 'external' && biz.external_url ? biz.external_url : `${origin}/bazar/tienda/${biz.slug}`;
-    QRCode.toDataURL(url, { width: 160, margin: 1, color: { dark: '#0369a1', light: '#ffffff' } })
+    const url = biz.catalog_mode === 'external' && biz.external_url ? biz.external_url : `${origin}/bazar/${biz.slug}`;
+    QRCode.toDataURL(url, { width: 168, margin: 1, color: { dark: '#0369a1', light: '#ffffff' } })
       .then(setQrDataUrl)
       .catch(() => setQrDataUrl(''));
   }, [biz]);
 
-  // ---------- Info del negocio & Monedas ----------
+  // ---------- Info del negocio, Redes, Facturación, Notificaciones & Monedas ----------
   const [infoForm, setInfoForm] = useState<Partial<BazarBusiness>>({});
+  const [catQuery, setCatQuery] = useState('');
+  const [showAllCats, setShowAllCats] = useState(false);
+
   const [currenciesList, setCurrenciesList] = useState<BazarCurrencyEntry[]>([]);
   const [newCurCode, setNewCurCode] = useState('');
   const [newCurSymbol, setNewCurSymbol] = useState('$');
   const [newCurName, setNewCurName] = useState('');
   const [newCurRate, setNewCurRate] = useState('');
+
+  const [socials, setSocials] = useState<BazarSocials>({});
+  const [billingInfo, setBillingInfo] = useState<BazarBillingInfo>({});
+  const [notifPrefs, setNotifPrefs] = useState<BazarNotificationPrefs>({
+    new_order: true,
+    low_credit: true,
+    weekly_summary: false,
+  });
+
   const [savingInfo, setSavingInfo] = useState(false);
 
   useEffect(() => {
@@ -176,6 +255,8 @@ export function BazarPanelPage() {
       lng: Number(biz.lng) || -79.9647,
       orders_phone: biz.orders_phone,
       whatsapp_phone: biz.whatsapp_phone,
+      calls_phone: biz.calls_phone || biz.orders_phone,
+      phone_country: biz.phone_country || '+53',
       contact_email: biz.contact_email,
       delivery_enabled: biz.delivery_enabled,
       pickup_enabled: biz.pickup_enabled,
@@ -183,9 +264,18 @@ export function BazarPanelPage() {
       currency: biz.currency,
       usd_rate: Number(biz.usd_rate) || 0,
       marquee_text: biz.marquee_text,
+      accent_color: biz.accent_color || '#0ea5e9',
+      specialty_badge: biz.specialty_badge || '',
       is_listed: biz.is_listed,
     });
     setCurrenciesList(resolveBusinessCurrencies(biz));
+    setSocials(biz.socials_json ?? {});
+    setBillingInfo(biz.billing_json ?? {});
+    setNotifPrefs({
+      new_order: biz.notifications_json?.new_order !== false,
+      low_credit: biz.notifications_json?.low_credit !== false,
+      weekly_summary: Boolean(biz.notifications_json?.weekly_summary),
+    });
   }, [biz]);
 
   const handleImageUpload = async (
@@ -223,9 +313,14 @@ export function BazarPanelPage() {
     if (!biz) return;
     setSavingInfo(true);
     try {
-      const updated = await updateBazarBusiness(biz.id, infoForm);
+      const updated = await updateBazarBusiness(biz.id, {
+        ...infoForm,
+        socials_json: socials,
+        billing_json: billingInfo,
+        notifications_json: notifPrefs,
+      });
       setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
-      flash('ok', 'Datos del negocio guardados.');
+      flash('ok', 'Datos del negocio actualizados.');
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'Error al guardar.');
     } finally {
@@ -235,23 +330,40 @@ export function BazarPanelPage() {
 
   const saveCurrenciesConfig = async (nextList: BazarCurrencyEntry[]) => {
     if (!biz) return;
-    const def = nextList.find((c) => c.is_default) ?? nextList[0];
-    const usd = nextList.find((c) => c.code === 'USD' && c.active);
+    const active = nextList.filter((c) => c.active);
+    const def = active.find((c) => c.is_default) ?? active[0] ?? nextList[0];
+    const normalized = nextList.map((c) => ({ ...c, is_default: c.code === def?.code }));
+    const usd = normalized.find((c) => c.code === 'USD' && c.active);
     setSavingInfo(true);
     try {
       const updated = await updateBazarBusiness(biz.id, {
-        currencies_json: nextList,
+        currencies_json: normalized,
         currency: def?.code || 'CUP',
         usd_rate: usd ? Number(usd.rate_to_cup) : Number(infoForm.usd_rate || 0),
       });
       setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
       setCurrenciesList(resolveBusinessCurrencies(updated));
-      flash('ok', 'Monedas y tasas actualizadas.');
+      flash('ok', 'Monedas y tasas guardadas.');
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'No se pudieron guardar las monedas.');
     } finally {
       setSavingInfo(false);
     }
+  };
+
+  const togglePresetCurrency = (preset: (typeof BAZAR_CURRENCY_PRESETS)[number]) => {
+    const exists = currenciesList.find((c) => c.code === preset.code);
+    let next: BazarCurrencyEntry[];
+    if (exists) {
+      if (exists.is_default) {
+        flash('err', 'No puedes desactivar la moneda predeterminada.');
+        return;
+      }
+      next = currenciesList.map((c) => (c.code === preset.code ? { ...c, active: !c.active } : c));
+    } else {
+      next = [...currenciesList, { ...preset, active: true, is_default: false }];
+    }
+    setCurrenciesList(next);
   };
 
   const handleAddCurrency = async (e: FormEvent) => {
@@ -263,11 +375,11 @@ export function BazarPanelPage() {
       return;
     }
     if (!Number.isFinite(rate) || rate <= 0) {
-      flash('err', 'La tasa de cambio en CUP debe ser mayor que 0.');
+      flash('err', 'La tasa en CUP debe ser mayor que 0.');
       return;
     }
     if (currenciesList.some((c) => c.code === code)) {
-      flash('err', `La moneda ${code} ya existe. Puedes editar su tasa arriba.`);
+      flash('err', `La moneda ${code} ya está en tu lista.`);
       return;
     }
     const next: BazarCurrencyEntry[] = [
@@ -448,6 +560,7 @@ export function BazarPanelPage() {
 
   // ---------- Cambio de contraseña ----------
   const [newPass, setNewPass] = useState('');
+  const [confirmPass, setConfirmPass] = useState('');
 
   if (!authChecked) {
     return (
@@ -513,13 +626,29 @@ export function BazarPanelPage() {
     return !t || `${p.title} ${p.bazar_category} ${p.description}`.toLowerCase().includes(t);
   });
 
-  const navItems: { group: string; items: { id: PanelTab; label: string; icon: string }[] }[] = [
+  const activeCategoryChoices = infoForm.categories ?? [];
+  const filteredBazarCategories = REG_CATS.filter((c) => {
+    const q = catQuery.trim().toLowerCase();
+    return !q || c.label.toLowerCase().includes(q);
+  });
+  const visibleBazarCategories = catQuery.trim() || showAllCats
+    ? filteredBazarCategories
+    : filteredBazarCategories.slice(0, 14);
+
+  const selectedDialCountry = BAZAR_COUNTRIES.find((c) => c.name === (infoForm.country ?? 'Cuba')) ?? BAZAR_COUNTRIES[0];
+  const activeCurrencies = currenciesList.filter((c) => c.active);
+  const baseCurrencyCode = currenciesList.find((c) => c.is_default)?.code || 'CUP';
+
+  const navGroups: {
+    id: NavGroupId;
+    label: string;
+    icon: string;
+    items: { id: PanelTab; label: string; icon: string }[];
+  }[] = [
     {
-      group: 'Resumen',
-      items: [{ id: 'dashboard', label: 'Panel general', icon: 'home' }],
-    },
-    {
-      group: 'Ajustes del negocio',
+      id: 'settings',
+      label: 'Ajustes del negocio',
+      icon: 'settings',
       items: [
         { id: 'info', label: 'Info del negocio', icon: 'store' },
         { id: 'currency', label: 'Moneda y tasas', icon: 'wallet' },
@@ -527,7 +656,9 @@ export function BazarPanelPage() {
       ],
     },
     {
-      group: 'Gestión del catálogo',
+      id: 'catalog',
+      label: 'Gestión del catálogo',
+      icon: 'grid',
       items: [
         { id: 'categories', label: 'Categorías', icon: 'grid' },
         { id: 'products', label: 'Productos', icon: 'shopbag' },
@@ -535,21 +666,36 @@ export function BazarPanelPage() {
       ],
     },
     {
-      group: 'Ventas',
-      items: [{ id: 'orders', label: `Pedidos (${orders.filter((o) => o.status === 'pendiente').length})`, icon: 'basket' }],
+      id: 'sales',
+      label: 'Ventas',
+      icon: 'basket',
+      items: [
+        { id: 'orders', label: `Pedidos (${orders.filter((o) => o.status === 'pendiente').length})`, icon: 'basket' },
+      ],
     },
     {
-      group: 'Permanencia y cuenta',
+      id: 'account',
+      label: 'Cuenta y seguridad',
+      icon: 'shield',
       items: [
+        { id: 'account-billing', label: 'Datos de facturación', icon: 'file' },
         { id: 'billing', label: 'Créditos de permanencia', icon: 'creditCard' },
-        { id: 'account', label: 'Cuenta y seguridad', icon: 'shield' },
+        { id: 'account-notifications', label: 'Notificaciones', icon: 'bell' },
+        { id: 'account-security', label: 'Cambiar contraseña', icon: 'lock' },
       ],
     },
   ];
 
-  const activeNavLabel = navItems.flatMap((g) => g.items).find((i) => i.id === tab)?.label ?? 'Panel';
+  const activeNavLabel =
+    tab === 'dashboard'
+      ? 'Panel general'
+      : navGroups.flatMap((g) => g.items).find((i) => i.id === tab)?.label ?? 'Panel';
+
   const rechargeDaysEst = Math.max(0, Math.floor((Number(rechargeAmount) || 0) / perm.dailyRateCup));
   const coveragePct = Math.min(100, Math.max(4, Math.round((perm.daysLeft / 30) * 100)));
+
+  const visitsWeek = [0, 0, 0, 0, Math.floor(biz.views_count * 0.2), Math.floor(biz.views_count * 0.35), biz.views_count];
+  const ordersWeek = [0, 0, 0, 0, 0, Math.floor(orders.length * 0.4), orders.length || biz.orders_count];
 
   const handleToggleSidebar = () => {
     if (typeof window !== 'undefined' && window.innerWidth <= 900) {
@@ -563,7 +709,7 @@ export function BazarPanelPage() {
     <div className={`bazar-market bazar-panel-shell ${sidebarCollapsed ? 'is-collapsed' : ''}`}>
       {sidebarOpen && <div className="bazar-panel-backdrop" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
-      {/* Sidebar izquierdo desplegable / colapsable */}
+      {/* Sidebar izquierdo desplegable tipo acordeón */}
       <aside className={`bazar-panel-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
         <div className="bazar-panel-brand">
           <Link to="/bazar" className="bazar-brand-pill" title="Ir al directorio Bazar">
@@ -589,10 +735,14 @@ export function BazarPanelPage() {
             </select>
           ) : (
             <div className="bazar-panel-bizname">
-              <img src={biz.logo_url || '/brand/logo-bazar-192.png'} alt="" width={32} height={32} />
+              {biz.logo_url !== 'none' ? (
+                <img src={biz.logo_url || '/brand/logo-bazar-192.png'} alt="" width={32} height={32} />
+              ) : (
+                <span className="bazar-biz-initial">{biz.name.slice(0, 2).toUpperCase()}</span>
+              )}
               <div className="bazar-panel-bizname__meta">
                 <strong>{biz.name}</strong>
-                <span>/bazar/tienda/{biz.slug}</span>
+                <span>/bazar/{biz.slug}</span>
               </div>
             </div>
           )}
@@ -625,26 +775,67 @@ export function BazarPanelPage() {
         </div>
 
         <nav className="bazar-panel-nav" aria-label="Menú del panel">
-          {navItems.map((grp) => (
-            <div key={grp.group} className="bazar-panel-nav__group">
-              <div className="bazar-panel-nav__title">{grp.group}</div>
-              {grp.items.map((it) => (
+          <button
+            type="button"
+            title="Panel general"
+            className={`bazar-panel-nav__btn bazar-panel-nav__btn--top ${tab === 'dashboard' ? 'is-active' : ''}`}
+            onClick={() => {
+              setTab('dashboard');
+              setSidebarOpen(false);
+            }}
+          >
+            <Icon name="home" size={17} />
+            <span>Panel general</span>
+          </button>
+
+          {navGroups.map((grp) => {
+            const isExpanded = openGroups[grp.id];
+            const hasActiveChild = grp.items.some((i) => i.id === tab);
+            return (
+              <div key={grp.id} className="bazar-panel-accordion">
                 <button
-                  key={it.id}
                   type="button"
-                  title={it.label}
-                  className={`bazar-panel-nav__btn ${tab === it.id ? 'is-active' : ''}`}
+                  aria-expanded={isExpanded}
+                  className={`bazar-panel-accordion__trigger ${hasActiveChild ? 'has-active' : ''}`}
                   onClick={() => {
-                    setTab(it.id);
-                    setSidebarOpen(false);
+                    if (sidebarCollapsed) {
+                      setSidebarCollapsed(false);
+                      setOpenGroups((prev) => ({ ...prev, [grp.id]: true }));
+                    } else {
+                      setOpenGroups((prev) => ({ ...prev, [grp.id]: !prev[grp.id] }));
+                    }
                   }}
                 >
-                  <Icon name={it.icon} size={17} />
-                  <span>{it.label}</span>
+                  <span className="bazar-panel-accordion__lbl">
+                    <Icon name={grp.icon} size={17} />
+                    <span>{grp.label}</span>
+                  </span>
+                  <span className={`bazar-panel-accordion__chev ${isExpanded ? 'is-open' : ''}`}>
+                    <Icon name="chevronDown" size={15} />
+                  </span>
                 </button>
-              ))}
-            </div>
-          ))}
+
+                {isExpanded && !sidebarCollapsed && (
+                  <div className="bazar-panel-accordion__body">
+                    {grp.items.map((it) => (
+                      <button
+                        key={it.id}
+                        type="button"
+                        className={`bazar-panel-nav__btn is-sub ${tab === it.id ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setTab(it.id);
+                          setSidebarOpen(false);
+                        }}
+                      >
+                        <Icon name={it.icon} size={15} />
+                        <span>{it.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="bazar-panel-foot">
@@ -659,7 +850,7 @@ export function BazarPanelPage() {
         </div>
       </aside>
 
-      {/* Zona derecha: Topbar fija con botón hamburguesa + contenido centrado */}
+      {/* Área derecha */}
       <div className="bazar-panel-workspace">
         <header className="bazar-panel-topbar">
           <div className="bazar-panel-topbar__left">
@@ -703,90 +894,101 @@ export function BazarPanelPage() {
             </div>
           )}
 
+          {/* 1. RESUMEN / PANEL GENERAL */}
           {tab === 'dashboard' && (
             <div className="bazar-panel-section">
+              <div className="bazar-quick-strip">
+                <span className="bazar-quick-strip__lbl">Acciones rápidas</span>
+                <div className="bazar-quick-strip__btns">
+                  <button type="button" className="btn bazar-btn-sky btn--small" onClick={openNewProduct}>
+                    + Nuevo producto
+                  </button>
+                  <button type="button" className="btn btn--ghost btn--small" onClick={() => setTab('categories')}>
+                    + Nueva categoría
+                  </button>
+                  <button type="button" className="btn btn--ghost btn--small" onClick={() => setTab('currency')}>
+                    Monedas ({activeCurrencies.length})
+                  </button>
+                  <button type="button" className="btn btn--ghost btn--small" onClick={() => setTab('billing')}>
+                    Recargar saldo
+                  </button>
+                </div>
+              </div>
+
               <div className="bazar-kpi-grid">
+                <div className="bazar-kpi-card">
+                  <span>Visitas totales</span>
+                  <strong>{biz.views_count}</strong>
+                  <small>{biz.is_listed ? 'Vitrina visible en /bazar' : 'Oculta del directorio'}</small>
+                </div>
+                <div className="bazar-kpi-card">
+                  <span>Pedidos recibidos</span>
+                  <strong>{orders.length || biz.orders_count}</strong>
+                  <small>{orders.filter((o) => o.status === 'pendiente').length} pendientes por atender</small>
+                </div>
+                <div className="bazar-kpi-card">
+                  <span>Productos activos</span>
+                  <strong>{products.filter((p) => p.active).length}</strong>
+                  <small>{categories.length} categorías · {products.filter((p) => p.is_featured).length} en portada</small>
+                </div>
                 <div className="bazar-kpi-card">
                   <span>Saldo de permanencia</span>
                   <strong className={`is-${perm.tone}`}>{formatMoneyCup(perm.creditsCup)}</strong>
                   <small>{perm.daysLeft} días · {perm.dailyRateCup.toFixed(2)} CUP/día</small>
                 </div>
-                <div className="bazar-kpi-card">
-                  <span>Catálogo activo</span>
-                  <strong>{products.filter((p) => p.active).length} productos</strong>
-                  <small>{categories.length} categorías · {products.filter((p) => p.is_featured).length} en portada</small>
-                </div>
-                <div className="bazar-kpi-card">
-                  <span>Pedidos</span>
-                  <strong>{orders.length || biz.orders_count}</strong>
-                  <small>{orders.filter((o) => o.status === 'pendiente').length} pendientes por atender</small>
-                </div>
-                <div className="bazar-kpi-card">
-                  <span>Visitas</span>
-                  <strong>{biz.views_count}</strong>
-                  <small>{biz.is_listed ? 'Visible en /bazar' : 'Oculto en /bazar'}</small>
-                </div>
               </div>
 
               <div className="bazar-dash-grid">
-                {/* Tarjeta QR + Compartir */}
-                <section className="bazar-panel-card bazar-share-card">
-                  <h2>Tu vitrina para compartir</h2>
-                  <div className="bazar-share-card__body">
-                    {qrDataUrl && <img src={qrDataUrl} alt="QR de tu tienda" width={128} height={128} className="bazar-qr-img" />}
-                    <div className="bazar-share-card__links">
-                      <code className="bazar-share-url">{fullStoreUrl}</code>
-                      <div className="bazar-row-actions">
-                        <button
-                          type="button"
-                          className="btn bazar-btn-sky btn--small"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(fullStoreUrl);
-                            setCopiedLink(true);
-                            window.setTimeout(() => setCopiedLink(false), 2000);
-                          }}
-                        >
-                          <Icon name="copy" size={14} /> {copiedLink ? 'Enlace copiado' : 'Copiar enlace'}
-                        </button>
-                        <a
-                          href={`https://wa.me/?text=${encodeURIComponent(`Mira nuestro catálogo online de ${biz.name}: ${fullStoreUrl}`)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn--ghost btn--small"
-                        >
-                          <Icon name="whatsapp" size={14} /> Compartir
-                        </a>
-                      </div>
+                <WeeklyMiniChart
+                  title="Resumen de visitas (Última semana)"
+                  totalValue={biz.views_count}
+                  avgLabel={`Promedio: ${(biz.views_count / 7).toFixed(1)} / día`}
+                  points={visitsWeek}
+                  color="#0284c7"
+                />
+                <WeeklyMiniChart
+                  title="Pedidos e interacción"
+                  totalValue={orders.length || biz.orders_count}
+                  avgLabel={`Promedio: ${((orders.length || biz.orders_count) / 7).toFixed(1)} / día`}
+                  points={ordersWeek}
+                  color="#16a34a"
+                />
+              </div>
+
+              <section className="bazar-panel-card bazar-share-card">
+                <h2>Tu vitrina para compartir (/bazar/{biz.slug})</h2>
+                <div className="bazar-share-card__body">
+                  {qrDataUrl && <img src={qrDataUrl} alt="QR de tu tienda" width={128} height={128} className="bazar-qr-img" />}
+                  <div className="bazar-share-card__links">
+                    <code className="bazar-share-url">{fullStoreUrl}</code>
+                    <div className="bazar-row-actions">
+                      <button
+                        type="button"
+                        className="btn bazar-btn-sky btn--small"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(fullStoreUrl);
+                          setCopiedLink(true);
+                          window.setTimeout(() => setCopiedLink(false), 2000);
+                        }}
+                      >
+                        <Icon name="copy" size={14} /> {copiedLink ? 'Enlace copiado' : 'Copiar enlace'}
+                      </button>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(`Mira nuestro catálogo online de ${biz.name}: ${fullStoreUrl}`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn--ghost btn--small"
+                      >
+                        <Icon name="whatsapp" size={14} /> Compartir por WhatsApp
+                      </a>
                     </div>
                   </div>
-                </section>
-
-                {/* Acciones rápidas */}
-                <section className="bazar-panel-card">
-                  <h2>Accesos rápidos</h2>
-                  <div className="bazar-checklist">
-                    <button type="button" onClick={openNewProduct} className={products.length > 0 ? 'is-done' : ''}>
-                      <strong>Publicar nuevo producto</strong>
-                      <span>{products.length} en catálogo →</span>
-                    </button>
-                    <button type="button" onClick={() => setTab('info')} className={biz.logo_url ? 'is-done' : ''}>
-                      <strong>Logo, portada y ubicación en mapa</strong>
-                      <span>{biz.logo_url ? 'Configurado' : 'Completar →'}</span>
-                    </button>
-                    <button type="button" onClick={() => setTab('currency')}>
-                      <strong>Monedas aceptadas ({currenciesList.filter((c) => c.active).length})</strong>
-                      <span>Configurar →</span>
-                    </button>
-                    <button type="button" onClick={() => setTab('billing')} className={!perm.isPaused ? 'is-done' : ''}>
-                      <strong>Créditos de permanencia</strong>
-                      <span>{perm.daysLeft} días →</span>
-                    </button>
-                  </div>
-                </section>
-              </div>
+                </div>
+              </section>
             </div>
           )}
 
+          {/* 2. INFO DEL NEGOCIO */}
           {tab === 'info' && (
             <div className="bazar-panel-section">
               <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
@@ -794,11 +996,29 @@ export function BazarPanelPage() {
                   <div className="bazar-upload-box">
                     <label>Imagen del perfil (Logo)</label>
                     <div className="bazar-upload-preview is-logo">
-                      <img src={infoForm.logo_url || '/brand/logo-bazar-192.png'} alt="Logo del negocio" />
-                      <label className="btn btn--ghost btn--small">
-                        Cambiar logo
-                        <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'logo_url')} />
-                      </label>
+                      {infoForm.logo_url === 'none' ? (
+                        <span className="bazar-no-logo-box">Sin logo</span>
+                      ) : (
+                        <img src={infoForm.logo_url || '/brand/logo-bazar-192.png'} alt="Logo del negocio" />
+                      )}
+                      <div className="bazar-row-actions">
+                        <label className="btn btn--ghost btn--small">
+                          Subir logo
+                          <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'logo_url')} />
+                        </label>
+                        {infoForm.logo_url !== 'none' && (
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            onClick={() => {
+                              setInfoForm((p) => ({ ...p, logo_url: 'none' }));
+                              flash('ok', 'Logo quitado. Pulsa "Guardar cambios" para confirmar.');
+                            }}
+                          >
+                            Quitar logo
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -806,10 +1026,21 @@ export function BazarPanelPage() {
                     <label>Imagen de portada</label>
                     <div className="bazar-upload-preview is-cover">
                       <img src={infoForm.cover_url || '/portfolio/yoleshop-desktop.webp'} alt="Portada del negocio" />
-                      <label className="btn btn--ghost btn--small">
-                        Cambiar portada
-                        <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'cover_url')} />
-                      </label>
+                      <div className="bazar-row-actions">
+                        <label className="btn btn--ghost btn--small">
+                          Cambiar portada
+                          <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'cover_url')} />
+                        </label>
+                        {infoForm.cover_url && (
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            onClick={() => setInfoForm((p) => ({ ...p, cover_url: '' }))}
+                          >
+                            Restaurar
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -848,11 +1079,23 @@ export function BazarPanelPage() {
                   </div>
                 )}
 
+                {/* Categorías con buscador e iconos + Personalización */}
                 <div className="bazar-field">
-                  <label>Categorías en el Bazar (hasta 3)</label>
+                  <div className="bazar-field-toprow">
+                    <label>Categorías en el Bazar ({activeCategoryChoices.length} / 3)</label>
+                    <div className="bazar-cat-search-mini">
+                      <Icon name="search" size={13} />
+                      <input
+                        type="search"
+                        value={catQuery}
+                        onChange={(e) => setCatQuery(e.target.value)}
+                        placeholder="Filtrar categorías..."
+                      />
+                    </div>
+                  </div>
                   <div className="bazar-tag-picker">
-                    {REG_CATS.map((c) => {
-                      const selected = (infoForm.categories ?? []).includes(c.id);
+                    {visibleBazarCategories.map((c) => {
+                      const selected = activeCategoryChoices.includes(c.id);
                       return (
                         <button
                           key={c.id}
@@ -860,10 +1103,48 @@ export function BazarPanelPage() {
                           className={`bazar-tag-chip ${selected ? 'is-active' : ''}`}
                           onClick={() => toggleCategoryTag(c.id)}
                         >
-                          {c.label}
+                          <Icon name={c.icon} size={13} />
+                          <span>{c.label}</span>
                         </button>
                       );
                     })}
+                    {!catQuery.trim() && filteredBazarCategories.length > 14 && (
+                      <button
+                        type="button"
+                        className="bazar-tag-chip"
+                        onClick={() => setShowAllCats((v) => !v)}
+                      >
+                        {showAllCats ? 'Ver menos' : `+ Ver todas (${filteredBazarCategories.length})`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>Etiqueta / Especialidad visible (opcional)</label>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={infoForm.specialty_badge ?? ''}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, specialty_badge: e.target.value }))}
+                      placeholder="Ej. Entregas 24h · Precios mayoristas"
+                    />
+                  </div>
+                  <div className="bazar-field">
+                    <label>Color de acento de tu vitrina</label>
+                    <div className="bazar-color-presets">
+                      {ACCENT_PRESETS.map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Elegir color ${hex}`}
+                          className={`bazar-color-dot ${(infoForm.accent_color || '#0ea5e9') === hex ? 'is-active' : ''}`}
+                          style={{ background: hex }}
+                          onClick={() => setInfoForm((p) => ({ ...p, accent_color: hex }))}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -880,14 +1161,17 @@ export function BazarPanelPage() {
                 <div className="bazar-field-row">
                   <div className="bazar-field">
                     <label>País</label>
-                    <select
+                    <CountryFlagSelect
                       value={infoForm.country ?? 'Cuba'}
-                      onChange={(e) => setInfoForm((p) => ({ ...p, country: e.target.value }))}
-                    >
-                      {BAZAR_COUNTRIES.map((c) => (
-                        <option key={c.name} value={c.name}>{c.name}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => {
+                        const m = BAZAR_COUNTRIES.find((c) => c.name === val);
+                        setInfoForm((p) => ({
+                          ...p,
+                          country: val,
+                          phone_country: m?.dial ?? p.phone_country,
+                        }));
+                      }}
+                    />
                   </div>
                   <div className="bazar-field">
                     <label>Provincia / Estado</label>
@@ -940,33 +1224,116 @@ export function BazarPanelPage() {
                   />
                 </div>
 
+                {/* Contactos con banderas */}
+                <h3 className="bazar-form-subhead">Contactos del negocio</h3>
                 <div className="bazar-field-row">
                   <div className="bazar-field">
-                    <label>WhatsApp / Teléfono de pedidos</label>
-                    <input
-                      type="tel"
-                      value={infoForm.whatsapp_phone ?? ''}
-                      onChange={(e) => setInfoForm((p) => ({ ...p, whatsapp_phone: e.target.value, orders_phone: e.target.value }))}
-                    />
+                    <label>Para recibir pedidos</label>
+                    <div className="bazar-phone-input">
+                      <span className="bazar-phone-prefix">
+                        <CountryFlagIcon code={selectedDialCountry.code} size={18} />
+                        <strong>{selectedDialCountry.dial}</strong>
+                      </span>
+                      <input
+                        type="tel"
+                        value={infoForm.orders_phone ?? ''}
+                        onChange={(e) => setInfoForm((p) => ({ ...p, orders_phone: e.target.value }))}
+                      />
+                    </div>
                   </div>
                   <div className="bazar-field">
-                    <label>Correo público de contacto</label>
+                    <label>Contacto vía WhatsApp</label>
+                    <div className="bazar-phone-input">
+                      <span className="bazar-phone-prefix">
+                        <CountryFlagIcon code={selectedDialCountry.code} size={18} />
+                        <strong>{selectedDialCountry.dial}</strong>
+                      </span>
+                      <input
+                        type="tel"
+                        value={infoForm.whatsapp_phone ?? ''}
+                        onChange={(e) => setInfoForm((p) => ({ ...p, whatsapp_phone: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>Contacto para llamadas</label>
+                    <div className="bazar-phone-input">
+                      <span className="bazar-phone-prefix">
+                        <CountryFlagIcon code={selectedDialCountry.code} size={18} />
+                        <strong>{selectedDialCountry.dial}</strong>
+                      </span>
+                      <input
+                        type="tel"
+                        value={infoForm.calls_phone ?? ''}
+                        onChange={(e) => setInfoForm((p) => ({ ...p, calls_phone: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                  <div className="bazar-field">
+                    <label>Email de contacto</label>
                     <input
                       type="email"
                       value={infoForm.contact_email ?? ''}
                       onChange={(e) => setInfoForm((p) => ({ ...p, contact_email: e.target.value }))}
+                      placeholder="negocio@correo.com"
                     />
                   </div>
                 </div>
 
-                <div className="bazar-field">
-                  <label>Horario de atención</label>
-                  <input
-                    type="text"
-                    value={infoForm.schedule_text ?? ''}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, schedule_text: e.target.value }))}
-                    placeholder="Ej. Lunes a Sábado · 9:00 AM - 6:00 PM"
-                  />
+                {/* Redes sociales */}
+                <h3 className="bazar-form-subhead">Redes sociales (opcional)</h3>
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>Facebook</label>
+                    <div className="bazar-slug-input">
+                      <span className="bazar-slug-prefix">facebook.com/</span>
+                      <input
+                        type="text"
+                        value={socials.facebook ?? ''}
+                        onChange={(e) => setSocials((s) => ({ ...s, facebook: e.target.value }))}
+                        placeholder="tu.pagina"
+                      />
+                    </div>
+                  </div>
+                  <div className="bazar-field">
+                    <label>Instagram</label>
+                    <div className="bazar-slug-input">
+                      <span className="bazar-slug-prefix">instagram.com/</span>
+                      <input
+                        type="text"
+                        value={socials.instagram ?? ''}
+                        onChange={(e) => setSocials((s) => ({ ...s, instagram: e.target.value }))}
+                        placeholder="tu.cuenta"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>Telegram</label>
+                    <div className="bazar-slug-input">
+                      <span className="bazar-slug-prefix">t.me/</span>
+                      <input
+                        type="text"
+                        value={socials.telegram ?? ''}
+                        onChange={(e) => setSocials((s) => ({ ...s, telegram: e.target.value }))}
+                        placeholder="canal_o_usuario"
+                      />
+                    </div>
+                  </div>
+                  <div className="bazar-field">
+                    <label>Horario de atención</label>
+                    <input
+                      type="text"
+                      value={infoForm.schedule_text ?? ''}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, schedule_text: e.target.value }))}
+                      placeholder="Ej. Lunes a Sábado · 9:00 AM - 6:00 PM"
+                    />
+                  </div>
                 </div>
 
                 <div className="bazar-toggles-row">
@@ -1002,21 +1369,81 @@ export function BazarPanelPage() {
                   </button>
                 </div>
               </form>
+
+              {/* Tarjeta de Actividad igual que elyerromenu */}
+              <div className="bazar-panel-card bazar-activity-card">
+                <h2>Actividad del negocio</h2>
+                <div className="bazar-activity-row">
+                  <div>
+                    <strong className="is-mod">Última modificación</strong>
+                    <span>{biz.name}</span>
+                  </div>
+                  <div className="bazar-activity-date">
+                    <strong>Fecha</strong>
+                    <span>{new Date(biz.updated_at).toLocaleString('es-ES')}</span>
+                  </div>
+                </div>
+                <div className="bazar-activity-row">
+                  <div>
+                    <strong className="is-created">Creado por</strong>
+                    <span>{biz.name}</span>
+                  </div>
+                  <div className="bazar-activity-date">
+                    <strong>Fecha</strong>
+                    <span>{new Date(biz.created_at).toLocaleString('es-ES')}</span>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
+          {/* 3. MONEDA Y TASAS CON LOGOS DE 18 MONEDAS */}
           {tab === 'currency' && (
             <div className="bazar-panel-section">
               <div className="bazar-panel-card">
-                <h2>Monedas configuradas en tu tienda</h2>
-                <p className="bazar-muted-note">Tus clientes podrán cambiar entre las monedas activas al instante.</p>
+                <h2>Catálogo visual de monedas públicas</h2>
+                <p className="bazar-muted-note">Activa las divisas que aceptas en tu tienda; tus clientes verán cada logo y podrán convertir precios al instante.</p>
+
+                <div className="bazar-currency-presets">
+                  {BAZAR_CURRENCY_PRESETS.map((preset) => {
+                    const entry = currenciesList.find((c) => c.code === preset.code);
+                    const isOn = Boolean(entry?.active);
+                    return (
+                      <button
+                        key={preset.code}
+                        type="button"
+                        className={`bazar-cur-preset-card ${isOn ? 'is-active' : ''}`}
+                        onClick={() => togglePresetCurrency(preset)}
+                      >
+                        <CurrencyBadgeIcon code={preset.code} size={28} />
+                        <div className="bazar-cur-preset-card__meta">
+                          <strong>{preset.code}</strong>
+                          <small>{preset.name}</small>
+                        </div>
+                        <span className={`bazar-cur-check ${isOn ? 'is-on' : ''}`}>
+                          {isOn ? '✓' : '+'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bazar-panel-card">
+                <div className="bazar-panel-subhead">
+                  <h2>Tasas de cambio y moneda predeterminada</h2>
+                  <span className="bazar-pill-sky">Principal: {baseCurrencyCode}</span>
+                </div>
 
                 <div className="bazar-table-list" style={{ marginTop: 12 }}>
                   {currenciesList.map((cur, idx) => (
                     <div key={cur.code} className="bazar-cur-row">
-                      <div className="bazar-cur-row__id">
-                        <strong>{cur.code} ({cur.symbol})</strong>
-                        <small>{cur.name}</small>
+                      <div className="bazar-cur-row__brand">
+                        <CurrencyBadgeIcon code={cur.code} size={28} />
+                        <div className="bazar-cur-row__id">
+                          <strong>{cur.code} ({cur.symbol})</strong>
+                          <small>{cur.name}</small>
+                        </div>
                       </div>
                       <label className="bazar-cur-rate">
                         <span>1 {cur.code} =</span>
@@ -1049,7 +1476,7 @@ export function BazarPanelPage() {
                             void saveCurrenciesConfig(next);
                           }}
                         >
-                          {cur.is_default ? 'Principal' : 'Hacer principal'}
+                          {cur.is_default ? 'Predeterminada' : 'Hacer principal'}
                         </button>
                         <button
                           type="button"
@@ -1063,21 +1490,8 @@ export function BazarPanelPage() {
                             void saveCurrenciesConfig(next);
                           }}
                         >
-                          {cur.active ? 'Activa' : 'Oculta'}
+                          {cur.active ? 'Visible' : 'Oculta'}
                         </button>
-                        {cur.code !== 'CUP' && (
-                          <button
-                            type="button"
-                            className="btn btn--ghost btn--small"
-                            onClick={() => {
-                              const next = currenciesList.filter((_, i) => i !== idx);
-                              setCurrenciesList(next);
-                              void saveCurrenciesConfig(next);
-                            }}
-                          >
-                            Quitar
-                          </button>
-                        )}
                       </div>
                     </div>
                   ))}
@@ -1090,13 +1504,13 @@ export function BazarPanelPage() {
                     disabled={savingInfo}
                     onClick={() => void saveCurrenciesConfig(currenciesList)}
                   >
-                    Guardar tasas
+                    Guardar configuración de monedas
                   </button>
                 </div>
               </div>
 
               <form onSubmit={handleAddCurrency} className="bazar-panel-card bazar-form">
-                <h2>+ Crear otra moneda (EUR, MLC, Zelle, etc.)</h2>
+                <h2>+ Crear moneda personalizada</h2>
                 <div className="bazar-cur-add-grid">
                   <div className="bazar-field">
                     <label>Código *</label>
@@ -1106,7 +1520,7 @@ export function BazarPanelPage() {
                       maxLength={8}
                       value={newCurCode}
                       onChange={(e) => setNewCurCode(e.target.value.toUpperCase())}
-                      placeholder="Ej. MLC"
+                      placeholder="Ej. TROP"
                     />
                   </div>
                   <div className="bazar-field">
@@ -1127,7 +1541,7 @@ export function BazarPanelPage() {
                       required
                       value={newCurName}
                       onChange={(e) => setNewCurName(e.target.value)}
-                      placeholder="Ej. Moneda Libremente Convertible"
+                      placeholder="Ej. TropiPay EUR"
                     />
                   </div>
                   <div className="bazar-field">
@@ -1139,19 +1553,20 @@ export function BazarPanelPage() {
                       step="0.01"
                       value={newCurRate}
                       onChange={(e) => setNewCurRate(e.target.value)}
-                      placeholder="Ej. 320"
+                      placeholder="Ej. 960"
                     />
                   </div>
                 </div>
                 <div className="bazar-form-actions">
                   <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
-                    + Añadir moneda a mi tienda
+                    + Añadir moneda personalizada
                   </button>
                 </div>
               </form>
             </div>
           )}
 
+          {/* 4. BANNER Y AVISOS */}
           {tab === 'promotions' && (
             <div className="bazar-panel-section">
               <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
@@ -1174,6 +1589,7 @@ export function BazarPanelPage() {
             </div>
           )}
 
+          {/* 5. CATEGORÍAS INTERNAS */}
           {tab === 'categories' && (
             <div className="bazar-panel-section">
               <form onSubmit={handleSaveCategory} className="bazar-panel-card bazar-inline-form">
@@ -1239,6 +1655,7 @@ export function BazarPanelPage() {
             </div>
           )}
 
+          {/* 6. PRODUCTOS */}
           {tab === 'products' && (
             <div className="bazar-panel-section">
               <div className="bazar-panel-toolbar bazar-panel-toolbar--row">
@@ -1305,6 +1722,7 @@ export function BazarPanelPage() {
             </div>
           )}
 
+          {/* 7. INVENTARIO / STOCK */}
           {tab === 'stock' && (
             <div className="bazar-panel-section">
               <div className="bazar-panel-card">
@@ -1351,6 +1769,7 @@ export function BazarPanelPage() {
             </div>
           )}
 
+          {/* 8. PEDIDOS */}
           {tab === 'orders' && (
             <div className="bazar-panel-section">
               {orders.length === 0 ? (
@@ -1409,6 +1828,7 @@ export function BazarPanelPage() {
             </div>
           )}
 
+          {/* 9. CRÉDITOS DE PERMANENCIA */}
           {tab === 'billing' && (
             <div className="bazar-panel-section">
               <div className="bazar-kpi-grid">
@@ -1506,7 +1926,7 @@ export function BazarPanelPage() {
                       {requestingRecharge ? 'Generando...' : 'Generar solicitud'}
                     </button>
                     <a
-                      href={whatsappLink(`Hola Studio Lexair, quiero recargar ${rechargeAmount} CUP (${rechargeMethod}) para "${biz.name}" (/bazar/tienda/${biz.slug}).`)}
+                      href={whatsappLink(`Hola Studio Lexair, quiero recargar ${rechargeAmount} CUP (${rechargeMethod}) para "${biz.name}" (/bazar/${biz.slug}).`)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn--ghost"
@@ -1543,24 +1963,148 @@ export function BazarPanelPage() {
             </div>
           )}
 
-          {tab === 'account' && (
+          {/* 10A. CUENTA: DATOS DE FACTURACIÓN */}
+          {tab === 'account-billing' && (
+            <div className="bazar-panel-section">
+              <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
+                <div>
+                  <h2>Datos de facturación y comprobantes</h2>
+                  <p className="bazar-muted-note">Se usan para tus recibos de permanencia y comprobantes fiscales.</p>
+                </div>
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>Nombre completo / Razón social</label>
+                    <input
+                      type="text"
+                      value={billingInfo.legal_name ?? ''}
+                      onChange={(e) => setBillingInfo((b) => ({ ...b, legal_name: e.target.value }))}
+                      placeholder="Ej. Yolexis Pérez · Studio Lexair"
+                    />
+                  </div>
+                  <div className="bazar-field">
+                    <label>NIT / Carnet / Licencia TCP o MIPYME</label>
+                    <input
+                      type="text"
+                      value={billingInfo.tax_id ?? ''}
+                      onChange={(e) => setBillingInfo((b) => ({ ...b, tax_id: e.target.value }))}
+                      placeholder="Opcional"
+                    />
+                  </div>
+                </div>
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>Correo para recibos</label>
+                    <input
+                      type="email"
+                      value={billingInfo.billing_email ?? userEmail}
+                      onChange={(e) => setBillingInfo((b) => ({ ...b, billing_email: e.target.value }))}
+                    />
+                  </div>
+                  <div className="bazar-field">
+                    <label>Teléfono de contacto fiscal</label>
+                    <input
+                      type="tel"
+                      value={billingInfo.billing_phone ?? ''}
+                      onChange={(e) => setBillingInfo((b) => ({ ...b, billing_phone: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div className="bazar-field">
+                  <label>Dirección de facturación</label>
+                  <input
+                    type="text"
+                    value={billingInfo.billing_address ?? ''}
+                    onChange={(e) => setBillingInfo((b) => ({ ...b, billing_address: e.target.value }))}
+                    placeholder="Calle, municipio, provincia..."
+                  />
+                </div>
+                <div className="bazar-form-actions">
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                    {savingInfo ? 'Guardando...' : 'Guardar datos de facturación'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* 10B. CUENTA: NOTIFICACIONES */}
+          {tab === 'account-notifications' && (
+            <div className="bazar-panel-section">
+              <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
+                <div>
+                  <h2>Notificaciones y alertas del comercio</h2>
+                  <p className="bazar-muted-note">Configura qué avisos deseas recibir para gestionar tu tienda a tiempo.</p>
+                </div>
+
+                <label className="bazar-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(notifPrefs.new_order)}
+                    onChange={(e) => setNotifPrefs((n) => ({ ...n, new_order: e.target.checked }))}
+                  />
+                  <span>Alertas instantáneas cuando entre un nuevo pedido en tu tienda</span>
+                </label>
+
+                <label className="bazar-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(notifPrefs.low_credit)}
+                    onChange={(e) => setNotifPrefs((n) => ({ ...n, low_credit: e.target.checked }))}
+                  />
+                  <span>Aviso preventivo cuando queden 3 días o menos de saldo de permanencia</span>
+                </label>
+
+                <label className="bazar-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(notifPrefs.weekly_summary)}
+                    onChange={(e) => setNotifPrefs((n) => ({ ...n, weekly_summary: e.target.checked }))}
+                  />
+                  <span>Resumen semanal de visitas y ventas por correo</span>
+                </label>
+
+                <div className="bazar-form-actions">
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                    {savingInfo ? 'Guardando...' : 'Guardar preferencias'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* 10C. CUENTA: SEGURIDAD Y CONTRASEÑA */}
+          {tab === 'account-security' && (
             <div className="bazar-panel-section">
               <div className="bazar-panel-card bazar-form">
                 <div>
-                  <h2>Cuenta y seguridad</h2>
-                  <p className="bazar-muted-note">Sesión: <strong>{userEmail}</strong></p>
+                  <h2>Seguridad de tu cuenta</h2>
+                  <p className="bazar-muted-note">Correo de acceso: <strong>{userEmail}</strong> · ID comercio: <code>{biz.id.slice(0, 8)}</code></p>
                 </div>
-                <div className="bazar-field">
-                  <label htmlFor="bz-new-pass">Nueva contraseña (mínimo 8 caracteres)</label>
-                  <input
-                    id="bz-new-pass"
-                    type="password"
-                    minLength={8}
-                    autoComplete="new-password"
-                    value={newPass}
-                    onChange={(e) => setNewPass(e.target.value)}
-                    placeholder="Escribe una contraseña nueva..."
-                  />
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label htmlFor="bz-new-pass">Nueva contraseña (mínimo 8 caracteres)</label>
+                    <input
+                      id="bz-new-pass"
+                      type="password"
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={newPass}
+                      onChange={(e) => setNewPass(e.target.value)}
+                      placeholder="Escribe una contraseña nueva..."
+                    />
+                  </div>
+                  <div className="bazar-field">
+                    <label htmlFor="bz-confirm-pass">Confirmar contraseña</label>
+                    <input
+                      id="bz-confirm-pass"
+                      type="password"
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={confirmPass}
+                      onChange={(e) => setConfirmPass(e.target.value)}
+                      placeholder="Repite la contraseña..."
+                    />
+                  </div>
                 </div>
                 <div className="bazar-form-actions">
                   <button
@@ -1571,9 +2115,14 @@ export function BazarPanelPage() {
                         flash('err', 'La contraseña debe tener al menos 8 caracteres.');
                         return;
                       }
+                      if (newPass !== confirmPass) {
+                        flash('err', 'Las contraseñas no coinciden.');
+                        return;
+                      }
                       try {
                         await updateBazarPassword(newPass);
                         setNewPass('');
+                        setConfirmPass('');
                         flash('ok', 'Contraseña actualizada.');
                       } catch (err) {
                         flash('err', err instanceof Error ? err.message : 'No se pudo cambiar.');
@@ -1587,7 +2136,7 @@ export function BazarPanelPage() {
                     className="btn btn--ghost"
                     onClick={() => signOutBazarMerchant().then(() => navigate('/bazar/acceder'))}
                   >
-                    Cerrar sesión
+                    Cerrar sesión en este dispositivo
                   </button>
                 </div>
               </div>

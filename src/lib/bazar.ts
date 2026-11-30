@@ -15,6 +15,28 @@ export interface BazarCurrencyEntry {
   is_default: boolean;
 }
 
+export interface BazarSocials {
+  facebook?: string;
+  instagram?: string;
+  telegram?: string;
+  youtube?: string;
+  website?: string;
+}
+
+export interface BazarBillingInfo {
+  legal_name?: string;
+  tax_id?: string;
+  billing_email?: string;
+  billing_phone?: string;
+  billing_address?: string;
+}
+
+export interface BazarNotificationPrefs {
+  new_order?: boolean;
+  low_credit?: boolean;
+  weekly_summary?: boolean;
+}
+
 export interface BazarBusiness {
   id: string;
   owner_id: string;
@@ -34,12 +56,19 @@ export interface BazarBusiness {
   lng: number;
   orders_phone: string;
   whatsapp_phone: string;
+  calls_phone?: string;
+  phone_country?: string;
   contact_email: string;
   delivery_enabled: boolean;
   pickup_enabled: boolean;
   currency: string;
   usd_rate: number;
   currencies_json?: BazarCurrencyEntry[];
+  accent_color?: string;
+  specialty_badge?: string;
+  socials_json?: BazarSocials;
+  billing_json?: BazarBillingInfo;
+  notifications_json?: BazarNotificationPrefs;
   schedule_text: string;
   marquee_text: string;
   plan_tier: 'bazar' | 'unica_bazar' | 'pago_unico';
@@ -131,8 +160,38 @@ export const BAZAR_COUNTRIES = [
   { name: 'Panamá', dial: '+507', code: 'PA' },
   { name: 'Colombia', dial: '+57', code: 'CO' },
   { name: 'República Dominicana', dial: '+1', code: 'DO' },
+  { name: 'Venezuela', dial: '+58', code: 'VE' },
+  { name: 'Canadá', dial: '+1', code: 'CA' },
+  { name: 'Brasil', dial: '+55', code: 'BR' },
+  { name: 'Argentina', dial: '+54', code: 'AR' },
+  { name: 'Chile', dial: '+56', code: 'CL' },
+  { name: 'Perú', dial: '+51', code: 'PE' },
+  { name: 'Costa Rica', dial: '+506', code: 'CR' },
+  { name: 'Uruguay', dial: '+598', code: 'UY' },
+  { name: 'Reino Unido', dial: '+44', code: 'GB' },
   { name: 'Otro país', dial: '+', code: 'INT' },
 ] as const;
+
+export const BAZAR_CURRENCY_PRESETS: readonly Omit<BazarCurrencyEntry, 'active' | 'is_default'>[] = [
+  { code: 'CUP', symbol: '$', name: 'Peso Cubano', rate_to_cup: 1 },
+  { code: 'USD', symbol: '$', name: 'Dólar Estadounidense', rate_to_cup: 920 },
+  { code: 'MLC', symbol: '$', name: 'Moneda Libremente Convertible', rate_to_cup: 320 },
+  { code: 'EUR', symbol: '€', name: 'Euro', rate_to_cup: 980 },
+  { code: 'CUPT', symbol: '$', name: 'CUP Transfermóvil / EnZona', rate_to_cup: 1 },
+  { code: 'ZELLE', symbol: '$', name: 'Zelle USD', rate_to_cup: 920 },
+  { code: 'USDT', symbol: '₮', name: 'Tether USDT', rate_to_cup: 920 },
+  { code: 'CAD', symbol: '$', name: 'Dólar Canadiense', rate_to_cup: 650 },
+  { code: 'MXN', symbol: '$', name: 'Peso Mexicano', rate_to_cup: 46 },
+  { code: 'GBP', symbol: '£', name: 'Libra Esterlina', rate_to_cup: 1150 },
+  { code: 'COP', symbol: '$', name: 'Peso Colombiano', rate_to_cup: 0.21 },
+  { code: 'BRL', symbol: 'R$', name: 'Real Brasileño', rate_to_cup: 160 },
+  { code: 'VEF', symbol: 'Bs', name: 'Bolívar Venezolano', rate_to_cup: 18 },
+  { code: 'CRC', symbol: '₡', name: 'Colón Costarricense', rate_to_cup: 1.8 },
+  { code: 'UYU', symbol: '$', name: 'Peso Uruguayo', rate_to_cup: 22 },
+  { code: 'GYD', symbol: '$', name: 'Dólar Guyanés', rate_to_cup: 4.4 },
+  { code: 'RUB', symbol: '₽', name: 'Rublo Ruso', rate_to_cup: 9.2 },
+  { code: 'BTC', symbol: '₿', name: 'Bitcoin', rate_to_cup: 85000000 },
+];
 
 export const CUBA_PROVINCES = [
   'Villa Clara',
@@ -236,14 +295,19 @@ export const BAZAR_RECHARGE_PACKAGES: readonly RechargePackage[] = [
   },
 ];
 
+const BAZAR_RESERVED_SLUGS = new Set([
+  'registro', 'acceder', 'login', 'panel', 'admin', 'tienda', 'bienvenida', 'ayuda', 'planes',
+]);
+
 export function slugifyBazar(raw: string): string {
-  return raw
+  const s = raw
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48);
+  return BAZAR_RESERVED_SLUGS.has(s) ? `${s}-tienda` : s;
 }
 
 export function formatMoneyCup(value: number): string {
@@ -324,7 +388,7 @@ export function publicStoreUrl(biz: Pick<BazarBusiness, 'slug' | 'catalog_mode' 
   if (biz.catalog_mode === 'external' && /^https?:\/\//i.test(biz.external_url)) {
     return biz.external_url;
   }
-  return `/bazar/tienda/${biz.slug}`;
+  return `/bazar/${biz.slug}`;
 }
 
 export async function compressBazarImage(file: File, maxSide = 900, maxChars = 280_000): Promise<string> {

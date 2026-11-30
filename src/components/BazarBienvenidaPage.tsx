@@ -11,7 +11,7 @@ export function BazarBienvenidaPage() {
   const [copied, setCopied] = useState(false);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://studiolexair.ddns.net';
-  const fullUrl = `${origin}/bazar/tienda/${slug}`;
+  const fullUrl = `${origin}/bazar/${slug}`;
 
   const copyLink = () => {
     if (navigator.clipboard) {
@@ -54,7 +54,7 @@ export function BazarBienvenidaPage() {
               <Link to="/bazar/panel" className="btn bazar-btn-sky">
                 Comenzar a editar mi catálogo
               </Link>
-              <Link to={`/bazar/tienda/${slug}`} className="btn btn--ghost">
+              <Link to={`/bazar/${slug}`} className="btn btn--ghost">
                 Ver mi vitrina pública <Icon name="external" size={14} />
               </Link>
             </div>

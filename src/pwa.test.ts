@@ -17,6 +17,8 @@ describe('pwa app isolation', () => {
     expect(resolveAppChannel('/stockdesk/')).toBe('stockdesk-web');
     expect(resolveAppChannel('/stockdesk/panel')).toBe('stockdesk-panel');
     expect(resolveAppChannel('/admin')).toBe('private');
+    expect(resolveAppChannel('/bazar')).toBe('private');
+    expect(resolveAppChannel('/bazar/panel')).toBe('private');
     expect(resolveAppChannel('/embajadores/panel')).toBe('private');
     expect(resolveAppChannel('/colaboradores/panel')).toBe('private');
   });
