@@ -5,6 +5,45 @@ export const BAZAR_FN_URL = `${SUPABASE_URL}/functions/v1/bazar-merchant`;
 
 export type BazarStatus = 'activo' | 'por_vencer' | 'pausado' | 'suspendido';
 export type BazarOrderStatus = 'pendiente' | 'confirmado' | 'entregado' | 'cancelado';
+export type BazarStoreStyle = 'clasico' | 'shein' | 'temu' | 'amazon' | 'boutique';
+
+export const BAZAR_ADMIN_EMAIL = 'studio.lexair@gmail.com';
+
+export interface BazarAgentConfig {
+  style?: BazarStoreStyle;
+  api_endpoint?: string;
+  api_model?: string;
+  api_key?: string;
+}
+
+export const BAZAR_STORE_STYLES: readonly {
+  id: BazarStoreStyle;
+  label: string;
+  tagline: string;
+  accent: string;
+}[] = [
+  { id: 'clasico', label: 'Clásico Bazar', tagline: 'Equilibrado, tarjetas claras y navegación directa', accent: '#0284c7' },
+  { id: 'shein', label: 'Estilo Shein', tagline: 'Tarjetas verticales 3:4, etiquetas de oferta y look moda', accent: '#0f172a' },
+  { id: 'temu', label: 'Estilo Temu', tagline: 'Ofertas destacadas, precios grandes y badges dinámicos', accent: '#ea580c' },
+  { id: 'amazon', label: 'Estilo Amazon', tagline: 'Ficha técnica clara, envío visible y compra rápida', accent: '#0369a1' },
+  { id: 'boutique', label: 'Boutique Editorial', tagline: 'Espacios amplios y estética elegante minimalista', accent: '#6d28d9' },
+];
+
+export const BAZ_ACTION_COSTS = {
+  save_info: 1,
+  save_schedule: 1,
+  save_promo: 1,
+  save_currency: 2,
+  save_category: 1,
+  save_product: 1,
+  export_csv: 3,
+  agent_catalog: 15,
+  agent_style: 10,
+  agent_prices: 10,
+  agent_audit: 10,
+  agent_promo: 5,
+  agent_stock: 5,
+} as const;
 
 export interface BazarCurrencyEntry {
   code: string;
@@ -75,6 +114,11 @@ export interface BazarBusiness {
   plan_tier: 'bazar' | 'unica_bazar' | 'pago_unico';
   credits_cup: number;
   daily_rate_cup: number;
+  bazr_credits?: number;
+  bazr_daily_rate?: number;
+  baz_credits?: number;
+  store_style?: BazarStoreStyle;
+  agent_config_json?: BazarAgentConfig;
   trial_ends_at: string;
   active_until: string;
   last_deduction_at: string;
@@ -142,7 +186,8 @@ export interface BazarOrder {
 export interface BazarCreditEntry {
   id: string;
   business_id: string;
-  kind: 'bono_prueba' | 'recarga' | 'consumo_diario' | 'ajuste_admin' | 'referido' | 'solicitud_recarga';
+  wallet?: 'bazr' | 'baz';
+  kind: 'bono_prueba' | 'bono_baz' | 'recarga' | 'recarga_baz' | 'consumo_diario' | 'consumo_baz' | 'ajuste_admin' | 'referido' | 'solicitud_recarga';
   amount_cup: number;
   days_delta: number;
   balance_after_cup: number;
@@ -244,55 +289,79 @@ export interface RechargePackage {
 
 export const BAZAR_RECHARGE_PACKAGES: readonly RechargePackage[] = [
   {
-    id: 'pack-500',
-    label: 'Recarga rápida · 6 días',
+    id: 'pack-100',
+    label: '100 BAZR · 10 días',
     cycleId: 'libre',
-    amountCup: 500,
-    daysAdded: 6,
-    desc: 'Ideal para mantener tu vitrina activa al día.',
+    amountCup: 100,
+    daysAdded: 10,
+    desc: '10 BAZR/día · Ideal para mantener tu tienda visible 10 días.',
   },
   {
-    id: 'pack-1000',
-    label: 'Recarga media · 12 días',
-    cycleId: 'libre',
-    amountCup: 1000,
-    daysAdded: 12,
-    desc: 'Saldo flexible sin cambiar de ciclo.',
-  },
-  {
-    id: 'pack-mensual',
-    label: '1 mes completo',
+    id: 'pack-300',
+    label: '300 BAZR · 1 mes',
     cycleId: 'mensual',
-    amountCup: 2500,
+    amountCup: 300,
     daysAdded: 30,
-    desc: '83,33 CUP/día · Catálogo activo 30 días.',
+    desc: '10 BAZR/día · Catálogo activo durante 30 días completos.',
   },
   {
-    id: 'pack-trimestral',
-    label: '3 meses',
+    id: 'pack-900',
+    label: '900 BAZR · 3 meses',
     cycleId: 'trimestral',
-    amountCup: 6750,
+    amountCup: 900,
     daysAdded: 90,
-    badge: '-10%',
-    desc: '75,00 CUP/día · Ahorras 750 CUP.',
+    badge: 'Popular',
+    desc: '10 BAZR/día · Cobertura trimestral ininterrumpida.',
   },
   {
-    id: 'pack-semestral',
-    label: '6 meses',
+    id: 'pack-1800',
+    label: '1,800 BAZR · 6 meses',
     cycleId: 'semestral',
-    amountCup: 12500,
+    amountCup: 1800,
     daysAdded: 180,
-    badge: '-17%',
-    desc: '69,44 CUP/día · Ahorras 2.500 CUP.',
+    badge: 'Pro',
+    desc: '10 BAZR/día · Medio año de presencia continua.',
+  },
+];
+
+export const BAZAR_BAZ_PACKAGES: readonly {
+  id: string;
+  label: string;
+  amountBaz: number;
+  priceCup: number;
+  badge?: string;
+  desc: string;
+}[] = [
+  {
+    id: 'baz-250',
+    label: '250 BAZ',
+    amountBaz: 250,
+    priceCup: 250,
+    desc: 'Ideal para cambios diarios, CSV y prompts puntuales del Modo Agente.',
   },
   {
-    id: 'pack-anual',
-    label: '12 meses',
-    cycleId: 'anual',
-    amountCup: 22500,
-    daysAdded: 365,
-    badge: '-25%',
-    desc: '61,64 CUP/día · Ahorras 7.500 CUP.',
+    id: 'baz-850',
+    label: '850 BAZ',
+    amountBaz: 850,
+    priceCup: 850,
+    badge: 'Recomendado',
+    desc: 'Equivalente al bono inicial · Decenas de tareas del Modo Agente.',
+  },
+  {
+    id: 'baz-2000',
+    label: '2,000 BAZ',
+    amountBaz: 2000,
+    priceCup: 1800,
+    badge: '-10%',
+    desc: 'Para tiendas activas con rediseños, lotes de precios e inventarios.',
+  },
+  {
+    id: 'baz-5000',
+    label: '5,000 BAZ',
+    amountBaz: 5000,
+    priceCup: 4250,
+    badge: '-15%',
+    desc: 'Capacidad total para equipos y Modo Agente intensivo.',
   },
 ];
 
@@ -317,6 +386,16 @@ export function formatMoneyCup(value: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(num)} CUP`;
+}
+
+export function formatBazr(value: number): string {
+  const num = Math.max(0, Number.isFinite(value) ? value : 0);
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Math.round(num))} BAZR`;
+}
+
+export function formatBaz(value: number): string {
+  const num = Math.max(0, Number.isFinite(value) ? value : 0);
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Math.round(num))} BAZ`;
 }
 
 export function resolveBusinessCurrencies(
@@ -350,14 +429,19 @@ export function formatConvertedPrice(priceCup: number, currency: BazarCurrencyEn
   return `${currency.symbol}${formatted} ${currency.code}`;
 }
 
-export function permanenceSummary(biz: Pick<BazarBusiness, 'credits_cup' | 'daily_rate_cup' | 'active_until' | 'trial_ends_at' | 'status'>) {
-  const creditsCup = Math.max(0, Number(biz.credits_cup || 0));
-  const dailyRateCup = Math.max(1, Number(biz.daily_rate_cup || 83.33));
+export function permanenceSummary(
+  biz: Pick<BazarBusiness, 'credits_cup' | 'daily_rate_cup' | 'bazr_credits' | 'bazr_daily_rate' | 'baz_credits' | 'active_until' | 'trial_ends_at' | 'status'>,
+) {
+  const bazrCredits = Math.max(0, Number(biz.bazr_credits ?? biz.credits_cup ?? 0));
+  const dailyRateBazr = Math.max(1, Number(biz.bazr_daily_rate ?? biz.daily_rate_cup ?? 10));
+  const bazCredits = Math.max(0, Number(biz.baz_credits ?? 0));
+  const creditsCup = bazrCredits;
+  const dailyRateCup = dailyRateBazr;
   const msLeft = Math.max(0, Date.parse(biz.active_until) - Date.now());
   const daysFromDate = msLeft / (24 * 60 * 60 * 1000);
-  const daysFromBalance = creditsCup / dailyRateCup;
-  const daysFloat = Math.max(0, Math.min(daysFromDate, daysFromBalance + 0.05));
-  const daysLeft = creditsCup <= 0 || msLeft <= 0 ? 0 : Math.max(1, Math.ceil(daysFloat));
+  const daysFromBalance = bazrCredits / dailyRateBazr;
+  const daysFloat = Math.max(0, Math.min(daysFromDate, daysFromBalance));
+  const daysLeft = bazrCredits <= 0 || msLeft <= 0 ? 0 : Math.max(1, Math.ceil(daysFloat));
   const isTrial = Date.parse(biz.trial_ends_at) > Date.now();
   const isPaused = biz.status === 'pausado' || biz.status === 'suspendido' || daysLeft <= 0;
   const tone: 'ok' | 'warn' | 'paused' = isPaused ? 'paused' : daysLeft <= 3 ? 'warn' : 'ok';
@@ -365,11 +449,14 @@ export function permanenceSummary(biz: Pick<BazarBusiness, 'credits_cup' | 'dail
     biz.status === 'suspendido'
       ? 'Suspendido'
       : isPaused
-        ? 'Pausado · Saldo agotado'
+        ? 'Pausado · BAZR agotados'
         : isTrial
           ? `Prueba gratis · ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`
           : `Activo · ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}`;
   return {
+    bazrCredits,
+    bazCredits,
+    dailyRateBazr,
     creditsCup,
     dailyRateCup,
     daysLeft,
@@ -761,6 +848,7 @@ export async function requestBazarRecharge(
   amountCup: number,
   cycleId: string,
   note: string,
+  wallet: 'bazr' | 'baz' = 'bazr',
 ): Promise<BazarCreditEntry> {
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
@@ -769,9 +857,46 @@ export async function requestBazarRecharge(
     p_amount_cup: amountCup,
     p_cycle_id: cycleId,
     p_note: note,
+    p_wallet: wallet,
   });
   if (error || !data) throw new Error(error?.message || 'No pudimos registrar la solicitud.');
   return data as BazarCreditEntry;
+}
+
+export async function consumeBazarBaz(
+  businessId: string,
+  amount: number,
+  action: string,
+  note: string,
+): Promise<BazarBusiness> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Sin conexión.');
+  const { data, error } = await sb.rpc('bazar_consume_baz', {
+    p_business_id: businessId,
+    p_amount: amount,
+    p_action: action,
+    p_note: note,
+  });
+  if (error || !data) throw new Error(error?.message || 'No pudimos descontar créditos BAZ.');
+  return data as BazarBusiness;
+}
+
+export async function adminSetBazarWallets(
+  businessId: string,
+  bazrCredits: number,
+  bazCredits: number,
+  note = '',
+): Promise<BazarBusiness> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Sin conexión.');
+  const { data, error } = await sb.rpc('bazar_admin_set_wallets', {
+    p_business_id: businessId,
+    p_bazr: bazrCredits,
+    p_baz: bazCredits,
+    p_note: note,
+  });
+  if (error || !data) throw new Error(error?.message || 'No pudimos actualizar las billeteras.');
+  return data as BazarBusiness;
 }
 
 export async function updateBazarPassword(newPassword: string): Promise<void> {
@@ -810,9 +935,30 @@ export async function adminApplyBazarCredit(params: {
   cycleId?: string;
   note?: string;
   requestId?: string;
+  wallet?: 'bazr' | 'baz';
 }): Promise<BazarBusiness> {
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
+  if (params.wallet === 'baz') {
+    const { data: row, error: fetchErr } = await sb
+      .from('bazar_businesses')
+      .select('bazr_credits,credits_cup,baz_credits')
+      .eq('id', params.businessId)
+      .single();
+    if (fetchErr || !row) throw new Error(fetchErr?.message || 'Negocio no encontrado.');
+    const curBazr = Number(row.bazr_credits ?? row.credits_cup ?? 0);
+    const curBaz = Number(row.baz_credits ?? 0);
+    const updated = await adminSetBazarWallets(
+      params.businessId,
+      curBazr,
+      curBaz + params.amountCup,
+      params.note ?? `Recarga +${params.amountCup} BAZ aprobada`,
+    );
+    if (params.requestId) {
+      await sb.from('bazar_credit_ledger').update({ status: 'aplicado' }).eq('id', params.requestId);
+    }
+    return updated;
+  }
   const { data, error } = await sb.rpc('bazar_admin_apply_credit', {
     p_business_id: params.businessId,
     p_amount_cup: params.amountCup,
@@ -821,5 +967,8 @@ export async function adminApplyBazarCredit(params: {
     p_request_id: params.requestId ?? null,
   });
   if (error || !data) throw new Error(error?.message || 'No se pudo acreditar el saldo.');
-  return data as BazarBusiness;
+  const updated = data as BazarBusiness;
+  const curBazr = Number(updated.credits_cup ?? updated.bazr_credits ?? 0);
+  const curBaz = Number(updated.baz_credits ?? 0);
+  return adminSetBazarWallets(params.businessId, curBazr, curBaz, params.note ?? `Recarga BAZR acreditada (${params.cycleId ?? 'libre'})`);
 }

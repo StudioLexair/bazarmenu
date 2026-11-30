@@ -13,8 +13,6 @@ import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { Icon } from './Icon';
 import { BazarFooter, useBazarHead } from './BazarChrome';
 
-const FALLBACK_COVER = '/portfolio/yoleshop-desktop.webp';
-
 export function BazarPage() {
   useBazarHead('Bazar Studio Lexair · Catálogos y Negocios en Cuba');
 
@@ -65,6 +63,7 @@ export function BazarPage() {
             b.delivery_enabled ? 'Domicilio' : '',
             b.pickup_enabled ? 'Recogida' : '',
           ].filter(Boolean);
+          const safeLogo = b.logo_url && b.logo_url !== 'none' ? b.logo_url : '/brand/logo-bazar-192.png';
           return {
             slug: b.slug,
             name: b.name,
@@ -75,8 +74,8 @@ export function BazarPage() {
             tagline: b.description || `Catálogo verificado de ${b.name} en Bazar Studio Lexair.`,
             highlights: [b.currency || 'CUP', deliveryParts[0] || 'WhatsApp directo', b.verified ? 'Verificado' : 'Activo'],
             url: publicStoreUrl(b),
-            image: b.cover_url || b.logo_url || FALLBACK_COVER,
-            avatar: b.logo_url || '/brand/logo-bazar-192.png',
+            image: b.cover_url || safeLogo,
+            avatar: safeLogo,
             embeddable: false,
             verifiedLabel: b.verified ? 'Verificado en Bazar' : 'Negocio activo',
           };
@@ -84,16 +83,17 @@ export function BazarPage() {
 
         const mappedProducts: BazarDemandProduct[] = featuredProducts.map((p) => {
           const storeUrl = publicStoreUrl(p.business);
+          const safeLogo = p.business.logo_url && p.business.logo_url !== 'none' ? p.business.logo_url : '/brand/logo-bazar-192.png';
           return {
             id: p.id,
             title: p.title,
             priceLabel: `${Number(p.price_cup).toLocaleString('es-ES')} ${p.currency || p.business.currency || 'CUP'}`,
             storeSlug: p.business.slug,
             storeName: p.business.name,
-            storeAvatar: p.business.logo_url || '/brand/logo-bazar-192.png',
+            storeAvatar: safeLogo,
             storeUrl,
             category: (p.bazar_category || p.business.categories[0] || 'Tienda general') as Exclude<BazarCategory, 'Todos'>,
-            image: p.image_url || p.business.cover_url || p.business.logo_url || FALLBACK_COVER,
+            image: p.image_url || p.business.cover_url || safeLogo,
           };
         });
 

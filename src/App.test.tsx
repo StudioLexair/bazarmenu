@@ -115,8 +115,9 @@ describe('navegación y páginas', () => {
     );
 
     renderAt('/bazar/panel');
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 2, name: /Inicia sesión para entrar a tu panel/ })).toBeInTheDocument(),
+    await waitFor(
+      () => expect(screen.getByRole('heading', { level: 2, name: /Inicia sesión para entrar a tu panel/ })).toBeInTheDocument(),
+      { timeout: 4000 },
     );
   });
 

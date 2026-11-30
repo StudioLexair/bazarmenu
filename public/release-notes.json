@@ -1,12 +1,12 @@
 {
-  "version": "2026.11.30-studio-wolf-v17",
-  "releasedAt": "2026-11-30T21:00:00Z",
+  "version": "2026.12.01-studio-wolf-v18",
+  "releasedAt": "2026-12-01T01:00:00Z",
   "mandatory": false,
-  "title": "Bazar Studio Lexair v17: Enlaces directos, Banderas, Logotipos de monedas y Panel completo",
-  "description": "Enlaces directos /bazar/tu-tienda, selector de países con banderas reales, iconos en categorías y monedas, panel acordeón mejorado y gráficas en vivo.",
+  "title": "Bazar Studio Lexair v18: Economía dual BAZR / BAZ, Modo Agente Pro y estilos de vitrina",
+  "description": "Sistema dual BAZR (10/día de permanencia, 70 iniciales) + BAZ (850 de uso y herramientas), Modo Agente Pro conversacional con 5 estilos de vitrina (Clásico, Shein, Temu, Amazon y Boutique) y mejoras visuales en registro y tiendas.",
   "features": [
-    "Enlaces cortos /bazar/tu-negocio, banderas reales en todos los países y logos de 18 monedas",
-    "Panel de comercio con menús desplegables, gráficas semanales, QR y redes sociales",
-    "Modal de actualización aislado y controles inteligentes en el carrusel de categorías"
+    "Doble billetera BAZR (permanencia diaria) y BAZ (cambios, CSV y Modo Agente Pro)",
+    "Modo Agente Pro para diseñar vitrinas estilo Shein, Temu, Amazon o Boutique y crear catálogos por texto",
+    "Correcciones visuales en registro (toldo proporcional) y portadas limpias en /bazar/:slug"
   ]
 }

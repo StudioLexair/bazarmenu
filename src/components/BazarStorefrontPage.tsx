@@ -195,9 +195,11 @@ export function BazarStorefrontPage() {
   }
 
   const perm = permanenceSummary(business);
+  const storeStyle = business.store_style || 'clasico';
+  const accentHex = business.accent_color || '#0284c7';
 
   return (
-    <div className="bazar-market">
+    <div className={`bazar-market bazar-store--${storeStyle}`}>
       <BazarSubHeader
         title={business.name}
         subtitle={`${business.categories[0] || 'Catálogo'} · ${[business.municipality, business.province].filter(Boolean).join(', ')}`}
@@ -223,7 +225,21 @@ export function BazarStorefrontPage() {
         <div className="container">
           <section className="bazar-store-hero">
             <div className="bazar-store-hero__cover">
-              <img src={business.cover_url || '/portfolio/yoleshop-desktop.webp'} alt={business.name} />
+              {business.cover_url ? (
+                <img src={business.cover_url} alt={business.name} />
+              ) : (
+                <div
+                  className="bazar-store-hero__backdrop"
+                  style={{
+                    background: `linear-gradient(135deg, ${accentHex} 0%, #0c4a6e 100%)`,
+                  }}
+                >
+                  <div className="bazar-store-hero__backdrop-badge">
+                    <Icon name="store" size={26} />
+                    <span>{business.categories[0] || 'Vitrina digital'}</span>
+                  </div>
+                </div>
+              )}
             </div>
             <div className="bazar-store-hero__info">
               {business.logo_url !== 'none' && (
@@ -240,10 +256,9 @@ export function BazarStorefrontPage() {
                   <span className="bazar-pill-sky">{business.categories[0] || 'Tienda'}</span>
                   {business.specialty_badge && <span className="bazar-pill-sky">{business.specialty_badge}</span>}
                   {business.verified && <span className="bazar-pill-green">Verificado</span>}
-                  {business.delivery_enabled && <span className="bazar-pill-muted">Domicilio</span>}
-                  {business.pickup_enabled && <span className="bazar-pill-muted">Recogida</span>}
+                  <span className="bazar-pill-muted">{activeCurrency.code}</span>
                 </div>
-                <h1>{business.name}</h1>
+                <h1 className="bazar-store-hero__title">{business.name}</h1>
                 <p>{business.description || `Bienvenido al catálogo digital de ${business.name}. Haz tu pedido directo por WhatsApp.`}</p>
                 <div className="bazar-store-hero__meta">
                   <span><Icon name="pin" size={14} /> {[business.address, business.municipality, business.province].filter(Boolean).join(', ') || business.country}</span>
@@ -301,6 +316,42 @@ export function BazarStorefrontPage() {
                     </a>
                   )}
                 </div>
+                {(business.delivery_enabled || business.pickup_enabled) && (
+                  <div className="bazar-fulfill-pills">
+                    {business.delivery_enabled && (
+                      <button
+                        type="button"
+                        className="bazar-fulfill-pill is-delivery"
+                        onClick={() => {
+                          setFulfillment('domicilio');
+                          if (cartCount > 0) setCartOpen(true);
+                        }}
+                      >
+                        <Icon name="shopbag" size={16} />
+                        <div>
+                          <strong>Domicilio</strong>
+                          <small>Disponible ahora</small>
+                        </div>
+                      </button>
+                    )}
+                    {business.pickup_enabled && (
+                      <button
+                        type="button"
+                        className="bazar-fulfill-pill is-pickup"
+                        onClick={() => {
+                          setFulfillment('recogida');
+                          if (cartCount > 0) setCartOpen(true);
+                        }}
+                      >
+                        <Icon name="store" size={16} />
+                        <div>
+                          <strong>Recogida</strong>
+                          <small>Disponible ahora</small>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {business.catalog_mode === 'external' && business.external_url && (
@@ -394,7 +445,15 @@ export function BazarStorefrontPage() {
                     return (
                       <article key={p.id} className="bazar-product-card">
                         <div className="bazar-product-card__media">
-                          <img src={p.image_url || business.logo_url || '/portfolio/yoleshop-desktop.webp'} alt={p.title} loading="lazy" />
+                          {p.image_url ? (
+                            <img src={p.image_url} alt={p.title} loading="lazy" />
+                          ) : business.logo_url && business.logo_url !== 'none' ? (
+                            <img src={business.logo_url} alt={p.title} loading="lazy" className="is-logo-fallback" />
+                          ) : (
+                            <div className="bazar-prod-placeholder" aria-hidden="true">
+                              <Icon name="shopbag" size={28} />
+                            </div>
+                          )}
                           {soldOut && <span className="bazar-product-card__cat is-soldout">Agotado</span>}
                           {!soldOut && p.is_featured && <span className="bazar-product-card__cat">Destacado</span>}
                         </div>

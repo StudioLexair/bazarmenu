@@ -6,16 +6,23 @@ import { whatsappLink } from '../content';
 import { formatCup } from '../data/repo';
 import { BAZAR_CATEGORIES, type BazarCategory } from '../data/solutions';
 import {
+  BAZ_ACTION_COSTS,
+  BAZAR_ADMIN_EMAIL,
+  BAZAR_BAZ_PACKAGES,
   BAZAR_COUNTRIES,
   BAZAR_CURRENCY_PRESETS,
   BAZAR_RECHARGE_PACKAGES,
+  BAZAR_STORE_STYLES,
   CUBA_PROVINCES,
+  adminSetBazarWallets,
   compressBazarImage,
+  consumeBazarBaz,
   deleteBazarProduct,
   deleteStoreCategory,
   fetchMerchantBusinesses,
   fetchMerchantStoreData,
-  formatMoneyCup,
+  formatBaz,
+  formatBazr,
   permanenceSummary,
   publicStoreUrl,
   requestBazarRecharge,
@@ -36,8 +43,10 @@ import {
   type BazarProduct,
   type BazarSocials,
   type BazarStoreCategory,
+  type BazarStoreStyle,
 } from '../lib/bazar';
 import { getSupabase } from '../lib/supabase';
+import { BazarAgentPanel } from './BazarAgentPanel';
 import { useBazarHead } from './BazarChrome';
 import { BazarMapPicker } from './BazarMapPicker';
 import { CountryFlagIcon, CountryFlagSelect, CurrencyBadgeIcon } from './BazarVisualControls';
@@ -48,11 +57,12 @@ type PanelTab =
   | 'info'
   | 'schedule'
   | 'currency'
+  | 'promotions'
+  | 'agent'
   | 'categories'
   | 'products'
   | 'stock'
   | 'orders'
-  | 'promotions'
   | 'billing'
   | 'account-billing'
   | 'account-notifications'
@@ -67,12 +77,15 @@ const REG_CATS = BAZAR_CATEGORIES.filter((c) => c.id !== 'Todos') as readonly {
 }[];
 
 const LEDGER_LABELS: Record<BazarCreditEntry['kind'], string> = {
-  bono_prueba: 'Saldo inicial',
-  recarga: 'Recarga acreditada',
-  consumo_diario: 'Consumo diario',
-  ajuste_admin: 'Ajuste',
+  bono_prueba: 'Bono inicial BAZR',
+  bono_baz: 'Bono inicial BAZ',
+  recarga: 'Recarga BAZR acreditada',
+  recarga_baz: 'Recarga BAZ acreditada',
+  consumo_diario: 'Permanencia diaria (-10 BAZR)',
+  consumo_baz: 'Uso / Herramienta BAZ',
+  ajuste_admin: 'Ajuste administrador',
   referido: 'Referido',
-  solicitud_recarga: 'Solicitud',
+  solicitud_recarga: 'Solicitud de recarga',
 };
 
 const ACCENT_PRESETS = ['#0ea5e9', '#0284c7', '#16a34a', '#7c3aed', '#e11d48', '#0f172a'] as const;
@@ -267,6 +280,7 @@ export function BazarPanelPage() {
       marquee_text: biz.marquee_text,
       accent_color: biz.accent_color || '#0ea5e9',
       specialty_badge: biz.specialty_badge || '',
+      store_style: biz.store_style || 'clasico',
       is_listed: biz.is_listed,
     });
     setCurrenciesList(resolveBusinessCurrencies(biz));
@@ -277,7 +291,19 @@ export function BazarPanelPage() {
       low_credit: biz.notifications_json?.low_credit !== false,
       weekly_summary: Boolean(biz.notifications_json?.weekly_summary),
     });
+    setAdminBazrInput(String(Math.round(Number(biz.bazr_credits ?? biz.credits_cup ?? 70))));
+    setAdminBazInput(String(Math.round(Number(biz.baz_credits ?? 850))));
   }, [biz]);
+
+  const spendBaz = async (amount: number, action: string, note: string) => {
+    if (!biz || amount <= 0) return;
+    const currentBaz = Number(biz.baz_credits ?? 0);
+    if (currentBaz < amount) {
+      throw new Error(`Saldo BAZ insuficiente (tienes ${formatBaz(currentBaz)}, requiere ${amount} BAZ). Recarga en Créditos.`);
+    }
+    const updatedBiz = await consumeBazarBaz(biz.id, amount, action, note);
+    setBusinesses((prev) => prev.map((b) => (b.id === updatedBiz.id ? updatedBiz : b)));
+  };
 
   const handleImageUpload = async (
     e: ChangeEvent<HTMLInputElement>,
@@ -314,6 +340,7 @@ export function BazarPanelPage() {
     if (!biz) return;
     setSavingInfo(true);
     try {
+      await spendBaz(BAZ_ACTION_COSTS.save_info, 'save_info', 'Actualización de ficha / ajustes del negocio');
       const updated = await updateBazarBusiness(biz.id, {
         ...infoForm,
         socials_json: socials,
@@ -321,7 +348,8 @@ export function BazarPanelPage() {
         notifications_json: notifPrefs,
       });
       setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
-      flash('ok', 'Datos del negocio actualizados.');
+      await reloadStoreData(biz.id);
+      flash('ok', `Cambios guardados (-${BAZ_ACTION_COSTS.save_info} BAZ).`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'Error al guardar.');
     } finally {
@@ -337,6 +365,7 @@ export function BazarPanelPage() {
     const usd = normalized.find((c) => c.code === 'USD' && c.active);
     setSavingInfo(true);
     try {
+      await spendBaz(BAZ_ACTION_COSTS.save_currency, 'save_currency', 'Actualización de monedas y tasas');
       const updated = await updateBazarBusiness(biz.id, {
         currencies_json: normalized,
         currency: def?.code || 'CUP',
@@ -344,7 +373,8 @@ export function BazarPanelPage() {
       });
       setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
       setCurrenciesList(resolveBusinessCurrencies(updated));
-      flash('ok', 'Monedas y tasas guardadas.');
+      await reloadStoreData(biz.id);
+      flash('ok', `Monedas y tasas guardadas (-${BAZ_ACTION_COSTS.save_currency} BAZ).`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'No se pudieron guardar las monedas.');
     } finally {
@@ -409,6 +439,7 @@ export function BazarPanelPage() {
     e.preventDefault();
     if (!biz || !catName.trim()) return;
     try {
+      await spendBaz(BAZ_ACTION_COSTS.save_category, 'save_category', `Categoría: ${catName.trim()}`);
       await saveStoreCategory(biz.id, {
         id: editingCat?.id,
         name: catName.trim(),
@@ -418,7 +449,7 @@ export function BazarPanelPage() {
       setCatName('');
       setEditingCat(null);
       await reloadStoreData(biz.id);
-      flash('ok', 'Categoría guardada.');
+      flash('ok', `Categoría guardada (-${BAZ_ACTION_COSTS.save_category} BAZ).`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'No se pudo guardar.');
     }
@@ -505,6 +536,7 @@ export function BazarPanelPage() {
     e.preventDefault();
     if (!biz || !prodDraft.title.trim()) return;
     try {
+      await spendBaz(BAZ_ACTION_COSTS.save_product, 'save_product', `Producto: ${prodDraft.title.trim()}`);
       await saveBazarProduct(biz.id, {
         id: prodDraft.id,
         title: prodDraft.title.trim(),
@@ -525,31 +557,36 @@ export function BazarPanelPage() {
       });
       setProdModalOpen(false);
       await reloadStoreData(biz.id);
-      flash('ok', 'Producto publicado en tu catálogo.');
+      flash('ok', `Producto publicado (-${BAZ_ACTION_COSTS.save_product} BAZ).`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'Error guardando producto.');
     }
   };
 
-  // ---------- Recargas / Créditos de permanencia ----------
-  const [rechargeAmount, setRechargeAmount] = useState('2500');
+  // ---------- Recargas y billeteras BAZR / BAZ ----------
+  const [rechargeWallet, setRechargeWallet] = useState<'bazr' | 'baz'>('bazr');
+  const [rechargeAmount, setRechargeAmount] = useState('300');
   const [rechargeCycle, setRechargeCycle] = useState('mensual');
   const [rechargeMethod, setRechargeMethod] = useState<'Transfermóvil' | 'EnZona' | 'Efectivo'>('Transfermóvil');
   const [rechargeNote, setRechargeNote] = useState('');
   const [requestingRecharge, setRequestingRecharge] = useState(false);
+
+  const [adminBazrInput, setAdminBazrInput] = useState('7500');
+  const [adminBazInput, setAdminBazInput] = useState('7500');
+  const [savingAdminWallets, setSavingAdminWallets] = useState(false);
 
   const handleRequestRecharge = async (e: FormEvent) => {
     e.preventDefault();
     if (!biz) return;
     const amount = Number(rechargeAmount);
     if (!Number.isFinite(amount) || amount < 50) {
-      flash('err', 'Ingresa un monto de recarga mínimo de 50 CUP.');
+      flash('err', 'Ingresa un monto de recarga mínimo de 50.');
       return;
     }
     setRequestingRecharge(true);
     try {
-      const note = `${rechargeMethod}${rechargeNote.trim() ? ` · ${rechargeNote.trim()}` : ''}`;
-      const entry = await requestBazarRecharge(biz.id, amount, rechargeCycle, note);
+      const note = `${rechargeWallet.toUpperCase()} · ${rechargeMethod}${rechargeNote.trim() ? ` · ${rechargeNote.trim()}` : ''}`;
+      const entry = await requestBazarRecharge(biz.id, amount, rechargeCycle, note, rechargeWallet);
       await reloadStoreData(biz.id);
       flash('ok', `Solicitud ${entry.reference} creada. Envíala por WhatsApp para acreditarla.`);
       setRechargeNote('');
@@ -557,6 +594,24 @@ export function BazarPanelPage() {
       flash('err', err instanceof Error ? err.message : 'No pudimos registrar la solicitud.');
     } finally {
       setRequestingRecharge(false);
+    }
+  };
+
+  const handleAdminSetWallets = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!biz) return;
+    const nextBazr = Math.max(0, Number(adminBazrInput || 0));
+    const nextBaz = Math.max(0, Number(adminBazInput || 0));
+    setSavingAdminWallets(true);
+    try {
+      const updated = await adminSetBazarWallets(biz.id, nextBazr, nextBaz, 'Ajuste directo admin desde Panel Bazar');
+      setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      await reloadStoreData(biz.id);
+      flash('ok', `Billeteras actualizadas: ${formatBazr(nextBazr)} y ${formatBaz(nextBaz)}.`);
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : 'No pudimos actualizar las billeteras.');
+    } finally {
+      setSavingAdminWallets(false);
     }
   };
 
@@ -633,28 +688,35 @@ export function BazarPanelPage() {
     return !t || `${p.title} ${p.bazar_category}`.toLowerCase().includes(t);
   });
 
-  const downloadStockCsv = () => {
-    const rows = [
-      ['Producto', 'Categoria', 'Precio CUP', 'Stock', 'Estado'],
-      ...filteredStockProds.map((p) => [
-        `"${p.title.replace(/"/g, '""')}"`,
-        `"${(p.bazar_category || '').replace(/"/g, '""')}"`,
-        String(Number(p.price_cup || 0)),
-        p.stock_qty === null ? 'Ilimitado' : String(p.stock_qty),
-        p.active ? 'Visible' : 'Oculto',
-      ]),
-    ];
-    const csv = rows.map((r) => r.join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `inventario-${biz.slug}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    flash('ok', 'CSV de inventario descargado.');
+  const downloadStockCsv = async () => {
+    try {
+      await spendBaz(BAZ_ACTION_COSTS.export_csv, 'export_csv', `Exportación CSV (${filteredStockProds.length} productos)`);
+      const rows = [
+        ['Producto', 'Categoria', 'Precio CUP', 'Stock', 'Estado'],
+        ...filteredStockProds.map((p) => [
+          `"${p.title.replace(/"/g, '""')}"`,
+          `"${(p.bazar_category || '').replace(/"/g, '""')}"`,
+          String(Number(p.price_cup || 0)),
+          p.stock_qty === null ? 'Ilimitado' : String(p.stock_qty),
+          p.active ? 'Visible' : 'Oculto',
+        ]),
+      ];
+      const csv = rows.map((r) => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `inventario-${biz.slug}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      await reloadStoreData(biz.id);
+      flash('ok', `CSV descargado (-${BAZ_ACTION_COSTS.export_csv} BAZ).`);
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : 'No pudimos descargar el CSV.');
+    }
   };
 
+  const isAdminOwner = userEmail?.toLowerCase() === BAZAR_ADMIN_EMAIL;
   const activeCategoryChoices = infoForm.categories ?? [];
   const filteredBazarCategories = REG_CATS.filter((c) => {
     const q = catQuery.trim().toLowerCase();
@@ -672,7 +734,7 @@ export function BazarPanelPage() {
     id: NavGroupId;
     label: string;
     icon: string;
-    items: { id: PanelTab; label: string; icon: string }[];
+    items: { id: PanelTab; label: string; icon: string; pro?: boolean }[];
   }[] = [
     {
       id: 'settings',
@@ -683,6 +745,7 @@ export function BazarPanelPage() {
         { id: 'schedule', label: 'Horarios', icon: 'clock' },
         { id: 'currency', label: 'Moneda y tasas', icon: 'wallet' },
         { id: 'promotions', label: 'Banner y avisos', icon: 'megaphone' },
+        { id: 'agent', label: 'Modo Agente', icon: 'sparkle', pro: true },
       ],
     },
     {
@@ -709,7 +772,7 @@ export function BazarPanelPage() {
       icon: 'shield',
       items: [
         { id: 'account-billing', label: 'Datos de facturación', icon: 'file' },
-        { id: 'billing', label: 'Créditos de permanencia', icon: 'creditCard' },
+        { id: 'billing', label: 'Billeteras (BAZR / BAZ)', icon: 'creditCard' },
         { id: 'account-notifications', label: 'Notificaciones', icon: 'bell' },
         { id: 'account-security', label: 'Cambiar contraseña', icon: 'lock' },
       ],
@@ -721,7 +784,9 @@ export function BazarPanelPage() {
       ? 'Panel general'
       : navGroups.flatMap((g) => g.items).find((i) => i.id === tab)?.label ?? 'Panel';
 
-  const rechargeDaysEst = Math.max(0, Math.floor((Number(rechargeAmount) || 0) / perm.dailyRateCup));
+  const rechargeDaysEst = rechargeWallet === 'baz'
+    ? 0
+    : Math.max(0, Math.floor((Number(rechargeAmount) || 0) / perm.dailyRateBazr));
   const coveragePct = Math.min(100, Math.max(4, Math.round((perm.daysLeft / 30) * 100)));
 
   const visitsWeek = [0, 0, 0, 0, Math.floor(biz.views_count * 0.2), Math.floor(biz.views_count * 0.35), biz.views_count];
@@ -787,11 +852,17 @@ export function BazarPanelPage() {
 
         <div className={`bazar-perm-card is-${perm.tone}`}>
           <div className="bazar-perm-card__top">
-            <span>Saldo</span>
+            <span>Permanencia (BAZR)</span>
             <span className="bazar-perm-badge">{perm.daysLeft}d</span>
           </div>
-          <div className="bazar-perm-card__amount">{formatMoneyCup(perm.creditsCup)}</div>
-          <p className="bazar-perm-card__meta">Vence {perm.activeUntilFormatted}</p>
+          <div className="bazar-perm-card__amount">{formatBazr(perm.bazrCredits)}</div>
+          <p className="bazar-perm-card__meta">10 BAZR/día · Vence {perm.activeUntilFormatted}</p>
+
+          <div className="bazar-dual-baz-row">
+            <span>Uso / Agente</span>
+            <strong>{formatBaz(perm.bazCredits)}</strong>
+          </div>
+
           <button
             type="button"
             className="btn bazar-btn-sky btn--small bazar-btn-block"
@@ -800,7 +871,7 @@ export function BazarPanelPage() {
               setSidebarOpen(false);
             }}
           >
-            Recargar
+            {isAdminOwner ? 'Gestionar / Admin' : 'Recargar'}
           </button>
         </div>
 
@@ -859,6 +930,7 @@ export function BazarPanelPage() {
                       >
                         <Icon name={it.icon} size={15} />
                         <span>{it.label}</span>
+                        {it.pro && <span className="bazar-pro-tag">PRO</span>}
                       </button>
                     ))}
                   </div>
@@ -904,12 +976,20 @@ export function BazarPanelPage() {
               type="button"
               className={`bazar-bal-pill is-${perm.tone}`}
               onClick={() => setTab('billing')}
-              title="Ver créditos de permanencia"
+              title="Permanencia diaria (10 BAZR/día)"
             >
-              {formatMoneyCup(perm.creditsCup)} · {perm.daysLeft}d
+              {formatBazr(perm.bazrCredits)} · {perm.daysLeft}d
             </button>
-            <button type="button" className="btn btn--ghost btn--small" onClick={openNewProduct}>
-              + Producto
+            <button
+              type="button"
+              className="bazar-bal-pill is-baz"
+              onClick={() => setTab('agent')}
+              title="Créditos BAZ de uso y Modo Agente"
+            >
+              {formatBaz(perm.bazCredits)}
+            </button>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setTab('agent')}>
+              <Icon name="sparkle" size={13} /> Modo Agente
             </button>
             <a href={storeHref} target="_blank" rel="noopener noreferrer" className="btn bazar-btn-sky btn--small">
               Ver tienda <Icon name="external" size={13} />
@@ -933,6 +1013,9 @@ export function BazarPanelPage() {
                   <button type="button" className="btn bazar-btn-sky btn--small" onClick={openNewProduct}>
                     + Nuevo producto
                   </button>
+                  <button type="button" className="btn btn--ghost btn--small" onClick={() => setTab('agent')}>
+                    <Icon name="sparkle" size={14} /> Modo Agente (Pro)
+                  </button>
                   <button type="button" className="btn btn--ghost btn--small" onClick={() => setTab('categories')}>
                     + Nueva categoría
                   </button>
@@ -940,7 +1023,7 @@ export function BazarPanelPage() {
                     Monedas ({activeCurrencies.length})
                   </button>
                   <button type="button" className="btn btn--ghost btn--small" onClick={() => setTab('billing')}>
-                    Recargar saldo
+                    Billeteras ({formatBazr(perm.bazrCredits)})
                   </button>
                 </div>
               </div>
@@ -957,14 +1040,14 @@ export function BazarPanelPage() {
                   <small>{orders.filter((o) => o.status === 'pendiente').length} pendientes por atender</small>
                 </div>
                 <div className="bazar-kpi-card">
-                  <span>Productos activos</span>
-                  <strong>{products.filter((p) => p.active).length}</strong>
-                  <small>{categories.length} categorías · {products.filter((p) => p.is_featured).length} en portada</small>
+                  <span>Permanencia (BAZR)</span>
+                  <strong className={`is-${perm.tone}`}>{formatBazr(perm.bazrCredits)}</strong>
+                  <small>{perm.daysLeft} días · {perm.dailyRateBazr}/día</small>
                 </div>
                 <div className="bazar-kpi-card">
-                  <span>Saldo de permanencia</span>
-                  <strong className={`is-${perm.tone}`}>{formatMoneyCup(perm.creditsCup)}</strong>
-                  <small>{perm.daysLeft} días · {perm.dailyRateCup.toFixed(2)} CUP/día</small>
+                  <span>Uso y Agente (BAZ)</span>
+                  <strong className="is-baz-val">{formatBaz(perm.bazCredits)}</strong>
+                  <small>{products.filter((p) => p.active).length} productos · estilo {biz.store_style || 'clasico'}</small>
                 </div>
               </div>
 
@@ -1055,10 +1138,20 @@ export function BazarPanelPage() {
                   <div className="bazar-upload-box">
                     <label>Imagen de portada</label>
                     <div className="bazar-upload-preview is-cover">
-                      <img src={infoForm.cover_url || '/portfolio/yoleshop-desktop.webp'} alt="Portada del negocio" />
+                      {infoForm.cover_url ? (
+                        <img src={infoForm.cover_url} alt="Portada del negocio" />
+                      ) : (
+                        <div
+                          className="bazar-cover-fallback"
+                          style={{ background: `linear-gradient(135deg, ${infoForm.accent_color || '#0284c7'}, #0c4a6e)` }}
+                        >
+                          <Icon name="store" size={24} />
+                          <span>Portada limpia sin foto</span>
+                        </div>
+                      )}
                       <div className="bazar-row-actions">
                         <label className="btn btn--ghost btn--small">
-                          Cambiar portada
+                          Subir portada
                           <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'cover_url')} />
                         </label>
                         {infoForm.cover_url && (
@@ -1067,11 +1160,34 @@ export function BazarPanelPage() {
                             className="btn btn--ghost btn--small"
                             onClick={() => setInfoForm((p) => ({ ...p, cover_url: '' }))}
                           >
-                            Restaurar
+                            Quitar foto
                           </button>
                         )}
                       </div>
                     </div>
+                  </div>
+                </div>
+
+                <div className="bazar-field">
+                  <label>Diseño visual de vitrina (puedes cambiarlo también en Modo Agente)</label>
+                  <div className="bazar-style-picker-grid">
+                    {BAZAR_STORE_STYLES.map((st) => {
+                      const active = (infoForm.store_style || 'clasico') === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          className={`bazar-style-chip ${active ? 'is-active' : ''}`}
+                          onClick={() => setInfoForm((p) => ({ ...p, store_style: st.id as BazarStoreStyle }))}
+                        >
+                          <span className="bazar-style-chip__dot" style={{ background: st.accent }} />
+                          <div>
+                            <strong>{st.label}</strong>
+                            <small>{st.tagline}</small>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1429,7 +1545,7 @@ export function BazarPanelPage() {
 
                 <div className="bazar-form-actions">
                   <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
-                    {savingInfo ? 'Guardando...' : 'Guardar cambios'}
+                    {savingInfo ? 'Guardando...' : `Guardar cambios · ${BAZ_ACTION_COSTS.save_info} BAZ`}
                   </button>
                 </div>
               </form>
@@ -1522,7 +1638,7 @@ export function BazarPanelPage() {
 
                 <div className="bazar-form-actions">
                   <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
-                    {savingInfo ? 'Guardando...' : 'Guardar horario'}
+                    {savingInfo ? 'Guardando...' : `Guardar horario · ${BAZ_ACTION_COSTS.save_schedule} BAZ`}
                   </button>
                 </div>
               </form>
@@ -1636,7 +1752,7 @@ export function BazarPanelPage() {
                     disabled={savingInfo}
                     onClick={() => void saveCurrenciesConfig(currenciesList)}
                   >
-                    Guardar configuración de monedas
+                    Guardar configuración de monedas · {BAZ_ACTION_COSTS.save_currency} BAZ
                   </button>
                 </div>
               </div>
@@ -1714,10 +1830,26 @@ export function BazarPanelPage() {
                 </div>
                 <div className="bazar-form-actions">
                   <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
-                    Guardar aviso
+                    Guardar aviso · {BAZ_ACTION_COSTS.save_promo} BAZ
                   </button>
                 </div>
               </form>
+            </div>
+          )}
+
+          {/* 4B. MODO AGENTE (PRO) */}
+          {tab === 'agent' && (
+            <div className="bazar-panel-section">
+              <BazarAgentPanel
+                biz={biz}
+                products={products}
+                onBusinessUpdated={(updated) => {
+                  setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+                }}
+                onReloadStore={reloadStoreData}
+                onFlash={flash}
+                onGoRecharge={() => setTab('billing')}
+              />
             </div>
           )}
 
@@ -1733,7 +1865,7 @@ export function BazarPanelPage() {
                   placeholder="Ej. Calzado deportivo, Cakes de 2 pisos, Combos..."
                 />
                 <button type="submit" className="btn bazar-btn-sky">
-                  {editingCat ? 'Actualizar categoría' : '+ Añadir categoría'}
+                  {editingCat ? `Actualizar categoría · ${BAZ_ACTION_COSTS.save_category} BAZ` : `+ Añadir categoría · ${BAZ_ACTION_COSTS.save_category} BAZ`}
                 </button>
                 {editingCat && (
                   <button
@@ -1818,7 +1950,15 @@ export function BazarPanelPage() {
                 <div className="bazar-admin-prod-grid">
                   {filteredProds.map((p) => (
                     <article key={p.id} className="bazar-admin-prod-card">
-                      <img src={p.image_url || (biz.logo_url !== 'none' ? biz.logo_url : '') || '/portfolio/yoleshop-desktop.webp'} alt={p.title} />
+                      {p.image_url ? (
+                        <img src={p.image_url} alt={p.title} />
+                      ) : biz.logo_url && biz.logo_url !== 'none' ? (
+                        <img src={biz.logo_url} alt={p.title} />
+                      ) : (
+                        <div className="bazar-admin-prod-placeholder" aria-hidden="true">
+                          <Icon name="shopbag" size={26} />
+                        </div>
+                      )}
                       <div className="bazar-admin-prod-card__body">
                         <div className="bazar-admin-prod-card__tags">
                           <span className="bazar-pill-sky">{p.bazar_category}</span>
@@ -1874,10 +2014,10 @@ export function BazarPanelPage() {
                     <button
                       type="button"
                       className="btn btn--ghost btn--small"
-                      onClick={downloadStockCsv}
+                      onClick={() => void downloadStockCsv()}
                       disabled={filteredStockProds.length === 0}
                     >
-                      <Icon name="download" size={14} /> Descargar CSV
+                      <Icon name="download" size={14} /> Descargar CSV · {BAZ_ACTION_COSTS.export_csv} BAZ
                     </button>
                     <button
                       type="button"
@@ -1998,19 +2138,19 @@ export function BazarPanelPage() {
             </div>
           )}
 
-          {/* 9. CRÉDITOS DE PERMANENCIA */}
+          {/* 9. BILLETERAS DUALES: BAZR (PERMANENCIA) + BAZ (USO Y AGENTE) */}
           {tab === 'billing' && (
             <div className="bazar-panel-section">
               <div className="bazar-kpi-grid">
                 <div className="bazar-kpi-card">
-                  <span>Saldo disponible</span>
-                  <strong className={`is-${perm.tone}`}>{formatMoneyCup(perm.creditsCup)}</strong>
-                  <small>{perm.daysLeft} días de cobertura</small>
+                  <span>Billetera BAZR (Permanencia)</span>
+                  <strong className={`is-${perm.tone}`}>{formatBazr(perm.bazrCredits)}</strong>
+                  <small>{perm.daysLeft} días de visibilidad · {perm.dailyRateBazr} BAZR/día</small>
                 </div>
                 <div className="bazar-kpi-card">
-                  <span>Consumo diario</span>
-                  <strong>{perm.dailyRateCup.toFixed(2)} CUP/día</strong>
-                  <small>Equivale a {formatCup(Math.round(perm.dailyRateCup * 30))}/mes</small>
+                  <span>Billetera BAZ (Uso y Agente)</span>
+                  <strong className="is-baz-val">{formatBaz(perm.bazCredits)}</strong>
+                  <small>Cambios en panel, CSV y Modo Agente</small>
                 </div>
                 <div className="bazar-kpi-card">
                   <span>Activo hasta</span>
@@ -2019,37 +2159,154 @@ export function BazarPanelPage() {
                     <span style={{ width: `${coveragePct}%` }} />
                   </div>
                 </div>
+                <div className="bazar-kpi-card">
+                  <span>Consumo base plataforma</span>
+                  <strong>{perm.dailyRateBazr} BAZR / día</strong>
+                  <small>1 día = 10 BAZR · Bono inicio: 70 BAZR + 850 BAZ</small>
+                </div>
               </div>
+
+              {isAdminOwner && (
+                <form onSubmit={handleAdminSetWallets} className="bazar-panel-card bazar-admin-wallet-box">
+                  <div className="bazar-panel-subhead">
+                    <div>
+                      <h2>Control directo de créditos (Admin Studio Lexair)</h2>
+                      <p className="bazar-muted-note">Como cuenta administradora puedes ajustar tu saldo BAZR y BAZ al instante sin esperas.</p>
+                    </div>
+                    <span className="bazar-pill-green">Admin verificado</span>
+                  </div>
+
+                  <div className="bazar-field-row" style={{ marginTop: 10 }}>
+                    <div className="bazar-field">
+                      <label htmlFor="admin-bazr-input">Saldo BAZR (permanencia 10/día)</label>
+                      <input
+                        id="admin-bazr-input"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={adminBazrInput}
+                        onChange={(e) => setAdminBazrInput(e.target.value)}
+                      />
+                    </div>
+                    <div className="bazar-field">
+                      <label htmlFor="admin-baz-input">Saldo BAZ (herramientas y Modo Agente)</label>
+                      <input
+                        id="admin-baz-input"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={adminBazInput}
+                        onChange={(e) => setAdminBazInput(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bazar-form-actions" style={{ marginTop: 10 }}>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--small"
+                      onClick={() => {
+                        setAdminBazrInput('7500');
+                        setAdminBazInput('7500');
+                      }}
+                    >
+                      Base 7,500 / 7,500
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--small"
+                      onClick={() => {
+                        setAdminBazrInput('15000');
+                        setAdminBazInput('15000');
+                      }}
+                    >
+                      15,000 / 15,000
+                    </button>
+                    <button type="submit" className="btn bazar-btn-sky btn--small" disabled={savingAdminWallets}>
+                      {savingAdminWallets ? 'Actualizando...' : 'Aplicar saldos ahora'}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               <div className="bazar-panel-card">
                 <div className="bazar-panel-subhead">
-                  <h2>Recargar créditos de permanencia</h2>
-                  <span className="bazar-pill-sky">+{rechargeDaysEst} días estimados</span>
+                  <h2>Recargar billeteras</h2>
+                  <div className="bazar-store-cats">
+                    <button
+                      type="button"
+                      className={rechargeWallet === 'bazr' ? 'is-active' : ''}
+                      onClick={() => {
+                        setRechargeWallet('bazr');
+                        setRechargeAmount('300');
+                        setRechargeCycle('mensual');
+                      }}
+                    >
+                      Recargar BAZR (Permanencia)
+                    </button>
+                    <button
+                      type="button"
+                      className={rechargeWallet === 'baz' ? 'is-active' : ''}
+                      onClick={() => {
+                        setRechargeWallet('baz');
+                        setRechargeAmount('1500');
+                        setRechargeCycle('baz_pack');
+                      }}
+                    >
+                      Recargar BAZ (Uso / Agente)
+                    </button>
+                  </div>
                 </div>
 
-                <div className="bazar-pack-grid">
-                  {BAZAR_RECHARGE_PACKAGES.map((pk) => {
-                    const selected = Number(rechargeAmount) === pk.amountCup && rechargeCycle === pk.cycleId;
-                    return (
-                      <button
-                        key={pk.id}
-                        type="button"
-                        className={`bazar-pack-card ${selected ? 'is-active' : ''}`}
-                        onClick={() => {
-                          setRechargeAmount(String(pk.amountCup));
-                          setRechargeCycle(pk.cycleId);
-                        }}
-                      >
-                        <div className="bazar-pack-card__top">
-                          <strong>{pk.label}</strong>
-                          {pk.badge && <span className="bazar-pill-sky">{pk.badge}</span>}
-                        </div>
-                        <div className="bazar-pack-card__price">{formatCup(pk.amountCup)}</div>
-                        <small>+{pk.daysAdded} días de visibilidad</small>
-                      </button>
-                    );
-                  })}
-                </div>
+                {rechargeWallet === 'bazr' ? (
+                  <div className="bazar-pack-grid">
+                    {BAZAR_RECHARGE_PACKAGES.map((pk) => {
+                      const selected = Number(rechargeAmount) === pk.amountCup && rechargeCycle === pk.cycleId;
+                      return (
+                        <button
+                          key={pk.id}
+                          type="button"
+                          className={`bazar-pack-card ${selected ? 'is-active' : ''}`}
+                          onClick={() => {
+                            setRechargeAmount(String(pk.amountCup));
+                            setRechargeCycle(pk.cycleId);
+                          }}
+                        >
+                          <div className="bazar-pack-card__top">
+                            <strong>{pk.label}</strong>
+                            {pk.badge && <span className="bazar-pill-sky">{pk.badge}</span>}
+                          </div>
+                          <div className="bazar-pack-card__price">{formatBazr(pk.amountCup)}</div>
+                          <small>+{pk.daysAdded} días de visibilidad · {formatCup(pk.amountCup)}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="bazar-pack-grid">
+                    {BAZAR_BAZ_PACKAGES.map((pk) => {
+                      const selected = Number(rechargeAmount) === pk.amountBaz;
+                      return (
+                        <button
+                          key={pk.id}
+                          type="button"
+                          className={`bazar-pack-card ${selected ? 'is-active' : ''}`}
+                          onClick={() => {
+                            setRechargeAmount(String(pk.amountBaz));
+                            setRechargeCycle('baz_pack');
+                          }}
+                        >
+                          <div className="bazar-pack-card__top">
+                            <strong>{pk.label}</strong>
+                            {pk.badge && <span className="bazar-pill-sky">{pk.badge}</span>}
+                          </div>
+                          <div className="bazar-pack-card__price">{formatBaz(pk.amountBaz)}</div>
+                          <small>Para Modo Agente, diseños y cambios · {formatCup(pk.priceCup)}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <form onSubmit={handleRequestRecharge} className="bazar-form" style={{ marginTop: 18 }}>
                   <div className="bazar-field">
@@ -2070,7 +2327,11 @@ export function BazarPanelPage() {
 
                   <div className="bazar-field-row">
                     <div className="bazar-field">
-                      <label>Monto en CUP (recibes +{rechargeDaysEst} días)</label>
+                      <label>
+                        {rechargeWallet === 'bazr'
+                          ? `Cantidad BAZR (recibes +${rechargeDaysEst} días)`
+                          : 'Cantidad BAZ para uso y Modo Agente'}
+                      </label>
                       <input
                         type="number"
                         min="50"
@@ -2093,10 +2354,10 @@ export function BazarPanelPage() {
 
                   <div className="bazar-form-actions">
                     <button type="submit" className="btn bazar-btn-sky" disabled={requestingRecharge}>
-                      {requestingRecharge ? 'Generando...' : 'Generar solicitud'}
+                      {requestingRecharge ? 'Generando...' : `Solicitar recarga ${rechargeWallet.toUpperCase()}`}
                     </button>
                     <a
-                      href={whatsappLink(`Hola Studio Lexair, quiero recargar ${rechargeAmount} CUP (${rechargeMethod}) para "${biz.name}" (/bazar/${biz.slug}).`)}
+                      href={whatsappLink(`Hola Studio Lexair, quiero recargar ${rechargeAmount} ${rechargeWallet.toUpperCase()} (${rechargeMethod}) para "${biz.name}" (/bazar/${biz.slug}).`)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn--ghost"
@@ -2108,25 +2369,32 @@ export function BazarPanelPage() {
               </div>
 
               <div className="bazar-panel-card">
-                <h2>Movimientos</h2>
+                <h2>Movimientos de BAZR y BAZ</h2>
                 {ledger.length === 0 ? (
                   <p className="bazar-muted-note">Sin movimientos todavía.</p>
                 ) : (
                   <div className="bazar-table-list">
-                    {ledger.map((l) => (
-                      <div key={l.id} className="bazar-table-row">
-                        <div>
-                          <strong>{LEDGER_LABELS[l.kind] || l.kind} · {l.reference}</strong>
-                          <small>{new Date(l.created_at).toLocaleDateString('es-ES')} · {l.status} {l.note ? `· ${l.note}` : ''}</small>
+                    {ledger.map((l) => {
+                      const isBaz = l.wallet === 'baz' || l.kind === 'bono_baz' || l.kind === 'consumo_baz' || l.kind === 'recarga_baz';
+                      const unit = isBaz ? 'BAZ' : 'BAZR';
+                      return (
+                        <div key={l.id} className="bazar-table-row">
+                          <div>
+                            <strong>
+                              <span className={`bazar-wallet-tag ${isBaz ? 'is-baz' : 'is-bazr'}`}>{unit}</span>{' '}
+                              {LEDGER_LABELS[l.kind] || l.kind} · {l.reference}
+                            </strong>
+                            <small>{new Date(l.created_at).toLocaleDateString('es-ES')} · {l.status} {l.note ? `· ${l.note}` : ''}</small>
+                          </div>
+                          <div className="bazar-ledger-amt">
+                            <strong className={l.amount_cup >= 0 ? 'is-ok' : 'is-paused'}>
+                              {l.amount_cup >= 0 ? '+' : ''}{Number(l.amount_cup).toFixed(0)} {unit}
+                            </strong>
+                            <small>Saldo: {Number(l.balance_after_cup).toFixed(0)} {unit}</small>
+                          </div>
                         </div>
-                        <div className="bazar-ledger-amt">
-                          <strong className={l.amount_cup >= 0 ? 'is-ok' : 'is-paused'}>
-                            {l.amount_cup >= 0 ? '+' : ''}{Number(l.amount_cup).toFixed(2)} CUP
-                          </strong>
-                          <small>Saldo: {Number(l.balance_after_cup).toFixed(2)} CUP</small>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -2325,7 +2593,16 @@ export function BazarPanelPage() {
 
             <form onSubmit={handleSaveProduct} className="bazar-form">
               <div className="bazar-upload-preview is-cover">
-                <img src={prodDraft.image_url || (biz.logo_url !== 'none' ? biz.logo_url : '') || '/portfolio/yoleshop-desktop.webp'} alt="Vista previa" />
+                {prodDraft.image_url ? (
+                  <img src={prodDraft.image_url} alt="Vista previa" />
+                ) : biz.logo_url && biz.logo_url !== 'none' ? (
+                  <img src={biz.logo_url} alt="Vista previa" />
+                ) : (
+                  <div className="bazar-cover-fallback" style={{ background: 'linear-gradient(135deg, #0ea5e9, #0c4a6e)' }}>
+                    <Icon name="shopbag" size={24} />
+                    <span>Sin foto aún</span>
+                  </div>
+                )}
                 <label className="btn btn--ghost btn--small">
                   Subir foto del producto
                   <input type="file" accept="image/*" hidden onChange={(e) => void handleProductPhoto(e)} />
@@ -2445,7 +2722,7 @@ export function BazarPanelPage() {
               </div>
 
               <button type="submit" className="btn bazar-btn-sky bazar-btn-block">
-                Guardar producto
+                Guardar producto · {BAZ_ACTION_COSTS.save_product} BAZ
               </button>
             </form>
           </div>

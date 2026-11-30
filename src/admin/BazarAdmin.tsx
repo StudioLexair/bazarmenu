@@ -4,7 +4,9 @@ import {
   adminApplyBazarCredit,
   adminListBazarBusinesses,
   adminListBazarRecharges,
-  formatMoneyCup,
+  adminSetBazarWallets,
+  formatBaz,
+  formatBazr,
   permanenceSummary,
   publicStoreUrl,
   updateBazarBusiness,
@@ -20,9 +22,14 @@ export function BazarAdmin() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [creditTarget, setCreditTarget] = useState<BazarBusiness | null>(null);
-  const [creditAmount, setCreditAmount] = useState('2500');
+  const [creditWallet, setCreditWallet] = useState<'bazr' | 'baz'>('bazr');
+  const [creditAmount, setCreditAmount] = useState('300');
   const [creditCycle, setCreditCycle] = useState('mensual');
   const [creditNote, setCreditNote] = useState('');
+  const [setTarget, setSetTarget] = useState<BazarBusiness | null>(null);
+  const [directBazr, setDirectBazr] = useState('7500');
+  const [directBaz, setDirectBaz] = useState('7500');
+  const [directNote, setDirectNote] = useState('Ajuste admin Studio Lexair');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -57,10 +64,11 @@ export function BazarAdmin() {
         businessId: creditTarget.id,
         amountCup: amt,
         cycleId: creditCycle,
-        note: creditNote.trim() || `Recarga aprobada (${creditCycle})`,
+        note: creditNote.trim() || `Recarga aprobada (${creditWallet.toUpperCase()} · ${creditCycle})`,
+        wallet: creditWallet,
       });
-      void logAdminAction('bazar', 'acreditar_permanencia', `${creditTarget.slug}: +${amt} CUP`);
-      notifyAdminToast('ok', `Acreditados ${amt} CUP a ${creditTarget.name}.`);
+      void logAdminAction('bazar', 'acreditar_saldo', `${creditTarget.slug}: +${amt} ${creditWallet.toUpperCase()}`);
+      notifyAdminToast('ok', `Acreditados ${amt} ${creditWallet.toUpperCase()} a ${creditTarget.name}.`);
       setCreditTarget(null);
       setCreditNote('');
       await loadAll();
@@ -69,13 +77,29 @@ export function BazarAdmin() {
     }
   };
 
+  const handleDirectWallets = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!setTarget) return;
+    const bazr = Math.max(0, Number(directBazr || 0));
+    const baz = Math.max(0, Number(directBaz || 0));
+    try {
+      await adminSetBazarWallets(setTarget.id, bazr, baz, directNote.trim() || 'Ajuste admin');
+      void logAdminAction('bazar', 'ajustar_billeteras', `${setTarget.slug}: BAZR=${bazr}, BAZ=${baz}`);
+      notifyAdminToast('ok', `Saldos de ${setTarget.name} fijados en ${bazr} BAZR y ${baz} BAZ.`);
+      setSetTarget(null);
+      await loadAll();
+    } catch (err) {
+      notifyAdminToast('err', err instanceof Error ? err.message : 'Error ajustando billeteras');
+    }
+  };
+
   return (
     <section className="adm-card">
       <div className="adm-section-head">
         <div>
-          <h2>Bazar Studio Lexair · Comercios y Permanencia</h2>
+          <h2>Bazar Studio Lexair · Comercios y Billeteras (BAZR / BAZ)</h2>
           <p className="adm-small adm-muted">
-            Administra los negocios registrados en /bazar, verifica tiendas y aprueba recargas de créditos en CUP.
+            Administra los negocios registrados en /bazar, verifica tiendas, aprueba recargas y ajusta saldos BAZR (10/día) y BAZ (uso y Modo Agente).
           </p>
         </div>
         <div className="btn-row">
@@ -123,34 +147,38 @@ export function BazarAdmin() {
                 </tr>
               </thead>
               <tbody>
-                {pendingRecharges.map((r) => (
-                  <tr key={r.id}>
-                    <td><strong>{r.reference}</strong></td>
-                    <td>{r.business_name || r.business_id}</td>
-                    <td><strong>{Number(r.amount_cup).toLocaleString('es-ES')} CUP</strong></td>
-                    <td>{r.cycle_id || 'libre'}</td>
-                    <td className="adm-small">{r.note || '-'}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn--primary btn--small"
-                        onClick={async () => {
-                          await adminApplyBazarCredit({
-                            businessId: r.business_id,
-                            amountCup: Number(r.amount_cup),
-                            cycleId: r.cycle_id || 'libre',
-                            note: `Recarga aprobada ${r.reference}`,
-                            requestId: r.id,
-                          });
-                          notifyAdminToast('ok', `Recarga ${r.reference} acreditada.`);
-                          await loadAll();
-                        }}
-                      >
-                        Aprobar y acreditar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {pendingRecharges.map((r) => {
+                  const targetWallet = r.wallet === 'baz' || r.cycle_id === 'baz_pack' ? 'baz' : 'bazr';
+                  return (
+                    <tr key={r.id}>
+                      <td><strong>{r.reference}</strong></td>
+                      <td>{r.business_name || r.business_id}</td>
+                      <td><strong>{Number(r.amount_cup).toLocaleString('es-ES')} {targetWallet.toUpperCase()}</strong></td>
+                      <td>{r.cycle_id || 'libre'}</td>
+                      <td className="adm-small">{r.note || '-'}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn--primary btn--small"
+                          onClick={async () => {
+                            await adminApplyBazarCredit({
+                              businessId: r.business_id,
+                              amountCup: Number(r.amount_cup),
+                              cycleId: r.cycle_id || 'libre',
+                              note: `Recarga aprobada ${r.reference}`,
+                              requestId: r.id,
+                              wallet: targetWallet,
+                            });
+                            notifyAdminToast('ok', `Recarga ${r.reference} acreditada (${targetWallet.toUpperCase()}).`);
+                            await loadAll();
+                          }}
+                        >
+                          Aprobar y acreditar
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -205,9 +233,9 @@ export function BazarAdmin() {
                       {[b.municipality, b.province, b.country].filter(Boolean).join(', ')}
                     </td>
                     <td>
-                      <strong>{formatMoneyCup(perm.creditsCup)}</strong>
+                      <strong>{formatBazr(perm.bazrCredits)}</strong> · <strong>{formatBaz(perm.bazCredits)}</strong>
                       <br />
-                      <span className="adm-small">{perm.daysLeft} días · {perm.dailyRateCup.toFixed(2)}/día</span>
+                      <span className="adm-small">{perm.daysLeft} días · {perm.dailyRateBazr}/día · estilo {b.store_style || 'clasico'}</span>
                     </td>
                     <td>
                       <span className={`adm-status-pill adm-status-pill--${b.status === 'activo' ? 'cerrado' : 'nuevo'}`}>
@@ -222,7 +250,18 @@ export function BazarAdmin() {
                           className="btn btn--primary btn--small"
                           onClick={() => setCreditTarget(b)}
                         >
-                          + Acreditar CUP
+                          + Acreditar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--small"
+                          onClick={() => {
+                            setSetTarget(b);
+                            setDirectBazr(String(Math.round(Number(b.bazr_credits ?? b.credits_cup ?? 70))));
+                            setDirectBaz(String(Math.round(Number(b.baz_credits ?? 850))));
+                          }}
+                        >
+                          Fijar saldos
                         </button>
                         <button
                           type="button"
@@ -258,28 +297,60 @@ export function BazarAdmin() {
       {creditTarget && (
         <div className="adm-modal-backdrop" onClick={() => setCreditTarget(null)}>
           <form className="adm-card adm-modal" onSubmit={handleApplyCredit} onClick={(e) => e.stopPropagation()}>
-            <h3>Acreditar permanencia · {creditTarget.name}</h3>
+            <h3>Acreditar saldo · {creditTarget.name}</h3>
             <label className="adm-field">
-              <span>Monto en CUP</span>
-              <input type="number" min="50" step="1" required value={creditAmount} onChange={(e) => setCreditAmount(e.target.value)} />
-            </label>
-            <label className="adm-field">
-              <span>Ciclo / Tarifa diaria</span>
-              <select value={creditCycle} onChange={(e) => setCreditCycle(e.target.value)}>
-                <option value="libre">Recarga libre (mantiene tarifa actual)</option>
-                <option value="mensual">Mensual (83,33 CUP/día)</option>
-                <option value="trimestral">Trimestral -10% (75,00 CUP/día)</option>
-                <option value="semestral">Semestral -17% (69,44 CUP/día)</option>
-                <option value="anual">Anual -25% (61,64 CUP/día)</option>
+              <span>Billetera destino</span>
+              <select value={creditWallet} onChange={(e) => setCreditWallet(e.target.value as 'bazr' | 'baz')}>
+                <option value="bazr">BAZR (Permanencia diaria 10/día)</option>
+                <option value="baz">BAZ (Herramientas y Modo Agente)</option>
               </select>
             </label>
+            <label className="adm-field">
+              <span>Cantidad de {creditWallet.toUpperCase()}</span>
+              <input type="number" min="1" step="1" required value={creditAmount} onChange={(e) => setCreditAmount(e.target.value)} />
+            </label>
+            {creditWallet === 'bazr' && (
+              <label className="adm-field">
+                <span>Ciclo / Tarifa diaria BAZR</span>
+                <select value={creditCycle} onChange={(e) => setCreditCycle(e.target.value)}>
+                  <option value="libre">Recarga libre (mantiene tarifa)</option>
+                  <option value="mensual">Mensual (10 BAZR/día)</option>
+                  <option value="trimestral">Trimestral (10 BAZR/día)</option>
+                  <option value="anual">Anual (10 BAZR/día)</option>
+                </select>
+              </label>
+            )}
             <label className="adm-field">
               <span>Nota interna</span>
               <input type="text" value={creditNote} onChange={(e) => setCreditNote(e.target.value)} placeholder="Transferencia verificada..." />
             </label>
             <div className="btn-row" style={{ marginTop: 12 }}>
-              <button type="submit" className="btn btn--primary">Acreditar saldo</button>
+              <button type="submit" className="btn btn--primary">Acreditar {creditWallet.toUpperCase()}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setCreditTarget(null)}>Cancelar</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {setTarget && (
+        <div className="adm-modal-backdrop" onClick={() => setSetTarget(null)}>
+          <form className="adm-card adm-modal" onSubmit={handleDirectWallets} onClick={(e) => e.stopPropagation()}>
+            <h3>Fijar saldos exactos · {setTarget.name}</h3>
+            <label className="adm-field">
+              <span>BAZR (Permanencia)</span>
+              <input type="number" min="0" step="1" required value={directBazr} onChange={(e) => setDirectBazr(e.target.value)} />
+            </label>
+            <label className="adm-field">
+              <span>BAZ (Uso y Modo Agente)</span>
+              <input type="number" min="0" step="1" required value={directBaz} onChange={(e) => setDirectBaz(e.target.value)} />
+            </label>
+            <label className="adm-field">
+              <span>Motivo en libro contable</span>
+              <input type="text" value={directNote} onChange={(e) => setDirectNote(e.target.value)} />
+            </label>
+            <div className="btn-row" style={{ marginTop: 12 }}>
+              <button type="submit" className="btn btn--primary">Guardar saldos</button>
+              <button type="button" className="btn btn--ghost" onClick={() => setSetTarget(null)}>Cancelar</button>
             </div>
           </form>
         </div>

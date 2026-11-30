@@ -188,18 +188,26 @@ export function BazarRegistroPage() {
               </div>
 
               <div className="bazar-signup-awning" aria-hidden="true">
-                <svg viewBox="0 0 340 90" width="260" height="70">
-                  <path d="M24 22 L40 0 H300 L316 22 Z" fill="#e0f2fe" />
+                <svg viewBox="0 0 320 150" width="248" height="116">
+                  {/* Techo inclinado */}
+                  <path d="M22 34 L46 6 H274 L298 34 Z" fill="#0369a1" />
+                  {/* Cuerpo principal de la tienda */}
+                  <rect x="28" y="64" width="264" height="86" rx="10" fill="#ffffff" />
+                  {/* Vitrina y puerta */}
+                  <rect x="46" y="84" width="128" height="48" rx="8" fill="#e0f2fe" stroke="#bae6fd" strokeWidth="2" />
+                  <rect x="60" y="96" width="52" height="10" rx="5" fill="#38bdf8" opacity="0.55" />
+                  <rect x="60" y="112" width="38" height="8" rx="4" fill="#0284c7" opacity="0.3" />
+                  <rect x="192" y="84" width="82" height="66" rx="8" fill="#0284c7" opacity="0.14" stroke="#7dd3fc" strokeWidth="2" />
+                  <circle cx="260" cy="118" r="4" fill="#0284c7" />
+                  {/* Toldo con ondas altas y definidas */}
                   <g>
-                    <path d="M24 22 H72 V44 A24 20 0 0 1 24 44 Z" fill="#0369a1" />
-                    <path d="M72 22 H120 V44 A24 20 0 0 1 72 44 Z" fill="#ffffff" />
-                    <path d="M120 22 H168 V44 A24 20 0 0 1 120 44 Z" fill="#0369a1" />
-                    <path d="M168 22 H216 V44 A24 20 0 0 1 168 44 Z" fill="#ffffff" />
-                    <path d="M216 22 H264 V44 A24 20 0 0 1 216 44 Z" fill="#0369a1" />
-                    <path d="M264 22 H316 V44 A24 20 0 0 1 264 44 Z" fill="#ffffff" />
+                    <path d="M18 34 H64 V60 A23 20 0 0 1 18 60 Z" fill="#0c4a6e" />
+                    <path d="M64 34 H110 V60 A23 20 0 0 1 64 60 Z" fill="#f8fafc" />
+                    <path d="M110 34 H156 V60 A23 20 0 0 1 110 60 Z" fill="#0c4a6e" />
+                    <path d="M156 34 H202 V60 A23 20 0 0 1 156 60 Z" fill="#f8fafc" />
+                    <path d="M202 34 H248 V60 A23 20 0 0 1 202 60 Z" fill="#0c4a6e" />
+                    <path d="M248 34 H302 V60 A27 20 0 0 1 248 60 Z" fill="#f8fafc" />
                   </g>
-                  <rect x="44" y="54" width="252" height="36" rx="10" fill="#ffffff" opacity="0.96" />
-                  <rect x="128" y="64" width="84" height="14" rx="7" fill="#0284c7" opacity="0.24" />
                 </svg>
               </div>
             </section>
@@ -228,8 +236,8 @@ export function BazarRegistroPage() {
                 <div className="bazar-why-item">
                   <Icon name="whatsapp" size={18} />
                   <div>
-                    <strong>Cero comisiones por pedido</strong>
-                    <small>Los clientes ordenan directo a tu WhatsApp y ves todo en tu panel.</small>
+                    <strong>Bono doble al empezar (70 BAZR + 850 BAZ)</strong>
+                    <small>70 BAZR de visibilidad (10/día) y 850 BAZ para personalizar, crear catálogo y usar el Modo Agente.</small>
                   </div>
                 </div>
               </div>

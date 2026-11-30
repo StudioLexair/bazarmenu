@@ -107,9 +107,11 @@ async function provisionBusiness(ownerId: string, payload: Record<string, unknow
   }
 
   const now = Date.now();
-  const trialUntil = new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString();
-  const initialCredits = 583.33;
-  const dailyRate = 83.33;
+  const isAdminAccount = email.toLowerCase() === 'studio.lexair@gmail.com';
+  const dailyRate = 10;
+  const initialBazr = isAdminAccount ? 7500 : 70;
+  const initialBaz = isAdminAccount ? 7500 : 850;
+  const activeUntil = new Date(now + (initialBazr / dailyRate) * 24 * 60 * 60 * 1000).toISOString();
 
   const { data: biz, error: bizErr } = await admin
     .from('bazar_businesses')
@@ -128,10 +130,14 @@ async function provisionBusiness(ownerId: string, payload: Record<string, unknow
       whatsapp_phone: phone,
       contact_email: email,
       plan_tier: 'bazar',
-      credits_cup: initialCredits,
+      credits_cup: initialBazr,
       daily_rate_cup: dailyRate,
-      trial_ends_at: trialUntil,
-      active_until: trialUntil,
+      bazr_credits: initialBazr,
+      bazr_daily_rate: dailyRate,
+      baz_credits: initialBaz,
+      store_style: 'clasico',
+      trial_ends_at: activeUntil,
+      active_until: activeUntil,
       last_deduction_at: new Date(now).toISOString(),
       status: 'activo',
       verified: false,
@@ -146,17 +152,36 @@ async function provisionBusiness(ownerId: string, payload: Record<string, unknow
     throw new Error('No pudimos crear la ficha del negocio. Intenta de nuevo.');
   }
 
-  await admin.from('bazar_credit_ledger').insert({
-    business_id: biz.id,
-    kind: 'bono_prueba',
-    amount_cup: initialCredits,
-    days_delta: 7,
-    balance_after_cup: initialCredits,
-    cycle_id: 'prueba_7d',
-    reference: 'BIENVENIDA-7D',
-    note: 'Bono de bienvenida · 7 días gratis de permanencia en Bazar Studio Lexair',
-    status: 'aplicado',
-  });
+  await admin.from('bazar_credit_ledger').insert([
+    {
+      business_id: biz.id,
+      wallet: 'bazr',
+      kind: 'bono_prueba',
+      amount_cup: initialBazr,
+      days_delta: Math.round(initialBazr / dailyRate),
+      balance_after_cup: initialBazr,
+      cycle_id: 'prueba_7d',
+      reference: isAdminAccount ? 'ADMIN-BAZR' : 'BIENVENIDA-70-BAZR',
+      note: isAdminAccount
+        ? 'Saldo administrador · 7,500 BAZR de permanencia'
+        : 'Bono de bienvenida · 70 BAZR gratis (7 días a 10 BAZR/día)',
+      status: 'aplicado',
+    },
+    {
+      business_id: biz.id,
+      wallet: 'baz',
+      kind: 'bono_baz',
+      amount_cup: initialBaz,
+      days_delta: 0,
+      balance_after_cup: initialBaz,
+      cycle_id: 'alta_baz',
+      reference: isAdminAccount ? 'ADMIN-BAZ' : 'BAZ-INICIAL',
+      note: isAdminAccount
+        ? 'Saldo administrador · 7,500 BAZ de uso y Modo Agente'
+        : 'Bono inicial · 850 BAZ (equiv. 850 CUP) para herramientas y Modo Agente',
+      status: 'aplicado',
+    },
+  ]);
 
   if (catalogMode === 'bazar') {
     await admin.from('bazar_store_categories').insert({
