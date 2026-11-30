@@ -17,6 +17,7 @@ export type AdminTab =
   | 'proyectos'
   | 'anuncios'
   | 'planes'
+  | 'bazar'
   | 'stockdesk'
   | 'prospectos'
   | 'clientes'

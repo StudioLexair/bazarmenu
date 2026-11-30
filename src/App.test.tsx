@@ -71,16 +71,53 @@ describe('navegación y páginas', () => {
       expect(screen.getByRole('heading', { level: 1, name: /Bazar Studio Lexair/ })).toBeInTheDocument(),
     );
     expect(container.querySelector('.bazar-theme-toggle')).toBeNull();
+    expect(container.querySelector('#bazar-planes')).toBeNull();
     expect(screen.queryByRole('navigation', { name: /Principal/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Volver/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ver catálogo en vivo/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /Yole Shop/ }).every((el) => el.getAttribute('href') === 'https://yoleshop.ddns.net/')).toBe(true);
-    expect(screen.getAllByRole('tab').length).toBeGreaterThanOrEqual(45);
-    expect(screen.getByRole('button', { name: /Publicar ahora · Activar 7 días gratis/ })).toBeInTheDocument();
-    expect(screen.getByText(/7 días de prueba gratis/)).toBeInTheDocument();
-    expect(screen.getByText('2.500 CUP')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Dulcería' }));
+    expect(
+      screen.getAllByRole('link').filter((el) => el.getAttribute('href') === 'https://yoleshop.ddns.net/').length,
+    ).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.bazar-cat-chip').length).toBeGreaterThanOrEqual(45);
+    expect(screen.getByRole('link', { name: /\+ Publicar negocio/ })).toHaveAttribute('href', '/bazar/registro');
+    expect(screen.getByRole('link', { name: 'Acceder' })).toHaveAttribute('href', '/bazar/acceder');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dulcería' }));
     expect(screen.getByRole('heading', { level: 3, name: "Meñi's Cake" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enoteca' }));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 2, name: 'Todavía no hay datos aquí' })).toBeInTheDocument(),
+    );
+  });
+
+  it('las rutas dedicadas de Bazar (/bazar/registro, /bazar/acceder, /bazar/bienvenida y /bazar/panel) cargan sin barra corporativa', async () => {
+    renderAt('/bazar/registro');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Publica tu negocio en Bazar Studio Lexair/ })).toBeInTheDocument(),
+    );
+    expect(screen.getByText('2.500 CUP')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Crear mi negocio gratis/ })).toBeInTheDocument();
+
+    renderAt('/bazar/acceder');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Acceder a tu negocio/ })).toBeInTheDocument(),
+    );
+
+    renderAt('/bazar/bienvenida?s=amanda&n=Amanda');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Ya eres parte de Bazar Studio Lexair/ })).toBeInTheDocument(),
+    );
+
+    renderAt('/bazar/ayuda');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /Sistema de Créditos de Permanencia/ })).toBeInTheDocument(),
+    );
+
+    renderAt('/bazar/panel');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 2, name: /Inicia sesión para entrar a tu panel/ })).toBeInTheDocument(),
+    );
   });
 
   it('la página de planes muestra las 3 formas de solución y las referencias modulares claras en CUP', () => {

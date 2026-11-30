@@ -8,6 +8,12 @@ import { SyncPill } from './components/SyncPill';
 import { clearServiceWorkerCachesAndReload, isChunkLoadError, lazyWithRetry } from './lib/lazyRetry';
 import { ResumenPage } from './SalesPages';
 const BazarPage = lazyWithRetry(() => import('./components/BazarPage').then((m) => ({ default: m.BazarPage })));
+const BazarRegistroPage = lazyWithRetry(() => import('./components/BazarRegistroPage').then((m) => ({ default: m.BazarRegistroPage })));
+const BazarBienvenidaPage = lazyWithRetry(() => import('./components/BazarBienvenidaPage').then((m) => ({ default: m.BazarBienvenidaPage })));
+const BazarAccederPage = lazyWithRetry(() => import('./components/BazarAccederPage').then((m) => ({ default: m.BazarAccederPage })));
+const BazarPanelPage = lazyWithRetry(() => import('./components/BazarPanelPage').then((m) => ({ default: m.BazarPanelPage })));
+const BazarStorefrontPage = lazyWithRetry(() => import('./components/BazarStorefrontPage').then((m) => ({ default: m.BazarStorefrontPage })));
+const BazarAyudaPage = lazyWithRetry(() => import('./components/BazarAyudaPage').then((m) => ({ default: m.BazarAyudaPage })));
 const AdminPage = lazyWithRetry(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
 const EditorPage = lazyWithRetry(() => import('./components/EditorPage').then((m) => ({ default: m.EditorPage })));
 const TemplatesPage = lazyWithRetry(() => import('./components/TemplatesPage').then((m) => ({ default: m.TemplatesPage })));
@@ -198,6 +204,13 @@ export function AppRoutes() {
         <Route path="stockdesk/app/*" element={<StaticAppBridge to="/stockdesk/app/" label="Stock Desk Online" />} />
         {/* Aplicación independiente del Bazar Studio Lexair: sin barra corporativa ni botón Volver. */}
         <Route path="bazar" element={<BazarPage />} />
+        <Route path="bazar/registro" element={<BazarRegistroPage />} />
+        <Route path="bazar/bienvenida" element={<BazarBienvenidaPage />} />
+        <Route path="bazar/acceder" element={<BazarAccederPage />} />
+        <Route path="bazar/login" element={<Navigate to="/bazar/acceder" replace />} />
+        <Route path="bazar/panel" element={<BazarPanelPage />} />
+        <Route path="bazar/ayuda" element={<BazarAyudaPage />} />
+        <Route path="bazar/tienda/:slug" element={<BazarStorefrontPage />} />
         <Route path="bazar/:slug" element={<BazarPage />} />
         {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
         <Route path="editor" element={<EditorPage />} />

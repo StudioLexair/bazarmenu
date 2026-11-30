@@ -8,6 +8,7 @@ import { AdminToastHost, notifyAdminToast } from './admin/AdminToast';
 import { ContractsAdmin, type ContractPrefill } from './admin/ContractsAdmin';
 import { InfraAdmin } from './admin/InfraAdmin';
 import { AdsAdmin, type AdPrefill } from './admin/AdsAdmin';
+import { BazarAdmin } from './admin/BazarAdmin';
 import { PlansAdmin } from './admin/PlansAdmin';
 import { StockDeskAppAdmin, type StockDeskAdminSubTab } from './admin/StockDeskAppAdmin';
 import { OverviewAdmin, type AdminCounts, type AdminTab } from './admin/OverviewAdmin';
@@ -137,6 +138,12 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: 'Apps conectadas',
     items: [
       {
+        id: 'bazar',
+        label: 'Bazar Studio Lexair',
+        icon: 'store',
+        badge: () => 'Vivo',
+      },
+      {
         id: 'stockdesk',
         label: 'StockDesk POS',
         icon: 'layers',
@@ -159,6 +166,7 @@ const TAB_LABELS: Record<AdminTab, string> = {
   proyectos: 'Proyectos publicados',
   anuncios: 'Anuncios multi-proyecto',
   planes: 'Planes y tasas',
+  bazar: 'Bazar Studio Lexair · Comercios',
   stockdesk: 'StockDesk POS · Administración',
   prospectos: 'Prospectos y folios',
   clientes: 'Clientes y enlaces',
@@ -487,6 +495,13 @@ export function AdminPage() {
       })),
     ),
     {
+      id: 'adm-cmd-bazar',
+      group: 'Apps conectadas (DB aparte)',
+      label: 'Bazar Studio Lexair · Comercios y Permanencia',
+      keywords: 'bazar tiendas comercios recargas cup permanencia',
+      onSelect: () => navigate('bazar'),
+    },
+    {
       id: 'adm-cmd-stockdesk-planes',
       group: 'Apps conectadas (DB aparte)',
       label: 'Editar planes de app StockDesk',
@@ -732,6 +747,7 @@ export function AdminPage() {
               onOpenStockDesk={(sub) => navigate('stockdesk', sub)}
             />
           )}
+          {tab === 'bazar' && <BazarAdmin />}
           {tab === 'stockdesk' && <StockDeskAppAdmin initialSubTab={stockdeskSubTab} />}
           {tab === 'prospectos' && (
             <LeadsList

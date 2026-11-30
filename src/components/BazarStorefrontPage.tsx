@@ -1,0 +1,456 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  fetchBazarStoreBySlug,
+  permanenceSummary,
+  placeBazarStoreOrder,
+  type BazarBusiness,
+  type BazarProduct,
+  type BazarStoreCategory,
+} from '../lib/bazar';
+import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
+import { Icon } from './Icon';
+
+interface CartRow {
+  product: BazarProduct;
+  variant: string;
+  qty: number;
+}
+
+export function BazarStorefrontPage() {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const [business, setBusiness] = useState<BazarBusiness | null>(null);
+  const [categories, setCategories] = useState<BazarStoreCategory[]>([]);
+  const [products, setProducts] = useState<BazarProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [activeCatId, setActiveCatId] = useState<string>('all');
+  const [q, setQ] = useState('');
+  const [cart, setCart] = useState<CartRow[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+
+  const [custName, setCustName] = useState('');
+  const [custPhone, setCustPhone] = useState('');
+  const [fulfillment, setFulfillment] = useState<'domicilio' | 'recogida'>('domicilio');
+  const [address, setAddress] = useState('');
+  const [notes, setNotes] = useState('');
+  const [sending, setSending] = useState(false);
+  const [orderDoneId, setOrderDoneId] = useState<string | null>(null);
+
+  useBazarHead(business ? `${business.name} · Bazar Studio Lexair` : 'Tienda · Bazar Studio Lexair');
+
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    fetchBazarStoreBySlug(slug)
+      .then((res) => {
+        if (!mounted) return;
+        setBusiness(res.business);
+        setCategories(res.categories);
+        setProducts(res.products);
+        if (res.business && !res.business.delivery_enabled && res.business.pickup_enabled) {
+          setFulfillment('recogida');
+        }
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [slug]);
+
+  const filteredProducts = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return products.filter((p) => {
+      if (activeCatId !== 'all' && p.store_category_id !== activeCatId) return false;
+      if (!term) return true;
+      return `${p.title} ${p.description} ${p.bazar_category}`.toLowerCase().includes(term);
+    });
+  }, [products, activeCatId, q]);
+
+  const cartCount = cart.reduce((sum, r) => sum + r.qty, 0);
+  const cartTotal = cart.reduce((sum, r) => sum + r.qty * Number(r.product.price_cup || 0), 0);
+
+  const addToCart = (product: BazarProduct, variant = '') => {
+    setCart((prev) => {
+      const idx = prev.findIndex((r) => r.product.id === product.id && r.variant === variant);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], qty: next[idx].qty + 1 };
+        return next;
+      }
+      return [...prev, { product, variant, qty: 1 }];
+    });
+    setOrderDoneId(null);
+  };
+
+  const changeQty = (idx: number, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((r, i) => (i === idx ? { ...r, qty: r.qty + delta } : r))
+        .filter((r) => r.qty > 0),
+    );
+  };
+
+  const handleCheckout = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!business || cart.length === 0) return;
+    setSending(true);
+    try {
+      const items = cart.map((r) => ({
+        productId: r.product.id,
+        title: r.product.title,
+        variant: r.variant || undefined,
+        qty: r.qty,
+        priceCup: Number(r.product.price_cup),
+      }));
+
+      const orderId = await placeBazarStoreOrder({
+        businessId: business.id,
+        customerName: custName.trim(),
+        customerPhone: custPhone.trim(),
+        fulfillment,
+        deliveryAddress: fulfillment === 'domicilio' ? address.trim() : 'Recogida en tienda',
+        notes: notes.trim(),
+        items,
+        totalCup: cartTotal,
+      });
+
+      const phoneDigits = (business.whatsapp_phone || business.orders_phone || '+5354218939').replace(/\D/g, '');
+      const lines = [
+        `Hola *${business.name}*, nuevo pedido desde Bazar Studio Lexair:`,
+        ...items.map(
+          (it) =>
+            `• ${it.qty}x ${it.title}${it.variant ? ` (${it.variant})` : ''} — ${(it.qty * it.priceCup).toLocaleString('es-ES')} CUP`,
+        ),
+        `*Total:* ${cartTotal.toLocaleString('es-ES')} ${business.currency || 'CUP'}`,
+        `*Cliente:* ${custName.trim()} (${custPhone.trim()})`,
+        `*Modalidad:* ${fulfillment === 'domicilio' ? `Domicilio · ${address.trim()}` : 'Recogida en tienda'}`,
+        notes.trim() ? `*Nota:* ${notes.trim()}` : '',
+        orderId ? `Ref: #${orderId.slice(0, 6).toUpperCase()}` : '',
+      ].filter(Boolean);
+
+      window.open(`https://wa.me/${phoneDigits}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
+      setOrderDoneId(orderId || 'ENVIADO');
+      setCart([]);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="bazar-market">
+        <BazarSubHeader title="Bazar Studio Lexair" subtitle="Cargando tienda..." />
+        <main className="bazar-main">
+          <div className="container">
+            <div className="bazar-empty-state">
+              <p>Cargando catálogo de la tienda...</p>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!business) {
+    return (
+      <div className="bazar-market">
+        <BazarSubHeader title="Bazar Studio Lexair" subtitle="Tienda no encontrada" />
+        <main className="bazar-main">
+          <div className="container">
+            <section className="bazar-empty-state">
+              <div className="bazar-empty-state__icon"><Icon name="store" size={34} /></div>
+              <h2>Todavía no hay datos aquí</h2>
+              <p>Este negocio aún no está publicado o cambió su enlace.</p>
+              <div className="bazar-empty-state__actions">
+                <Link to="/bazar" className="btn btn--ghost">Volver al Bazar</Link>
+                <Link to="/bazar/registro" className="btn bazar-btn-sky">Publicar mi negocio</Link>
+              </div>
+            </section>
+          </div>
+        </main>
+        <BazarFooter showAds={false} />
+      </div>
+    );
+  }
+
+  const perm = permanenceSummary(business);
+
+  return (
+    <div className="bazar-market">
+      <BazarSubHeader
+        title={business.name}
+        subtitle={`${business.categories[0] || 'Catálogo'} · ${[business.municipality, business.province].filter(Boolean).join(', ')}`}
+        right={
+          <>
+            <Link to="/bazar" className="btn btn--ghost btn--small">Explorar Bazar</Link>
+            {cartCount > 0 && (
+              <button type="button" className="btn bazar-btn-sky btn--small" onClick={() => setCartOpen(true)}>
+                <Icon name="shopbag" size={14} /> Pedido ({cartCount})
+              </button>
+            )}
+          </>
+        }
+      />
+
+      {business.marquee_text && (
+        <div className="bazar-store-marquee">
+          <div className="container">{business.marquee_text}</div>
+        </div>
+      )}
+
+      <main className="bazar-main">
+        <div className="container">
+          <section className="bazar-store-hero">
+            <div className="bazar-store-hero__cover">
+              <img src={business.cover_url || '/portfolio/yoleshop-desktop.webp'} alt={business.name} />
+            </div>
+            <div className="bazar-store-hero__info">
+              <img
+                src={business.logo_url || '/brand/logo-bazar-192.png'}
+                alt={business.name}
+                className="bazar-store-hero__avatar"
+                width={84}
+                height={84}
+              />
+              <div className="bazar-store-hero__copy">
+                <div className="bazar-store-hero__badges">
+                  <span className="bazar-pill-sky">{business.categories[0] || 'Tienda'}</span>
+                  {business.verified && <span className="bazar-pill-green">Verificado</span>}
+                  {business.delivery_enabled && <span className="bazar-pill-muted">Domicilio</span>}
+                  {business.pickup_enabled && <span className="bazar-pill-muted">Recogida</span>}
+                </div>
+                <h1>{business.name}</h1>
+                <p>{business.description || `Bienvenido al catálogo digital de ${business.name}. Haz tu pedido directo por WhatsApp.`}</p>
+                <div className="bazar-store-hero__meta">
+                  <span><Icon name="pin" size={14} /> {[business.address, business.municipality, business.province].filter(Boolean).join(', ') || business.country}</span>
+                  {business.schedule_text && <span><Icon name="clock" size={14} /> {business.schedule_text}</span>}
+                  {business.whatsapp_phone && (
+                    <a
+                      href={`https://wa.me/${business.whatsapp_phone.replace(/\D/g, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Icon name="whatsapp" size={14} /> {business.whatsapp_phone}
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {business.catalog_mode === 'external' && business.external_url && (
+                <div className="bazar-store-hero__cta">
+                  <a href={business.external_url} target="_blank" rel="noopener noreferrer" className="btn bazar-btn-sky">
+                    Abrir tienda externa <Icon name="external" size={14} />
+                  </a>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {perm.isPaused ? (
+            <section className="bazar-empty-state">
+              <div className="bazar-empty-state__icon"><Icon name="clock" size={34} /></div>
+              <h2>Este catálogo está temporalmente pausado</h2>
+              <p>Si eres el dueño de {business.name}, recarga créditos de permanencia en tu panel para reactivarlo al instante.</p>
+              <div className="bazar-empty-state__actions">
+                <Link to="/bazar" className="btn btn--ghost">Volver al Bazar</Link>
+                <Link to="/bazar/panel" className="btn bazar-btn-sky">Ir a mi panel</Link>
+              </div>
+            </section>
+          ) : (
+            <>
+              <div className="bazar-store-controls">
+                <div className="bazar-store-cats">
+                  <button
+                    type="button"
+                    className={activeCatId === 'all' ? 'is-active' : ''}
+                    onClick={() => setActiveCatId('all')}
+                  >
+                    Todos ({products.length})
+                  </button>
+                  {categories.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={activeCatId === c.id ? 'is-active' : ''}
+                      onClick={() => setActiveCatId(c.id)}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="bazar-top-search bazar-top-search--store">
+                  <Icon name="search" size={16} />
+                  <input
+                    type="search"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Buscar producto en esta tienda..."
+                  />
+                </div>
+              </div>
+
+              {filteredProducts.length === 0 ? (
+                <section className="bazar-empty-state">
+                  <div className="bazar-empty-state__icon"><Icon name="shopbag" size={34} /></div>
+                  <h2>Todavía no hay datos aquí</h2>
+                  <p>{products.length === 0 ? 'Esta tienda aún está cargando sus primeros productos.' : 'Ningún producto coincide con ese filtro.'}</p>
+                  {products.length > 0 && (
+                    <button type="button" className="btn btn--ghost" onClick={() => { setActiveCatId('all'); setQ(''); }}>
+                      Ver todos los productos
+                    </button>
+                  )}
+                </section>
+              ) : (
+                <div className="bazar-product-grid">
+                  {filteredProducts.map((p) => {
+                    const soldOut = p.stock_qty !== null && p.stock_qty <= 0;
+                    const usdHint =
+                      business.usd_rate > 0
+                        ? `≈ ${(Number(p.price_cup) / Number(business.usd_rate)).toFixed(2)} USD`
+                        : '';
+                    return (
+                      <article key={p.id} className="bazar-product-card">
+                        <div className="bazar-product-card__media">
+                          <img src={p.image_url || business.logo_url || '/portfolio/yoleshop-desktop.webp'} alt={p.title} loading="lazy" />
+                          {soldOut && <span className="bazar-product-card__cat is-soldout">Agotado</span>}
+                          {!soldOut && p.is_featured && <span className="bazar-product-card__cat">Destacado</span>}
+                        </div>
+                        <div className="bazar-product-card__body">
+                          <h3>{p.title}</h3>
+                          {p.description && <p className="bazar-product-card__desc">{p.description}</p>}
+                          <div className="bazar-product-card__prices">
+                            <p className="bazar-product-card__price">
+                              {Number(p.price_cup).toLocaleString('es-ES')} {p.currency || business.currency || 'CUP'}
+                            </p>
+                            {p.compare_price_cup && p.compare_price_cup > p.price_cup && (
+                              <span className="bazar-product-card__compare">
+                                {Number(p.compare_price_cup).toLocaleString('es-ES')}
+                              </span>
+                            )}
+                            {usdHint && <small className="bazar-product-card__usd">{usdHint}</small>}
+                          </div>
+
+                          <div className="bazar-product-card__actions">
+                            <button
+                              type="button"
+                              disabled={soldOut}
+                              className="btn bazar-btn-sky btn--small bazar-btn-block"
+                              onClick={() => addToCart(p, p.variants[0] || '')}
+                            >
+                              {soldOut ? 'Sin stock' : '+ Añadir al pedido'}
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </main>
+
+      {cartCount > 0 && !cartOpen && (
+        <div className="bazar-cart-bar">
+          <div className="container bazar-cart-bar__inner">
+            <div>
+              <strong>{cartCount} {cartCount === 1 ? 'producto' : 'productos'}</strong>
+              <span> · Total: {cartTotal.toLocaleString('es-ES')} {business.currency || 'CUP'}</span>
+            </div>
+            <button type="button" className="btn bazar-btn-sky btn--small" onClick={() => setCartOpen(true)}>
+              Finalizar pedido por WhatsApp
+            </button>
+          </div>
+        </div>
+      )}
+
+      {cartOpen && (
+        <div className="bazar-modal-backdrop" onClick={() => setCartOpen(false)}>
+          <div className="bazar-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="bazar-modal-head">
+              <h2>Tu pedido en {business.name}</h2>
+              <button type="button" onClick={() => setCartOpen(false)} aria-label="Cerrar">×</button>
+            </div>
+
+            {orderDoneId ? (
+              <div className="bazar-order-done">
+                <Icon name="check" size={32} />
+                <h3>¡Pedido enviado!</h3>
+                <p>Registramos tu orden en el panel del negocio y abrimos WhatsApp para confirmarla.</p>
+                <button type="button" className="btn bazar-btn-sky" onClick={() => setCartOpen(false)}>Cerrar</button>
+              </div>
+            ) : (
+              <form onSubmit={handleCheckout} className="bazar-form">
+                <div className="bazar-cart-items">
+                  {cart.map((r, i) => (
+                    <div key={`${r.product.id}-${r.variant}`} className="bazar-cart-row">
+                      <div>
+                        <strong>{r.product.title}</strong>
+                        <small>{Number(r.product.price_cup).toLocaleString('es-ES')} {business.currency || 'CUP'}</small>
+                      </div>
+                      <div className="bazar-qty-ctrl">
+                        <button type="button" onClick={() => changeQty(i, -1)}>-</button>
+                        <span>{r.qty}</span>
+                        <button type="button" onClick={() => changeQty(i, 1)}>+</button>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="bazar-cart-total">
+                    <span>Total estimado</span>
+                    <strong>{cartTotal.toLocaleString('es-ES')} {business.currency || 'CUP'}</strong>
+                  </div>
+                </div>
+
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>Tu nombre *</label>
+                    <input type="text" required value={custName} onChange={(e) => setCustName(e.target.value)} placeholder="Nombre y apellido" />
+                  </div>
+                  <div className="bazar-field">
+                    <label>Tu teléfono / WhatsApp *</label>
+                    <input type="tel" required value={custPhone} onChange={(e) => setCustPhone(e.target.value)} placeholder="+53 5..." />
+                  </div>
+                </div>
+
+                <div className="bazar-mode-switch">
+                  {business.delivery_enabled && (
+                    <button type="button" className={fulfillment === 'domicilio' ? 'is-active' : ''} onClick={() => setFulfillment('domicilio')}>
+                      <strong>Envío a domicilio</strong>
+                    </button>
+                  )}
+                  {business.pickup_enabled && (
+                    <button type="button" className={fulfillment === 'recogida' ? 'is-active' : ''} onClick={() => setFulfillment('recogida')}>
+                      <strong>Recoger en tienda</strong>
+                    </button>
+                  )}
+                </div>
+
+                {fulfillment === 'domicilio' && (
+                  <div className="bazar-field">
+                    <label>Dirección exacta de entrega *</label>
+                    <input type="text" required value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Calle, número, entre calles, municipio..." />
+                  </div>
+                )}
+
+                <div className="bazar-field">
+                  <label>Nota adicional (opcional)</label>
+                  <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Talla, color, horario..." />
+                </div>
+
+                <button type="submit" className="btn bazar-btn-sky bazar-btn-block" disabled={sending || cart.length === 0}>
+                  {sending ? 'Enviando pedido...' : 'Enviar pedido por WhatsApp'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      <BazarFooter showAds />
+    </div>
+  );
+}
