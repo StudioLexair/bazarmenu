@@ -14,6 +14,7 @@ import {
 } from '../lib/bazar';
 import { buildAgentPlan, enhanceTextWithUserApi, type AgentPlan } from '../lib/bazarAgent';
 import { formatCup } from '../data/repo';
+import { BazTokenIcon } from './BazarVisualControls';
 import { Icon } from './Icon';
 
 interface ChatTurn {
@@ -209,10 +210,10 @@ export function BazarAgentPanel({
             </p>
           </div>
           <div className="bazar-agent-walletbox">
-            <span>Disponible</span>
+            <span className="bazar-token-inline"><BazTokenIcon size={15} /> Disponible (acumulativo)</span>
             <strong>{formatBaz(bazBalance)}</strong>
             <button type="button" className="btn btn--ghost btn--small" onClick={onGoRecharge}>
-              + Recargar BAZ
+              + Comprar tokens
             </button>
           </div>
         </div>

@@ -236,8 +236,8 @@ export function BazarRegistroPage() {
                 <div className="bazar-why-item">
                   <Icon name="whatsapp" size={18} />
                   <div>
-                    <strong>Bono doble al empezar (70 BAZR + 850 BAZ)</strong>
-                    <small>70 BAZR de visibilidad (10/día) y 850 BAZ para personalizar, crear catálogo y usar el Modo Agente.</small>
+                    <strong>Bono doble acumulativo (700 BAZR + 7,000 BAZ)</strong>
+                    <small>700 BAZR de visibilidad (100/día · 7 días) y 7,000 BAZ acumulativos para personalizar, crear catálogo y usar el Modo Agente.</small>
                   </div>
                 </div>
               </div>

@@ -23,12 +23,12 @@ export function BazarAdmin() {
   const [query, setQuery] = useState('');
   const [creditTarget, setCreditTarget] = useState<BazarBusiness | null>(null);
   const [creditWallet, setCreditWallet] = useState<'bazr' | 'baz'>('bazr');
-  const [creditAmount, setCreditAmount] = useState('300');
-  const [creditCycle, setCreditCycle] = useState('mensual');
+  const [creditAmount, setCreditAmount] = useState('3000');
+  const [creditCycle, setCreditCycle] = useState('tokens_3000');
   const [creditNote, setCreditNote] = useState('');
   const [setTarget, setSetTarget] = useState<BazarBusiness | null>(null);
-  const [directBazr, setDirectBazr] = useState('7500');
-  const [directBaz, setDirectBaz] = useState('7500');
+  const [directBazr, setDirectBazr] = useState('75000');
+  const [directBaz, setDirectBaz] = useState('750000');
   const [directNote, setDirectNote] = useState('Ajuste admin Studio Lexair');
 
   const loadAll = useCallback(async () => {
@@ -97,9 +97,9 @@ export function BazarAdmin() {
     <section className="adm-card">
       <div className="adm-section-head">
         <div>
-          <h2>Bazar Studio Lexair · Comercios y Billeteras (BAZR / BAZ)</h2>
+          <h2>Bazar Studio Lexair · Comercios y Tokens (BAZR / BAZ)</h2>
           <p className="adm-small adm-muted">
-            Administra los negocios registrados en /bazar, verifica tiendas, aprueba recargas y ajusta saldos BAZR (10/día) y BAZ (uso y Modo Agente).
+            Administra los negocios registrados en /bazar, verifica tiendas, aprueba compras de tokens (1 BAZR = 10 BAZ) y ajusta saldos BAZR (100/día) y BAZ acumulativos.
           </p>
         </div>
         <div className="btn-row">
@@ -140,8 +140,8 @@ export function BazarAdmin() {
                 <tr>
                   <th>Referencia</th>
                   <th>Negocio</th>
-                  <th>Monto</th>
-                  <th>Ciclo</th>
+                  <th>Cantidad</th>
+                  <th>Tipo</th>
                   <th>Nota</th>
                   <th>Acción</th>
                 </tr>
@@ -257,8 +257,8 @@ export function BazarAdmin() {
                           className="btn btn--ghost btn--small"
                           onClick={() => {
                             setSetTarget(b);
-                            setDirectBazr(String(Math.round(Number(b.bazr_credits ?? b.credits_cup ?? 70))));
-                            setDirectBaz(String(Math.round(Number(b.baz_credits ?? 850))));
+                            setDirectBazr(String(Math.round(Number(b.bazr_credits ?? b.credits_cup ?? 700))));
+                            setDirectBaz(String(Math.round(Number(b.baz_credits ?? 7000))));
                           }}
                         >
                           Fijar saldos
@@ -301,8 +301,8 @@ export function BazarAdmin() {
             <label className="adm-field">
               <span>Billetera destino</span>
               <select value={creditWallet} onChange={(e) => setCreditWallet(e.target.value as 'bazr' | 'baz')}>
-                <option value="bazr">BAZR (Permanencia diaria 10/día)</option>
-                <option value="baz">BAZ (Herramientas y Modo Agente)</option>
+                <option value="bazr">BAZR (100/día + incluye 10x BAZ acumulativos)</option>
+                <option value="baz">BAZ (Herramientas y Modo Agente acumulativos)</option>
               </select>
             </label>
             <label className="adm-field">
@@ -311,12 +311,12 @@ export function BazarAdmin() {
             </label>
             {creditWallet === 'bazr' && (
               <label className="adm-field">
-                <span>Ciclo / Tarifa diaria BAZR</span>
+                <span>Referencia de paquete acumulativo</span>
                 <select value={creditCycle} onChange={(e) => setCreditCycle(e.target.value)}>
-                  <option value="libre">Recarga libre (mantiene tarifa)</option>
-                  <option value="mensual">Mensual (10 BAZR/día)</option>
-                  <option value="trimestral">Trimestral (10 BAZR/día)</option>
-                  <option value="anual">Anual (10 BAZR/día)</option>
+                  <option value="tokens_custom">Compra libre (+10x BAZ incluido)</option>
+                  <option value="tokens_3000">3,000 BAZR (+30,000 BAZ · 30 días)</option>
+                  <option value="tokens_6000">6,000 BAZR (+60,000 BAZ · 60 días)</option>
+                  <option value="tokens_15000">15,000 BAZR (+150,000 BAZ · 150 días)</option>
                 </select>
               </label>
             )}

@@ -7,12 +7,17 @@ import { formatCup } from '../data/repo';
 import { BAZAR_CATEGORIES, type BazarCategory } from '../data/solutions';
 import {
   BAZ_ACTION_COSTS,
+  BAZ_PER_BAZR_RATIO,
+  BAZ_STARTER_TOKENS,
   BAZAR_ADMIN_EMAIL,
   BAZAR_BAZ_PACKAGES,
   BAZAR_COUNTRIES,
   BAZAR_CURRENCY_PRESETS,
+  BAZAR_DAILY_RATE,
   BAZAR_RECHARGE_PACKAGES,
+  BAZAR_STARTER_TOKENS,
   BAZAR_STORE_STYLES,
+  BAZAR_UNIT_REF_PRICE,
   CUBA_PROVINCES,
   adminSetBazarWallets,
   compressBazarImage,
@@ -23,6 +28,7 @@ import {
   fetchMerchantStoreData,
   formatBaz,
   formatBazr,
+  formatTokenRefMoney,
   permanenceSummary,
   publicStoreUrl,
   requestBazarRecharge,
@@ -49,7 +55,13 @@ import { getSupabase } from '../lib/supabase';
 import { BazarAgentPanel } from './BazarAgentPanel';
 import { useBazarHead } from './BazarChrome';
 import { BazarMapPicker } from './BazarMapPicker';
-import { CountryFlagIcon, CountryFlagSelect, CurrencyBadgeIcon } from './BazarVisualControls';
+import {
+  BazTokenIcon,
+  BazrTokenIcon,
+  CountryFlagIcon,
+  CountryFlagSelect,
+  CurrencyBadgeIcon,
+} from './BazarVisualControls';
 import { Icon } from './Icon';
 
 type PanelTab =
@@ -78,14 +90,14 @@ const REG_CATS = BAZAR_CATEGORIES.filter((c) => c.id !== 'Todos') as readonly {
 
 const LEDGER_LABELS: Record<BazarCreditEntry['kind'], string> = {
   bono_prueba: 'Bono inicial BAZR',
-  bono_baz: 'Bono inicial BAZ',
-  recarga: 'Recarga BAZR acreditada',
-  recarga_baz: 'Recarga BAZ acreditada',
-  consumo_diario: 'Permanencia diaria (-10 BAZR)',
+  bono_baz: 'Bono BAZ acumulado (1:10)',
+  recarga: 'Compra acumulativa BAZR',
+  recarga_baz: 'Compra acumulativa BAZ',
+  consumo_diario: 'Permanencia diaria (-100 BAZR)',
   consumo_baz: 'Uso / Herramienta BAZ',
   ajuste_admin: 'Ajuste administrador',
   referido: 'Referido',
-  solicitud_recarga: 'Solicitud de recarga',
+  solicitud_recarga: 'Orden de compra de tokens',
 };
 
 const ACCENT_PRESETS = ['#0ea5e9', '#0284c7', '#16a34a', '#7c3aed', '#e11d48', '#0f172a'] as const;
@@ -563,35 +575,39 @@ export function BazarPanelPage() {
     }
   };
 
-  // ---------- Recargas y billeteras BAZR / BAZ ----------
+  // ---------- Mercado y compra acumulativa de tokens BAZR / BAZ ----------
   const [rechargeWallet, setRechargeWallet] = useState<'bazr' | 'baz'>('bazr');
-  const [rechargeAmount, setRechargeAmount] = useState('300');
-  const [rechargeCycle, setRechargeCycle] = useState('mensual');
+  const [rechargeAmount, setRechargeAmount] = useState('3000');
+  const [rechargeCycle, setRechargeCycle] = useState('tokens_3000');
   const [rechargeMethod, setRechargeMethod] = useState<'Transfermóvil' | 'EnZona' | 'Efectivo'>('Transfermóvil');
   const [rechargeNote, setRechargeNote] = useState('');
   const [requestingRecharge, setRequestingRecharge] = useState(false);
 
-  const [adminBazrInput, setAdminBazrInput] = useState('7500');
-  const [adminBazInput, setAdminBazInput] = useState('7500');
+  const [adminBazrInput, setAdminBazrInput] = useState('75000');
+  const [adminBazInput, setAdminBazInput] = useState('750000');
   const [savingAdminWallets, setSavingAdminWallets] = useState(false);
 
   const handleRequestRecharge = async (e: FormEvent) => {
     e.preventDefault();
     if (!biz) return;
     const amount = Number(rechargeAmount);
-    if (!Number.isFinite(amount) || amount < 50) {
-      flash('err', 'Ingresa un monto de recarga mínimo de 50.');
+    if (!Number.isFinite(amount) || amount < 100) {
+      flash('err', 'La cantidad mínima de compra es 100 tokens.');
       return;
     }
     setRequestingRecharge(true);
     try {
-      const note = `${rechargeWallet.toUpperCase()} · ${rechargeMethod}${rechargeNote.trim() ? ` · ${rechargeNote.trim()}` : ''}`;
+      const estPay = rechargeWallet === 'bazr'
+        ? formatTokenRefMoney(amount * BAZAR_UNIT_REF_PRICE)
+        : formatTokenRefMoney(amount * 0.08333);
+      const bonusTxt = rechargeWallet === 'bazr' ? ` + ${(amount * BAZ_PER_BAZR_RATIO).toLocaleString('es-ES')} BAZ` : '';
+      const note = `${amount.toLocaleString('es-ES')} ${rechargeWallet.toUpperCase()}${bonusTxt} (${estPay}) · ${rechargeMethod}${rechargeNote.trim() ? ` · ${rechargeNote.trim()}` : ''}`;
       const entry = await requestBazarRecharge(biz.id, amount, rechargeCycle, note, rechargeWallet);
       await reloadStoreData(biz.id);
-      flash('ok', `Solicitud ${entry.reference} creada. Envíala por WhatsApp para acreditarla.`);
+      flash('ok', `Orden ${entry.reference} creada (${amount.toLocaleString('es-ES')} ${rechargeWallet.toUpperCase()}). Envíala por WhatsApp para acreditarla.`);
       setRechargeNote('');
     } catch (err) {
-      flash('err', err instanceof Error ? err.message : 'No pudimos registrar la solicitud.');
+      flash('err', err instanceof Error ? err.message : 'No pudimos registrar la compra.');
     } finally {
       setRequestingRecharge(false);
     }
@@ -852,14 +868,14 @@ export function BazarPanelPage() {
 
         <div className={`bazar-perm-card is-${perm.tone}`}>
           <div className="bazar-perm-card__top">
-            <span>Permanencia (BAZR)</span>
+            <span className="bazar-token-inline"><BazrTokenIcon size={16} /> Billetera BAZR</span>
             <span className="bazar-perm-badge">{perm.daysLeft}d</span>
           </div>
           <div className="bazar-perm-card__amount">{formatBazr(perm.bazrCredits)}</div>
-          <p className="bazar-perm-card__meta">10 BAZR/día · Vence {perm.activeUntilFormatted}</p>
+          <p className="bazar-perm-card__meta">{perm.dailyRateBazr} BAZR/día · Vence {perm.activeUntilFormatted}</p>
 
           <div className="bazar-dual-baz-row">
-            <span>Uso / Agente</span>
+            <span className="bazar-token-inline"><BazTokenIcon size={15} /> BAZ Uso/Agente</span>
             <strong>{formatBaz(perm.bazCredits)}</strong>
           </div>
 
@@ -871,7 +887,7 @@ export function BazarPanelPage() {
               setSidebarOpen(false);
             }}
           >
-            {isAdminOwner ? 'Gestionar / Admin' : 'Recargar'}
+            {isAdminOwner ? 'Mercado / Admin' : 'Comprar tokens'}
           </button>
         </div>
 
@@ -976,17 +992,19 @@ export function BazarPanelPage() {
               type="button"
               className={`bazar-bal-pill is-${perm.tone}`}
               onClick={() => setTab('billing')}
-              title="Permanencia diaria (10 BAZR/día)"
+              title={`Permanencia diaria (${perm.dailyRateBazr} BAZR/día)`}
             >
-              {formatBazr(perm.bazrCredits)} · {perm.daysLeft}d
+              <BazrTokenIcon size={15} />
+              <span>{formatBazr(perm.bazrCredits)} · {perm.daysLeft}d</span>
             </button>
             <button
               type="button"
               className="bazar-bal-pill is-baz"
               onClick={() => setTab('agent')}
-              title="Créditos BAZ de uso y Modo Agente"
+              title="Tokens BAZ acumulativos de uso y Modo Agente"
             >
-              {formatBaz(perm.bazCredits)}
+              <BazTokenIcon size={15} />
+              <span>{formatBaz(perm.bazCredits)}</span>
             </button>
             <button type="button" className="btn btn--ghost btn--small" onClick={() => setTab('agent')}>
               <Icon name="sparkle" size={13} /> Modo Agente
@@ -1040,12 +1058,12 @@ export function BazarPanelPage() {
                   <small>{orders.filter((o) => o.status === 'pendiente').length} pendientes por atender</small>
                 </div>
                 <div className="bazar-kpi-card">
-                  <span>Permanencia (BAZR)</span>
+                  <span className="bazar-token-inline"><BazrTokenIcon size={16} /> Permanencia (BAZR)</span>
                   <strong className={`is-${perm.tone}`}>{formatBazr(perm.bazrCredits)}</strong>
-                  <small>{perm.daysLeft} días · {perm.dailyRateBazr}/día</small>
+                  <small>{perm.daysLeft} días · {perm.dailyRateBazr} BAZR/día</small>
                 </div>
                 <div className="bazar-kpi-card">
-                  <span>Uso y Agente (BAZ)</span>
+                  <span className="bazar-token-inline"><BazTokenIcon size={16} /> Uso y Agente (BAZ)</span>
                   <strong className="is-baz-val">{formatBaz(perm.bazCredits)}</strong>
                   <small>{products.filter((p) => p.active).length} productos · estilo {biz.store_style || 'clasico'}</small>
                 </div>
@@ -2138,268 +2156,391 @@ export function BazarPanelPage() {
             </div>
           )}
 
-          {/* 9. BILLETERAS DUALES: BAZR (PERMANENCIA) + BAZ (USO Y AGENTE) */}
-          {tab === 'billing' && (
-            <div className="bazar-panel-section">
-              <div className="bazar-kpi-grid">
-                <div className="bazar-kpi-card">
-                  <span>Billetera BAZR (Permanencia)</span>
-                  <strong className={`is-${perm.tone}`}>{formatBazr(perm.bazrCredits)}</strong>
-                  <small>{perm.daysLeft} días de visibilidad · {perm.dailyRateBazr} BAZR/día</small>
-                </div>
-                <div className="bazar-kpi-card">
-                  <span>Billetera BAZ (Uso y Agente)</span>
-                  <strong className="is-baz-val">{formatBaz(perm.bazCredits)}</strong>
-                  <small>Cambios en panel, CSV y Modo Agente</small>
-                </div>
-                <div className="bazar-kpi-card">
-                  <span>Activo hasta</span>
-                  <strong>{perm.activeUntilFormatted}</strong>
-                  <div className="bazar-perm-progress">
-                    <span style={{ width: `${coveragePct}%` }} />
+          {/* 9. MERCADO DE TOKENS Y BILLETERAS ACUMULATIVAS: BAZR + BAZ */}
+          {tab === 'billing' && (() => {
+            const qty = Math.max(0, Number(rechargeAmount) || 0);
+            const estPayMoney = rechargeWallet === 'bazr'
+              ? qty * BAZAR_UNIT_REF_PRICE
+              : qty * 0.083333;
+            const estBazBonus = rechargeWallet === 'bazr' ? qty * BAZ_PER_BAZR_RATIO : 0;
+            const estDays = rechargeWallet === 'bazr' ? Math.floor(qty / Math.max(1, perm.dailyRateBazr)) : 0;
+
+            return (
+              <div className="bazar-panel-section">
+                <div className="bazar-kpi-grid">
+                  <div className="bazar-kpi-card">
+                    <span className="bazar-token-inline"><BazrTokenIcon size={17} /> Billetera BAZR (Acumulativa)</span>
+                    <strong className={`is-${perm.tone}`}>{formatBazr(perm.bazrCredits)}</strong>
+                    <small>{perm.daysLeft} días de visibilidad · {perm.dailyRateBazr} BAZR/día</small>
+                  </div>
+                  <div className="bazar-kpi-card">
+                    <span className="bazar-token-inline"><BazTokenIcon size={17} /> Billetera BAZ (Acumulativa)</span>
+                    <strong className="is-baz-val">{formatBaz(perm.bazCredits)}</strong>
+                    <small>Sin caducidad · 1 BAZR comprado = +{BAZ_PER_BAZR_RATIO} BAZ</small>
+                  </div>
+                  <div className="bazar-kpi-card">
+                    <span>Cobertura estimada</span>
+                    <strong>{perm.activeUntilFormatted}</strong>
+                    <div className="bazar-perm-progress">
+                      <span style={{ width: `${coveragePct}%` }} />
+                    </div>
+                  </div>
+                  <div className="bazar-kpi-card">
+                    <span>Cotización de referencia</span>
+                    <strong>{formatTokenRefMoney(BAZAR_UNIT_REF_PRICE)} / BAZR</strong>
+                    <small>3,000 BAZR = 30 días ($2,500) + 30,000 BAZ</small>
                   </div>
                 </div>
-                <div className="bazar-kpi-card">
-                  <span>Consumo base plataforma</span>
-                  <strong>{perm.dailyRateBazr} BAZR / día</strong>
-                  <small>1 día = 10 BAZR · Bono inicio: 70 BAZR + 850 BAZ</small>
-                </div>
-              </div>
 
-              {isAdminOwner && (
-                <form onSubmit={handleAdminSetWallets} className="bazar-panel-card bazar-admin-wallet-box">
+                {/* Mesa / Cotización estilo Trading */}
+                <section className="bazar-panel-card bazar-token-ticker">
+                  <div className="bazar-token-ticker__left">
+                    <div className="bazar-token-ticker__pair">
+                      <BazrTokenIcon size={34} />
+                      <div>
+                        <div className="bazar-token-ticker__name">
+                          <strong>BAZR</strong>
+                          <span>Token de Permanencia · Studio Lexair</span>
+                        </div>
+                        <div className="bazar-token-ticker__rate">
+                          <strong>{formatTokenRefMoney(BAZAR_UNIT_REF_PRICE)}</strong>
+                          <span className="bazar-pill-green">-16.7% bajo par 1:1</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bazar-token-ticker__metrics">
+                      <div>
+                        <small>Referencia 3,000 BAZR</small>
+                        <strong>$2,500 (30 días)</strong>
+                      </div>
+                      <div>
+                        <small>Consumo diario tienda</small>
+                        <strong>{BAZAR_DAILY_RATE} BAZR / día</strong>
+                      </div>
+                      <div>
+                        <small>Bono automático BAZ</small>
+                        <strong className="bazar-token-inline"><BazTokenIcon size={15} /> 1 BAZR = {BAZ_PER_BAZR_RATIO} BAZ</strong>
+                      </div>
+                      <div>
+                        <small>Bienvenida inicial</small>
+                        <strong>{BAZAR_STARTER_TOKENS} BAZR + {BAZ_STARTER_TOKENS.toLocaleString('es-ES')} BAZ</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bazar-token-ticker__chart" aria-label="Tendencia de tasa BAZR">
+                    <div className="bazar-token-ticker__chart-head">
+                      <span>Tasa BAZR (unidad &lt; 1.00)</span>
+                      <strong>0.8333 / BAZR</strong>
+                    </div>
+                    <svg viewBox="0 0 240 68" className="bazar-ticker-svg" role="img" aria-label="Gráfico tasa BAZR">
+                      <defs>
+                        <linearGradient id="bazrTickerFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="rgba(14,165,233,0.28)" />
+                          <stop offset="100%" stopColor="rgba(14,165,233,0)" />
+                        </linearGradient>
+                      </defs>
+                      <line x1="0" y1="14" x2="240" y2="14" stroke="#e2e8f0" strokeDasharray="3 3" />
+                      <line x1="0" y1="38" x2="240" y2="38" stroke="#e2e8f0" strokeDasharray="3 3" />
+                      <polygon
+                        points="4,48 38,44 74,40 110,42 146,31 182,27 216,22 236,20 236,66 4,66"
+                        fill="url(#bazrTickerFill)"
+                      />
+                      <polyline
+                        fill="none"
+                        stroke="#0284c7"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        points="4,48 38,44 74,40 110,42 146,31 182,27 216,22 236,20"
+                      />
+                      <circle cx="236" cy="20" r="3.5" fill="#0ea5e9" stroke="#ffffff" strokeWidth="1.5" />
+                    </svg>
+                  </div>
+                </section>
+
+                {isAdminOwner && (
+                  <form onSubmit={handleAdminSetWallets} className="bazar-panel-card bazar-admin-wallet-box">
+                    <div className="bazar-panel-subhead">
+                      <div>
+                        <h2>Control directo de tokens (Admin Studio Lexair)</h2>
+                        <p className="bazar-muted-note">Como cuenta administradora puedes ajustar ambos tokens acumulativos al instante.</p>
+                      </div>
+                      <span className="bazar-pill-green">Admin verificado</span>
+                    </div>
+
+                    <div className="bazar-field-row" style={{ marginTop: 10 }}>
+                      <div className="bazar-field">
+                        <label htmlFor="admin-bazr-input" className="bazar-token-inline">
+                          <BazrTokenIcon size={16} /> Saldo BAZR (100/día)
+                        </label>
+                        <input
+                          id="admin-bazr-input"
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={adminBazrInput}
+                          onChange={(e) => setAdminBazrInput(e.target.value)}
+                        />
+                      </div>
+                      <div className="bazar-field">
+                        <label htmlFor="admin-baz-input" className="bazar-token-inline">
+                          <BazTokenIcon size={16} /> Saldo BAZ (uso y Modo Agente)
+                        </label>
+                        <input
+                          id="admin-baz-input"
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={adminBazInput}
+                          onChange={(e) => setAdminBazInput(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="bazar-form-actions" style={{ marginTop: 10 }}>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--small"
+                        onClick={() => {
+                          setAdminBazrInput('75000');
+                          setAdminBazInput('750000');
+                        }}
+                      >
+                        Base 75,000 / 750,000
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--small"
+                        onClick={() => {
+                          setAdminBazrInput('150000');
+                          setAdminBazInput('1500000');
+                        }}
+                      >
+                        150,000 / 1,500,000
+                      </button>
+                      <button type="submit" className="btn bazar-btn-sky btn--small" disabled={savingAdminWallets}>
+                        {savingAdminWallets ? 'Actualizando...' : 'Aplicar saldos ahora'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="bazar-panel-card">
                   <div className="bazar-panel-subhead">
                     <div>
-                      <h2>Control directo de créditos (Admin Studio Lexair)</h2>
-                      <p className="bazar-muted-note">Como cuenta administradora puedes ajustar tu saldo BAZR y BAZ al instante sin esperas.</p>
+                      <h2>Comprar tokens acumulativos</h2>
+                      <p className="bazar-muted-note">Sin planes ni fechas de vencimiento rígidas: cada compra suma directo a tus saldos BAZR y BAZ.</p>
                     </div>
-                    <span className="bazar-pill-green">Admin verificado</span>
+                    <div className="bazar-store-cats">
+                      <button
+                        type="button"
+                        className={rechargeWallet === 'bazr' ? 'is-active' : ''}
+                        onClick={() => {
+                          setRechargeWallet('bazr');
+                          setRechargeAmount('3000');
+                          setRechargeCycle('tokens_3000');
+                        }}
+                      >
+                        <BazrTokenIcon size={16} /> Comprar BAZR (+10x BAZ)
+                      </button>
+                      <button
+                        type="button"
+                        className={rechargeWallet === 'baz' ? 'is-active' : ''}
+                        onClick={() => {
+                          setRechargeWallet('baz');
+                          setRechargeAmount('30000');
+                          setRechargeCycle('tokens_baz');
+                        }}
+                      >
+                        <BazTokenIcon size={16} /> Comprar BAZ directo
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="bazar-field-row" style={{ marginTop: 10 }}>
+                  {rechargeWallet === 'bazr' ? (
+                    <div className="bazar-pack-grid">
+                      {BAZAR_RECHARGE_PACKAGES.map((pk) => {
+                        const selected = Number(rechargeAmount) === pk.amountCup && rechargeCycle === pk.cycleId;
+                        return (
+                          <button
+                            key={pk.id}
+                            type="button"
+                            className={`bazar-pack-card ${selected ? 'is-active' : ''}`}
+                            onClick={() => {
+                              setRechargeAmount(String(pk.amountCup));
+                              setRechargeCycle(pk.cycleId);
+                            }}
+                          >
+                            <div className="bazar-pack-card__top">
+                              <strong className="bazar-token-inline"><BazrTokenIcon size={18} /> {pk.label}</strong>
+                              {pk.badge && <span className="bazar-pill-sky">{pk.badge}</span>}
+                            </div>
+                            <div className="bazar-pack-card__price">{formatTokenRefMoney(pk.priceRef)}</div>
+                            <small className="bazar-pack-card__bonus">
+                              <BazTokenIcon size={14} /> +{pk.bazBonus.toLocaleString('es-ES')} BAZ incluidos · +{pk.daysAdded} días
+                            </small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="bazar-pack-grid">
+                      {BAZAR_BAZ_PACKAGES.map((pk) => {
+                        const selected = Number(rechargeAmount) === pk.amountBaz;
+                        return (
+                          <button
+                            key={pk.id}
+                            type="button"
+                            className={`bazar-pack-card ${selected ? 'is-active' : ''}`}
+                            onClick={() => {
+                              setRechargeAmount(String(pk.amountBaz));
+                              setRechargeCycle('tokens_baz');
+                            }}
+                          >
+                            <div className="bazar-pack-card__top">
+                              <strong className="bazar-token-inline"><BazTokenIcon size={18} /> {pk.label}</strong>
+                              {pk.badge && <span className="bazar-pill-sky">{pk.badge}</span>}
+                            </div>
+                            <div className="bazar-pack-card__price">{formatTokenRefMoney(pk.priceRef)}</div>
+                            <small>Acumulativo · Herramientas y Modo Agente Pro</small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Calculadora / Resumen en tiempo real */}
+                  <div className="bazar-trade-summary">
+                    <div>
+                      <span>Recibes en Billetera</span>
+                      <strong className="bazar-token-inline">
+                        {rechargeWallet === 'bazr' ? <BazrTokenIcon size={17} /> : <BazTokenIcon size={17} />}
+                        +{qty.toLocaleString('es-ES')} {rechargeWallet.toUpperCase()}
+                      </strong>
+                    </div>
+                    {rechargeWallet === 'bazr' && (
+                      <>
+                        <div>
+                          <span>Bonus BAZ (1:10 acumulativo)</span>
+                          <strong className="bazar-token-inline is-baz-val">
+                            <BazTokenIcon size={17} /> +{estBazBonus.toLocaleString('es-ES')} BAZ
+                          </strong>
+                        </div>
+                        <div>
+                          <span>Cobertura estimada</span>
+                          <strong>+{estDays} días ({BAZAR_DAILY_RATE} BAZR/día)</strong>
+                        </div>
+                      </>
+                    )}
+                    <div>
+                      <span>Total estimado ({rechargeWallet === 'bazr' ? '$0.8333 / BAZR' : 'pack directo'})</span>
+                      <strong className="is-ok">{formatTokenRefMoney(estPayMoney)}</strong>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleRequestRecharge} className="bazar-form" style={{ marginTop: 18 }}>
                     <div className="bazar-field">
-                      <label htmlFor="admin-bazr-input">Saldo BAZR (permanencia 10/día)</label>
-                      <input
-                        id="admin-bazr-input"
-                        type="number"
-                        min="0"
-                        step="1"
-                        value={adminBazrInput}
-                        onChange={(e) => setAdminBazrInput(e.target.value)}
-                      />
+                      <label>Vía de pago</label>
+                      <div className="bazar-store-cats">
+                        {(['Transfermóvil', 'EnZona', 'Efectivo'] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            className={rechargeMethod === m ? 'is-active' : ''}
+                            onClick={() => setRechargeMethod(m)}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <div className="bazar-field">
-                      <label htmlFor="admin-baz-input">Saldo BAZ (herramientas y Modo Agente)</label>
-                      <input
-                        id="admin-baz-input"
-                        type="number"
-                        min="0"
-                        step="1"
-                        value={adminBazInput}
-                        onChange={(e) => setAdminBazInput(e.target.value)}
-                      />
+
+                    <div className="bazar-field-row">
+                      <div className="bazar-field">
+                        <label>
+                          {rechargeWallet === 'bazr'
+                            ? `Cantidad de BAZR (+${rechargeDaysEst} días · +${estBazBonus.toLocaleString('es-ES')} BAZ)`
+                            : 'Cantidad de BAZ acumulativos'}
+                        </label>
+                        <input
+                          type="number"
+                          min="100"
+                          step="1"
+                          required
+                          value={rechargeAmount}
+                          onChange={(e) => {
+                            setRechargeAmount(e.target.value);
+                            setRechargeCycle(rechargeWallet === 'bazr' ? 'tokens_custom' : 'tokens_baz');
+                          }}
+                        />
+                      </div>
+                      <div className="bazar-field">
+                        <label>No. de operación / Nota (opcional)</label>
+                        <input
+                          type="text"
+                          value={rechargeNote}
+                          onChange={(e) => setRechargeNote(e.target.value)}
+                          placeholder="Últimos dígitos o detalle"
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="bazar-form-actions" style={{ marginTop: 10 }}>
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--small"
-                      onClick={() => {
-                        setAdminBazrInput('7500');
-                        setAdminBazInput('7500');
-                      }}
-                    >
-                      Base 7,500 / 7,500
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--small"
-                      onClick={() => {
-                        setAdminBazrInput('15000');
-                        setAdminBazInput('15000');
-                      }}
-                    >
-                      15,000 / 15,000
-                    </button>
-                    <button type="submit" className="btn bazar-btn-sky btn--small" disabled={savingAdminWallets}>
-                      {savingAdminWallets ? 'Actualizando...' : 'Aplicar saldos ahora'}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              <div className="bazar-panel-card">
-                <div className="bazar-panel-subhead">
-                  <h2>Recargar billeteras</h2>
-                  <div className="bazar-store-cats">
-                    <button
-                      type="button"
-                      className={rechargeWallet === 'bazr' ? 'is-active' : ''}
-                      onClick={() => {
-                        setRechargeWallet('bazr');
-                        setRechargeAmount('300');
-                        setRechargeCycle('mensual');
-                      }}
-                    >
-                      Recargar BAZR (Permanencia)
-                    </button>
-                    <button
-                      type="button"
-                      className={rechargeWallet === 'baz' ? 'is-active' : ''}
-                      onClick={() => {
-                        setRechargeWallet('baz');
-                        setRechargeAmount('1500');
-                        setRechargeCycle('baz_pack');
-                      }}
-                    >
-                      Recargar BAZ (Uso / Agente)
-                    </button>
-                  </div>
+                    <div className="bazar-form-actions">
+                      <button type="submit" className="btn bazar-btn-sky" disabled={requestingRecharge}>
+                        {requestingRecharge
+                          ? 'Generando orden...'
+                          : `Comprar ${qty.toLocaleString('es-ES')} ${rechargeWallet.toUpperCase()}`}
+                      </button>
+                      <a
+                        href={whatsappLink(
+                          `Hola Studio Lexair, quiero comprar ${qty.toLocaleString('es-ES')} ${rechargeWallet.toUpperCase()}${rechargeWallet === 'bazr' ? ` (+${estBazBonus.toLocaleString('es-ES')} BAZ)` : ''} por ${formatTokenRefMoney(estPayMoney)} vía ${rechargeMethod} para "${biz.name}" (/bazar/${biz.slug}).`,
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn--ghost"
+                      >
+                        <Icon name="whatsapp" size={14} /> Enviar comprobante
+                      </a>
+                    </div>
+                  </form>
                 </div>
 
-                {rechargeWallet === 'bazr' ? (
-                  <div className="bazar-pack-grid">
-                    {BAZAR_RECHARGE_PACKAGES.map((pk) => {
-                      const selected = Number(rechargeAmount) === pk.amountCup && rechargeCycle === pk.cycleId;
-                      return (
-                        <button
-                          key={pk.id}
-                          type="button"
-                          className={`bazar-pack-card ${selected ? 'is-active' : ''}`}
-                          onClick={() => {
-                            setRechargeAmount(String(pk.amountCup));
-                            setRechargeCycle(pk.cycleId);
-                          }}
-                        >
-                          <div className="bazar-pack-card__top">
-                            <strong>{pk.label}</strong>
-                            {pk.badge && <span className="bazar-pill-sky">{pk.badge}</span>}
+                <div className="bazar-panel-card">
+                  <h2>Historial acumulativo de BAZR y BAZ</h2>
+                  {ledger.length === 0 ? (
+                    <p className="bazar-muted-note">Sin movimientos todavía.</p>
+                  ) : (
+                    <div className="bazar-table-list">
+                      {ledger.map((l) => {
+                        const isBaz = l.wallet === 'baz' || l.kind === 'bono_baz' || l.kind === 'consumo_baz' || l.kind === 'recarga_baz';
+                        const unit = isBaz ? 'BAZ' : 'BAZR';
+                        return (
+                          <div key={l.id} className="bazar-table-row">
+                            <div>
+                              <strong className="bazar-token-inline">
+                                {isBaz ? <BazTokenIcon size={16} /> : <BazrTokenIcon size={16} />}
+                                <span className={`bazar-wallet-tag ${isBaz ? 'is-baz' : 'is-bazr'}`}>{unit}</span>
+                                <span>{LEDGER_LABELS[l.kind] || l.kind} · {l.reference}</span>
+                              </strong>
+                              <small>{new Date(l.created_at).toLocaleDateString('es-ES')} · {l.status} {l.note ? `· ${l.note}` : ''}</small>
+                            </div>
+                            <div className="bazar-ledger-amt">
+                              <strong className={l.amount_cup >= 0 ? 'is-ok' : 'is-paused'}>
+                                {l.amount_cup >= 0 ? '+' : ''}{Number(l.amount_cup).toLocaleString('es-ES')} {unit}
+                              </strong>
+                              <small>Saldo: {Number(l.balance_after_cup).toLocaleString('es-ES')} {unit}</small>
+                            </div>
                           </div>
-                          <div className="bazar-pack-card__price">{formatBazr(pk.amountCup)}</div>
-                          <small>+{pk.daysAdded} días de visibilidad · {formatCup(pk.amountCup)}</small>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="bazar-pack-grid">
-                    {BAZAR_BAZ_PACKAGES.map((pk) => {
-                      const selected = Number(rechargeAmount) === pk.amountBaz;
-                      return (
-                        <button
-                          key={pk.id}
-                          type="button"
-                          className={`bazar-pack-card ${selected ? 'is-active' : ''}`}
-                          onClick={() => {
-                            setRechargeAmount(String(pk.amountBaz));
-                            setRechargeCycle('baz_pack');
-                          }}
-                        >
-                          <div className="bazar-pack-card__top">
-                            <strong>{pk.label}</strong>
-                            {pk.badge && <span className="bazar-pill-sky">{pk.badge}</span>}
-                          </div>
-                          <div className="bazar-pack-card__price">{formatBaz(pk.amountBaz)}</div>
-                          <small>Para Modo Agente, diseños y cambios · {formatCup(pk.priceCup)}</small>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <form onSubmit={handleRequestRecharge} className="bazar-form" style={{ marginTop: 18 }}>
-                  <div className="bazar-field">
-                    <label>Vía de pago</label>
-                    <div className="bazar-store-cats">
-                      {(['Transfermóvil', 'EnZona', 'Efectivo'] as const).map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          className={rechargeMethod === m ? 'is-active' : ''}
-                          onClick={() => setRechargeMethod(m)}
-                        >
-                          {m}
-                        </button>
-                      ))}
+                        );
+                      })}
                     </div>
-                  </div>
-
-                  <div className="bazar-field-row">
-                    <div className="bazar-field">
-                      <label>
-                        {rechargeWallet === 'bazr'
-                          ? `Cantidad BAZR (recibes +${rechargeDaysEst} días)`
-                          : 'Cantidad BAZ para uso y Modo Agente'}
-                      </label>
-                      <input
-                        type="number"
-                        min="50"
-                        step="1"
-                        required
-                        value={rechargeAmount}
-                        onChange={(e) => setRechargeAmount(e.target.value)}
-                      />
-                    </div>
-                    <div className="bazar-field">
-                      <label>No. de operación / Nota (opcional)</label>
-                      <input
-                        type="text"
-                        value={rechargeNote}
-                        onChange={(e) => setRechargeNote(e.target.value)}
-                        placeholder="Últimos dígitos o detalle"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="bazar-form-actions">
-                    <button type="submit" className="btn bazar-btn-sky" disabled={requestingRecharge}>
-                      {requestingRecharge ? 'Generando...' : `Solicitar recarga ${rechargeWallet.toUpperCase()}`}
-                    </button>
-                    <a
-                      href={whatsappLink(`Hola Studio Lexair, quiero recargar ${rechargeAmount} ${rechargeWallet.toUpperCase()} (${rechargeMethod}) para "${biz.name}" (/bazar/${biz.slug}).`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn--ghost"
-                    >
-                      <Icon name="whatsapp" size={14} /> Enviar comprobante
-                    </a>
-                  </div>
-                </form>
+                  )}
+                </div>
               </div>
-
-              <div className="bazar-panel-card">
-                <h2>Movimientos de BAZR y BAZ</h2>
-                {ledger.length === 0 ? (
-                  <p className="bazar-muted-note">Sin movimientos todavía.</p>
-                ) : (
-                  <div className="bazar-table-list">
-                    {ledger.map((l) => {
-                      const isBaz = l.wallet === 'baz' || l.kind === 'bono_baz' || l.kind === 'consumo_baz' || l.kind === 'recarga_baz';
-                      const unit = isBaz ? 'BAZ' : 'BAZR';
-                      return (
-                        <div key={l.id} className="bazar-table-row">
-                          <div>
-                            <strong>
-                              <span className={`bazar-wallet-tag ${isBaz ? 'is-baz' : 'is-bazr'}`}>{unit}</span>{' '}
-                              {LEDGER_LABELS[l.kind] || l.kind} · {l.reference}
-                            </strong>
-                            <small>{new Date(l.created_at).toLocaleDateString('es-ES')} · {l.status} {l.note ? `· ${l.note}` : ''}</small>
-                          </div>
-                          <div className="bazar-ledger-amt">
-                            <strong className={l.amount_cup >= 0 ? 'is-ok' : 'is-paused'}>
-                              {l.amount_cup >= 0 ? '+' : ''}{Number(l.amount_cup).toFixed(0)} {unit}
-                            </strong>
-                            <small>Saldo: {Number(l.balance_after_cup).toFixed(0)} {unit}</small>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* 10A. CUENTA: DATOS DE FACTURACIÓN */}
           {tab === 'account-billing' && (

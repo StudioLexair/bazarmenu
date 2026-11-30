@@ -108,9 +108,9 @@ async function provisionBusiness(ownerId: string, payload: Record<string, unknow
 
   const now = Date.now();
   const isAdminAccount = email.toLowerCase() === 'studio.lexair@gmail.com';
-  const dailyRate = 10;
-  const initialBazr = isAdminAccount ? 7500 : 70;
-  const initialBaz = isAdminAccount ? 7500 : 850;
+  const dailyRate = 100;
+  const initialBazr = isAdminAccount ? 75000 : 700;
+  const initialBaz = isAdminAccount ? 750000 : 7000;
   const activeUntil = new Date(now + (initialBazr / dailyRate) * 24 * 60 * 60 * 1000).toISOString();
 
   const { data: biz, error: bizErr } = await admin
@@ -161,10 +161,10 @@ async function provisionBusiness(ownerId: string, payload: Record<string, unknow
       days_delta: Math.round(initialBazr / dailyRate),
       balance_after_cup: initialBazr,
       cycle_id: 'prueba_7d',
-      reference: isAdminAccount ? 'ADMIN-BAZR' : 'BIENVENIDA-70-BAZR',
+      reference: isAdminAccount ? 'ADMIN-BAZR' : 'BIENVENIDA-700-BAZR',
       note: isAdminAccount
-        ? 'Saldo administrador · 7,500 BAZR de permanencia'
-        : 'Bono de bienvenida · 70 BAZR gratis (7 días a 10 BAZR/día)',
+        ? 'Saldo administrador · 75,000 BAZR de permanencia'
+        : 'Bono de bienvenida · 700 BAZR (7 días a 100 BAZR/día)',
       status: 'aplicado',
     },
     {
@@ -177,8 +177,8 @@ async function provisionBusiness(ownerId: string, payload: Record<string, unknow
       cycle_id: 'alta_baz',
       reference: isAdminAccount ? 'ADMIN-BAZ' : 'BAZ-INICIAL',
       note: isAdminAccount
-        ? 'Saldo administrador · 7,500 BAZ de uso y Modo Agente'
-        : 'Bono inicial · 850 BAZ (equiv. 850 CUP) para herramientas y Modo Agente',
+        ? 'Saldo administrador · 750,000 BAZ de uso y Modo Agente'
+        : 'Bono inicial · 7,000 BAZ (1 BAZR = 10 BAZ · 1,000 BAZ/día)',
       status: 'aplicado',
     },
   ]);

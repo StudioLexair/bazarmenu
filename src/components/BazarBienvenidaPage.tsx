@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
+import { BazTokenIcon, BazrTokenIcon } from './BazarVisualControls';
 import { Icon } from './Icon';
 
 export function BazarBienvenidaPage() {
@@ -36,10 +37,12 @@ export function BazarBienvenidaPage() {
             <div className="bazar-welcome-badge">
               <Icon name="check" size={32} />
             </div>
-            <span className="bazar-pill-sky">Cuenta activada · 70 BAZR (7 días) + 850 BAZ iniciales</span>
+            <span className="bazar-pill-sky bazar-token-inline">
+              <BazrTokenIcon size={16} /> Cuenta activada · 700 BAZR (7 días) + <BazTokenIcon size={16} /> 7,000 BAZ
+            </span>
             <h1>¡Ya eres parte de Bazar Studio Lexair!</h1>
             <p className="bazar-welcome-lead">
-              Tu negocio <strong>{name}</strong> ya tiene su enlace reservado con <strong>70 BAZR</strong> de visibilidad (10/día) y <strong>850 BAZ</strong> para personalizar el diseño, editar y usar el Modo Agente.
+              Tu negocio <strong>{name}</strong> ya tiene su enlace reservado con <strong>700 BAZR</strong> de visibilidad (100/día) y <strong>7,000 BAZ</strong> acumulativos para personalizar el diseño, editar y usar el Modo Agente.
             </p>
 
             <div className="bazar-welcome-linkbox">

@@ -464,3 +464,56 @@ export function CategoryIconSelect({
     </div>
   );
 }
+
+/** Moneda oficial BAZR (Permanencia y visibilidad · 100 BAZR/día) */
+export function BazrTokenIcon({ size = 24 }: { size?: number }) {
+  const id = useId();
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="bazar-token-svg">
+      <defs>
+        <linearGradient id={`bazr-g-${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#0ea5e9" />
+          <stop offset="100%" stopColor="#0369a1" />
+        </linearGradient>
+      </defs>
+      <circle cx="16" cy="16" r="15" fill={`url(#bazr-g-${id})`} />
+      <circle cx="16" cy="16" r="12.2" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="1.2" />
+      <path
+        d="M16 6.8 L23.5 11.2 V16.4 C23.5 20.8 20.3 24.3 16 25.5 C11.7 24.3 8.5 20.8 8.5 16.4 V11.2 Z"
+        fill="rgba(255,255,255,0.16)"
+        stroke="#ffffff"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M13.2 12.2 H17 C18.4 12.2 19.3 13 19.3 14.1 C19.3 15 18.7 15.6 17.8 15.9 C18.9 16.2 19.6 17 19.6 18.1 C19.6 19.4 18.6 20.3 17 20.3 H13.2 Z M14.8 15.4 H16.8 C17.5 15.4 17.8 15 17.8 14.4 C17.8 13.9 17.5 13.5 16.8 13.5 H14.8 Z M14.8 19 H17 C17.7 19 18.1 18.6 18.1 17.9 C18.1 17.3 17.7 16.8 17 16.8 H14.8 Z"
+        fill="#ffffff"
+      />
+    </svg>
+  );
+}
+
+/** Moneda oficial BAZ (Herramientas, edición y Modo Agente · 1 BAZR = 10 BAZ) */
+export function BazTokenIcon({ size = 24 }: { size?: number }) {
+  const id = useId();
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="bazar-token-svg">
+      <defs>
+        <linearGradient id={`baz-g-${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#8b5cf6" />
+          <stop offset="100%" stopColor="#5b21b6" />
+        </linearGradient>
+      </defs>
+      <circle cx="16" cy="16" r="15" fill={`url(#baz-g-${id})`} />
+      <circle cx="16" cy="16" r="12.2" fill="none" stroke="rgba(251,191,36,0.62)" strokeWidth="1.2" />
+      <polygon
+        points="17.2,7.2 10.6,17.2 15.6,17.2 14.4,24.8 21.6,14.4 16.4,14.4"
+        fill="#fde047"
+        stroke="#ffffff"
+        strokeWidth="1"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+

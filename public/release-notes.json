@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.01-studio-wolf-v18",
-  "releasedAt": "2026-12-01T01:00:00Z",
+  "version": "2026.12.02-studio-wolf-v18.1",
+  "releasedAt": "2026-12-02T01:00:00Z",
   "mandatory": false,
-  "title": "Bazar Studio Lexair v18: Economía dual BAZR / BAZ, Modo Agente Pro y estilos de vitrina",
-  "description": "Sistema dual BAZR (10/día de permanencia, 70 iniciales) + BAZ (850 de uso y herramientas), Modo Agente Pro conversacional con 5 estilos de vitrina (Clásico, Shein, Temu, Amazon y Boutique) y mejoras visuales en registro y tiendas.",
+  "title": "Bazar Studio Lexair v18.1: Mercado de Tokens Acumulativos BAZR y BAZ",
+  "description": "Economía acumulativa dual sin planes ni vencimiento de herramientas: BAZR ($0.8333 ref., 100/día, 700 iniciales) y BAZ (1 BAZR = 10 BAZ, 7,000 iniciales), cotización estilo trading, iconos SVG propios y Modo Agente Pro.",
   "features": [
-    "Doble billetera BAZR (permanencia diaria) y BAZ (cambios, CSV y Modo Agente Pro)",
-    "Modo Agente Pro para diseñar vitrinas estilo Shein, Temu, Amazon o Boutique y crear catálogos por texto",
-    "Correcciones visuales en registro (toldo proporcional) y portadas limpias en /bazar/:slug"
+    "Mercado de tokens acumulativos BAZR y BAZ estilo trading con calculadora en vivo (3,000 BAZR = 30 días + 30,000 BAZ)",
+    "Iconos personalizados para monedas BAZR y BAZ en billeteras, barra superior e historial",
+    "Modo Agente Pro con 5 estilos de vitrina (Clásico, Shein, Temu, Amazon y Boutique)"
   ]
 }

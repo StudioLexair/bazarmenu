@@ -2,16 +2,22 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  BAZAR_BAZ_PACKAGES,
-  BAZAR_RECHARGE_PACKAGES,
-  BAZAR_STORE_STYLES,
   BAZ_ACTION_COSTS,
+  BAZ_PER_BAZR_RATIO,
+  BAZ_STARTER_TOKENS,
+  BAZAR_BAZ_PACKAGES,
+  BAZAR_DAILY_RATE,
+  BAZAR_RECHARGE_PACKAGES,
+  BAZAR_STARTER_TOKENS,
+  BAZAR_STORE_STYLES,
+  BAZAR_UNIT_REF_PRICE,
   permanenceSummary,
   type BazarBusiness,
   type BazarProduct,
 } from '../lib/bazar';
 import { buildAgentPlan, detectRequestedStyle, parseCatalogTextList } from '../lib/bazarAgent';
 import { BazarAgentPanel } from './BazarAgentPanel';
+import { BazarAyudaPage } from './BazarAyudaPage';
 import { BazarRegistroPage } from './BazarRegistroPage';
 import { BazarStorefrontPage } from './BazarStorefrontPage';
 
@@ -52,11 +58,11 @@ const MOCK_BIZ: BazarBusiness = {
   schedule_text: 'Lunes a Sábado · 9:00 AM - 6:00 PM',
   marquee_text: 'Envíos rápidos en Santa Clara',
   plan_tier: 'bazar',
-  credits_cup: 7500,
-  daily_rate_cup: 10,
-  bazr_credits: 7500,
-  bazr_daily_rate: 10,
-  baz_credits: 7500,
+  credits_cup: 75000,
+  daily_rate_cup: 100,
+  bazr_credits: 75000,
+  bazr_daily_rate: 100,
+  baz_credits: 750000,
   store_style: 'shein',
   agent_config_json: {},
   trial_ends_at: '2028-12-31T00:00:00Z',
@@ -109,29 +115,39 @@ vi.mock('../lib/bazar', async (importOriginal) => {
   };
 });
 
-describe('Bazar v18 Economía Dual (BAZR/BAZ), Modo Agente Pro y fixes visuales', () => {
-  it('calcula permanencia con 70 BAZR gratis (10/día = 7d), 850 BAZ iniciales y 7500 admin', () => {
+describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y fixes visuales', () => {
+  it('aplica economía acumulativa v5: 100 BAZR/día, tasa $0.8333, 1 BAZR = 10 BAZ, 700+7000 inicio y 75k+750k admin', () => {
+    expect(BAZAR_DAILY_RATE).toBe(100);
+    expect(BAZ_PER_BAZR_RATIO).toBe(10);
+    expect(BAZAR_UNIT_REF_PRICE).toBeCloseTo(2500 / 3000, 6);
+    expect(3000 * BAZAR_UNIT_REF_PRICE).toBeCloseTo(2500, 2);
+
     const nuevo = permanenceSummary({
       ...MOCK_BIZ,
-      bazr_credits: 70,
-      credits_cup: 70,
-      bazr_daily_rate: 10,
-      daily_rate_cup: 10,
-      baz_credits: 850,
+      bazr_credits: BAZAR_STARTER_TOKENS,
+      credits_cup: BAZAR_STARTER_TOKENS,
+      bazr_daily_rate: BAZAR_DAILY_RATE,
+      daily_rate_cup: BAZAR_DAILY_RATE,
+      baz_credits: BAZ_STARTER_TOKENS,
     });
-    expect(nuevo.bazrCredits).toBe(70);
-    expect(nuevo.bazCredits).toBe(850);
+    expect(nuevo.bazrCredits).toBe(700);
+    expect(nuevo.bazCredits).toBe(7000);
     expect(nuevo.daysLeft).toBe(7);
-    expect(nuevo.dailyRateBazr).toBe(10);
+    expect(nuevo.dailyRateBazr).toBe(100);
 
     const admin = permanenceSummary(MOCK_BIZ);
-    expect(admin.bazrCredits).toBe(7500);
-    expect(admin.bazCredits).toBe(7500);
+    expect(admin.bazrCredits).toBe(75000);
+    expect(admin.bazCredits).toBe(750000);
     expect(admin.daysLeft).toBe(750);
 
-    expect(BAZAR_RECHARGE_PACKAGES.length).toBeGreaterThanOrEqual(4);
+    const pack3k = BAZAR_RECHARGE_PACKAGES.find((p) => p.amountCup === 3000);
+    expect(pack3k).toBeDefined();
+    expect(pack3k?.bazBonus).toBe(30000);
+    expect(pack3k?.priceRef).toBe(2500);
+    expect(pack3k?.daysAdded).toBe(30);
+
     expect(BAZAR_BAZ_PACKAGES.length).toBeGreaterThanOrEqual(4);
-    expect(BAZ_ACTION_COSTS.agent_catalog).toBe(15);
+    expect(BAZ_ACTION_COSTS.agent_catalog).toBe(150);
     expect(BAZAR_STORE_STYLES.map((s) => s.id)).toEqual(['clasico', 'shein', 'temu', 'amazon', 'boutique']);
   });
 
@@ -149,22 +165,22 @@ describe('Bazar v18 Economía Dual (BAZR/BAZ), Modo Agente Pro y fixes visuales'
 
     const catalogPlan = buildAgentPlan('Crea catálogo:\nCamisa blanca 2500\nTenis Urbanos 4200', MOCK_BIZ, MOCK_PRODUCTS);
     expect(catalogPlan.actionKind).toBe('catalog');
-    expect(catalogPlan.costBaz).toBe(15);
+    expect(catalogPlan.costBaz).toBe(150);
     expect(catalogPlan.draftProducts).toHaveLength(2);
 
     const pricePlan = buildAgentPlan('Sube 10% todos los productos', MOCK_BIZ, MOCK_PRODUCTS);
     expect(pricePlan.actionKind).toBe('prices');
-    expect(pricePlan.costBaz).toBe(10);
+    expect(pricePlan.costBaz).toBe(100);
     expect(pricePlan.priceChanges?.[0]).toMatchObject({ oldPrice: 12000, newPrice: 13200 });
 
     const promoPlan = buildAgentPlan('Genera promo para WhatsApp', MOCK_BIZ, MOCK_PRODUCTS);
     expect(promoPlan.actionKind).toBe('promo');
-    expect(promoPlan.costBaz).toBe(5);
+    expect(promoPlan.costBaz).toBe(50);
   });
 
-  it('BazarAgentPanel muestra saldo BAZ, estilos, vista previa con confirmación y token opcional del usuario', () => {
-    const starterBiz = { ...MOCK_BIZ, baz_credits: 850, store_style: 'clasico' as const };
-    render(
+  it('BazarAgentPanel muestra saldo BAZ con icono SVG, estilos, vista previa con confirmación y API opcional', () => {
+    const starterBiz = { ...MOCK_BIZ, baz_credits: 7000, store_style: 'clasico' as const };
+    const { container } = render(
       <BazarAgentPanel
         biz={starterBiz}
         products={MOCK_PRODUCTS}
@@ -175,7 +191,8 @@ describe('Bazar v18 Economía Dual (BAZR/BAZ), Modo Agente Pro y fixes visuales'
       />,
     );
 
-    expect(screen.getByText('850 BAZ')).toBeInTheDocument();
+    expect(container.querySelector('.bazar-token-svg')).toBeInTheDocument();
+    expect(screen.getByText('7,000 BAZ')).toBeInTheDocument();
     expect(screen.getByText('Estilo Shein')).toBeInTheDocument();
     expect(screen.getByText(/Conectar tu propia API Key \(opcional avanzado\)/i)).toBeInTheDocument();
 
@@ -183,10 +200,22 @@ describe('Bazar v18 Economía Dual (BAZR/BAZ), Modo Agente Pro y fixes visuales'
     fireEvent.change(input, { target: { value: 'Cambia mi tienda a estilo Temu' } });
     fireEvent.submit(input.closest('form')!);
 
-    expect(screen.getByText(/Aplicar cambios \(10 BAZ\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Aplicar cambios \(100 BAZ\)/i)).toBeInTheDocument();
   });
 
-  it('/bazar/registro muestra el toldo de tienda proporcional (sin aplastarse) y bono dual 70 BAZR + 850 BAZ', () => {
+  it('/bazar/ayuda muestra iconos BAZR/BAZ, relación 1 BAZR = 10 BAZ y cero menciones a CUP', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <BazarAyudaPage />
+      </MemoryRouter>,
+    );
+    expect(container.querySelectorAll('.bazar-token-svg').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/3,000 BAZR/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/1 BAZR = 10 BAZ/i)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bCUP\b/);
+  });
+
+  it('/bazar/registro muestra el toldo de tienda proporcional (sin aplastarse) y bono dual 700 BAZR + 7,000 BAZ', () => {
     const { container } = render(
       <MemoryRouter>
         <BazarRegistroPage />
@@ -195,7 +224,7 @@ describe('Bazar v18 Economía Dual (BAZR/BAZ), Modo Agente Pro y fixes visuales'
     const svg = container.querySelector('.bazar-signup-awning svg');
     expect(svg).toHaveAttribute('viewBox', '0 0 320 150');
     expect(svg).toHaveAttribute('height', '116');
-    expect(screen.getByText(/70 BAZR \+ 850 BAZ/i)).toBeInTheDocument();
+    expect(screen.getByText(/700 BAZR \+ 7,000 BAZ/i)).toBeInTheDocument();
   });
 
   it('/bazar/:slug no usa yoleshop-desktop.webp por defecto, aplica store_style y muestra domicilio/recogida limpios', async () => {

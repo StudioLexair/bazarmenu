@@ -1,56 +1,68 @@
 import { Link } from 'react-router-dom';
-import { formatCup } from '../data/repo';
-import { BAZAR_PRICING } from '../data/solutions';
 import { whatsappLink } from '../content';
+import {
+  BAZ_PER_BAZR_RATIO,
+  BAZ_STARTER_TOKENS,
+  BAZAR_DAILY_RATE,
+  BAZAR_RECHARGE_PACKAGES,
+  BAZAR_STARTER_TOKENS,
+  BAZAR_UNIT_REF_PRICE,
+  formatTokenRefMoney,
+} from '../lib/bazar';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
+import { BazTokenIcon, BazrTokenIcon } from './BazarVisualControls';
 
 export function BazarAyudaPage() {
-  useBazarHead('Ayuda y Sistema de Permanencia · Bazar Studio Lexair');
+  useBazarHead('Ayuda y Economía de Tokens BAZR / BAZ · Bazar Studio Lexair');
 
   return (
     <div className="bazar-market">
-      <BazarSubHeader title="Bazar Studio Lexair" subtitle="Guía de uso y créditos" />
+      <BazarSubHeader title="Bazar Studio Lexair" subtitle="Guía de tokens BAZR y BAZ" />
 
       <main className="bazar-main">
         <div className="container bazar-help-wrap">
           <div className="bazar-help-hero">
-            <span className="bazar-pill-sky">Centro de ayuda</span>
+            <span className="bazar-pill-sky">Centro de ayuda · Tokenómica acumulativa</span>
             <h1>Cómo funciona Bazar Studio Lexair y su Sistema de Créditos de Permanencia</h1>
             <p>
-              Todo lo que necesitas saber para activar tu tienda, cobrar sin comisiones y mantener tu catálogo visible todos los días.
+              Todo lo que necesitas saber sobre nuestros dos tokens acumulativos (BAZR y BAZ), sin planes ni expiración de saldo de herramientas.
             </p>
           </div>
 
           <div className="bazar-help-grid">
             <article className="bazar-help-card">
-              <h2>1. ¿Cómo funciona tu saldo de bienvenida?</h2>
+              <h2 className="bazar-token-inline">
+                <BazrTokenIcon size={20} /> 1. Bono inicial doble (700 BAZR + 7,000 BAZ)
+              </h2>
               <p>
-                Al registrar tu negocio recibes automáticamente <strong>$583.33 CUP de saldo inicial</strong> para estrenar tu tienda en vivo sin tarjeta ni pago previo, con un consumo transparente de <strong>$83.33 CUP/día</strong>.
+                Al registrar tu negocio recibes automáticamente <strong>{BAZAR_STARTER_TOKENS.toLocaleString('es-ES')} BAZR</strong> (7 días de visibilidad a <strong>{BAZAR_DAILY_RATE} BAZR/día</strong>) más <strong>{BAZ_STARTER_TOKENS.toLocaleString('es-ES')} BAZ</strong> acumulativos para herramientas y Modo Agente Pro.
               </p>
             </article>
 
             <article className="bazar-help-card">
-              <h2>2. ¿Qué pasa cuando baja el saldo?</h2>
+              <h2 className="bazar-token-inline">
+                <BazTokenIcon size={20} /> 2. Compra acumulativa y relación 1 BAZR = {BAZ_PER_BAZR_RATIO} BAZ
+              </h2>
               <p>
-                Cuando te quedan <strong>3 días o menos</strong>, tu panel muestra el aviso <em>Por vencer</em> en tono ámbar para que recargues a tiempo. Si llega a <strong>$0.00 CUP</strong>, tu vitrina se pausa temporalmente en el directorio público sin borrar ninguno de tus productos ni pedidos; en cuanto recargas, vuelve a estar activa al segundo.
+                No existen planes mensuales cerrados: compras la cantidad de tokens que necesites a tasa de referencia <strong>{formatTokenRefMoney(BAZAR_UNIT_REF_PRICE)} / BAZR</strong>. Por ejemplo, <strong>3,000 BAZR</strong> ($2,500) cubren 30 días y te acreditan automáticamente <strong>+30,000 BAZ</strong> (1,000 BAZ/día) que nunca caducan ni se reinician.
               </p>
             </article>
 
             <article className="bazar-help-card">
-              <h2>3. Ciclos y descuentos por recarga anticipada</h2>
+              <h2>3. Paquetes acumulativos de referencia</h2>
               <ul>
-                {BAZAR_PRICING.cycles.map((c) => (
-                  <li key={c.id}>
-                    <strong>{c.label}:</strong> {formatCup(c.totalCup)} ({formatCup(c.monthlyEqCup)}/mes){c.savingCup > 0 ? ` · Ahorras ${formatCup(c.savingCup)}` : ''}
+                {BAZAR_RECHARGE_PACKAGES.map((pk) => (
+                  <li key={pk.id}>
+                    <strong>{pk.label}:</strong> {formatTokenRefMoney(pk.priceRef)} · +{pk.bazBonus.toLocaleString('es-ES')} BAZ · +{pk.daysAdded} días
                   </li>
                 ))}
               </ul>
             </article>
 
             <article className="bazar-help-card">
-              <h2>4. Catálogo propio o enlace a tu web</h2>
+              <h2>4. Catálogo propio, Modo Agente o enlace externo</h2>
               <p>
-                Puedes usar el catálogo nativo del Bazar (categorías, variantes, precios CUP/USD, carrito con envío a WhatsApp + copia en tu panel) o conectar tu tienda web externa si ya cuentas con una propia.
+                Puedes usar el catálogo nativo del Bazar (categorías, variantes, múltiples monedas, carrito con envío a WhatsApp + copia en tu panel), personalizar tu vitrina al instante con Modo Agente Pro o conectar tu tienda web externa.
               </p>
             </article>
           </div>
@@ -58,7 +70,7 @@ export function BazarAyudaPage() {
           <div className="bazar-help-cta">
             <Link to="/bazar/registro" className="btn bazar-btn-sky">Registrar mi negocio</Link>
             <a
-              href={whatsappLink('Hola Yolexis, tengo una consulta sobre el sistema de créditos de Bazar Studio Lexair.')}
+              href={whatsappLink('Hola Studio Lexair, tengo una consulta sobre los tokens BAZR y BAZ de Bazar Studio Lexair.')}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn--ghost"
