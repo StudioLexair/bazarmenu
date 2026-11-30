@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { formatCup } from '../data/repo';
-import { BAZAR_CATEGORIES, BAZAR_PRICING, type BazarCategory } from '../data/solutions';
+import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
+import { whatsappLink } from '../content';
+import { BAZAR_CATEGORIES, type BazarCategory } from '../data/solutions';
 import {
   BAZAR_COUNTRIES,
   CUBA_PROVINCES,
@@ -21,7 +22,7 @@ const REG_CATEGORIES = BAZAR_CATEGORIES.filter((c) => c.id !== 'Todos') as reado
 }[];
 
 export function BazarRegistroPage() {
-  useBazarHead('Registrar tu negocio · Bazar Studio Lexair');
+  useBazarHead('Registra tu negocio · Bazar Studio Lexair');
   const navigate = useNavigate();
 
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
@@ -55,9 +56,7 @@ export function BazarRegistroPage() {
   }, []);
 
   useEffect(() => {
-    if (!slugEdited) {
-      setSlug(slugifyBazar(name));
-    }
+    if (!slugEdited) setSlug(slugifyBazar(name));
   }, [name, slugEdited]);
 
   useEffect(() => {
@@ -85,7 +84,7 @@ export function BazarRegistroPage() {
     e.preventDefault();
     setError('');
     if (name.trim().length < 2) {
-      setError('Escribe el nombre de tu negocio.');
+      setError('Escribe el nombre de tu catálogo.');
       return;
     }
     if (catalogMode === 'external' && !/^https?:\/\//i.test(externalUrl.trim())) {
@@ -93,11 +92,11 @@ export function BazarRegistroPage() {
       return;
     }
     if (phoneDigits.replace(/\D/g, '').length < 6) {
-      setError('Escribe un teléfono o WhatsApp válido para recibir pedidos.');
+      setError('Escribe un número de teléfono o WhatsApp válido.');
       return;
     }
     if (!acceptTerms) {
-      setError('Debes aceptar las condiciones del servicio para continuar.');
+      setError('Acepta las condiciones del servicio para continuar.');
       return;
     }
 
@@ -147,83 +146,94 @@ export function BazarRegistroPage() {
         right={
           <>
             <Link to="/bazar" className="btn btn--ghost btn--small">Explorar Bazar</Link>
-            <Link to="/bazar/acceder" className="btn bazar-btn-sky btn--small">Acceder a mi panel</Link>
+            <Link to="/bazar/acceder" className="btn bazar-btn-sky btn--small">Acceder</Link>
           </>
         }
       />
 
       <main className="bazar-auth-main">
         <div className="container">
-          <div className="bazar-reg-grid">
-            <aside className="bazar-reg-info">
-              <span className="bazar-pill-sky">7 días gratis · $583.33 CUP de bienvenida</span>
+          <div className="bazar-signup-center">
+            {/* Tarjeta hero azul clarito centrada */}
+            <section className="bazar-signup-hero">
+              <div className="bazar-signup-hero__emblem">
+                <img src={logoBazarInline} alt="Bazar Studio Lexair" width={64} height={64} />
+              </div>
+              <span className="bazar-signup-hero__who">Bazar · Studio Lexair</span>
               <h1>Publica tu negocio en Bazar Studio Lexair</h1>
-              <p className="bazar-reg-lead">
-                Crea tu vitrina comercial con enlace propio, gestiona tu catálogo en vivo, recibe pedidos directos por WhatsApp y controla tu saldo de permanencia desde un panel claro.
+              <p className="bazar-signup-hero__msg">
+                ¡Hola! Estamos aquí para llevar tu negocio al siguiente nivel con tu propio catálogo digital conectado y listo para recibir pedidos. ¡Vamos a hacer crecer tu negocio juntos!
               </p>
 
-              <ul className="bazar-reg-benefits">
-                <li>
-                  <span className="bazar-reg-benefits__ico"><Icon name="check" size={16} /></span>
-                  <div>
-                    <strong>Catálogo listo al instante</strong>
-                    <p>Sube productos, precios CUP/USD, variantes y stock sin pagar desarrollo inicial.</p>
-                  </div>
-                </li>
-                <li>
-                  <span className="bazar-reg-benefits__ico"><Icon name="clock" size={16} /></span>
-                  <div>
-                    <strong>Créditos de permanencia transparentes</strong>
-                    <p>Arrancas con 7 días libres ($583.33 CUP). Luego recargas desde 83,33 CUP/día según el ciclo.</p>
-                  </div>
-                </li>
-                <li>
-                  <span className="bazar-reg-benefits__ico"><Icon name="whatsapp" size={16} /></span>
-                  <div>
-                    <strong>Pedidos sin comisiones</strong>
-                    <p>Todo lo que vendes entra directo a tu negocio por WhatsApp o en el panel de órdenes.</p>
-                  </div>
-                </li>
-              </ul>
-
-              <div id="planes" className="bazar-reg-plans">
-                <h2>Ciclos de permanencia luego de la prueba</h2>
-                <div className="bazar-reg-plans__list">
-                  {BAZAR_PRICING.cycles.map((c) => (
-                    <div key={c.id} className="bazar-reg-plan-row">
-                      <div>
-                        <strong>{c.label} {c.badge ? `(${c.badge})` : ''}</strong>
-                        <small>{c.savingCup > 0 ? `Ahorras ${formatCup(c.savingCup)}` : 'Pago estándar mensual'}</small>
-                      </div>
-                      <div className="bazar-reg-plan-row__price">
-                        <strong>{formatCup(c.totalCup)}</strong>
-                        <small>{formatCup(c.monthlyEqCup)}/mes</small>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <p className="bazar-reg-plans__foot">
-                  ¿Prefieres dominio propio separado + inclusión en el Bazar? Escríbenos desde <Link to="/bazar/ayuda">Ayuda y Planes</Link>.
-                </p>
+              <div className="bazar-signup-hero__cta">
+                <a href="#crear-catalogo" className="bazar-signup-scrollbtn">
+                  ↓ Regístrate
+                </a>
               </div>
-            </aside>
 
-            <section className="bazar-reg-card" aria-label="Formulario de registro de negocio">
+              <div className="bazar-signup-hero__help">
+                <span>¿Tienes dudas?</span>
+                <a
+                  href={whatsappLink('Hola Studio Lexair, quiero ayuda para registrar mi negocio en Bazar.')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Contáctame por WhatsApp
+                </a>
+              </div>
+
+              {/* Ilustración limpia de toldo de tienda en azul y blanco */}
+              <div className="bazar-signup-awning" aria-hidden="true">
+                <svg viewBox="0 0 340 90" width="260" height="70">
+                  <path d="M24 22 L40 0 H300 L316 22 Z" fill="#e0f2fe" />
+                  <g>
+                    <path d="M24 22 H72 V44 A24 20 0 0 1 24 44 Z" fill="#0369a1" />
+                    <path d="M72 22 H120 V44 A24 20 0 0 1 72 44 Z" fill="#ffffff" />
+                    <path d="M120 22 H168 V44 A24 20 0 0 1 120 44 Z" fill="#0369a1" />
+                    <path d="M168 22 H216 V44 A24 20 0 0 1 168 44 Z" fill="#ffffff" />
+                    <path d="M216 22 H264 V44 A24 20 0 0 1 216 44 Z" fill="#0369a1" />
+                    <path d="M264 22 H316 V44 A24 20 0 0 1 264 44 Z" fill="#ffffff" />
+                  </g>
+                  <rect x="44" y="54" width="252" height="36" rx="10" fill="#ffffff" opacity="0.96" />
+                  <rect x="128" y="64" width="84" height="14" rx="7" fill="#0284c7" opacity="0.24" />
+                </svg>
+              </div>
+            </section>
+
+            {/* Bloque informativo intermedio limpio */}
+            <section className="bazar-signup-why">
+              <span className="bazar-signup-eyebrow">
+                <Icon name="arrow" size={14} /> ¿POR QUÉ BAZAR STUDIO LEXAIR?
+              </span>
+              <h2>Tu catálogo online en minutos.</h2>
+              <p>
+                Catálogo al día, pedidos claros y contacto directo con tus clientes en un solo lugar. Plataforma rápida, interfaz sencilla y soporte humano cuando lo necesitas. Empiezas cuando quieras.
+              </p>
+              <Link to="/bazar" className="btn bazar-btn-sky">
+                <Icon name="arrow" size={14} /> Ver tiendas del Bazar
+              </Link>
+            </section>
+
+            {/* Formulario centrado */}
+            <section id="crear-catalogo" className="bazar-reg-card bazar-signup-formcard" aria-label="Formulario de registro de negocio">
               <div className="bazar-reg-card__head">
-                <h2>Crea tu tienda ahora</h2>
-                <p>Rellena los datos de tu negocio para activar tu enlace al instante.</p>
+                <span className="bazar-signup-eyebrow">
+                  <Icon name="arrow" size={14} /> CRÉATE UN CATÁLOGO
+                </span>
+                <h2>Registra tu negocio</h2>
+                <p>Completa estos datos y tendrás tu enlace y panel listos al instante.</p>
               </div>
 
               {sessionEmail && (
                 <div className="bazar-info-banner">
                   <Icon name="user" size={16} />
-                  <span>Sesión activa como <strong>{sessionEmail}</strong>. Este negocio quedará vinculado a tu cuenta.</span>
+                  <span>Sesión activa como <strong>{sessionEmail}</strong>. Tu nuevo catálogo quedará en tu cuenta.</span>
                 </div>
               )}
 
               <form onSubmit={handleSubmit} className="bazar-form">
                 <div className="bazar-field">
-                  <label htmlFor="bz-name">Nombre de tu negocio *</label>
+                  <label htmlFor="bz-name">Nombre del catálogo *</label>
                   <input
                     id="bz-name"
                     type="text"
@@ -254,6 +264,22 @@ export function BazarRegistroPage() {
                     {slugStatus === 'ok' && <span className="is-ok">Disponible · listo para usar</span>}
                     {slugStatus === 'taken' && <span className="is-err">Ese enlace ya existe. Elige otro.</span>}
                   </div>
+                </div>
+
+                <div className="bazar-field">
+                  <label htmlFor="bz-cat">Tipo de negocio *</label>
+                  <p className="bazar-field-hint">
+                    No te preocupes si no estás seguro del tipo de negocio. Puedes cambiar esta selección en cualquier momento después de registrarte.
+                  </p>
+                  <select
+                    id="bz-cat"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as Exclude<BazarCategory, 'Todos'>)}
+                  >
+                    {REG_CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="bazar-field">
@@ -291,19 +317,6 @@ export function BazarRegistroPage() {
                     />
                   </div>
                 )}
-
-                <div className="bazar-field">
-                  <label htmlFor="bz-cat">Categoría principal *</label>
-                  <select
-                    id="bz-cat"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as Exclude<BazarCategory, 'Todos'>)}
-                  >
-                    {REG_CATEGORIES.map((c) => (
-                      <option key={c.id} value={c.id}>{c.label}</option>
-                    ))}
-                  </select>
-                </div>
 
                 <div className="bazar-field-row">
                   <div className="bazar-field">
@@ -346,7 +359,7 @@ export function BazarRegistroPage() {
                     />
                   </div>
                   <div className="bazar-field">
-                    <label htmlFor="bz-phone">WhatsApp para pedidos *</label>
+                    <label htmlFor="bz-phone">Teléfono / WhatsApp *</label>
                     <div className="bazar-phone-input">
                       <span>{dial}</span>
                       <input
@@ -382,6 +395,7 @@ export function BazarRegistroPage() {
                           type={showPass ? 'text' : 'password'}
                           required
                           minLength={8}
+                          autoComplete="new-password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="••••••••"
@@ -412,7 +426,7 @@ export function BazarRegistroPage() {
                   className="btn bazar-btn-sky bazar-btn-block"
                   disabled={submitting || slugStatus === 'taken'}
                 >
-                  {submitting ? 'Activando tu negocio...' : 'Crear mi negocio gratis · 7 días de prueba'}
+                  {submitting ? 'Activando tu catálogo...' : 'Registrar mi negocio'}
                 </button>
 
                 <p className="bazar-auth-switch">

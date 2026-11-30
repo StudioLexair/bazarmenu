@@ -8,11 +8,15 @@ import { SiteAds } from './SiteAds';
 export function useBazarHead(title: string) {
   useEffect(() => {
     document.title = title;
+    const html = document.documentElement;
+    const prevScheme = html.style.colorScheme;
+    html.style.colorScheme = 'light';
     const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     const touchLink = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
     if (iconLink) iconLink.href = '/brand/logo-bazar-192.png';
     if (touchLink) touchLink.href = '/brand/logo-bazar-192.png';
     return () => {
+      html.style.colorScheme = prevScheme;
       if (iconLink) iconLink.href = '/icons/icon-192.png';
       if (touchLink) touchLink.href = '/icons/icon-192.png';
     };
@@ -84,7 +88,7 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
                   Contacta por WhatsApp
                 </a>
               </li>
-              <li><Link to="/bazar/registro#planes">Planes y créditos de permanencia</Link></li>
+              <li><Link to="/bazar/ayuda">Créditos de permanencia</Link></li>
             </ul>
           </div>
 
@@ -100,7 +104,7 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
 
         <div className="container bazar-footer__bottom">
           <span>© {new Date().getFullYear()} Bazar Studio Lexair · Todos los derechos reservados</span>
-          <span>7 días gratis · Sin comisiones por venta</span>
+          <span>Sin comisiones por venta · Tu vitrina propia</span>
         </div>
       </footer>
 

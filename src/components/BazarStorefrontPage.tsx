@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   fetchBazarStoreBySlug,
+  formatConvertedPrice,
   permanenceSummary,
   placeBazarStoreOrder,
+  resolveBusinessCurrencies,
   type BazarBusiness,
+  type BazarCurrencyEntry,
   type BazarProduct,
   type BazarStoreCategory,
 } from '../lib/bazar';
@@ -25,6 +28,7 @@ export function BazarStorefrontPage() {
   const [loading, setLoading] = useState(true);
 
   const [activeCatId, setActiveCatId] = useState<string>('all');
+  const [selectedCurCode, setSelectedCurCode] = useState<string>('');
   const [q, setQ] = useState('');
   const [cart, setCart] = useState<CartRow[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
@@ -59,6 +63,19 @@ export function BazarStorefrontPage() {
       mounted = false;
     };
   }, [slug]);
+
+  const storeCurrencies = useMemo(
+    () => resolveBusinessCurrencies(business).filter((c) => c.active),
+    [business],
+  );
+  const activeCurrency: BazarCurrencyEntry = useMemo(
+    () =>
+      storeCurrencies.find((c) => c.code === selectedCurCode) ||
+      storeCurrencies.find((c) => c.is_default) ||
+      storeCurrencies[0] ||
+      { code: 'CUP', symbol: '$', name: 'Peso Cubano', rate_to_cup: 1, active: true, is_default: true },
+    [storeCurrencies, selectedCurCode],
+  );
 
   const filteredProducts = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -290,6 +307,20 @@ export function BazarStorefrontPage() {
                     placeholder="Buscar producto en esta tienda..."
                   />
                 </div>
+                {storeCurrencies.length > 1 && (
+                  <div className="bazar-store-cats" aria-label="Selector de moneda">
+                    {storeCurrencies.map((c) => (
+                      <button
+                        key={c.code}
+                        type="button"
+                        className={activeCurrency.code === c.code ? 'is-active' : ''}
+                        onClick={() => setSelectedCurCode(c.code)}
+                      >
+                        {c.code}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {filteredProducts.length === 0 ? (
@@ -307,9 +338,10 @@ export function BazarStorefrontPage() {
                 <div className="bazar-product-grid">
                   {filteredProducts.map((p) => {
                     const soldOut = p.stock_qty !== null && p.stock_qty <= 0;
-                    const usdHint =
-                      business.usd_rate > 0
-                        ? `≈ ${(Number(p.price_cup) / Number(business.usd_rate)).toFixed(2)} USD`
+                    const priceFormatted = formatConvertedPrice(Number(p.price_cup || 0), activeCurrency);
+                    const compareFormatted =
+                      p.compare_price_cup && p.compare_price_cup > p.price_cup
+                        ? formatConvertedPrice(Number(p.compare_price_cup), activeCurrency)
                         : '';
                     return (
                       <article key={p.id} className="bazar-product-card">
@@ -322,15 +354,10 @@ export function BazarStorefrontPage() {
                           <h3>{p.title}</h3>
                           {p.description && <p className="bazar-product-card__desc">{p.description}</p>}
                           <div className="bazar-product-card__prices">
-                            <p className="bazar-product-card__price">
-                              {Number(p.price_cup).toLocaleString('es-ES')} {p.currency || business.currency || 'CUP'}
-                            </p>
-                            {p.compare_price_cup && p.compare_price_cup > p.price_cup && (
-                              <span className="bazar-product-card__compare">
-                                {Number(p.compare_price_cup).toLocaleString('es-ES')}
-                              </span>
+                            <p className="bazar-product-card__price">{priceFormatted}</p>
+                            {compareFormatted && (
+                              <span className="bazar-product-card__compare">{compareFormatted}</span>
                             )}
-                            {usdHint && <small className="bazar-product-card__usd">{usdHint}</small>}
                           </div>
 
                           <div className="bazar-product-card__actions">

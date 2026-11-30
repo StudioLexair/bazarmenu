@@ -1,31 +1,17 @@
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { CUBA_PROVINCE_COORDS } from '../lib/bazar';
 import { Icon } from './Icon';
 
-// Selector geográfico interactivo autónomo (sin dependencia de mapas externos bloqueados o lentos):
-// Cuba abarca aprox. lat [19.8, 23.3] y lng [-84.95, -74.12].
-const LAT_MIN = 19.75;
-const LAT_MAX = 23.35;
-const LNG_MIN = -85.05;
-const LNG_MAX = -74.05;
-
-function toPercent(lat: number, lng: number) {
-  const x = ((lng - LNG_MIN) / (LNG_MAX - LNG_MIN)) * 100;
-  const y = ((LAT_MAX - lat) / (LAT_MAX - LAT_MIN)) * 100;
-  return {
-    x: Math.min(98, Math.max(2, x)),
-    y: Math.min(96, Math.max(4, y)),
-  };
-}
-
-function fromPercent(xPct: number, yPct: number) {
-  const lng = LNG_MIN + (xPct / 100) * (LNG_MAX - LNG_MIN);
-  const lat = LAT_MAX - (yPct / 100) * (LAT_MAX - LAT_MIN);
-  return {
-    lat: Number(lat.toFixed(5)),
-    lng: Number(lng.toFixed(5)),
-  };
-}
+const PIN_HTML = `
+  <div style="width:32px;height:40px;display:grid;place-items:center;filter:drop-shadow(0 4px 8px rgba(2,132,199,0.45));">
+    <svg viewBox="0 0 24 24" width="32" height="32" fill="#0284c7" stroke="#ffffff" stroke-width="1.8">
+      <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/>
+      <circle cx="12" cy="10" r="2.8" fill="#ffffff" stroke="none"/>
+    </svg>
+  </div>
+`;
 
 export function BazarMapPicker({
   lat,
@@ -38,118 +24,186 @@ export function BazarMapPicker({
   province: string;
   onChange: (coords: { lat: number; lng: number }) => void;
 }) {
-  const [zoom, setZoom] = useState(1);
-  const [gpsError, setGpsError] = useState('');
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const markerRef = useRef<L.Marker | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
-  const pin = toPercent(lat, lng);
+  const [searchQ, setSearchQ] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [msg, setMsg] = useState('');
 
-  const handleMapClick = (e: MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
-    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-    onChange(fromPercent(xPct, yPct));
-  };
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))) return;
+
+    const map = L.map(el, {
+      center: [lat, lng],
+      zoom: 14,
+      zoomControl: false,
+      attributionControl: false,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+    }).addTo(map);
+
+    const icon = L.divIcon({
+      html: PIN_HTML,
+      className: 'bazar-leaflet-pin',
+      iconSize: [32, 40],
+      iconAnchor: [16, 36],
+    });
+
+    const marker = L.marker([lat, lng], { icon, draggable: true }).addTo(map);
+
+    marker.on('dragend', () => {
+      const p = marker.getLatLng();
+      onChangeRef.current({ lat: Number(p.lat.toFixed(6)), lng: Number(p.lng.toFixed(6)) });
+    });
+
+    map.on('click', (ev: L.LeafletMouseEvent) => {
+      marker.setLatLng(ev.latlng);
+      onChangeRef.current({
+        lat: Number(ev.latlng.lat.toFixed(6)),
+        lng: Number(ev.latlng.lng.toFixed(6)),
+      });
+    });
+
+    mapRef.current = map;
+    markerRef.current = marker;
+
+    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 200);
+    return () => {
+      window.clearTimeout(resizeTimer);
+      map.remove();
+      mapRef.current = null;
+      markerRef.current = null;
+    };
+    // Solo se inicializa una vez el contenedor DOM; las actualizaciones de lat/lng se sincronizan abajo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!mapRef.current || !markerRef.current) return;
+    markerRef.current.setLatLng([lat, lng]);
+    mapRef.current.panTo([lat, lng], { animate: true });
+  }, [lat, lng]);
 
   const centerProvince = () => {
+    setMsg('');
     const coords = CUBA_PROVINCE_COORDS[province] ?? CUBA_PROVINCE_COORDS['Villa Clara'];
     onChange({ lat: coords[0], lng: coords[1] });
+    mapRef.current?.setView(coords, 14);
   };
 
   const useBrowserGps = () => {
-    setGpsError('');
+    setMsg('');
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsError('Tu navegador no admite geolocalización.');
+      setMsg('Tu navegador no admite geolocalización.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        onChange({
-          lat: Number(pos.coords.latitude.toFixed(5)),
-          lng: Number(pos.coords.longitude.toFixed(5)),
-        });
+        const next = {
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        };
+        onChange(next);
+        mapRef.current?.setView([next.lat, next.lng], 16);
       },
-      () => setGpsError('No se pudo obtener la ubicación GPS. Toca directamente sobre el mapa.'),
-      { timeout: 6000 },
+      () => setMsg('No se pudo obtener tu GPS. Arrastra el pin o toca directamente en el mapa.'),
+      { timeout: 7000 },
     );
+  };
+
+  const searchAddress = async () => {
+    const q = searchQ.trim();
+    if (!q) return;
+    setMsg('');
+    setSearching(true);
+    try {
+      const fullQ = province ? `${q}, ${province}, Cuba` : q;
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(fullQ)}`,
+      );
+      const data = (await r.json()) as Array<{ lat: string; lon: string }>;
+      if (data[0]) {
+        const next = {
+          lat: Number(Number(data[0].lat).toFixed(6)),
+          lng: Number(Number(data[0].lon).toFixed(6)),
+        };
+        onChange(next);
+        mapRef.current?.setView([next.lat, next.lng], 16);
+      } else {
+        setMsg('No encontramos esa dirección exacta; ajusta el pin tocando el mapa.');
+      }
+    } catch {
+      setMsg('No pudimos buscar la dirección. Toca el mapa directamente.');
+    } finally {
+      setSearching(false);
+    }
   };
 
   return (
     <div className="bazar-map-box">
-      <div className="bazar-map-toolbar">
-        <span className="bazar-map-hint">Toca cualquier punto del mapa para fijar la posición exacta de tu negocio</span>
-        <div className="bazar-map-btns">
-          <button type="button" className="btn btn--ghost btn--small" onClick={centerProvince}>
-            Centrar en {province || 'Cuba'}
-          </button>
-          <button type="button" className="btn btn--ghost btn--small" onClick={useBrowserGps}>
-            <Icon name="pin" size={14} /> Usar mi GPS
-          </button>
-        </div>
+      <div className="bazar-map-searchrow">
+        <input
+          type="search"
+          value={searchQ}
+          onChange={(e) => setSearchQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              void searchAddress();
+            }
+          }}
+          placeholder="Buscar calle, parque o zona..."
+          aria-label="Buscar dirección en el mapa"
+        />
+        <button type="button" className="btn btn--ghost btn--small" onClick={() => void searchAddress()} disabled={searching}>
+          {searching ? 'Buscando...' : 'Buscar'}
+        </button>
+        <button type="button" className="btn btn--ghost btn--small" onClick={centerProvince}>
+          {province || 'Centrar'}
+        </button>
+        <button type="button" className="btn bazar-btn-sky btn--small" onClick={useBrowserGps}>
+          <Icon name="pin" size={14} /> Mi GPS
+        </button>
       </div>
 
-      <div
-        className="bazar-map-stage"
-        role="button"
-        tabIndex={0}
-        aria-label="Mapa para seleccionar ubicación del negocio"
-        onClick={handleMapClick}
-      >
-        <div className="bazar-map-zoom-controls" onClick={(e) => e.stopPropagation()}>
-          <button type="button" aria-label="Acercar" onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.15).toFixed(2))))}>+</button>
-          <button type="button" aria-label="Alejar" onClick={() => setZoom((z) => Math.max(1, Number((z - 0.15).toFixed(2))))}>-</button>
-        </div>
-
-        <svg
-          viewBox="0 0 800 300"
-          className="bazar-map-svg"
-          style={{ transform: `scale(${zoom})`, transformOrigin: `${pin.x}% ${pin.y}%` }}
-          aria-hidden="true"
-        >
-          <defs>
-            <pattern id="bzMapGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#bae6fd" strokeWidth="0.7" opacity="0.55" />
-            </pattern>
-          </defs>
-          <rect width="800" height="300" fill="#e0f2fe" />
-          <rect width="800" height="300" fill="url(#bzMapGrid)" />
-          {/* Silueta simplificada del archipiélago cubano */}
-          <path
-            d="M42 128 C68 106, 118 82, 178 72 C228 62, 266 56, 308 62 C354 70, 396 86, 444 106 C495 126, 548 148, 608 178 C646 198, 692 206, 738 202 C754 200, 766 212, 754 226 C722 246, 668 250, 622 244 C578 238, 538 220, 496 202 C448 182, 396 154, 344 140 C292 124, 240 120, 186 126 C138 130, 96 146, 56 150 C38 152, 32 138, 42 128 Z"
-            fill="#ffffff"
-            stroke="#7dd3fc"
-            strokeWidth="2.5"
-          />
-          <circle cx="195" cy="158" r="14" fill="#ffffff" stroke="#7dd3fc" strokeWidth="2" />
-          {/* Referencias de ciudades principales */}
-          {Object.entries(CUBA_PROVINCE_COORDS).map(([prov, [pLat, pLng]]) => {
-            const pt = toPercent(pLat, pLng);
-            const cx = (pt.x / 100) * 800;
-            const cy = (pt.y / 100) * 300;
-            return (
-              <g key={prov}>
-                <circle cx={cx} cy={cy} r={prov === province ? 4.5 : 2.5} fill={prov === province ? '#0284c7' : '#94a3b8'} />
-              </g>
-            );
-          })}
-        </svg>
-
-        <div className="bazar-map-pin" style={{ left: `${pin.x}%`, top: `${pin.y}%` }} aria-hidden="true">
-          <Icon name="pin" size={26} />
+      <div className="bazar-map-stage bazar-map-stage--leaflet">
+        <div ref={containerRef} className="bazar-leaflet-canvas" aria-label="Mapa interactivo de ubicación" />
+        <div className="bazar-map-zoom-controls">
+          <button
+            type="button"
+            aria-label="Acercar mapa"
+            onClick={() => mapRef.current?.zoomIn()}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            aria-label="Alejar mapa"
+            onClick={() => mapRef.current?.zoomOut()}
+          >
+            −
+          </button>
         </div>
       </div>
 
       <div className="bazar-map-coords">
-        <span>Lat: <strong>{lat.toFixed(4)}</strong> · Lng: <strong>{lng.toFixed(4)}</strong></span>
+        <span>Lat: <strong>{lat.toFixed(5)}</strong> · Lng: <strong>{lng.toFixed(5)}</strong> (toca o arrastra el pin azul)</span>
         <a
-          href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=15/${lat}/${lng}`}
+          href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`}
           target="_blank"
           rel="noopener noreferrer"
         >
-          Ver punto en mapa externo <Icon name="external" size={12} />
+          Abrir mapa completo <Icon name="external" size={12} />
         </a>
       </div>
-      {gpsError && <p className="bazar-form-err">{gpsError}</p>}
+      {msg && <p className="bazar-form-err">{msg}</p>}
     </div>
   );
 }

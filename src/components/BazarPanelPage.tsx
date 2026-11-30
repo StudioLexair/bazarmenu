@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import QRCode from 'qrcode';
 import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { whatsappLink } from '../content';
+import { formatCup } from '../data/repo';
 import { BAZAR_CATEGORIES, type BazarCategory } from '../data/solutions';
 import {
   BAZAR_COUNTRIES,
@@ -16,6 +18,7 @@ import {
   permanenceSummary,
   publicStoreUrl,
   requestBazarRecharge,
+  resolveBusinessCurrencies,
   saveBazarProduct,
   saveStoreCategory,
   signOutBazarMerchant,
@@ -24,6 +27,7 @@ import {
   updateBazarPassword,
   type BazarBusiness,
   type BazarCreditEntry,
+  type BazarCurrencyEntry,
   type BazarOrder,
   type BazarOrderStatus,
   type BazarProduct,
@@ -51,6 +55,15 @@ const REG_CATS = BAZAR_CATEGORIES.filter((c) => c.id !== 'Todos') as readonly {
   label: string;
 }[];
 
+const LEDGER_LABELS: Record<BazarCreditEntry['kind'], string> = {
+  bono_prueba: 'Bono inicial',
+  recarga: 'Recarga acreditada',
+  consumo_diario: 'Consumo diario',
+  ajuste_admin: 'Ajuste',
+  referido: 'Referido',
+  solicitud_recarga: 'Solicitud',
+};
+
 export function BazarPanelPage() {
   useBazarHead('Panel de Negocio · Bazar Studio Lexair');
   const navigate = useNavigate();
@@ -61,12 +74,15 @@ export function BazarPanelPage() {
   const [activeBizId, setActiveBizId] = useState<string>('');
   const [tab, setTab] = useState<PanelTab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [categories, setCategories] = useState<BazarStoreCategory[]>([]);
   const [products, setProducts] = useState<BazarProduct[]>([]);
   const [orders, setOrders] = useState<BazarOrder[]>([]);
   const [ledger, setLedger] = useState<BazarCreditEntry[]>([]);
   const [loadingStore, setLoadingStore] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
@@ -122,8 +138,24 @@ export function BazarPanelPage() {
     if (biz?.id) void reloadStoreData(biz.id);
   }, [biz?.id, reloadStoreData]);
 
-  // ---------- Estado editable Info del negocio ----------
+  // Genera QR del enlace público de la tienda para compartir rápido desde Resumen
+  useEffect(() => {
+    if (!biz) return;
+    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://studiolexair.ddns.net';
+    const url = biz.catalog_mode === 'external' && biz.external_url ? biz.external_url : `${origin}/bazar/tienda/${biz.slug}`;
+    QRCode.toDataURL(url, { width: 160, margin: 1, color: { dark: '#0369a1', light: '#ffffff' } })
+      .then(setQrDataUrl)
+      .catch(() => setQrDataUrl(''));
+  }, [biz]);
+
+  // ---------- Info del negocio & Monedas ----------
   const [infoForm, setInfoForm] = useState<Partial<BazarBusiness>>({});
+  const [currenciesList, setCurrenciesList] = useState<BazarCurrencyEntry[]>([]);
+  const [newCurCode, setNewCurCode] = useState('');
+  const [newCurSymbol, setNewCurSymbol] = useState('$');
+  const [newCurName, setNewCurName] = useState('');
+  const [newCurRate, setNewCurRate] = useState('');
   const [savingInfo, setSavingInfo] = useState(false);
 
   useEffect(() => {
@@ -153,6 +185,7 @@ export function BazarPanelPage() {
       marquee_text: biz.marquee_text,
       is_listed: biz.is_listed,
     });
+    setCurrenciesList(resolveBusinessCurrencies(biz));
   }, [biz]);
 
   const handleImageUpload = async (
@@ -192,12 +225,67 @@ export function BazarPanelPage() {
     try {
       const updated = await updateBazarBusiness(biz.id, infoForm);
       setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
-      flash('ok', 'Datos del negocio guardados correctamente.');
+      flash('ok', 'Datos del negocio guardados.');
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'Error al guardar.');
     } finally {
       setSavingInfo(false);
     }
+  };
+
+  const saveCurrenciesConfig = async (nextList: BazarCurrencyEntry[]) => {
+    if (!biz) return;
+    const def = nextList.find((c) => c.is_default) ?? nextList[0];
+    const usd = nextList.find((c) => c.code === 'USD' && c.active);
+    setSavingInfo(true);
+    try {
+      const updated = await updateBazarBusiness(biz.id, {
+        currencies_json: nextList,
+        currency: def?.code || 'CUP',
+        usd_rate: usd ? Number(usd.rate_to_cup) : Number(infoForm.usd_rate || 0),
+      });
+      setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      setCurrenciesList(resolveBusinessCurrencies(updated));
+      flash('ok', 'Monedas y tasas actualizadas.');
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : 'No se pudieron guardar las monedas.');
+    } finally {
+      setSavingInfo(false);
+    }
+  };
+
+  const handleAddCurrency = async (e: FormEvent) => {
+    e.preventDefault();
+    const code = newCurCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    const rate = Number(newCurRate);
+    if (code.length < 2) {
+      flash('err', 'Escribe un código válido de moneda (ej. EUR, MLC, ZELLE).');
+      return;
+    }
+    if (!Number.isFinite(rate) || rate <= 0) {
+      flash('err', 'La tasa de cambio en CUP debe ser mayor que 0.');
+      return;
+    }
+    if (currenciesList.some((c) => c.code === code)) {
+      flash('err', `La moneda ${code} ya existe. Puedes editar su tasa arriba.`);
+      return;
+    }
+    const next: BazarCurrencyEntry[] = [
+      ...currenciesList,
+      {
+        code,
+        symbol: newCurSymbol.trim() || '$',
+        name: newCurName.trim() || code,
+        rate_to_cup: rate,
+        active: true,
+        is_default: false,
+      },
+    ];
+    setCurrenciesList(next);
+    setNewCurCode('');
+    setNewCurName('');
+    setNewCurRate('');
+    await saveCurrenciesConfig(next);
   };
 
   // ---------- Categorías internas ----------
@@ -332,6 +420,7 @@ export function BazarPanelPage() {
   // ---------- Recargas / Créditos de permanencia ----------
   const [rechargeAmount, setRechargeAmount] = useState('2500');
   const [rechargeCycle, setRechargeCycle] = useState('mensual');
+  const [rechargeMethod, setRechargeMethod] = useState<'Transfermóvil' | 'EnZona' | 'Efectivo'>('Transfermóvil');
   const [rechargeNote, setRechargeNote] = useState('');
   const [requestingRecharge, setRequestingRecharge] = useState(false);
 
@@ -345,9 +434,10 @@ export function BazarPanelPage() {
     }
     setRequestingRecharge(true);
     try {
-      const entry = await requestBazarRecharge(biz.id, amount, rechargeCycle, rechargeNote.trim());
+      const note = `${rechargeMethod}${rechargeNote.trim() ? ` · ${rechargeNote.trim()}` : ''}`;
+      const entry = await requestBazarRecharge(biz.id, amount, rechargeCycle, note);
       await reloadStoreData(biz.id);
-      flash('ok', `Solicitud ${entry.reference} registrada. Envía el comprobante por WhatsApp para acreditarla.`);
+      flash('ok', `Solicitud ${entry.reference} creada. Envíala por WhatsApp para acreditarla.`);
       setRechargeNote('');
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'No pudimos registrar la solicitud.');
@@ -379,7 +469,7 @@ export function BazarPanelPage() {
             <p>Accede con el correo y contraseña con los que registraste tu negocio en Bazar Studio Lexair.</p>
             <div className="bazar-empty-state__actions">
               <Link to="/bazar/acceder" className="btn bazar-btn-sky">Acceder a mi cuenta</Link>
-              <Link to="/bazar/registro" className="btn btn--ghost">Registrar negocio (7 días gratis)</Link>
+              <Link to="/bazar/registro" className="btn btn--ghost">Registrar negocio</Link>
             </div>
           </section>
         </div>
@@ -394,7 +484,7 @@ export function BazarPanelPage() {
           <section className="bazar-empty-state">
             <div className="bazar-empty-state__icon"><Icon name="store" size={34} /></div>
             <h2>Todavía no tienes un negocio registrado</h2>
-            <p>Tu sesión ({userEmail}) está activa. Crea ahora tu primera tienda con 7 días gratis.</p>
+            <p>Tu sesión ({userEmail}) está activa. Crea ahora tu primera tienda.</p>
             <div className="bazar-empty-state__actions">
               <Link to="/bazar/registro" className="btn bazar-btn-sky">+ Crear mi primer negocio</Link>
               <button
@@ -413,6 +503,11 @@ export function BazarPanelPage() {
 
   const perm = permanenceSummary(biz);
   const storeHref = publicStoreUrl(biz);
+  const fullStoreUrl =
+    typeof window !== 'undefined'
+      ? (storeHref.startsWith('http') ? storeHref : `${window.location.origin}${storeHref}`)
+      : `https://studiolexair.ddns.net${storeHref}`;
+
   const filteredProds = products.filter((p) => {
     const t = prodSearch.trim().toLowerCase();
     return !t || `${p.title} ${p.bazar_category} ${p.description}`.toLowerCase().includes(t);
@@ -452,31 +547,35 @@ export function BazarPanelPage() {
     },
   ];
 
-  return (
-    <div className="bazar-market bazar-panel-shell">
-      {/* Barra móvil */}
-      <div className="bazar-panel-mobilebar">
-        <button type="button" className="btn btn--ghost btn--small" onClick={() => setSidebarOpen((o) => !o)}>
-          ☰ Menú
-        </button>
-        <strong>{biz.name}</strong>
-        <span className={`bazar-bal-pill is-${perm.tone}`}>{formatMoneyCup(perm.creditsCup)}</span>
-      </div>
+  const activeNavLabel = navItems.flatMap((g) => g.items).find((i) => i.id === tab)?.label ?? 'Panel';
+  const rechargeDaysEst = Math.max(0, Math.floor((Number(rechargeAmount) || 0) / perm.dailyRateCup));
+  const coveragePct = Math.min(100, Math.max(4, Math.round((perm.daysLeft / 30) * 100)));
 
-      {/* Sidebar izquierdo */}
+  const handleToggleSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+      setSidebarOpen((o) => !o);
+    } else {
+      setSidebarCollapsed((c) => !c);
+    }
+  };
+
+  return (
+    <div className={`bazar-market bazar-panel-shell ${sidebarCollapsed ? 'is-collapsed' : ''}`}>
+      {sidebarOpen && <div className="bazar-panel-backdrop" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
+
+      {/* Sidebar izquierdo desplegable / colapsable */}
       <aside className={`bazar-panel-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
         <div className="bazar-panel-brand">
-          <Link to="/bazar" className="bazar-brand-pill">
+          <Link to="/bazar" className="bazar-brand-pill" title="Ir al directorio Bazar">
             <img src={logoBazarInline} alt="" width={34} height={34} className="bazar-brand-pill__img" />
-            <div>
+            <div className="bazar-panel-brand__text">
               <strong>Bazar Lexair</strong>
               <small>Panel de comercio</small>
             </div>
           </Link>
-          <button type="button" className="bazar-panel-close" onClick={() => setSidebarOpen(false)}>×</button>
+          <button type="button" className="bazar-panel-close" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú">×</button>
         </div>
 
-        {/* Selector de negocio */}
         <div className="bazar-panel-bizbox">
           {businesses.length > 1 ? (
             <select
@@ -491,7 +590,7 @@ export function BazarPanelPage() {
           ) : (
             <div className="bazar-panel-bizname">
               <img src={biz.logo_url || '/brand/logo-bazar-192.png'} alt="" width={32} height={32} />
-              <div>
+              <div className="bazar-panel-bizname__meta">
                 <strong>{biz.name}</strong>
                 <span>/bazar/tienda/{biz.slug}</span>
               </div>
@@ -506,16 +605,13 @@ export function BazarPanelPage() {
           </div>
         </div>
 
-        {/* Widget de Créditos de Permanencia */}
         <div className={`bazar-perm-card is-${perm.tone}`}>
           <div className="bazar-perm-card__top">
-            <span>Saldo de permanencia</span>
-            <span className="bazar-perm-badge">{perm.isTrial ? 'Prueba 7 días' : 'Plan Bazar'}</span>
+            <span>Saldo</span>
+            <span className="bazar-perm-badge">{perm.daysLeft}d</span>
           </div>
           <div className="bazar-perm-card__amount">{formatMoneyCup(perm.creditsCup)}</div>
-          <p className="bazar-perm-card__meta">
-            {perm.label} · vence {perm.activeUntilFormatted}
-          </p>
+          <p className="bazar-perm-card__meta">Vence {perm.activeUntilFormatted}</p>
           <button
             type="button"
             className="btn bazar-btn-sky btn--small bazar-btn-block"
@@ -524,7 +620,7 @@ export function BazarPanelPage() {
               setSidebarOpen(false);
             }}
           >
-            Recargar permanencia
+            Recargar
           </button>
         </div>
 
@@ -536,13 +632,14 @@ export function BazarPanelPage() {
                 <button
                   key={it.id}
                   type="button"
+                  title={it.label}
                   className={`bazar-panel-nav__btn ${tab === it.id ? 'is-active' : ''}`}
                   onClick={() => {
                     setTab(it.id);
                     setSidebarOpen(false);
                   }}
                 >
-                  <Icon name={it.icon} size={16} />
+                  <Icon name={it.icon} size={17} />
                   <span>{it.label}</span>
                 </button>
               ))}
@@ -551,7 +648,7 @@ export function BazarPanelPage() {
         </nav>
 
         <div className="bazar-panel-foot">
-          <Link to="/bazar" className="bazar-panel-foot__link">← Ir al directorio Bazar</Link>
+          <Link to="/bazar" className="bazar-panel-foot__link">← Directorio Bazar</Link>
           <button
             type="button"
             className="bazar-panel-foot__logout"
@@ -562,798 +659,942 @@ export function BazarPanelPage() {
         </div>
       </aside>
 
-      {/* Contenido principal */}
-      <main className="bazar-panel-main">
-        {toast && (
-          <div className={`bazar-toast is-${toast.kind}`} role="status">
-            {toast.text}
-          </div>
-        )}
-
-        {tab === 'dashboard' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Resumen de {biz.name}</h1>
-                <p>Estado en vivo de tu catálogo, pedidos y saldo de permanencia.</p>
-              </div>
-              <a href={storeHref} target="_blank" rel="noopener noreferrer" className="btn bazar-btn-sky btn--small">
-                Abrir tienda pública <Icon name="external" size={14} />
-              </a>
-            </header>
-
-            <div className="bazar-kpi-grid">
-              <div className="bazar-kpi-card">
-                <span>Saldo de permanencia</span>
-                <strong className={`is-${perm.tone}`}>{formatMoneyCup(perm.creditsCup)}</strong>
-                <small>{perm.daysLeft} días restantes · {perm.dailyRateCup.toFixed(2)} CUP/día</small>
-              </div>
-              <div className="bazar-kpi-card">
-                <span>Productos activos</span>
-                <strong>{products.filter((p) => p.active).length}</strong>
-                <small>{categories.length} categorías en tienda</small>
-              </div>
-              <div className="bazar-kpi-card">
-                <span>Pedidos recibidos</span>
-                <strong>{orders.length || biz.orders_count}</strong>
-                <small>{orders.filter((o) => o.status === 'pendiente').length} pendientes por atender</small>
-              </div>
-              <div className="bazar-kpi-card">
-                <span>Visitas registradas</span>
-                <strong>{biz.views_count}</strong>
-                <small>{biz.verified ? 'Negocio verificado' : 'Activo en el directorio'}</small>
-              </div>
-            </div>
-
-            <div className="bazar-panel-card">
-              <h2>Checklist rápido para vender más</h2>
-              <div className="bazar-checklist">
-                <button type="button" onClick={() => setTab('info')} className={biz.logo_url ? 'is-done' : ''}>
-                  <strong>1. Sube tu logotipo, portada y ubicación en mapa</strong>
-                  <span>{biz.logo_url ? 'Completado' : 'Pendiente →'}</span>
-                </button>
-                <button type="button" onClick={() => setTab('products')} className={products.length > 0 ? 'is-done' : ''}>
-                  <strong>2. Publica tus primeros productos y precios</strong>
-                  <span>{products.length > 0 ? `${products.length} cargados` : 'Agregar producto →'}</span>
-                </button>
-                <button type="button" onClick={() => setTab('billing')} className={!perm.isPaused ? 'is-done' : ''}>
-                  <strong>3. Mantén tu saldo de permanencia por encima de 0 CUP</strong>
-                  <span>{perm.daysLeft} días disponibles</span>
-                </button>
-              </div>
+      {/* Zona derecha: Topbar fija con botón hamburguesa + contenido centrado */}
+      <div className="bazar-panel-workspace">
+        <header className="bazar-panel-topbar">
+          <div className="bazar-panel-topbar__left">
+            <button
+              type="button"
+              className="bazar-burger-btn"
+              onClick={handleToggleSidebar}
+              aria-label={sidebarCollapsed ? 'Expandir menú lateral' : 'Encoger o desplegar menú lateral'}
+              title="Desplegar / encoger panel"
+            >
+              <Icon name="menu" size={20} />
+            </button>
+            <div className="bazar-panel-topbar__crumb">
+              <strong>{activeNavLabel}</strong>
+              <span>{biz.name}</span>
             </div>
           </div>
-        )}
 
-        {tab === 'info' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Info del negocio</h1>
-                <p>Edita tu imagen, categorías en el Bazar, descripción, dirección exacta y horarios.</p>
-              </div>
-            </header>
-
-            <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
-              <div className="bazar-media-uploads">
-                <div className="bazar-upload-box">
-                  <label>Imagen del perfil (Logo)</label>
-                  <div className="bazar-upload-preview is-logo">
-                    <img src={infoForm.logo_url || '/brand/logo-bazar-192.png'} alt="Logo del negocio" />
-                    <label className="btn btn--ghost btn--small">
-                      Cambiar logo
-                      <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'logo_url')} />
-                    </label>
-                  </div>
-                </div>
-
-                <div className="bazar-upload-box">
-                  <label>Imagen de portada</label>
-                  <div className="bazar-upload-preview is-cover">
-                    <img src={infoForm.cover_url || '/portfolio/yoleshop-desktop.webp'} alt="Portada del negocio" />
-                    <label className="btn btn--ghost btn--small">
-                      Cambiar portada
-                      <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'cover_url')} />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bazar-field-row">
-                <div className="bazar-field">
-                  <label>Nombre del negocio *</label>
-                  <input
-                    type="text"
-                    required
-                    value={infoForm.name ?? ''}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, name: e.target.value }))}
-                  />
-                </div>
-                <div className="bazar-field">
-                  <label>Modo de catálogo</label>
-                  <select
-                    value={infoForm.catalog_mode ?? 'bazar'}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, catalog_mode: e.target.value as 'bazar' | 'external' }))}
-                  >
-                    <option value="bazar">Catálogo nativo dentro del Bazar</option>
-                    <option value="external">Enlazar mi web externa</option>
-                  </select>
-                </div>
-              </div>
-
-              {infoForm.catalog_mode === 'external' && (
-                <div className="bazar-field">
-                  <label>Enlace de tu tienda externa</label>
-                  <input
-                    type="url"
-                    value={infoForm.external_url ?? ''}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, external_url: e.target.value }))}
-                    placeholder="https://..."
-                  />
-                </div>
-              )}
-
-              <div className="bazar-field">
-                <label>Categorías en el Bazar (hasta 3)</label>
-                <div className="bazar-tag-picker">
-                  {REG_CATS.map((c) => {
-                    const selected = (infoForm.categories ?? []).includes(c.id);
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        className={`bazar-tag-chip ${selected ? 'is-active' : ''}`}
-                        onClick={() => toggleCategoryTag(c.id)}
-                      >
-                        {c.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="bazar-field">
-                <label>Descripción del negocio</label>
-                <textarea
-                  rows={3}
-                  value={infoForm.description ?? ''}
-                  onChange={(e) => setInfoForm((p) => ({ ...p, description: e.target.value }))}
-                  placeholder="Cuéntale a los clientes qué vendes, horarios de entrega o métodos de pago..."
-                />
-              </div>
-
-              <div className="bazar-field-row">
-                <div className="bazar-field">
-                  <label>País</label>
-                  <select
-                    value={infoForm.country ?? 'Cuba'}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, country: e.target.value }))}
-                  >
-                    {BAZAR_COUNTRIES.map((c) => (
-                      <option key={c.name} value={c.name}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="bazar-field">
-                  <label>Provincia / Estado</label>
-                  {(infoForm.country ?? 'Cuba') === 'Cuba' ? (
-                    <select
-                      value={infoForm.province ?? 'Villa Clara'}
-                      onChange={(e) => setInfoForm((p) => ({ ...p, province: e.target.value }))}
-                    >
-                      {CUBA_PROVINCES.map((p) => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type="text"
-                      value={infoForm.province ?? ''}
-                      onChange={(e) => setInfoForm((p) => ({ ...p, province: e.target.value }))}
-                    />
-                  )}
-                </div>
-              </div>
-
-              <div className="bazar-field-row">
-                <div className="bazar-field">
-                  <label>Municipio / Zona</label>
-                  <input
-                    type="text"
-                    value={infoForm.municipality ?? ''}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, municipality: e.target.value }))}
-                  />
-                </div>
-                <div className="bazar-field">
-                  <label>Dirección exacta</label>
-                  <input
-                    type="text"
-                    value={infoForm.address ?? ''}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, address: e.target.value }))}
-                    placeholder="Calle, número, entre calles..."
-                  />
-                </div>
-              </div>
-
-              <div className="bazar-field">
-                <label>Fija la posición exacta en el mapa</label>
-                <BazarMapPicker
-                  lat={Number(infoForm.lat) || 22.4069}
-                  lng={Number(infoForm.lng) || -79.9647}
-                  province={infoForm.province ?? 'Villa Clara'}
-                  onChange={({ lat, lng }) => setInfoForm((p) => ({ ...p, lat, lng }))}
-                />
-              </div>
-
-              <div className="bazar-field-row">
-                <div className="bazar-field">
-                  <label>WhatsApp / Teléfono de pedidos</label>
-                  <input
-                    type="tel"
-                    value={infoForm.whatsapp_phone ?? ''}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, whatsapp_phone: e.target.value, orders_phone: e.target.value }))}
-                  />
-                </div>
-                <div className="bazar-field">
-                  <label>Correo público de contacto</label>
-                  <input
-                    type="email"
-                    value={infoForm.contact_email ?? ''}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, contact_email: e.target.value }))}
-                  />
-                </div>
-              </div>
-
-              <div className="bazar-field">
-                <label>Horario de atención</label>
-                <input
-                  type="text"
-                  value={infoForm.schedule_text ?? ''}
-                  onChange={(e) => setInfoForm((p) => ({ ...p, schedule_text: e.target.value }))}
-                  placeholder="Ej. Lunes a Sábado · 9:00 AM - 6:00 PM"
-                />
-              </div>
-
-              <div className="bazar-toggles-row">
-                <label className="bazar-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(infoForm.delivery_enabled)}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, delivery_enabled: e.target.checked }))}
-                  />
-                  <span>Servicio de entrega a domicilio</span>
-                </label>
-                <label className="bazar-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(infoForm.pickup_enabled)}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, pickup_enabled: e.target.checked }))}
-                  />
-                  <span>Recogida en tienda</span>
-                </label>
-                <label className="bazar-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={infoForm.is_listed !== false}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, is_listed: e.target.checked }))}
-                  />
-                  <span>Visible en el directorio público del Bazar</span>
-                </label>
-              </div>
-
-              <div className="bazar-form-actions">
-                <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
-                  {savingInfo ? 'Guardando...' : 'Guardar cambios'}
-                </button>
-              </div>
-            </form>
+          <div className="bazar-panel-topbar__right">
+            <button
+              type="button"
+              className={`bazar-bal-pill is-${perm.tone}`}
+              onClick={() => setTab('billing')}
+              title="Ver créditos de permanencia"
+            >
+              {formatMoneyCup(perm.creditsCup)} · {perm.daysLeft}d
+            </button>
+            <button type="button" className="btn btn--ghost btn--small" onClick={openNewProduct}>
+              + Producto
+            </button>
+            <a href={storeHref} target="_blank" rel="noopener noreferrer" className="btn bazar-btn-sky btn--small">
+              Ver tienda <Icon name="external" size={13} />
+            </a>
           </div>
-        )}
+        </header>
 
-        {tab === 'currency' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Moneda y tasas</h1>
-                <p>Define la moneda principal de tus productos y referencia opcional en USD.</p>
-              </div>
-            </header>
-            <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
-              <div className="bazar-field-row">
-                <div className="bazar-field">
-                  <label>Moneda principal del catálogo</label>
-                  <select
-                    value={infoForm.currency ?? 'CUP'}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, currency: e.target.value }))}
-                  >
-                    <option value="CUP">Peso Cubano (CUP)</option>
-                    <option value="USD">Dólar (USD)</option>
-                    <option value="MLC">MLC</option>
-                    <option value="EUR">Euro (EUR)</option>
-                  </select>
+        <main className="bazar-panel-main">
+          {toast && (
+            <div className={`bazar-toast is-${toast.kind}`} role="status">
+              {toast.text}
+            </div>
+          )}
+
+          {tab === 'dashboard' && (
+            <div className="bazar-panel-section">
+              <div className="bazar-kpi-grid">
+                <div className="bazar-kpi-card">
+                  <span>Saldo de permanencia</span>
+                  <strong className={`is-${perm.tone}`}>{formatMoneyCup(perm.creditsCup)}</strong>
+                  <small>{perm.daysLeft} días · {perm.dailyRateCup.toFixed(2)} CUP/día</small>
                 </div>
-                <div className="bazar-field">
-                  <label>Tasa referencial CUP por 1 USD (0 = ocultar equivalente)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={infoForm.usd_rate ?? 0}
-                    onChange={(e) => setInfoForm((p) => ({ ...p, usd_rate: Number(e.target.value || 0) }))}
-                  />
+                <div className="bazar-kpi-card">
+                  <span>Catálogo activo</span>
+                  <strong>{products.filter((p) => p.active).length} productos</strong>
+                  <small>{categories.length} categorías · {products.filter((p) => p.is_featured).length} en portada</small>
+                </div>
+                <div className="bazar-kpi-card">
+                  <span>Pedidos</span>
+                  <strong>{orders.length || biz.orders_count}</strong>
+                  <small>{orders.filter((o) => o.status === 'pendiente').length} pendientes por atender</small>
+                </div>
+                <div className="bazar-kpi-card">
+                  <span>Visitas</span>
+                  <strong>{biz.views_count}</strong>
+                  <small>{biz.is_listed ? 'Visible en /bazar' : 'Oculto en /bazar'}</small>
                 </div>
               </div>
-              <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
-                Guardar moneda
-              </button>
-            </form>
-          </div>
-        )}
 
-        {tab === 'promotions' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Banner y avisos en tienda</h1>
-                <p>Muestra un mensaje destacado arriba de tu tienda (envíos gratis, ofertas del día, horarios especiales).</p>
-              </div>
-            </header>
-            <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
-              <div className="bazar-field">
-                <label>Cintillo superior de tu tienda</label>
-                <input
-                  type="text"
-                  value={infoForm.marquee_text ?? ''}
-                  onChange={(e) => setInfoForm((p) => ({ ...p, marquee_text: e.target.value }))}
-                  placeholder="Ej. ¡Envío gratis en Santa Clara en compras mayores a 10.000 CUP!"
-                />
-              </div>
-              <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
-                Guardar aviso
-              </button>
-            </form>
-          </div>
-        )}
-
-        {tab === 'categories' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Categorías internas de tu tienda</h1>
-                <p>Organiza tus productos en secciones claras para tus clientes.</p>
-              </div>
-            </header>
-
-            <form onSubmit={handleSaveCategory} className="bazar-panel-card bazar-inline-form">
-              <input
-                type="text"
-                required
-                value={catName}
-                onChange={(e) => setCatName(e.target.value)}
-                placeholder="Ej. Calzado deportivo, Cakes de 2 pisos, Combos..."
-              />
-              <button type="submit" className="btn bazar-btn-sky">
-                {editingCat ? 'Actualizar categoría' : '+ Añadir categoría'}
-              </button>
-              {editingCat && (
-                <button
-                  type="button"
-                  className="btn btn--ghost"
-                  onClick={() => {
-                    setEditingCat(null);
-                    setCatName('');
-                  }}
-                >
-                  Cancelar
-                </button>
-              )}
-            </form>
-
-            <div className="bazar-panel-card">
-              {categories.length === 0 ? (
-                <p className="bazar-muted-note">Aún no tienes categorías. Crea la primera arriba.</p>
-              ) : (
-                <div className="bazar-table-list">
-                  {categories.map((c) => (
-                    <div key={c.id} className="bazar-table-row">
-                      <strong>{c.name}</strong>
+              <div className="bazar-dash-grid">
+                {/* Tarjeta QR + Compartir */}
+                <section className="bazar-panel-card bazar-share-card">
+                  <h2>Tu vitrina para compartir</h2>
+                  <div className="bazar-share-card__body">
+                    {qrDataUrl && <img src={qrDataUrl} alt="QR de tu tienda" width={128} height={128} className="bazar-qr-img" />}
+                    <div className="bazar-share-card__links">
+                      <code className="bazar-share-url">{fullStoreUrl}</code>
                       <div className="bazar-row-actions">
                         <button
                           type="button"
-                          className="btn btn--ghost btn--small"
+                          className="btn bazar-btn-sky btn--small"
                           onClick={() => {
-                            setEditingCat(c);
-                            setCatName(c.name);
+                            navigator.clipboard?.writeText(fullStoreUrl);
+                            setCopiedLink(true);
+                            window.setTimeout(() => setCopiedLink(false), 2000);
                           }}
                         >
-                          Editar
+                          <Icon name="copy" size={14} /> {copiedLink ? 'Enlace copiado' : 'Copiar enlace'}
                         </button>
-                        <button
-                          type="button"
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(`Mira nuestro catálogo online de ${biz.name}: ${fullStoreUrl}`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="btn btn--ghost btn--small"
-                          onClick={async () => {
-                            await deleteStoreCategory(c.id);
-                            await reloadStoreData(biz.id);
-                          }}
                         >
-                          Eliminar
-                        </button>
+                          <Icon name="whatsapp" size={14} /> Compartir
+                        </a>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+                  </div>
+                </section>
 
-        {tab === 'products' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Productos del catálogo</h1>
-                <p>Los productos marcados como "Destacado" también se promocionan en la portada de Bazar Studio Lexair.</p>
-              </div>
-              <button type="button" className="btn bazar-btn-sky btn--small" onClick={openNewProduct}>
-                + Nuevo producto
-              </button>
-            </header>
-
-            <div className="bazar-panel-toolbar">
-              <input
-                type="search"
-                value={prodSearch}
-                onChange={(e) => setProdSearch(e.target.value)}
-                placeholder="Buscar producto..."
-                className="bazar-search-plain"
-              />
-            </div>
-
-            {loadingStore ? (
-              <p>Cargando productos...</p>
-            ) : filteredProds.length === 0 ? (
-              <section className="bazar-empty-state">
-                <div className="bazar-empty-state__icon"><Icon name="shopbag" size={30} /></div>
-                <h2>Todavía no hay datos aquí</h2>
-                <p>Agrega tu primer producto con foto, precio y categoría para empezar a vender.</p>
-                <button type="button" className="btn bazar-btn-sky" onClick={openNewProduct}>
-                  + Agregar primer producto
-                </button>
-              </section>
-            ) : (
-              <div className="bazar-admin-prod-grid">
-                {filteredProds.map((p) => (
-                  <article key={p.id} className="bazar-admin-prod-card">
-                    <img src={p.image_url || biz.logo_url || '/portfolio/yoleshop-desktop.webp'} alt={p.title} />
-                    <div className="bazar-admin-prod-card__body">
-                      <div className="bazar-admin-prod-card__tags">
-                        <span className="bazar-pill-sky">{p.bazar_category}</span>
-                        {p.is_featured && <span className="bazar-pill-green">En portada</span>}
-                        {!p.active && <span className="bazar-pill-muted">Oculto</span>}
-                      </div>
-                      <strong>{p.title}</strong>
-                      <p className="bazar-product-card__price">
-                        {Number(p.price_cup).toLocaleString('es-ES')} {p.currency || biz.currency}
-                      </p>
-                      <small>Stock: {p.stock_qty === null ? 'Ilimitado' : p.stock_qty}</small>
-                      <div className="bazar-row-actions">
-                        <button type="button" className="btn btn--ghost btn--small" onClick={() => openEditProduct(p)}>
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--small"
-                          onClick={async () => {
-                            await deleteBazarProduct(p.id);
-                            await reloadStoreData(biz.id);
-                            flash('ok', 'Producto eliminado.');
-                          }}
-                        >
-                          Borrar
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'stock' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Control de inventario</h1>
-                <p>Ajusta cantidades disponibles en un clic. Los pedidos del catálogo descuentan stock automáticamente.</p>
-              </div>
-            </header>
-
-            <div className="bazar-panel-card">
-              {products.length === 0 ? (
-                <p className="bazar-muted-note">Agrega productos en "Productos" para controlar su inventario aquí.</p>
-              ) : (
-                <div className="bazar-table-list">
-                  {products.map((p) => (
-                    <div key={p.id} className="bazar-table-row">
-                      <div>
-                        <strong>{p.title}</strong>
-                        <small>{Number(p.price_cup).toLocaleString('es-ES')} {p.currency}</small>
-                      </div>
-                      <div className="bazar-row-actions">
-                        <span>{p.stock_qty === null ? 'Ilimitado' : `${p.stock_qty} uds`}</span>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--small"
-                          onClick={async () => {
-                            const next = p.stock_qty === null ? 10 : Math.max(0, p.stock_qty - 1);
-                            await saveBazarProduct(biz.id, { ...p, stock_qty: next });
-                            await reloadStoreData(biz.id);
-                          }}
-                        >
-                          -1
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--small"
-                          onClick={async () => {
-                            const next = p.stock_qty === null ? 1 : p.stock_qty + 1;
-                            await saveBazarProduct(biz.id, { ...p, stock_qty: next });
-                            await reloadStoreData(biz.id);
-                          }}
-                        >
-                          +1
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {tab === 'orders' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Pedidos de la tienda</h1>
-                <p>Órdenes enviadas desde tu catálogo en Bazar Studio Lexair.</p>
-              </div>
-            </header>
-
-            {orders.length === 0 ? (
-              <section className="bazar-empty-state">
-                <div className="bazar-empty-state__icon"><Icon name="basket" size={30} /></div>
-                <h2>Todavía no hay datos aquí</h2>
-                <p>Cuando un cliente envíe un pedido desde tu tienda, aparecerá aquí al instante junto con su WhatsApp.</p>
-              </section>
-            ) : (
-              <div className="bazar-orders-list">
-                {orders.map((o) => (
-                  <article key={o.id} className="bazar-panel-card">
-                    <div className="bazar-order-top">
-                      <div>
-                        <strong>{o.customer_name}</strong> · <span>{o.customer_phone}</span>
-                        <small>
-                          {new Date(o.created_at).toLocaleString('es-ES')} ·{' '}
-                          {o.fulfillment === 'domicilio' ? `Domicilio: ${o.delivery_address}` : 'Recogida en tienda'}
-                        </small>
-                      </div>
-                      <select
-                        value={o.status}
-                        onChange={async (e) => {
-                          await updateBazarOrderStatus(o.id, e.target.value as BazarOrderStatus);
-                          await reloadStoreData(biz.id);
-                        }}
-                      >
-                        <option value="pendiente">Pendiente</option>
-                        <option value="confirmado">Confirmado</option>
-                        <option value="entregado">Entregado</option>
-                        <option value="cancelado">Cancelado</option>
-                      </select>
-                    </div>
-                    <ul className="bazar-order-items">
-                      {o.items.map((it, idx) => (
-                        <li key={idx}>
-                          {it.qty}x {it.title} — {(it.qty * it.priceCup).toLocaleString('es-ES')} {biz.currency}
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="bazar-order-foot">
-                      <strong>Total: {Number(o.total_cup).toLocaleString('es-ES')} {biz.currency}</strong>
-                      <a
-                        href={`https://wa.me/${o.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${o.customer_name}, sobre tu pedido en ${biz.name}...`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn--ghost btn--small"
-                      >
-                        <Icon name="whatsapp" size={14} /> Responder al cliente
-                      </a>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'billing' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Sistema de Créditos de Permanencia</h1>
-                <p>Recarga saldo en CUP para mantener tu negocio visible. Nunca pierdes productos ni configuraciones si llega a 0.</p>
-              </div>
-            </header>
-
-            <div className="bazar-kpi-grid">
-              <div className="bazar-kpi-card">
-                <span>Saldo actual</span>
-                <strong className={`is-${perm.tone}`}>{formatMoneyCup(perm.creditsCup)}</strong>
-                <small>{perm.label}</small>
-              </div>
-              <div className="bazar-kpi-card">
-                <span>Tarifa diaria activa</span>
-                <strong>{perm.dailyRateCup.toFixed(2)} CUP/día</strong>
-                <small>Equivale a ~2.500 CUP/mes</small>
-              </div>
-              <div className="bazar-kpi-card">
-                <span>Vigente hasta</span>
-                <strong>{perm.activeUntilFormatted}</strong>
-                <small>{perm.daysLeft} días cubiertos</small>
-              </div>
-            </div>
-
-            <div className="bazar-panel-card">
-              <h2>Solicitar recarga de permanencia</h2>
-              <p className="bazar-muted-note">
-                Elige un paquete (los ciclos de 3, 6 y 12 meses reducen tu tarifa diaria automáticamente) o escribe un monto personalizado.
-              </p>
-
-              <div className="bazar-pack-grid">
-                {BAZAR_RECHARGE_PACKAGES.map((pk) => {
-                  const selected = Number(rechargeAmount) === pk.amountCup && rechargeCycle === pk.cycleId;
-                  return (
-                    <button
-                      key={pk.id}
-                      type="button"
-                      className={`bazar-pack-card ${selected ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setRechargeAmount(String(pk.amountCup));
-                        setRechargeCycle(pk.cycleId);
-                      }}
-                    >
-                      <div className="bazar-pack-card__top">
-                        <strong>{pk.label}</strong>
-                        {pk.badge && <span className="bazar-pill-sky">{pk.badge}</span>}
-                      </div>
-                      <div className="bazar-pack-card__price">{pk.amountCup.toLocaleString('es-ES')} CUP</div>
-                      <small>{pk.desc}</small>
+                {/* Acciones rápidas */}
+                <section className="bazar-panel-card">
+                  <h2>Accesos rápidos</h2>
+                  <div className="bazar-checklist">
+                    <button type="button" onClick={openNewProduct} className={products.length > 0 ? 'is-done' : ''}>
+                      <strong>Publicar nuevo producto</strong>
+                      <span>{products.length} en catálogo →</span>
                     </button>
-                  );
-                })}
+                    <button type="button" onClick={() => setTab('info')} className={biz.logo_url ? 'is-done' : ''}>
+                      <strong>Logo, portada y ubicación en mapa</strong>
+                      <span>{biz.logo_url ? 'Configurado' : 'Completar →'}</span>
+                    </button>
+                    <button type="button" onClick={() => setTab('currency')}>
+                      <strong>Monedas aceptadas ({currenciesList.filter((c) => c.active).length})</strong>
+                      <span>Configurar →</span>
+                    </button>
+                    <button type="button" onClick={() => setTab('billing')} className={!perm.isPaused ? 'is-done' : ''}>
+                      <strong>Créditos de permanencia</strong>
+                      <span>{perm.daysLeft} días →</span>
+                    </button>
+                  </div>
+                </section>
               </div>
+            </div>
+          )}
 
-              <form onSubmit={handleRequestRecharge} className="bazar-form" style={{ marginTop: 18 }}>
+          {tab === 'info' && (
+            <div className="bazar-panel-section">
+              <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
+                <div className="bazar-media-uploads">
+                  <div className="bazar-upload-box">
+                    <label>Imagen del perfil (Logo)</label>
+                    <div className="bazar-upload-preview is-logo">
+                      <img src={infoForm.logo_url || '/brand/logo-bazar-192.png'} alt="Logo del negocio" />
+                      <label className="btn btn--ghost btn--small">
+                        Cambiar logo
+                        <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'logo_url')} />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="bazar-upload-box">
+                    <label>Imagen de portada</label>
+                    <div className="bazar-upload-preview is-cover">
+                      <img src={infoForm.cover_url || '/portfolio/yoleshop-desktop.webp'} alt="Portada del negocio" />
+                      <label className="btn btn--ghost btn--small">
+                        Cambiar portada
+                        <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'cover_url')} />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="bazar-field-row">
                   <div className="bazar-field">
-                    <label>Monto a recargar (CUP)</label>
+                    <label>Nombre del negocio *</label>
                     <input
-                      type="number"
-                      min="50"
-                      step="1"
+                      type="text"
                       required
-                      value={rechargeAmount}
-                      onChange={(e) => setRechargeAmount(e.target.value)}
+                      value={infoForm.name ?? ''}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, name: e.target.value }))}
                     />
                   </div>
                   <div className="bazar-field">
-                    <label>Referencia de transferencia / Nota</label>
+                    <label>Modo de catálogo</label>
+                    <select
+                      value={infoForm.catalog_mode ?? 'bazar'}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, catalog_mode: e.target.value as 'bazar' | 'external' }))}
+                    >
+                      <option value="bazar">Catálogo nativo dentro del Bazar</option>
+                      <option value="external">Enlazar mi web externa</option>
+                    </select>
+                  </div>
+                </div>
+
+                {infoForm.catalog_mode === 'external' && (
+                  <div className="bazar-field">
+                    <label>Enlace de tu tienda externa</label>
+                    <input
+                      type="url"
+                      value={infoForm.external_url ?? ''}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, external_url: e.target.value }))}
+                      placeholder="https://..."
+                    />
+                  </div>
+                )}
+
+                <div className="bazar-field">
+                  <label>Categorías en el Bazar (hasta 3)</label>
+                  <div className="bazar-tag-picker">
+                    {REG_CATS.map((c) => {
+                      const selected = (infoForm.categories ?? []).includes(c.id);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`bazar-tag-chip ${selected ? 'is-active' : ''}`}
+                          onClick={() => toggleCategoryTag(c.id)}
+                        >
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="bazar-field">
+                  <label>Descripción del negocio</label>
+                  <textarea
+                    rows={3}
+                    value={infoForm.description ?? ''}
+                    onChange={(e) => setInfoForm((p) => ({ ...p, description: e.target.value }))}
+                    placeholder="Qué vendes, horarios de entrega o métodos de pago..."
+                  />
+                </div>
+
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>País</label>
+                    <select
+                      value={infoForm.country ?? 'Cuba'}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, country: e.target.value }))}
+                    >
+                      {BAZAR_COUNTRIES.map((c) => (
+                        <option key={c.name} value={c.name}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="bazar-field">
+                    <label>Provincia / Estado</label>
+                    {(infoForm.country ?? 'Cuba') === 'Cuba' ? (
+                      <select
+                        value={infoForm.province ?? 'Villa Clara'}
+                        onChange={(e) => setInfoForm((p) => ({ ...p, province: e.target.value }))}
+                      >
+                        {CUBA_PROVINCES.map((p) => (
+                          <option key={p} value={p}>{p}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={infoForm.province ?? ''}
+                        onChange={(e) => setInfoForm((p) => ({ ...p, province: e.target.value }))}
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>Municipio / Zona</label>
                     <input
                       type="text"
-                      value={rechargeNote}
-                      onChange={(e) => setRechargeNote(e.target.value)}
-                      placeholder="Ej. Transfermóvil, EnZona o efectivo"
+                      value={infoForm.municipality ?? ''}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, municipality: e.target.value }))}
+                    />
+                  </div>
+                  <div className="bazar-field">
+                    <label>Dirección exacta</label>
+                    <input
+                      type="text"
+                      value={infoForm.address ?? ''}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, address: e.target.value }))}
+                      placeholder="Calle, número, entre calles..."
+                    />
+                  </div>
+                </div>
+
+                <div className="bazar-field">
+                  <label>Fija la posición exacta en el mapa</label>
+                  <BazarMapPicker
+                    lat={Number(infoForm.lat) || 22.4069}
+                    lng={Number(infoForm.lng) || -79.9647}
+                    province={infoForm.province ?? 'Villa Clara'}
+                    onChange={({ lat, lng }) => setInfoForm((p) => ({ ...p, lat, lng }))}
+                  />
+                </div>
+
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>WhatsApp / Teléfono de pedidos</label>
+                    <input
+                      type="tel"
+                      value={infoForm.whatsapp_phone ?? ''}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, whatsapp_phone: e.target.value, orders_phone: e.target.value }))}
+                    />
+                  </div>
+                  <div className="bazar-field">
+                    <label>Correo público de contacto</label>
+                    <input
+                      type="email"
+                      value={infoForm.contact_email ?? ''}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, contact_email: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="bazar-field">
+                  <label>Horario de atención</label>
+                  <input
+                    type="text"
+                    value={infoForm.schedule_text ?? ''}
+                    onChange={(e) => setInfoForm((p) => ({ ...p, schedule_text: e.target.value }))}
+                    placeholder="Ej. Lunes a Sábado · 9:00 AM - 6:00 PM"
+                  />
+                </div>
+
+                <div className="bazar-toggles-row">
+                  <label className="bazar-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(infoForm.delivery_enabled)}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, delivery_enabled: e.target.checked }))}
+                    />
+                    <span>Entrega a domicilio</span>
+                  </label>
+                  <label className="bazar-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(infoForm.pickup_enabled)}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, pickup_enabled: e.target.checked }))}
+                    />
+                    <span>Recogida en tienda</span>
+                  </label>
+                  <label className="bazar-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={infoForm.is_listed !== false}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, is_listed: e.target.checked }))}
+                    />
+                    <span>Visible en /bazar</span>
+                  </label>
+                </div>
+
+                <div className="bazar-form-actions">
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                    {savingInfo ? 'Guardando...' : 'Guardar cambios'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {tab === 'currency' && (
+            <div className="bazar-panel-section">
+              <div className="bazar-panel-card">
+                <h2>Monedas configuradas en tu tienda</h2>
+                <p className="bazar-muted-note">Tus clientes podrán cambiar entre las monedas activas al instante.</p>
+
+                <div className="bazar-table-list" style={{ marginTop: 12 }}>
+                  {currenciesList.map((cur, idx) => (
+                    <div key={cur.code} className="bazar-cur-row">
+                      <div className="bazar-cur-row__id">
+                        <strong>{cur.code} ({cur.symbol})</strong>
+                        <small>{cur.name}</small>
+                      </div>
+                      <label className="bazar-cur-rate">
+                        <span>1 {cur.code} =</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0.01"
+                          disabled={cur.code === 'CUP'}
+                          value={cur.rate_to_cup}
+                          onChange={(e) => {
+                            const val = Math.max(0.01, Number(e.target.value || 1));
+                            setCurrenciesList((prev) =>
+                              prev.map((c, i) => (i === idx ? { ...c, rate_to_cup: val } : c)),
+                            );
+                          }}
+                        />
+                        <span>CUP</span>
+                      </label>
+                      <div className="bazar-row-actions">
+                        <button
+                          type="button"
+                          className={`btn btn--small ${cur.is_default ? 'bazar-btn-sky' : 'btn--ghost'}`}
+                          onClick={() => {
+                            const next = currenciesList.map((c, i) => ({
+                              ...c,
+                              is_default: i === idx,
+                              active: i === idx ? true : c.active,
+                            }));
+                            setCurrenciesList(next);
+                            void saveCurrenciesConfig(next);
+                          }}
+                        >
+                          {cur.is_default ? 'Principal' : 'Hacer principal'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--small"
+                          disabled={cur.is_default}
+                          onClick={() => {
+                            const next = currenciesList.map((c, i) =>
+                              i === idx ? { ...c, active: !c.active } : c,
+                            );
+                            setCurrenciesList(next);
+                            void saveCurrenciesConfig(next);
+                          }}
+                        >
+                          {cur.active ? 'Activa' : 'Oculta'}
+                        </button>
+                        {cur.code !== 'CUP' && (
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            onClick={() => {
+                              const next = currenciesList.filter((_, i) => i !== idx);
+                              setCurrenciesList(next);
+                              void saveCurrenciesConfig(next);
+                            }}
+                          >
+                            Quitar
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bazar-form-actions" style={{ marginTop: 14 }}>
+                  <button
+                    type="button"
+                    className="btn bazar-btn-sky"
+                    disabled={savingInfo}
+                    onClick={() => void saveCurrenciesConfig(currenciesList)}
+                  >
+                    Guardar tasas
+                  </button>
+                </div>
+              </div>
+
+              <form onSubmit={handleAddCurrency} className="bazar-panel-card bazar-form">
+                <h2>+ Crear otra moneda (EUR, MLC, Zelle, etc.)</h2>
+                <div className="bazar-cur-add-grid">
+                  <div className="bazar-field">
+                    <label>Código *</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={8}
+                      value={newCurCode}
+                      onChange={(e) => setNewCurCode(e.target.value.toUpperCase())}
+                      placeholder="Ej. MLC"
+                    />
+                  </div>
+                  <div className="bazar-field">
+                    <label>Símbolo *</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={4}
+                      value={newCurSymbol}
+                      onChange={(e) => setNewCurSymbol(e.target.value)}
+                      placeholder="$"
+                    />
+                  </div>
+                  <div className="bazar-field">
+                    <label>Nombre *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newCurName}
+                      onChange={(e) => setNewCurName(e.target.value)}
+                      placeholder="Ej. Moneda Libremente Convertible"
+                    />
+                  </div>
+                  <div className="bazar-field">
+                    <label>Equivalencia en CUP *</label>
+                    <input
+                      type="number"
+                      required
+                      min="0.01"
+                      step="0.01"
+                      value={newCurRate}
+                      onChange={(e) => setNewCurRate(e.target.value)}
+                      placeholder="Ej. 320"
                     />
                   </div>
                 </div>
                 <div className="bazar-form-actions">
-                  <button type="submit" className="btn bazar-btn-sky" disabled={requestingRecharge}>
-                    {requestingRecharge ? 'Registrando...' : 'Generar solicitud de recarga'}
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                    + Añadir moneda a mi tienda
                   </button>
-                  <a
-                    href={whatsappLink(`Hola Yolexis, solicito recarga de permanencia para "${biz.name}" (${biz.slug}) por ${rechargeAmount} CUP.`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn--ghost"
-                  >
-                    <Icon name="whatsapp" size={14} /> Enviar comprobante por WhatsApp
-                  </a>
                 </div>
               </form>
             </div>
+          )}
 
-            <div className="bazar-panel-card">
-              <h2>Historial de créditos y recargas</h2>
-              {ledger.length === 0 ? (
-                <p className="bazar-muted-note">Sin movimientos registrados todavía.</p>
+          {tab === 'promotions' && (
+            <div className="bazar-panel-section">
+              <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
+                <h2>Banner y avisos en tienda</h2>
+                <div className="bazar-field">
+                  <label>Cintillo superior de tu tienda</label>
+                  <input
+                    type="text"
+                    value={infoForm.marquee_text ?? ''}
+                    onChange={(e) => setInfoForm((p) => ({ ...p, marquee_text: e.target.value }))}
+                    placeholder="Ej. ¡Envío gratis en Santa Clara en compras mayores a 10.000 CUP!"
+                  />
+                </div>
+                <div className="bazar-form-actions">
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                    Guardar aviso
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {tab === 'categories' && (
+            <div className="bazar-panel-section">
+              <form onSubmit={handleSaveCategory} className="bazar-panel-card bazar-inline-form">
+                <input
+                  type="text"
+                  required
+                  value={catName}
+                  onChange={(e) => setCatName(e.target.value)}
+                  placeholder="Ej. Calzado deportivo, Cakes de 2 pisos, Combos..."
+                />
+                <button type="submit" className="btn bazar-btn-sky">
+                  {editingCat ? 'Actualizar categoría' : '+ Añadir categoría'}
+                </button>
+                {editingCat && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    onClick={() => {
+                      setEditingCat(null);
+                      setCatName('');
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                )}
+              </form>
+
+              <div className="bazar-panel-card">
+                {categories.length === 0 ? (
+                  <p className="bazar-muted-note">Aún no tienes categorías. Crea la primera arriba.</p>
+                ) : (
+                  <div className="bazar-table-list">
+                    {categories.map((c) => (
+                      <div key={c.id} className="bazar-table-row">
+                        <strong>{c.name}</strong>
+                        <div className="bazar-row-actions">
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            onClick={() => {
+                              setEditingCat(c);
+                              setCatName(c.name);
+                            }}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            onClick={async () => {
+                              await deleteStoreCategory(c.id);
+                              await reloadStoreData(biz.id);
+                            }}
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {tab === 'products' && (
+            <div className="bazar-panel-section">
+              <div className="bazar-panel-toolbar bazar-panel-toolbar--row">
+                <input
+                  type="search"
+                  value={prodSearch}
+                  onChange={(e) => setProdSearch(e.target.value)}
+                  placeholder="Buscar producto..."
+                  className="bazar-search-plain"
+                />
+                <button type="button" className="btn bazar-btn-sky btn--small" onClick={openNewProduct}>
+                  + Nuevo producto
+                </button>
+              </div>
+
+              {loadingStore ? (
+                <p>Cargando productos...</p>
+              ) : filteredProds.length === 0 ? (
+                <section className="bazar-empty-state">
+                  <div className="bazar-empty-state__icon"><Icon name="shopbag" size={30} /></div>
+                  <h2>Todavía no hay datos aquí</h2>
+                  <p>Agrega tu primer producto con foto, precio y categoría.</p>
+                  <button type="button" className="btn bazar-btn-sky" onClick={openNewProduct}>
+                    + Agregar primer producto
+                  </button>
+                </section>
               ) : (
-                <div className="bazar-table-list">
-                  {ledger.map((l) => (
-                    <div key={l.id} className="bazar-table-row">
-                      <div>
-                        <strong>{l.note || l.kind}</strong>
-                        <small>
-                          {l.reference} · {new Date(l.created_at).toLocaleDateString('es-ES')} · Estado: {l.status}
-                        </small>
+                <div className="bazar-admin-prod-grid">
+                  {filteredProds.map((p) => (
+                    <article key={p.id} className="bazar-admin-prod-card">
+                      <img src={p.image_url || biz.logo_url || '/portfolio/yoleshop-desktop.webp'} alt={p.title} />
+                      <div className="bazar-admin-prod-card__body">
+                        <div className="bazar-admin-prod-card__tags">
+                          <span className="bazar-pill-sky">{p.bazar_category}</span>
+                          {p.is_featured && <span className="bazar-pill-green">Portada</span>}
+                          {!p.active && <span className="bazar-pill-muted">Oculto</span>}
+                        </div>
+                        <strong>{p.title}</strong>
+                        <p className="bazar-product-card__price">
+                          {formatCup(Number(p.price_cup))}
+                        </p>
+                        <small>Stock: {p.stock_qty === null ? 'Ilimitado' : p.stock_qty}</small>
+                        <div className="bazar-row-actions">
+                          <button type="button" className="btn btn--ghost btn--small" onClick={() => openEditProduct(p)}>
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            onClick={async () => {
+                              await deleteBazarProduct(p.id);
+                              await reloadStoreData(biz.id);
+                              flash('ok', 'Producto eliminado.');
+                            }}
+                          >
+                            Borrar
+                          </button>
+                        </div>
                       </div>
-                      <div className="bazar-ledger-amt">
-                        <strong className={l.amount_cup >= 0 ? 'is-ok' : 'is-paused'}>
-                          {l.amount_cup >= 0 ? '+' : ''}{Number(l.amount_cup).toFixed(2)} CUP
-                        </strong>
-                        <small>Saldo: {Number(l.balance_after_cup).toFixed(2)} CUP</small>
-                      </div>
-                    </div>
+                    </article>
                   ))}
                 </div>
               )}
             </div>
-          </div>
-        )}
+          )}
 
-        {tab === 'account' && (
-          <div className="bazar-panel-section">
-            <header className="bazar-panel-head">
-              <div>
-                <h1>Cuenta y seguridad</h1>
-                <p>Sesión iniciada con {userEmail}.</p>
-              </div>
-            </header>
-
-            <div className="bazar-panel-card bazar-form">
-              <div className="bazar-field">
-                <label>Nueva contraseña (mínimo 8 caracteres)</label>
-                <input
-                  type="password"
-                  minLength={8}
-                  value={newPass}
-                  onChange={(e) => setNewPass(e.target.value)}
-                  placeholder="••••••••"
-                />
-              </div>
-              <div className="bazar-form-actions">
-                <button
-                  type="button"
-                  className="btn bazar-btn-sky"
-                  onClick={async () => {
-                    if (newPass.length < 8) {
-                      flash('err', 'La contraseña debe tener al menos 8 caracteres.');
-                      return;
-                    }
-                    try {
-                      await updateBazarPassword(newPass);
-                      setNewPass('');
-                      flash('ok', 'Contraseña actualizada.');
-                    } catch (err) {
-                      flash('err', err instanceof Error ? err.message : 'No se pudo cambiar.');
-                    }
-                  }}
-                >
-                  Cambiar contraseña
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--ghost"
-                  onClick={() => signOutBazarMerchant().then(() => navigate('/bazar/acceder'))}
-                >
-                  Cerrar sesión
-                </button>
+          {tab === 'stock' && (
+            <div className="bazar-panel-section">
+              <div className="bazar-panel-card">
+                {products.length === 0 ? (
+                  <p className="bazar-muted-note">Agrega productos para controlar su inventario aquí.</p>
+                ) : (
+                  <div className="bazar-table-list">
+                    {products.map((p) => (
+                      <div key={p.id} className="bazar-table-row">
+                        <div>
+                          <strong>{p.title}</strong>
+                          <small>{formatCup(Number(p.price_cup))}</small>
+                        </div>
+                        <div className="bazar-row-actions">
+                          <span>{p.stock_qty === null ? 'Ilimitado' : `${p.stock_qty} uds`}</span>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            onClick={async () => {
+                              const next = p.stock_qty === null ? 10 : Math.max(0, p.stock_qty - 1);
+                              await saveBazarProduct(biz.id, { ...p, stock_qty: next });
+                              await reloadStoreData(biz.id);
+                            }}
+                          >
+                            -1
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            onClick={async () => {
+                              const next = p.stock_qty === null ? 1 : p.stock_qty + 1;
+                              await saveBazarProduct(biz.id, { ...p, stock_qty: next });
+                              await reloadStoreData(biz.id);
+                            }}
+                          >
+                            +1
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
-          </div>
-        )}
-      </main>
+          )}
+
+          {tab === 'orders' && (
+            <div className="bazar-panel-section">
+              {orders.length === 0 ? (
+                <section className="bazar-empty-state">
+                  <div className="bazar-empty-state__icon"><Icon name="basket" size={30} /></div>
+                  <h2>Todavía no hay datos aquí</h2>
+                  <p>Cuando recibas un pedido desde tu tienda, aparecerá aquí automáticamente.</p>
+                </section>
+              ) : (
+                <div className="bazar-orders-list">
+                  {orders.map((o) => (
+                    <article key={o.id} className="bazar-panel-card">
+                      <div className="bazar-order-top">
+                        <div>
+                          <strong>{o.customer_name}</strong> · <span>{o.customer_phone}</span>
+                          <small>
+                            {new Date(o.created_at).toLocaleString('es-ES')} ·{' '}
+                            {o.fulfillment === 'domicilio' ? `Domicilio: ${o.delivery_address}` : 'Recogida en tienda'}
+                          </small>
+                        </div>
+                        <select
+                          value={o.status}
+                          onChange={async (e) => {
+                            await updateBazarOrderStatus(o.id, e.target.value as BazarOrderStatus);
+                            await reloadStoreData(biz.id);
+                          }}
+                        >
+                          <option value="pendiente">Pendiente</option>
+                          <option value="confirmado">Confirmado</option>
+                          <option value="entregado">Entregado</option>
+                          <option value="cancelado">Cancelado</option>
+                        </select>
+                      </div>
+                      <ul className="bazar-order-items">
+                        {o.items.map((it, idx) => (
+                          <li key={idx}>
+                            {it.qty}x {it.title} — {formatCup(it.qty * it.priceCup)}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="bazar-order-foot">
+                        <strong>Total: {formatCup(Number(o.total_cup))}</strong>
+                        <a
+                          href={`https://wa.me/${o.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${o.customer_name}, sobre tu pedido en ${biz.name}...`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn--ghost btn--small"
+                        >
+                          <Icon name="whatsapp" size={14} /> Responder al cliente
+                        </a>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === 'billing' && (
+            <div className="bazar-panel-section">
+              <div className="bazar-kpi-grid">
+                <div className="bazar-kpi-card">
+                  <span>Saldo disponible</span>
+                  <strong className={`is-${perm.tone}`}>{formatMoneyCup(perm.creditsCup)}</strong>
+                  <small>{perm.daysLeft} días de cobertura</small>
+                </div>
+                <div className="bazar-kpi-card">
+                  <span>Consumo diario</span>
+                  <strong>{perm.dailyRateCup.toFixed(2)} CUP/día</strong>
+                  <small>Equivale a {formatCup(Math.round(perm.dailyRateCup * 30))}/mes</small>
+                </div>
+                <div className="bazar-kpi-card">
+                  <span>Activo hasta</span>
+                  <strong>{perm.activeUntilFormatted}</strong>
+                  <div className="bazar-perm-progress">
+                    <span style={{ width: `${coveragePct}%` }} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bazar-panel-card">
+                <div className="bazar-panel-subhead">
+                  <h2>Recargar créditos de permanencia</h2>
+                  <span className="bazar-pill-sky">+{rechargeDaysEst} días estimados</span>
+                </div>
+
+                <div className="bazar-pack-grid">
+                  {BAZAR_RECHARGE_PACKAGES.map((pk) => {
+                    const selected = Number(rechargeAmount) === pk.amountCup && rechargeCycle === pk.cycleId;
+                    return (
+                      <button
+                        key={pk.id}
+                        type="button"
+                        className={`bazar-pack-card ${selected ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setRechargeAmount(String(pk.amountCup));
+                          setRechargeCycle(pk.cycleId);
+                        }}
+                      >
+                        <div className="bazar-pack-card__top">
+                          <strong>{pk.label}</strong>
+                          {pk.badge && <span className="bazar-pill-sky">{pk.badge}</span>}
+                        </div>
+                        <div className="bazar-pack-card__price">{formatCup(pk.amountCup)}</div>
+                        <small>+{pk.daysAdded} días de visibilidad</small>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <form onSubmit={handleRequestRecharge} className="bazar-form" style={{ marginTop: 18 }}>
+                  <div className="bazar-field">
+                    <label>Vía de pago</label>
+                    <div className="bazar-store-cats">
+                      {(['Transfermóvil', 'EnZona', 'Efectivo'] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          className={rechargeMethod === m ? 'is-active' : ''}
+                          onClick={() => setRechargeMethod(m)}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bazar-field-row">
+                    <div className="bazar-field">
+                      <label>Monto en CUP (recibes +{rechargeDaysEst} días)</label>
+                      <input
+                        type="number"
+                        min="50"
+                        step="1"
+                        required
+                        value={rechargeAmount}
+                        onChange={(e) => setRechargeAmount(e.target.value)}
+                      />
+                    </div>
+                    <div className="bazar-field">
+                      <label>No. de operación / Nota (opcional)</label>
+                      <input
+                        type="text"
+                        value={rechargeNote}
+                        onChange={(e) => setRechargeNote(e.target.value)}
+                        placeholder="Últimos dígitos o detalle"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bazar-form-actions">
+                    <button type="submit" className="btn bazar-btn-sky" disabled={requestingRecharge}>
+                      {requestingRecharge ? 'Generando...' : 'Generar solicitud'}
+                    </button>
+                    <a
+                      href={whatsappLink(`Hola Studio Lexair, quiero recargar ${rechargeAmount} CUP (${rechargeMethod}) para "${biz.name}" (/bazar/tienda/${biz.slug}).`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn--ghost"
+                    >
+                      <Icon name="whatsapp" size={14} /> Enviar comprobante
+                    </a>
+                  </div>
+                </form>
+              </div>
+
+              <div className="bazar-panel-card">
+                <h2>Movimientos</h2>
+                {ledger.length === 0 ? (
+                  <p className="bazar-muted-note">Sin movimientos todavía.</p>
+                ) : (
+                  <div className="bazar-table-list">
+                    {ledger.map((l) => (
+                      <div key={l.id} className="bazar-table-row">
+                        <div>
+                          <strong>{LEDGER_LABELS[l.kind] || l.kind} · {l.reference}</strong>
+                          <small>{new Date(l.created_at).toLocaleDateString('es-ES')} · {l.status} {l.note ? `· ${l.note}` : ''}</small>
+                        </div>
+                        <div className="bazar-ledger-amt">
+                          <strong className={l.amount_cup >= 0 ? 'is-ok' : 'is-paused'}>
+                            {l.amount_cup >= 0 ? '+' : ''}{Number(l.amount_cup).toFixed(2)} CUP
+                          </strong>
+                          <small>Saldo: {Number(l.balance_after_cup).toFixed(2)} CUP</small>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {tab === 'account' && (
+            <div className="bazar-panel-section">
+              <div className="bazar-panel-card bazar-form">
+                <div>
+                  <h2>Cuenta y seguridad</h2>
+                  <p className="bazar-muted-note">Sesión: <strong>{userEmail}</strong></p>
+                </div>
+                <div className="bazar-field">
+                  <label htmlFor="bz-new-pass">Nueva contraseña (mínimo 8 caracteres)</label>
+                  <input
+                    id="bz-new-pass"
+                    type="password"
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={newPass}
+                    onChange={(e) => setNewPass(e.target.value)}
+                    placeholder="Escribe una contraseña nueva..."
+                  />
+                </div>
+                <div className="bazar-form-actions">
+                  <button
+                    type="button"
+                    className="btn bazar-btn-sky"
+                    onClick={async () => {
+                      if (newPass.length < 8) {
+                        flash('err', 'La contraseña debe tener al menos 8 caracteres.');
+                        return;
+                      }
+                      try {
+                        await updateBazarPassword(newPass);
+                        setNewPass('');
+                        flash('ok', 'Contraseña actualizada.');
+                      } catch (err) {
+                        flash('err', err instanceof Error ? err.message : 'No se pudo cambiar.');
+                      }
+                    }}
+                  >
+                    Cambiar contraseña
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    onClick={() => signOutBazarMerchant().then(() => navigate('/bazar/acceder'))}
+                  >
+                    Cerrar sesión
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
 
       {prodModalOpen && (
         <div className="bazar-modal-backdrop" onClick={() => setProdModalOpen(false)}>
@@ -1385,7 +1626,7 @@ export function BazarPanelPage() {
 
               <div className="bazar-field-row">
                 <div className="bazar-field">
-                  <label>Precio ({biz.currency}) *</label>
+                  <label>Precio en CUP *</label>
                   <input
                     type="number"
                     min="0"

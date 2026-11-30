@@ -36,10 +36,10 @@ export function BazarBienvenidaPage() {
             <div className="bazar-welcome-badge">
               <Icon name="check" size={32} />
             </div>
-            <span className="bazar-pill-sky">7 días gratis activados · Saldo inicial $583.33 CUP</span>
+            <span className="bazar-pill-sky">Cuenta activada · Saldo inicial $583.33 CUP</span>
             <h1>¡Ya eres parte de Bazar Studio Lexair!</h1>
             <p className="bazar-welcome-lead">
-              Tu negocio <strong>{name}</strong> ya tiene su enlace reservado y créditos de permanencia activos para aparecer en el catálogo público.
+              Tu negocio <strong>{name}</strong> ya tiene su enlace reservado y créditos de permanencia activos para aparecer en el directorio.
             </p>
 
             <div className="bazar-welcome-linkbox">
@@ -60,7 +60,7 @@ export function BazarBienvenidaPage() {
             </div>
 
             <p className="bazar-welcome-note">
-              Sube tu logotipo, fija tu dirección en el mapa y publica tus primeros productos para aparecer en el inicio del Bazar.
+              Sube tu logotipo, fija tu dirección en el mapa y publica tus primeros productos para empezar a recibir pedidos.
             </p>
           </section>
         </div>

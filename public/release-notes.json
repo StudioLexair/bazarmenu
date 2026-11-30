@@ -1,12 +1,12 @@
 {
-  "version": "2026.11.30-studio-wolf-v15",
-  "releasedAt": "2026-11-30T23:00:00Z",
+  "version": "2026.11.30-studio-wolf-v16",
+  "releasedAt": "2026-11-30T23:55:00Z",
   "mandatory": true,
-  "title": "Bazar Studio Lexair v15: Registro, Panel de Comercio y Créditos de Permanencia",
-  "description": "Directorio /bazar limpio con estado vacío centrado, flujo dedicado de registro en /bazar/registro, acceso y panel completo para comercios con mapa, inventario, pedidos y créditos de permanencia en CUP.",
+  "title": "Bazar Studio Lexair v16: Registro centrado, Mapa Leaflet real, Multimoneda y Colorimetría perfecta",
+  "description": "Registro centrado sin tablas de planes, mapa callejero interactivo con búsqueda, creador de monedas personalizadas, botón hamburguesa en el panel y corrección total de campos claros, iconos de flechas y contrastes.",
   "features": [
-    "Directorio /bazar limpio sin formulario incrustado y con mensaje centrado cuando una categoría está vacía",
-    "Registro dedicado (/bazar/registro), bienvenida (/bazar/bienvenida) y acceso (/bazar/acceder) con 7 días gratis ($583.33 CUP)",
-    "Panel completo de comercio (/bazar/panel) con catálogo, variantes, mapa interactivo, pedidos WhatsApp y sistema de créditos de permanencia"
+    "Página /bazar/registro centrada con bienvenida visual en azul clarito y formulario directo",
+    "Mapa callejero interactivo OpenStreetMap/Leaflet con búsqueda de dirección, zoom y GPS",
+    "Creador de múltiples monedas y tasas en vivo + menú lateral desplegable con botón hamburguesa"
   ]
 }

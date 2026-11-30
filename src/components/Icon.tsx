@@ -2,6 +2,11 @@
 export const PATHS: Record<string, string> = {
   globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 0c3 3 3 17 0 20m0-20c-3 3-3 17 0 20M2 12h20',
   chevron: 'm6 9 6 6 6-6',
+  chevronLeft: 'm15 18-6-6 6-6',
+  chevronRight: 'm9 18 6-6-6-6',
+  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5Z',
+  wallet: 'M3 6a2 2 0 0 1 2-2h14a1 1 0 0 1 1 1v3h-4a3 3 0 0 0 0 6h4v4a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6Zm13 5h5v2h-5z',
+  creditCard: 'M3 6h18v12H3zM3 10h18M7 15h4',
   phone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm4 17h.01',
   layers: 'M12 3 2 8l10 5 10-5-10-5Zm-10 9 10 5 10-5m-20 4 10 5 10-5',
   monitor: 'M3 4h18v12H3zM8 20h8m-4-4v4',

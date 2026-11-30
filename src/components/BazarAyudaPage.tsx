@@ -23,9 +23,9 @@ export function BazarAyudaPage() {
 
           <div className="bazar-help-grid">
             <article className="bazar-help-card">
-              <h2>1. ¿Cómo funciona la prueba gratis de 7 días?</h2>
+              <h2>1. ¿Cómo funciona tu saldo de bienvenida?</h2>
               <p>
-                Al registrar tu negocio recibes automáticamente <strong>$583.33 CUP de saldo de bienvenida</strong> equivalentes a 7 días completos a razón de <strong>$83.33 CUP/día</strong>. No necesitas tarjeta ni pago previo.
+                Al registrar tu negocio recibes automáticamente <strong>$583.33 CUP de saldo inicial</strong> para estrenar tu tienda en vivo sin tarjeta ni pago previo, con un consumo transparente de <strong>$83.33 CUP/día</strong>.
               </p>
             </article>
 
@@ -56,7 +56,7 @@ export function BazarAyudaPage() {
           </div>
 
           <div className="bazar-help-cta">
-            <Link to="/bazar/registro" className="btn bazar-btn-sky">Registrar mi negocio (7 días gratis)</Link>
+            <Link to="/bazar/registro" className="btn bazar-btn-sky">Registrar mi negocio</Link>
             <a
               href={whatsappLink('Hola Yolexis, tengo una consulta sobre el sistema de créditos de Bazar Studio Lexair.')}
               target="_blank"

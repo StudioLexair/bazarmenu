@@ -6,6 +6,15 @@ export const BAZAR_FN_URL = `${SUPABASE_URL}/functions/v1/bazar-merchant`;
 export type BazarStatus = 'activo' | 'por_vencer' | 'pausado' | 'suspendido';
 export type BazarOrderStatus = 'pendiente' | 'confirmado' | 'entregado' | 'cancelado';
 
+export interface BazarCurrencyEntry {
+  code: string;
+  symbol: string;
+  name: string;
+  rate_to_cup: number;
+  active: boolean;
+  is_default: boolean;
+}
+
 export interface BazarBusiness {
   id: string;
   owner_id: string;
@@ -30,6 +39,7 @@ export interface BazarBusiness {
   pickup_enabled: boolean;
   currency: string;
   usd_rate: number;
+  currencies_json?: BazarCurrencyEntry[];
   schedule_text: string;
   marquee_text: string;
   plan_tier: 'bazar' | 'unica_bazar' | 'pago_unico';
@@ -242,6 +252,37 @@ export function formatMoneyCup(value: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(num)} CUP`;
+}
+
+export function resolveBusinessCurrencies(
+  biz?: Pick<BazarBusiness, 'currency' | 'usd_rate' | 'currencies_json'> | null,
+): BazarCurrencyEntry[] {
+  const raw = Array.isArray(biz?.currencies_json) ? biz.currencies_json : [];
+  if (raw.length > 0) {
+    return raw.map((c) => ({
+      code: String(c.code || 'CUP').toUpperCase(),
+      symbol: String(c.symbol || '$'),
+      name: String(c.name || c.code || 'Moneda'),
+      rate_to_cup: Math.max(0.0001, Number(c.rate_to_cup || 1)),
+      active: c.active !== false,
+      is_default: Boolean(c.is_default),
+    }));
+  }
+  const usdRate = Number(biz?.usd_rate || 0) > 0 ? Number(biz?.usd_rate) : 920;
+  return [
+    { code: 'CUP', symbol: '$', name: 'Peso Cubano', rate_to_cup: 1, active: true, is_default: (biz?.currency || 'CUP') === 'CUP' },
+    { code: 'USD', symbol: '$', name: 'Dólar Estadounidense', rate_to_cup: usdRate, active: true, is_default: biz?.currency === 'USD' },
+  ];
+}
+
+export function formatConvertedPrice(priceCup: number, currency: BazarCurrencyEntry): string {
+  const rate = Math.max(0.0001, Number(currency.rate_to_cup || 1));
+  const converted = priceCup / rate;
+  const formatted =
+    rate === 1
+      ? Math.round(converted).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+      : converted.toFixed(2);
+  return `${currency.symbol}${formatted} ${currency.code}`;
 }
 
 export function permanenceSummary(biz: Pick<BazarBusiness, 'credits_cup' | 'daily_rate_cup' | 'active_until' | 'trial_ends_at' | 'status'>) {

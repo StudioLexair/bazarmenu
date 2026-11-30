@@ -46,7 +46,7 @@ export function BazarPage() {
             city,
             deliveryLabel: deliveryParts.join(' · ') || 'Catálogo online',
             tagline: b.description || `Catálogo verificado de ${b.name} en Bazar Studio Lexair.`,
-            highlights: [b.currency || 'CUP', deliveryParts[0] || 'WhatsApp directo', b.verified ? 'Verificado' : '7 días prueba'],
+            highlights: [b.currency || 'CUP', deliveryParts[0] || 'WhatsApp directo', b.verified ? 'Verificado' : 'Activo'],
             url: publicStoreUrl(b),
             image: b.cover_url || b.logo_url || FALLBACK_COVER,
             avatar: b.logo_url || '/brand/logo-bazar-192.png',

@@ -96,8 +96,8 @@ describe('navegación y páginas', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1, name: /Publica tu negocio en Bazar Studio Lexair/ })).toBeInTheDocument(),
     );
-    expect(screen.getByText('2.500 CUP')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Crear mi negocio gratis/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Ciclos de permanencia/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Registrar mi negocio' })).toBeInTheDocument();
 
     renderAt('/bazar/acceder');
     await waitFor(() =>
