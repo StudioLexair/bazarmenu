@@ -2,14 +2,14 @@
 
 /*
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https://ywrspyrplgwxkwdboaiz.supabase.co https: blob:; font-src 'self'; connect-src 'self' https://ywrspyrplgwxkwdboaiz.supabase.co wss://ywrspyrplgwxkwdboaiz.supabase.co https://bfuywgwaabzigghhonyq.supabase.co wss://bfuywgwaabzigghhonyq.supabase.co; frame-src https: blob:; manifest-src 'self'; worker-src 'self'; object-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://wa.me; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https://ywrspyrplgwxkwdboaiz.supabase.co https: blob:; font-src 'self'; connect-src 'self' https://ywrspyrplgwxkwdboaiz.supabase.co wss://ywrspyrplgwxkwdboaiz.supabase.co https://bfuywgwaabzigghhonyq.supabase.co wss://bfuywgwaabzigghhonyq.supabase.co https://nominatim.openstreetmap.org; frame-src https: blob:; manifest-src 'self'; worker-src 'self'; object-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://wa.me; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   X-Permitted-Cross-Domain-Policies: none
   Referrer-Policy: strict-origin-when-cross-origin
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()
+  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()
 
 /ads.js
   ! Cross-Origin-Resource-Policy
