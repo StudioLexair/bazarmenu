@@ -65,11 +65,13 @@ describe('navegación y páginas', () => {
     expect(screen.getAllByText(/sin entrega de código fuente/).length).toBeGreaterThan(0);
   });
 
-  it('la ruta /bazar muestra el directorio en vivo, categorías y oferta de 7 días gratis → 2.500 CUP/mes', async () => {
+  it('la ruta /bazar funciona como aplicación independiente sin barra corporativa ni Volver, con categorías y oferta 7 días → 2.500 CUP/mes', async () => {
     renderAt('/bazar');
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1, name: /Bazar Studio Lexair/ })).toBeInTheDocument(),
     );
+    expect(screen.queryByRole('navigation', { name: /Principal/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Volver/i })).not.toBeInTheDocument();
     expect(screen.getByText(/7 días de prueba gratis/)).toBeInTheDocument();
     expect(screen.getByText('2.500 CUP')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Repostería y Comida' }));

@@ -2,7 +2,6 @@ import { setRobots, isPrivatePath } from '../lib/pageMeta';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import logoSquareInline from '../assets/logo-square-256.webp?inline';
-import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { BRAND, COMMUNITY_LINKS, whatsappLink } from '../content';
 import { FALLBACK_PLANS, effectivePlanPriceCup, formatCup } from '../data/repo';
 import { getInstallSnapshot, openInstallModal, resolveAppChannel, subscribeInstall } from '../pwa';
@@ -32,20 +31,12 @@ const MORE_ITEMS = [
   { to: '/resumen', label: 'Resumen comercial', hint: 'Todo en una sola página' },
 ];
 
-export function Logo({ isBazar = false }: { isBazar?: boolean }) {
+export function Logo() {
   return (
-    <Link to={isBazar ? '/bazar' : '/'} className="brand" aria-label={isBazar ? 'Bazar Studio Lexair, inicio del Bazar' : `${BRAND.name}, ir al inicio`}>
-      <img src={isBazar ? logoBazarInline : logoSquareInline} alt="" width={40} height={40} className="brand__icon" />
+    <Link to="/" className="brand" aria-label={`${BRAND.name}, ir al inicio`}>
+      <img src={logoSquareInline} alt="" width={40} height={40} className="brand__icon" />
       <span className="brand__text">
-        {isBazar ? (
-          <>
-            BAZAR <strong>LEXAIR</strong>
-          </>
-        ) : (
-          <>
-            STUDIO <strong>LEXAIR</strong>
-          </>
-        )}
+        STUDIO <strong>LEXAIR</strong>
       </span>
     </Link>
   );
@@ -294,7 +285,7 @@ export function Layout() {
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
         <div className="container header-inner">
-          <Logo isBazar={pathname.startsWith('/bazar')} />
+          <Logo />
           <button
             type="button"
             className="menu-toggle"

@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import logoSquareInline from '../assets/logo-square-256.webp?inline';
+import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import stockdeskIconInline from '../assets/stockdesk-icon.webp?inline';
 
 export const LOADER_MIN_MS = 4000;
 const LOADER_MAX_MS = 4600;
+const BAZAR_LOADER_MS = 850;
 
 const STUDIO_STEPS = [
   'Iniciando Studio Lexair…',
   'Cargando proyectos y catálogo en vivo…',
   'Preparando tu experiencia…',
+];
+
+const BAZAR_STEPS = [
+  'Abriendo Bazar Studio Lexair…',
+  'Cargando catálogos y tiendas activas…',
+  'Listo para explorar…',
 ];
 
 const STOCKDESK_WEB_STEPS = [
@@ -26,6 +34,17 @@ const STOCKDESK_PANEL_STEPS = [
 function isStockDeskPlatformPath(pathname: string): boolean {
   const p = pathname.toLowerCase();
   return p === '/stockdesk' || p === '/stockdesk/' || p === '/stockdesk/panel' || p.startsWith('/stockdesk/panel/');
+}
+
+function isBazarPlatformPath(pathname: string): boolean {
+  const p = pathname.toLowerCase();
+  return p === '/bazar' || p.startsWith('/bazar/');
+}
+
+function resolveScope(pathname: string): 'studio' | 'stockdesk' | 'bazar' {
+  if (isStockDeskPlatformPath(pathname)) return 'stockdesk';
+  if (isBazarPlatformPath(pathname)) return 'bazar';
+  return 'studio';
 }
 
 function shouldSkipInEnv(pathname: string): boolean {
@@ -51,7 +70,7 @@ export function PageLoader({
 }: {
   forceShow?: boolean;
   pathname?: string;
-  forceMode?: 'studio' | 'stockdesk-web' | 'stockdesk-panel';
+  forceMode?: 'studio' | 'bazar' | 'stockdesk-web' | 'stockdesk-panel';
 } = {}) {
   const activePath =
     typeof pathname === 'string'
@@ -61,11 +80,12 @@ export function PageLoader({
         : '/';
 
   const resolveMode = useCallback(
-    (p: string): 'studio' | 'stockdesk-web' | 'stockdesk-panel' => {
+    (p: string): 'studio' | 'bazar' | 'stockdesk-web' | 'stockdesk-panel' => {
       if (forceMode) return forceMode;
       const low = p.toLowerCase();
       if (low === '/stockdesk/panel' || low.startsWith('/stockdesk/panel/')) return 'stockdesk-panel';
       if (low === '/stockdesk' || low === '/stockdesk/') return 'stockdesk-web';
+      if (low === '/bazar' || low.startsWith('/bazar/')) return 'bazar';
       return 'studio';
     },
     [forceMode],
@@ -73,27 +93,29 @@ export function PageLoader({
 
   const mode = resolveMode(activePath);
   const isBridge = mode === 'stockdesk-web' || mode === 'stockdesk-panel';
+  const isBazar = mode === 'bazar';
 
   const [visible, setVisible] = useState<boolean>(() => (forceShow ? true : !shouldSkipInEnv(activePath)));
   const [leaving, setLeaving] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
   const [runNonce, setRunNonce] = useState(0);
-  const prevScopeRef = useRef<'studio' | 'stockdesk'>(isStockDeskPlatformPath(activePath) ? 'stockdesk' : 'studio');
+  const prevScopeRef = useRef<'studio' | 'stockdesk' | 'bazar'>(resolveScope(activePath));
 
   // Sincroniza el título de la pestaña durante el arranque para que nunca quede el de la vista anterior.
   useEffect(() => {
     if (typeof document === 'undefined') return;
     if (mode === 'stockdesk-panel') document.title = 'StockDesk Panel · Centro de control';
     else if (mode === 'stockdesk-web') document.title = 'StockDesk · Inventario, Ventas y Control';
+    else if (mode === 'bazar') document.title = 'Bazar Studio Lexair · Catálogos y negocios en Cuba';
   }, [mode]);
 
-  // Cuando el usuario navega desde Studio Lexair hacia /stockdesk o /stockdesk/panel,
-  // reproduce la pantalla de sincronización Studio Lexair ↔ StockDesk.
+  // Cuando el usuario entra desde Studio Lexair hacia /stockdesk o /bazar,
+  // muestra la pantalla de carga de la aplicación independiente.
   useEffect(() => {
-    const nextScope = isStockDeskPlatformPath(activePath) ? 'stockdesk' : 'studio';
+    const nextScope = resolveScope(activePath);
     if (prevScopeRef.current !== nextScope) {
       prevScopeRef.current = nextScope;
-      if (!forceShow && !shouldSkipInEnv(activePath) && nextScope === 'stockdesk') {
+      if (!forceShow && !shouldSkipInEnv(activePath) && (nextScope === 'stockdesk' || nextScope === 'bazar')) {
         setLeaving(false);
         setStepIdx(0);
         setVisible(true);
@@ -109,14 +131,14 @@ export function PageLoader({
   useEffect(() => {
     if (!visible) return;
     setStepIdx(0);
-    const s1 = window.setTimeout(() => setStepIdx(1), 1350);
-    const s2 = window.setTimeout(() => setStepIdx(2), 2700);
+    const s1 = window.setTimeout(() => setStepIdx(1), isBazar ? 320 : 1350);
+    const s2 = window.setTimeout(() => setStepIdx(2), isBazar ? 640 : 2700);
 
     const started = Date.now();
     let leaveTimer: number | undefined;
     let maxTimer: number | undefined;
-    const minWaitMs = forceShow || isBridge ? LOADER_MIN_MS : 260;
-    const maxWaitMs = forceShow || isBridge ? LOADER_MAX_MS : 450;
+    const minWaitMs = isBazar ? BAZAR_LOADER_MS : forceShow || isBridge ? LOADER_MIN_MS : 260;
+    const maxWaitMs = isBazar ? BAZAR_LOADER_MS + 150 : forceShow || isBridge ? LOADER_MAX_MS : 450;
 
     const triggerDismiss = () => {
       const elapsed = Date.now() - started;
@@ -139,7 +161,7 @@ export function PageLoader({
       window.clearTimeout(leaveTimer);
       window.clearTimeout(maxTimer);
     };
-  }, [visible, runNonce, dismiss]);
+  }, [visible, runNonce, dismiss, forceShow, isBridge, isBazar]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -154,14 +176,22 @@ export function PageLoader({
       ? STOCKDESK_PANEL_STEPS
       : mode === 'stockdesk-web'
         ? STOCKDESK_WEB_STEPS
-        : STUDIO_STEPS;
+        : mode === 'bazar'
+          ? BAZAR_STEPS
+          : STUDIO_STEPS;
 
   return (
     <div
-      className={`page-loader${isBridge ? ' page-loader--bridge' : ''}${leaving ? ' is-leaving' : ''}`}
+      className={`page-loader${isBridge ? ' page-loader--bridge' : ''}${isBazar ? ' page-loader--bazar' : ''}${leaving ? ' is-leaving' : ''}`}
       role="status"
       aria-live="polite"
-      aria-label={isBridge ? 'Sincronizando Studio Lexair con StockDesk' : 'Cargando StudioLexair'}
+      aria-label={
+        isBridge
+          ? 'Sincronizando Studio Lexair con StockDesk'
+          : isBazar
+            ? 'Cargando Bazar Studio Lexair'
+            : 'Cargando StudioLexair'
+      }
     >
       <div className={`page-loader__card${isBridge ? ' page-loader__card--bridge' : ''}`}>
         {isBridge ? (
@@ -243,7 +273,7 @@ export function PageLoader({
               <circle className="page-loader__orbit" cx="48" cy="48" r="34" />
             </svg>
             <img
-              src={logoSquareInline}
+              src={isBazar ? logoBazarInline : logoSquareInline}
               alt=""
               width={52}
               height={52}
@@ -255,7 +285,11 @@ export function PageLoader({
         )}
 
         <div className="page-loader__copy">
-          {!isBridge && <strong className="page-loader__brand">Studio Lexair</strong>}
+          {!isBridge && (
+            <strong className="page-loader__brand">
+              {isBazar ? 'Bazar Studio Lexair' : 'Studio Lexair'}
+            </strong>
+          )}
           <span className="page-loader__sub">{steps[stepIdx]}</span>
         </div>
 

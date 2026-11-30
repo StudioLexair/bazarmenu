@@ -1,12 +1,12 @@
 {
-  "version": "2026.11.30-studio-wolf-v11",
-  "releasedAt": "2026-11-30T17:45:00Z",
+  "version": "2026.11.30-studio-wolf-v12",
+  "releasedAt": "2026-11-30T19:30:00Z",
   "mandatory": true,
-  "title": "Tema claro corregido + nuevo Bazar Studio Lexair",
-  "description": "Corregimos el contraste completo del tema claro en portada y lanzamos el nuevo Bazar Studio Lexair estilo marketplace con su propio logo.",
+  "title": "Bazar Studio Lexair 100 % independiente + nuevo logo y color",
+  "description": "Separamos /bazar como aplicación propia sin barra corporativa ni Volver, con nuevo logo de tienda/catálogo sin lobo, identidad Esmeralda & Ámbar y logos reales de negocios.",
   "features": [
-    "Tema claro y tema oscuro integrados con 100 % de legibilidad",
-    "Nuevo Bazar Studio Lexair (/bazar) estilo marketplace con logo propio",
-    "Negocios en tendencia verificados y productos de alta demanda en vivo"
+    "Nuevo Bazar (/bazar) como aplicación independiente con identidad Esmeralda & Ámbar",
+    "Logo propio de tienda y catálogo (sin lobo) en splash rápido al entrar",
+    "Logos reales de Meñi's Cake, PequeModas y CarimarShow en Negocios en Tendencia"
   ]
 }
