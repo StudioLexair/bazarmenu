@@ -567,7 +567,8 @@ export function BazarPanelPage() {
   if (!authChecked) {
     return (
       <div className="bazar-market">
-        <div className="bazar-empty-state" style={{ marginTop: 64 }}>
+        <div className="bazar-empty-state bazar-panel-loading" style={{ marginTop: 64 }}>
+          <span className="bazar-loader-ring" aria-hidden="true" />
           <p>Cargando tu panel de comercio...</p>
         </div>
       </div>
