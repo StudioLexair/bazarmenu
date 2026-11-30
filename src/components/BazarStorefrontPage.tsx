@@ -257,6 +257,11 @@ export function BazarStorefrontPage() {
                       <Icon name="whatsapp" size={14} /> {business.whatsapp_phone}
                     </a>
                   )}
+                  {business.calls_phone && business.calls_phone !== business.whatsapp_phone && (
+                    <a href={`tel:${business.calls_phone.replace(/[^\d+]/g, '')}`}>
+                      <Icon name="phone" size={14} /> {business.calls_phone}
+                    </a>
+                  )}
                   {business.socials_json?.instagram && (
                     <a href={`https://instagram.com/${business.socials_json.instagram.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer">
                       Instagram
@@ -270,6 +275,29 @@ export function BazarStorefrontPage() {
                   {business.socials_json?.telegram && (
                     <a href={`https://t.me/${business.socials_json.telegram.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer">
                       Telegram
+                    </a>
+                  )}
+                  {business.socials_json?.youtube && (
+                    <a href={`https://youtube.com/${business.socials_json.youtube.replace(/^\//, '')}`} target="_blank" rel="noopener noreferrer">
+                      YouTube
+                    </a>
+                  )}
+                  {business.socials_json?.website && (
+                    <a
+                      href={business.socials_json.website.startsWith('http') ? business.socials_json.website : `https://${business.socials_json.website}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Icon name="globe" size={14} /> Web
+                    </a>
+                  )}
+                  {business.socials_json?.website2 && (
+                    <a
+                      href={business.socials_json.website2.startsWith('http') ? business.socials_json.website2 : `https://${business.socials_json.website2}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Icon name="globe" size={14} /> Web 2
                     </a>
                   )}
                 </div>

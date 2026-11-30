@@ -46,6 +46,7 @@ import { Icon } from './Icon';
 type PanelTab =
   | 'dashboard'
   | 'info'
+  | 'schedule'
   | 'currency'
   | 'categories'
   | 'products'
@@ -426,6 +427,7 @@ export function BazarPanelPage() {
   // ---------- Productos ----------
   const [prodModalOpen, setProdModalOpen] = useState(false);
   const [prodSearch, setProdSearch] = useState('');
+  const [stockSearch, setStockSearch] = useState('');
   const [prodDraft, setProdDraft] = useState<{
     id?: string;
     title: string;
@@ -625,6 +627,32 @@ export function BazarPanelPage() {
     const t = prodSearch.trim().toLowerCase();
     return !t || `${p.title} ${p.bazar_category} ${p.description}`.toLowerCase().includes(t);
   });
+  const filteredStockProds = products.filter((p) => {
+    const t = stockSearch.trim().toLowerCase();
+    return !t || `${p.title} ${p.bazar_category}`.toLowerCase().includes(t);
+  });
+
+  const downloadStockCsv = () => {
+    const rows = [
+      ['Producto', 'Categoria', 'Precio CUP', 'Stock', 'Estado'],
+      ...filteredStockProds.map((p) => [
+        `"${p.title.replace(/"/g, '""')}"`,
+        `"${(p.bazar_category || '').replace(/"/g, '""')}"`,
+        String(Number(p.price_cup || 0)),
+        p.stock_qty === null ? 'Ilimitado' : String(p.stock_qty),
+        p.active ? 'Visible' : 'Oculto',
+      ]),
+    ];
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `inventario-${biz.slug}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flash('ok', 'CSV de inventario descargado.');
+  };
 
   const activeCategoryChoices = infoForm.categories ?? [];
   const filteredBazarCategories = REG_CATS.filter((c) => {
@@ -651,6 +679,7 @@ export function BazarPanelPage() {
       icon: 'settings',
       items: [
         { id: 'info', label: 'Info del negocio', icon: 'store' },
+        { id: 'schedule', label: 'Horarios', icon: 'clock' },
         { id: 'currency', label: 'Moneda y tasas', icon: 'wallet' },
         { id: 'promotions', label: 'Banner y avisos', icon: 'megaphone' },
       ],
@@ -1326,14 +1355,48 @@ export function BazarPanelPage() {
                     </div>
                   </div>
                   <div className="bazar-field">
-                    <label>Horario de atención</label>
+                    <label>YouTube</label>
+                    <div className="bazar-slug-input">
+                      <span className="bazar-slug-prefix">youtube.com/</span>
+                      <input
+                        type="text"
+                        value={socials.youtube ?? ''}
+                        onChange={(e) => setSocials((s) => ({ ...s, youtube: e.target.value }))}
+                        placeholder="@tucanal"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bazar-field-row">
+                  <div className="bazar-field">
+                    <label>Web principal</label>
                     <input
-                      type="text"
-                      value={infoForm.schedule_text ?? ''}
-                      onChange={(e) => setInfoForm((p) => ({ ...p, schedule_text: e.target.value }))}
-                      placeholder="Ej. Lunes a Sábado · 9:00 AM - 6:00 PM"
+                      type="url"
+                      value={socials.website ?? ''}
+                      onChange={(e) => setSocials((s) => ({ ...s, website: e.target.value }))}
+                      placeholder="https://tuweb.com"
                     />
                   </div>
+                  <div className="bazar-field">
+                    <label>Web adicional (opcional)</label>
+                    <input
+                      type="url"
+                      value={socials.website2 ?? ''}
+                      onChange={(e) => setSocials((s) => ({ ...s, website2: e.target.value }))}
+                      placeholder="https://otraweb.com"
+                    />
+                  </div>
+                </div>
+
+                <div className="bazar-field">
+                  <label>Horario de atención</label>
+                  <input
+                    type="text"
+                    value={infoForm.schedule_text ?? ''}
+                    onChange={(e) => setInfoForm((p) => ({ ...p, schedule_text: e.target.value }))}
+                    placeholder="Ej. Lunes a Sábado · 9:00 AM - 6:00 PM"
+                  />
                 </div>
 
                 <div className="bazar-toggles-row">
@@ -1394,6 +1457,74 @@ export function BazarPanelPage() {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* 2B. HORARIOS DE ATENCIÓN */}
+          {tab === 'schedule' && (
+            <div className="bazar-panel-section">
+              <form onSubmit={saveBusinessInfo} className="bazar-panel-card bazar-form">
+                <div>
+                  <h2>Horarios de atención y entrega</h2>
+                  <p className="bazar-muted-note">El horario aparece visible en la cabecera de tu vitrina para informar a tus clientes.</p>
+                </div>
+
+                <div className="bazar-field">
+                  <label>Plantillas rápidas</label>
+                  <div className="bazar-tag-picker">
+                    {[
+                      'Lunes a Sábado · 9:00 AM - 6:00 PM',
+                      'Todos los días · 8:00 AM - 8:00 PM',
+                      'Lunes a Viernes · 9:00 AM - 5:00 PM',
+                      'Abierto 24 horas (pedidos online)',
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`bazar-tag-chip ${infoForm.schedule_text === preset ? 'is-active' : ''}`}
+                        onClick={() => setInfoForm((p) => ({ ...p, schedule_text: preset }))}
+                      >
+                        <Icon name="clock" size={13} /> {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bazar-field">
+                  <label>Horario personalizado visible en tu tienda</label>
+                  <input
+                    type="text"
+                    value={infoForm.schedule_text ?? ''}
+                    onChange={(e) => setInfoForm((p) => ({ ...p, schedule_text: e.target.value }))}
+                    placeholder="Ej. Lunes a Domingo · 8:30 AM - 7:30 PM"
+                  />
+                </div>
+
+                <div className="bazar-toggles-row">
+                  <label className="bazar-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(infoForm.delivery_enabled)}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, delivery_enabled: e.target.checked }))}
+                    />
+                    <span>Realizamos entrega a domicilio</span>
+                  </label>
+                  <label className="bazar-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(infoForm.pickup_enabled)}
+                      onChange={(e) => setInfoForm((p) => ({ ...p, pickup_enabled: e.target.checked }))}
+                    />
+                    <span>Recogida presencial en tienda</span>
+                  </label>
+                </div>
+
+                <div className="bazar-form-actions">
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                    {savingInfo ? 'Guardando...' : 'Guardar horario'}
+                  </button>
+                </div>
+              </form>
             </div>
           )}
 
@@ -1686,7 +1817,7 @@ export function BazarPanelPage() {
                 <div className="bazar-admin-prod-grid">
                   {filteredProds.map((p) => (
                     <article key={p.id} className="bazar-admin-prod-card">
-                      <img src={p.image_url || biz.logo_url || '/portfolio/yoleshop-desktop.webp'} alt={p.title} />
+                      <img src={p.image_url || (biz.logo_url !== 'none' ? biz.logo_url : '') || '/portfolio/yoleshop-desktop.webp'} alt={p.title} />
                       <div className="bazar-admin-prod-card__body">
                         <div className="bazar-admin-prod-card__tags">
                           <span className="bazar-pill-sky">{p.bazar_category}</span>
@@ -1726,15 +1857,53 @@ export function BazarPanelPage() {
           {tab === 'stock' && (
             <div className="bazar-panel-section">
               <div className="bazar-panel-card">
-                {products.length === 0 ? (
-                  <p className="bazar-muted-note">Agrega productos para controlar su inventario aquí.</p>
+                <p className="bazar-muted-note">
+                  Controla existencias por producto, filtra por nombre y descarga o actualiza tu inventario al instante.
+                </p>
+
+                <div className="bazar-panel-toolbar bazar-panel-toolbar--row" style={{ marginTop: 12 }}>
+                  <input
+                    type="search"
+                    value={stockSearch}
+                    onChange={(e) => setStockSearch(e.target.value)}
+                    placeholder="Buscar producto en inventario..."
+                    className="bazar-search-plain"
+                  />
+                  <div className="bazar-row-actions">
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--small"
+                      onClick={downloadStockCsv}
+                      disabled={filteredStockProds.length === 0}
+                    >
+                      <Icon name="download" size={14} /> Descargar CSV
+                    </button>
+                    <button
+                      type="button"
+                      className="btn bazar-btn-sky btn--small"
+                      onClick={async () => {
+                        await reloadStoreData(biz.id);
+                        flash('ok', 'Inventario actualizado.');
+                      }}
+                    >
+                      <Icon name="refresh" size={14} /> Actualizar
+                    </button>
+                  </div>
+                </div>
+
+                {filteredStockProds.length === 0 ? (
+                  <section className="bazar-empty-state" style={{ marginTop: 14 }}>
+                    <div className="bazar-empty-state__icon"><Icon name="shopbag" size={30} /></div>
+                    <h2>Sin productos</h2>
+                    <p>Para chequear tus existencias, agrega productos o toca el botón Actualizar.</p>
+                  </section>
                 ) : (
-                  <div className="bazar-table-list">
-                    {products.map((p) => (
+                  <div className="bazar-table-list" style={{ marginTop: 14 }}>
+                    {filteredStockProds.map((p) => (
                       <div key={p.id} className="bazar-table-row">
                         <div>
                           <strong>{p.title}</strong>
-                          <small>{formatCup(Number(p.price_cup))}</small>
+                          <small>{p.bazar_category} · {formatCup(Number(p.price_cup))}</small>
                         </div>
                         <div className="bazar-row-actions">
                           <span>{p.stock_qty === null ? 'Ilimitado' : `${p.stock_qty} uds`}</span>
@@ -2155,7 +2324,7 @@ export function BazarPanelPage() {
 
             <form onSubmit={handleSaveProduct} className="bazar-form">
               <div className="bazar-upload-preview is-cover">
-                <img src={prodDraft.image_url || biz.logo_url || '/portfolio/yoleshop-desktop.webp'} alt="Vista previa" />
+                <img src={prodDraft.image_url || (biz.logo_url !== 'none' ? biz.logo_url : '') || '/portfolio/yoleshop-desktop.webp'} alt="Vista previa" />
                 <label className="btn btn--ghost btn--small">
                   Subir foto del producto
                   <input type="file" accept="image/*" hidden onChange={(e) => void handleProductPhoto(e)} />

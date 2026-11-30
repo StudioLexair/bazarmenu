@@ -21,6 +21,7 @@ export interface BazarSocials {
   telegram?: string;
   youtube?: string;
   website?: string;
+  website2?: string;
 }
 
 export interface BazarBillingInfo {
