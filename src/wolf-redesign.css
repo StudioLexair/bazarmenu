@@ -5360,219 +5360,239 @@
 }
 
 /* Modo Agente (Pro) */
-.bazar-agent-shell {
+.bazar-agent-headcard {
   display: grid;
   gap: 1rem;
+  background: linear-gradient(135deg, #f0f9ff 0%, #f5f3ff 100%);
+  border-color: #bae6fd;
 }
 
-.bazar-agent-header {
+.bazar-agent-headcard__top {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  background: linear-gradient(135deg, #f0f9ff 0%, #f5f3ff 100%);
-  border: 1px solid #bae6fd;
-  border-radius: 16px;
-  padding: 1.15rem 1.25rem;
 }
 
-.bazar-agent-eyebrow {
+.bazar-agent-pro-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #6d28d9;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 0.25rem;
-}
-
-.bazar-agent-header p {
-  margin: 0.25rem 0 0;
-  font-size: 0.87rem;
-  color: #475569;
-  max-width: 620px;
-}
-
-.bazar-agent-wallet-pill {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-}
-
-.bazar-agent-baz-chip {
-  padding: 0.38rem 0.75rem;
+  padding: 0.22rem 0.65rem;
   border-radius: 999px;
+  background: #ede9fe;
+  color: #6d28d9;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.35rem;
+}
+
+.bazar-agent-walletbox {
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 14px;
   background: #ffffff;
   border: 1px solid #ddd6fe;
+  min-width: 140px;
+}
+
+.bazar-agent-walletbox span {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.bazar-agent-walletbox strong {
+  font-size: 1.15rem;
   color: #6d28d9;
-  font-weight: 600;
-  font-size: 0.84rem;
 }
 
-.bazar-agent-styles {
-  display: grid;
-  gap: 0.55rem;
-}
-
-.bazar-agent-styles__label {
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: #475569;
-}
-
-.bazar-agent-styles__grid {
+.bazar-style-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
   gap: 0.55rem;
 }
 
-.bazar-agent-style-card {
-  display: grid;
-  gap: 0.2rem;
+.bazar-style-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   padding: 0.65rem 0.8rem;
   border-radius: 12px;
   border: 1px solid #e2e8f0;
   background: #ffffff;
   text-align: left;
   cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.bazar-agent-style-card.is-active {
+.bazar-style-card:hover {
+  border-color: #38bdf8;
+}
+
+.bazar-style-card.is-active {
   border-color: #0284c7;
   background: #f0f9ff;
 }
 
-.bazar-agent-style-card__dot {
-  width: 24px;
-  height: 5px;
+.bazar-style-card__dot {
+  width: 12px;
+  height: 12px;
   border-radius: 999px;
-  margin-bottom: 0.2rem;
+  flex-shrink: 0;
 }
 
-.bazar-agent-style-card strong {
+.bazar-style-card strong {
+  display: block;
   font-size: 0.84rem;
+  color: #0f172a;
 }
 
-.bazar-agent-style-card small {
-  font-size: 0.74rem;
+.bazar-style-card small {
+  display: block;
+  font-size: 0.73rem;
   color: #64748b;
 }
 
-.bazar-agent-prompts {
+.bazar-agent-chat {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.bazar-agent-quickchips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
 }
 
-.bazar-agent-prompt-chip {
-  padding: 0.42rem 0.75rem;
-  border-radius: 999px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #0f172a;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.bazar-agent-prompt-chip:hover {
-  border-color: #0ea5e9;
-  background: #f0f9ff;
-}
-
-.bazar-agent-chat {
+.bazar-agent-thread {
   display: grid;
-  gap: 0.85rem;
+  gap: 0.8rem;
   max-height: 460px;
   overflow-y: auto;
-  padding: 1rem;
-  border-radius: 16px;
+  padding: 0.95rem;
+  border-radius: 14px;
   border: 1px solid #e2e8f0;
   background: #f8fafc;
 }
 
 .bazar-agent-msg {
-  max-width: 88%;
-  padding: 0.75rem 0.95rem;
-  border-radius: 14px;
-  font-size: 0.88rem;
-  line-height: 1.5;
+  display: flex;
 }
 
 .bazar-agent-msg.is-agent {
-  justify-self: start;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  justify-content: flex-start;
 }
 
 .bazar-agent-msg.is-user {
-  justify-self: end;
+  justify-content: flex-end;
+}
+
+.bazar-agent-bubble {
+  max-width: 88%;
+  padding: 0.78rem 0.98rem;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+
+.bazar-agent-msg.is-user .bazar-agent-bubble {
   background: #0284c7;
+  border-color: #0284c7;
   color: #ffffff;
 }
 
-.bazar-agent-msg.is-user p {
-  color: #ffffff;
+.bazar-agent-extra {
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 0.82rem;
+  color: #475569;
 }
 
-.bazar-agent-msg__head {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.25rem;
-  font-size: 0.75rem;
-  opacity: 0.8;
-}
-
-.bazar-agent-msg p {
-  margin: 0;
-  white-space: pre-line;
-}
-
-.bazar-agent-plan {
+.bazar-agent-plancard {
   margin-top: 0.7rem;
-  padding: 0.75rem 0.85rem;
+  padding: 0.8rem 0.9rem;
   border-radius: 12px;
   background: #f8fafc;
   border: 1px solid #bae6fd;
   display: grid;
-  gap: 0.45rem;
+  gap: 0.55rem;
 }
 
-.bazar-agent-plan__head {
+.bazar-agent-plancard__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
 }
 
-.bazar-agent-plan__head strong {
-  font-size: 0.85rem;
-}
-
-.bazar-agent-plan__head span {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #6d28d9;
-  background: #ede9fe;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-}
-
-.bazar-agent-plan ul {
+.bazar-agent-previewlist {
+  list-style: none;
   margin: 0;
-  padding-left: 1.15rem;
-  font-size: 0.81rem;
-  color: #334155;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
 }
 
-.bazar-agent-plan__done {
-  font-size: 0.79rem;
-  font-weight: 600;
-  color: #16a34a;
+.bazar-agent-previewlist li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.82rem;
+  padding: 0.32rem 0.5rem;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.bazar-agent-auditbox {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: #334155;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.bazar-agent-auditbox p {
+  margin: 0;
+}
+
+.bazar-agent-plancard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bazar-agent-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+.bazar-agent-suggestions button {
+  padding: 0.32rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid #bae6fd;
+  background: #f0f9ff;
+  color: #0369a1;
+  font-size: 0.77rem;
+  cursor: pointer;
+}
+
+.bazar-agent-suggestions button:hover {
+  background: #e0f2fe;
 }
 
 .bazar-agent-composer {
@@ -5590,23 +5610,6 @@
   font: inherit;
   font-size: 0.88rem;
   resize: vertical;
-}
-
-.bazar-agent-token-box {
-  padding: 0.85rem 1rem;
-  border-radius: 14px;
-  border: 1px dashed #cbd5e1;
-  background: #f8fafc;
-}
-
-.bazar-agent-token-box summary {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  cursor: pointer;
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: #334155;
 }
 
 
