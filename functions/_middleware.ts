@@ -28,24 +28,6 @@ interface RouteSeoMeta {
 }
 
 const PUBLIC_SEO_ROUTES: Record<string, RouteSeoMeta> = {
-  '/bazar': {
-    title: 'Bazar Studio Lexair · Tiendas y catálogos activos en Cuba',
-    description: 'Explora tiendas verificadas en Cuba o publica tu catálogo en Bazar Studio Lexair: 7 días gratis, luego 2.500 CUP/mes (descuentos en 3, 6 y 12 meses).',
-    canonical: 'https://studiolexair.ddns.net/bazar',
-    jsonLd: JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: 'Bazar Studio Lexair',
-      url: 'https://studiolexair.ddns.net/bazar',
-      description: 'Directorio de tiendas y catálogos digitales en Cuba con pedidos directos por WhatsApp.',
-      offers: {
-        '@type': 'Offer',
-        name: 'Suscripción Bazar Studio Lexair (7 días gratis)',
-        priceCurrency: 'CUP',
-        price: '2500',
-      },
-    }),
-  },
   '/planes': {
     title: 'Soluciones y precios · Studio Lexair',
     description: 'Tres formas claras de empezar: Bazar (7 días gratis → 2.500 CUP/mes), Tienda Única + Bazar (inicial desde 12.000 CUP) o Pago Único a medida.',
@@ -129,10 +111,7 @@ function patchHtmlForRoute(html: string, pathname: string, hostname = 'studiolex
   }
 
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
-  const seo = normalized.startsWith('/bazar/') ? {
-    ...PUBLIC_SEO_ROUTES['/bazar'],
-    canonical: `https://studiolexair.ddns.net${normalized}`,
-  } : PUBLIC_SEO_ROUTES[normalized];
+  const seo = PUBLIC_SEO_ROUTES[normalized];
 
   if (!seo) return html;
 
@@ -199,6 +178,18 @@ export async function onRequest(context: CfContext): Promise<Response> {
     );
   }
 
+  // En studiolexair.ddns.net la ruta /bazar fue retirada por completo: responde 404 sin indexar.
+  if (!isBazarDomain(url.hostname) && /^\/bazar(?:\/|$)/i.test(path)) {
+    const res404 = await next();
+    const h404 = new Headers(res404.headers);
+    h404.set('x-robots-tag', 'noindex, nofollow, noarchive');
+    return new Response(res404.body, {
+      status: 404,
+      statusText: 'Not Found',
+      headers: h404,
+    });
+  }
+
   const res = await next();
   const headers = new Headers(res.headers);
   if (!headers.has('x-robots-tag')) {
@@ -214,7 +205,6 @@ export async function onRequest(context: CfContext): Promise<Response> {
     isBazarDomain(url.hostname) ||
     STOCKDESK_PLATFORM_RE.test(path) ||
     PRIVATE_CONSOLE_RE.test(path) ||
-    normalizedPath.startsWith('/bazar') ||
     Boolean(PUBLIC_SEO_ROUTES[normalizedPath]);
 
   if (ct.includes('text/html') && shouldPatchSeo) {

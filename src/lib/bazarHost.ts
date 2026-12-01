@@ -1,4 +1,6 @@
-// Utilidades de host para separar Bazar (bazar.ddns.net) de Studio Lexair (studiolexair.ddns.net)
+// Utilidades de host para la plataforma independiente Bazar (bazarmenu.pages.dev / bazar.ddns.net)
+
+export const BAZAR_PRIMARY_URL = 'https://bazarmenu.pages.dev';
 
 export function isStandaloneBazarHost(hostname?: string): boolean {
   const h = (hostname ?? (typeof window !== 'undefined' ? window.location.hostname : ''))
@@ -13,17 +15,15 @@ export function isStandaloneBazarHost(hostname?: string): boolean {
   );
 }
 
-export function bazarPath(subpath = '/', hostname?: string): string {
+export function bazarPath(subpath = '/'): string {
   const raw = subpath.startsWith('/') ? subpath : `/${subpath}`;
-  const clean =
-    raw === '/bazar'
-      ? '/'
-      : raw.startsWith('/bazar/')
-        ? raw.slice('/bazar'.length) || '/'
-        : raw;
+  if (raw === '/bazar') return '/';
+  if (raw.startsWith('/bazar/')) return raw.slice('/bazar'.length) || '/';
+  return raw;
+}
 
-  if (isStandaloneBazarHost(hostname)) {
-    return clean;
-  }
-  return clean === '/' ? '/bazar' : `/bazar${clean}`;
+export function bazarExternalUrl(subpath = '/', hostname?: string): string {
+  const clean = bazarPath(subpath);
+  if (isStandaloneBazarHost(hostname)) return clean;
+  return clean === '/' ? BAZAR_PRIMARY_URL : `${BAZAR_PRIMARY_URL}${clean}`;
 }

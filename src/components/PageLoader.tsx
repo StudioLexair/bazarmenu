@@ -37,10 +37,8 @@ function isStockDeskPlatformPath(pathname: string): boolean {
   return p === '/stockdesk' || p === '/stockdesk/' || p === '/stockdesk/panel' || p.startsWith('/stockdesk/panel/');
 }
 
-function isBazarPlatformPath(pathname: string): boolean {
-  if (isStandaloneBazarHost()) return true;
-  const p = pathname.toLowerCase();
-  return p === '/bazar' || p.startsWith('/bazar/');
+function isBazarPlatformPath(_pathname: string): boolean {
+  return isStandaloneBazarHost();
 }
 
 function resolveScope(pathname: string): 'studio' | 'stockdesk' | 'bazar' {
@@ -87,7 +85,7 @@ export function PageLoader({
       const low = p.toLowerCase();
       if (low === '/stockdesk/panel' || low.startsWith('/stockdesk/panel/')) return 'stockdesk-panel';
       if (low === '/stockdesk' || low === '/stockdesk/') return 'stockdesk-web';
-      if (isStandaloneBazarHost() || low === '/bazar' || low.startsWith('/bazar/')) return 'bazar';
+      if (isStandaloneBazarHost()) return 'bazar';
       return 'studio';
     },
     [forceMode],

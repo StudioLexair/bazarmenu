@@ -13,7 +13,6 @@ import { useControlBindings, type BoundControl } from '../lib/controlMap';
 
 // Enlaces principales; Preguntas, Colaboradores y Embajadores van en «Más».
 const NAV_ITEMS = [
-  { to: '/bazar', label: 'Bazar' },
   { to: '/servicios', label: 'Servicios' },
   { to: '/portafolio', label: 'Portafolio' },
   { to: '/planes', label: 'Planes' },
@@ -122,7 +121,6 @@ function MoreMenu({ showInstall, onOpenInstall }: { showInstall: boolean; onOpen
 // Título y descripción propios de cada página (para buscadores y para las pestañas abiertas).
 const PAGE_META: Record<string, { title: string; description?: string }> = {
   '/': { title: 'Soluciones digitales a tu medida', description: 'Studio Lexair: prueba 7 días gratis en nuestro Bazar (2.500 CUP/mes), lanza tu Tienda Única + Bazar por 3× menos al inicio, o encarga un sistema completo de pago único.' },
-  '/bazar': { title: 'Bazar Studio Lexair · Tiendas y catálogos activos en Cuba', description: 'Explora negocios y catálogos activos en Cuba o publica tu tienda en Bazar Studio Lexair con 7 días gratis y luego 2.500 CUP/mes.' },
   '/servicios': { title: 'Servicios', description: 'Catálogos y tiendas únicas, webs con bots e IA 24/7, sistemas de gestión con base de datos y apps instalables (PWA), Android y Windows.' },
   '/planes': { title: 'Soluciones y precios', description: 'Tres formas claras de empezar en CUP: Bazar (7 días gratis → 2.500 CUP/mes), Tienda Única + Bazar (desde 12.000 CUP inicial) o Pago Único a medida.' },
   '/proceso': { title: 'Proceso de trabajo', description: 'Cuatro fases con tu aprobación en cada una: análisis, desarrollo, revisión y entrega llave en mano.' },
@@ -195,7 +193,6 @@ export function Layout() {
     { id: 'config', group: 'Configuración', label: 'Configuración de la plataforma', hint: 'Tema y controles', keywords: 'configuracion controles tema atajos', onSelect: () => nav('/configuracion') },
     { id: 'ctrl-map', group: 'Configuración', label: 'Abrir mapa rápido de controles', hint: 'Alt+M', keywords: 'atajos teclas mapeo controles', onSelect: () => setCtrlOpen(true) },
     { id: 'home', group: 'Inicio', label: 'Portada Studio Lexair', keywords: 'inicio precios reseñas', onSelect: () => nav('/') },
-    { id: 'bazar', group: 'Bazar', label: 'Bazar Studio Lexair (/bazar)', hint: '7 días gratis · 2.500 CUP/mes', keywords: 'bazar directorio tiendas catalogo cuba', onSelect: () => nav('/bazar') },
     { id: 'planes', group: 'Precios', label: 'Ver las 3 formas y comparativa', hint: (() => {
       const prices = FALLBACK_PLANS.map((p) => effectivePlanPriceCup(p));
       const min = Math.min(...prices.map((x) => x.finalCup));
@@ -226,8 +223,7 @@ export function Layout() {
     if (desc && (meta?.description || pathname !== '/')) {
       desc.setAttribute('content', meta?.description ?? 'Página no encontrada en Studio Lexair.');
     }
-    const isBazarRoute = pathname.startsWith('/bazar');
-    const iconHref = isBazarRoute ? '/brand/logo-bazar-192.png' : '/icons/icon-192.png';
+    const iconHref = '/icons/icon-192.png';
     const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     const touchLink = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
     if (iconLink) iconLink.href = iconHref;
@@ -403,20 +399,12 @@ export function Layout() {
                   <span className="footer-contact__meta">Consultas y soporte</span>
                 </div>
               </li>
-              <li>
-                <span className="footer-contact__icon" aria-hidden="true"><Icon name="globe" size={16} /></span>
-                <div>
-                  <Link to="/bazar">studiolexair.ddns.net/bazar</Link>
-                  <span className="footer-contact__meta">Bazar oficial · 7 días gratis</span>
-                </div>
-              </li>
             </ul>
           </div>
 
           <div className="footer-col">
             <h2 className="footer-title">Explorar</h2>
             <ul className="footer-links">
-              <li><Link to="/bazar">Bazar Studio Lexair</Link></li>
               <li><Link to="/servicios">Servicios</Link></li>
               <li><Link to="/portafolio">Portafolio</Link></li>
               <li><Link to="/stockdesk">StockDesk</Link></li>

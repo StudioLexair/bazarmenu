@@ -131,7 +131,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: '¿Puedo empezar en el Bazar y luego subir de nivel?',
-    a: 'Sí. Empiezas en studiolexair.ddns.net/bazar y cuando quieras migramos tus productos y pedidos a tu propia Tienda Única o sistema completo.',
+    a: 'Sí. Empiezas en bazarmenu.pages.dev y cuando quieras migramos tus productos y pedidos a tu propia Tienda Única o sistema completo.',
   },
   {
     q: '¿Mi tienda se parecerá a otras?',

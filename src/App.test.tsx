@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,7 +26,9 @@ describe('navegación y páginas', () => {
     const { container } = renderAt('/');
     expect(screen.getByRole('heading', { level: 1, name: /Soluciones digitales reales/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver las 3 formas de empezar' })).toHaveAttribute('href', '#soluciones');
-    expect(screen.getAllByRole('link', { name: /Explorar Bazar en vivo/ }).every((el) => el.getAttribute('href') === '/bazar')).toBe(true);
+    expect(
+      screen.getAllByRole('link', { name: /Explorar Bazar en vivo/ }).every((el) => el.getAttribute('href') === 'https://bazarmenu.pages.dev'),
+    ).toBe(true);
     expect(screen.getByRole('link', { name: /WhatsApp directo/ })).toHaveAttribute('href', expect.stringContaining('https://wa.me/5352678747'));
     expect(container.querySelector('.hero-showcase')).toBeInTheDocument();
     expect(container.querySelector('img[src="/portfolio/yoleshop-desktop.webp"]')).toBeInTheDocument();
@@ -65,60 +67,83 @@ describe('navegación y páginas', () => {
     expect(screen.getAllByText(/sin entrega de código fuente/).length).toBeGreaterThan(0);
   });
 
-  it('la ruta /bazar funciona como aplicación independiente solo clara, sin botón de tema ni modal previsualizador, con las 49 categorías y publicación directa', async () => {
-    const { container } = renderAt('/bazar');
+  it('retira por completo /bazar de studiolexair.ddns.net (404 NotFound) y sirve Bazar únicamente en su propio dominio', async () => {
+    renderAt('/bazar');
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /Bazar Studio Lexair/ })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { level: 1, name: /Página no encontrada/i })).toBeInTheDocument(),
     );
-    expect(container.querySelector('.bazar-theme-toggle')).toBeNull();
-    expect(container.querySelector('#bazar-planes')).toBeNull();
-    expect(screen.queryByRole('navigation', { name: /Principal/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Volver/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Ver catálogo en vivo/i })).not.toBeInTheDocument();
-    expect(
-      screen.getAllByRole('link').filter((el) => el.getAttribute('href') === 'https://yoleshop.ddns.net/').length,
-    ).toBeGreaterThan(0);
-    expect(container.querySelectorAll('.bazar-cat-chip').length).toBeGreaterThanOrEqual(45);
-    expect(screen.getByRole('link', { name: /\+ Publicar negocio/ })).toHaveAttribute('href', '/bazar/registro');
-    expect(screen.getByRole('link', { name: 'Acceder' })).toHaveAttribute('href', '/bazar/acceder');
+    expect(screen.queryByRole('link', { name: 'Bazar' })).not.toBeInTheDocument();
+    cleanup();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dulcería' }));
-    expect(screen.getByRole('heading', { level: 3, name: "Meñi's Cake" })).toBeInTheDocument();
+    const originalLoc = window.location;
+    Object.defineProperty(window, 'location', {
+      value: { ...originalLoc, hostname: 'bazarmenu.pages.dev', origin: 'https://bazarmenu.pages.dev' },
+      configurable: true,
+    });
+    try {
+      const { container } = renderAt('/');
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 1, name: /Bazar Studio Lexair/ })).toBeInTheDocument(),
+      );
+      expect(container.querySelector('.bazar-theme-toggle')).toBeNull();
+      expect(container.querySelector('#bazar-planes')).toBeNull();
+      expect(screen.queryByRole('navigation', { name: /Principal/i })).not.toBeInTheDocument();
+      expect(
+        screen.getAllByRole('link').filter((el) => el.getAttribute('href') === 'https://yoleshop.ddns.net/').length,
+      ).toBeGreaterThan(0);
+      expect(container.querySelectorAll('.bazar-cat-chip').length).toBeGreaterThanOrEqual(45);
+      expect(screen.getByRole('link', { name: /\+ Publicar negocio/ })).toHaveAttribute('href', '/registro');
+      expect(screen.getByRole('link', { name: 'Acceder' })).toHaveAttribute('href', '/acceder');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enoteca' }));
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 2, name: 'Todavía no hay datos aquí' })).toBeInTheDocument(),
-    );
+      fireEvent.click(screen.getByRole('button', { name: 'Dulcería' }));
+      expect(screen.getByRole('heading', { level: 3, name: "Meñi's Cake" })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Enoteca' }));
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 2, name: 'Todavía no hay datos aquí' })).toBeInTheDocument(),
+      );
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLoc, configurable: true });
+    }
   });
 
-  it('las rutas dedicadas de Bazar (/bazar/registro, /bazar/acceder, /bazar/bienvenida y /bazar/panel) cargan sin barra corporativa', async () => {
-    renderAt('/bazar/registro');
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /Publica tu negocio en Bazar Studio Lexair/ })).toBeInTheDocument(),
-    );
-    expect(screen.queryByText(/Ciclos de permanencia/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Registrar mi negocio' })).toBeInTheDocument();
+  it('las rutas dedicadas del sitio independiente de Bazar (/registro, /acceder, /bienvenida, /ayuda y /panel) cargan sin barra corporativa', async () => {
+    const originalLoc = window.location;
+    Object.defineProperty(window, 'location', {
+      value: { ...originalLoc, hostname: 'bazarmenu.pages.dev', origin: 'https://bazarmenu.pages.dev' },
+      configurable: true,
+    });
+    try {
+      renderAt('/registro');
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 1, name: /Publica tu negocio en Bazar Studio Lexair/ })).toBeInTheDocument(),
+      );
+      expect(screen.queryByText(/Ciclos de permanencia/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Registrar mi negocio' })).toBeInTheDocument();
 
-    renderAt('/bazar/acceder');
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /Acceder a tu negocio/ })).toBeInTheDocument(),
-    );
+      renderAt('/acceder');
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 1, name: /Acceder a tu negocio/ })).toBeInTheDocument(),
+      );
 
-    renderAt('/bazar/bienvenida?s=amanda&n=Amanda');
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /Ya eres parte de Bazar Studio Lexair/ })).toBeInTheDocument(),
-    );
+      renderAt('/bienvenida?s=amanda&n=Amanda');
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 1, name: /Ya eres parte de Bazar Studio Lexair/ })).toBeInTheDocument(),
+      );
 
-    renderAt('/bazar/ayuda');
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1, name: /Sistema de Créditos de Permanencia/ })).toBeInTheDocument(),
-    );
+      renderAt('/ayuda');
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 1, name: /Sistema de Créditos de Permanencia/ })).toBeInTheDocument(),
+      );
 
-    renderAt('/bazar/panel');
-    await waitFor(
-      () => expect(screen.getByRole('heading', { level: 2, name: /Inicia sesión para entrar a tu panel/ })).toBeInTheDocument(),
-      { timeout: 4000 },
-    );
+      renderAt('/panel');
+      await waitFor(
+        () => expect(screen.getByRole('heading', { level: 2, name: /Inicia sesión para entrar a tu panel/ })).toBeInTheDocument(),
+        { timeout: 4000 },
+      );
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLoc, configurable: true });
+    }
   });
 
   it('la página de planes muestra las 3 formas de solución y las referencias modulares claras en CUP', () => {

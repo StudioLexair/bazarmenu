@@ -127,3 +127,9 @@
 
 /contrato/*
   X-Robots-Tag: noindex, nofollow
+
+/bazar
+  X-Robots-Tag: noindex, nofollow
+
+/bazar/*
+  X-Robots-Tag: noindex, nofollow

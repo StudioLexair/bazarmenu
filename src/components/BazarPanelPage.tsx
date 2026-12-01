@@ -236,8 +236,8 @@ export function BazarPanelPage() {
   useEffect(() => {
     if (!biz) return;
     if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return;
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://studiolexair.ddns.net';
-    const url = biz.catalog_mode === 'external' && biz.external_url ? biz.external_url : `${origin}/bazar/${biz.slug}`;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://bazarmenu.pages.dev';
+    const url = biz.catalog_mode === 'external' && biz.external_url ? biz.external_url : `${origin}/${biz.slug}`;
     QRCode.toDataURL(url, { width: 168, margin: 1, color: { dark: '#0369a1', light: '#ffffff' } })
       .then(setQrDataUrl)
       .catch(() => setQrDataUrl(''));
@@ -733,7 +733,7 @@ export function BazarPanelPage() {
   const fullStoreUrl =
     typeof window !== 'undefined'
       ? (storeHref.startsWith('http') ? storeHref : `${window.location.origin}${storeHref}`)
-      : `https://studiolexair.ddns.net${storeHref}`;
+      : `https://bazarmenu.pages.dev${storeHref}`;
 
   const filteredProds = products.filter((p) => {
     const t = prodSearch.trim().toLowerCase();
@@ -893,7 +893,7 @@ export function BazarPanelPage() {
               )}
               <div className="bazar-panel-bizname__meta">
                 <strong>{biz.name}</strong>
-                <span>/bazar/{biz.slug}</span>
+                <span>/{biz.slug}</span>
               </div>
             </div>
           )}
@@ -1090,7 +1090,7 @@ export function BazarPanelPage() {
                 <div className="bazar-kpi-card">
                   <span>Visitas totales</span>
                   <strong>{biz.views_count}</strong>
-                  <small>{biz.is_listed ? 'Vitrina visible en /bazar' : 'Oculta del directorio'}</small>
+                  <small>{biz.is_listed ? 'Vitrina visible en Bazar' : 'Oculta del directorio'}</small>
                 </div>
                 <div className="bazar-kpi-card">
                   <span>Pedidos recibidos</span>
@@ -1127,7 +1127,7 @@ export function BazarPanelPage() {
               </div>
 
               <section className="bazar-panel-card bazar-share-card">
-                <h2>Tu vitrina para compartir (/bazar/{biz.slug})</h2>
+                <h2>Tu vitrina para compartir (/{biz.slug})</h2>
                 <div className="bazar-share-card__body">
                   {qrDataUrl && <img src={qrDataUrl} alt="QR de tu tienda" width={128} height={128} className="bazar-qr-img" />}
                   <div className="bazar-share-card__links">
@@ -1597,7 +1597,7 @@ export function BazarPanelPage() {
                       checked={infoForm.is_listed !== false}
                       onChange={(e) => setInfoForm((p) => ({ ...p, is_listed: e.target.checked }))}
                     />
-                    <span>Visible en /bazar</span>
+                    <span>Visible en Bazar</span>
                   </label>
                 </div>
 
@@ -2535,7 +2535,7 @@ export function BazarPanelPage() {
                       </button>
                       <a
                         href={whatsappLink(
-                          `Hola Studio Lexair, quiero comprar ${qty.toLocaleString('es-ES')} ${rechargeWallet.toUpperCase()}${rechargeWallet === 'bazr' ? ` (+${estBazBonus.toLocaleString('es-ES')} BAZ)` : ''} por ${formatTokenRefMoney(estPayMoney)} vía ${rechargeMethod} para "${biz.name}" (/bazar/${biz.slug}).`,
+                          `Hola Studio Lexair, quiero comprar ${qty.toLocaleString('es-ES')} ${rechargeWallet.toUpperCase()}${rechargeWallet === 'bazr' ? ` (+${estBazBonus.toLocaleString('es-ES')} BAZ)` : ''} por ${formatTokenRefMoney(estPayMoney)} vía ${rechargeMethod} para "${biz.name}" (/${biz.slug}).`,
                         )}
                         target="_blank"
                         rel="noopener noreferrer"

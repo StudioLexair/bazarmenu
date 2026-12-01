@@ -16,7 +16,7 @@ import {
   type BazarProduct,
 } from '../lib/bazar';
 import { buildAgentPlan, detectRequestedStyle, parseCatalogTextList } from '../lib/bazarAgent';
-import { bazarPath, isStandaloneBazarHost } from '../lib/bazarHost';
+import { bazarExternalUrl, bazarPath, isStandaloneBazarHost } from '../lib/bazarHost';
 import { BazarAgentPanel } from './BazarAgentPanel';
 import { BazarAyudaPage } from './BazarAyudaPage';
 import { BazarRegistroPage } from './BazarRegistroPage';
@@ -125,18 +125,18 @@ vi.mock('../lib/bazar', async (importOriginal) => {
 });
 
 describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y fixes visuales', () => {
-  it('resuelve rutas limpias en raíz para bazar.ddns.net y /bazar en studiolexair.ddns.net', () => {
+  it('resuelve rutas en raíz para Bazar y URL externa bazarmenu.pages.dev desde Studio Lexair', () => {
     expect(isStandaloneBazarHost('bazar.ddns.net')).toBe(true);
     expect(isStandaloneBazarHost('bazarmenu.pages.dev')).toBe(true);
     expect(isStandaloneBazarHost('studiolexair.ddns.net')).toBe(false);
 
-    expect(bazarPath('/', 'bazar.ddns.net')).toBe('/');
-    expect(bazarPath('/panel', 'bazar.ddns.net')).toBe('/panel');
-    expect(bazarPath('/bazar/studio-lexair', 'bazar.ddns.net')).toBe('/studio-lexair');
+    expect(bazarPath('/')).toBe('/');
+    expect(bazarPath('/panel')).toBe('/panel');
+    expect(bazarPath('/bazar/studio-lexair')).toBe('/studio-lexair');
 
-    expect(bazarPath('/', 'studiolexair.ddns.net')).toBe('/bazar');
-    expect(bazarPath('/panel', 'studiolexair.ddns.net')).toBe('/bazar/panel');
-    expect(bazarPath('/studio-lexair', 'studiolexair.ddns.net')).toBe('/bazar/studio-lexair');
+    expect(bazarExternalUrl('/panel', 'bazar.ddns.net')).toBe('/panel');
+    expect(bazarExternalUrl('/', 'studiolexair.ddns.net')).toBe('https://bazarmenu.pages.dev');
+    expect(bazarExternalUrl('/studio-lexair', 'studiolexair.ddns.net')).toBe('https://bazarmenu.pages.dev/studio-lexair');
   });
   it('aplica economía acumulativa v5: 100 BAZR/día, tasa $0.8333, 1 BAZR = 10 BAZ, 700+7000 inicio y 75k+750k admin', () => {
     expect(BAZAR_DAILY_RATE).toBe(100);
@@ -253,11 +253,11 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     expect(screen.getByText(/700 BAZR \+ 7,000 BAZ/i)).toBeInTheDocument();
   });
 
-  it('/bazar/:slug no usa yoleshop-desktop.webp por defecto, aplica store_style y muestra domicilio/recogida limpios', async () => {
+  it('/:slug no usa yoleshop-desktop.webp por defecto, aplica store_style y muestra domicilio/recogida limpios', async () => {
     const { container } = render(
-      <MemoryRouter initialEntries={['/bazar/studio-lexair']}>
+      <MemoryRouter initialEntries={['/studio-lexair']}>
         <Routes>
-          <Route path="/bazar/:slug" element={<BazarStorefrontPage />} />
+          <Route path="/:slug" element={<BazarStorefrontPage />} />
         </Routes>
       </MemoryRouter>,
     );

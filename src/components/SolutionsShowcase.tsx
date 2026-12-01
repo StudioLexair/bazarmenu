@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { BAZAR_PRIMARY_URL } from '../lib/bazarHost';
 import {
   BAZAR_PRICING,
   SOLUTION_MODES,
@@ -146,9 +146,9 @@ export function SolutionsShowcase({
                         >
                           <Icon name="whatsapp" size={16} /> {mode.ctaLabel}
                         </a>
-                        <Link to="/bazar" className="btn btn--ghost btn--block">
+                        <a href={BAZAR_PRIMARY_URL} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--block">
                           Explorar Bazar en vivo <Icon name="arrow" size={14} />
-                        </Link>
+                        </a>
                       </>
                     ) : (
                       <>

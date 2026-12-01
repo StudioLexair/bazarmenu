@@ -1,5 +1,5 @@
 // Modelo comercial oficial en 3 soluciones de Studio Lexair:
-// 1. Bazar Studio Lexair (studiolexair.ddns.net/bazar) — 7 días gratis, luego 2.500 CUP/mes (descuentos por ciclos).
+// 1. Bazar Studio Lexair (bazarmenu.pages.dev) — 7 días gratis, luego 2.500 CUP/mes (descuentos por ciclos).
 // 2. Tienda Única Propia + Inclusión en el Bazar — Inicial ~3x menor + cuota periódica.
 // 3. Solución Completa a Medida (Pago Único) — Llave en mano sin mensualidades; el cliente es dueño de su tienda y datos (sin entrega de código fuente).
 
@@ -18,8 +18,8 @@ export interface BazarCycleOption {
 
 export const BAZAR_PRICING = {
   brandName: 'Bazar Studio Lexair',
-  urlPath: '/bazar',
-  fullUrl: 'https://studiolexair.ddns.net/bazar',
+  urlPath: '/',
+  fullUrl: 'https://bazarmenu.pages.dev',
   trialDays: 7,
   monthlyCup: 2500,
   cycles: [
@@ -55,7 +55,7 @@ export const SOLUTION_MODES: readonly SolutionModeCard[] = [
     priceSubline: 'Primeros 7 días gratis · Ahorro en 3, 6 y 12 meses',
     ownershipRule: 'Catálogo activo mientras mantengas tu suscripción; tus productos y clientes siempre son tuyos.',
     bullets: [
-      'Enlace limpio tipo studiolexair.ddns.net/bazar/tu-tienda',
+      'Enlace limpio tipo bazarmenu.pages.dev/tu-tienda',
       'Tus productos visibles junto a comercios activos del bazar',
       'Pedidos organizados directo a tu WhatsApp, sin gastar tus datos enviando fotos',
     ],
@@ -125,7 +125,7 @@ export const SOLUTION_MODULES: readonly CustomSolutionModule[] = [
   {
     id: 'bazar_plus',
     label: 'Presencia destacada en Bazar Studio Lexair',
-    shortDesc: 'Tu tienda aparece arriba en el directorio studiolexair.ddns.net/bazar.',
+    shortDesc: 'Tu tienda aparece arriba en el directorio de bazarmenu.pages.dev.',
     icon: 'globe',
     unicaInitialAddCup: 0,
     fullPriceAddCup: 4500,
@@ -452,7 +452,7 @@ export const BAZAR_DEMAND_PRODUCTS: readonly BazarDemandProduct[] = [
 export function bazarJoinLink(cycle?: BazarCycleOption): string {
   if (!cycle) {
     return whatsappLink(
-      'Hola Yolexis, quiero probar 7 días gratis mi negocio en Bazar Studio Lexair (studiolexair.ddns.net/bazar) y luego el plan de 2.500 CUP/mes.',
+      'Hola Yolexis, quiero probar 7 días gratis mi negocio en Bazar Studio Lexair (bazarmenu.pages.dev) y luego el plan de 2.500 CUP/mes.',
     );
   }
   return whatsappLink(

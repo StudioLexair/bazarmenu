@@ -141,7 +141,7 @@ export function BazarAccederPage() {
                     >
                       ¿Olvidaste tu contraseña?
                     </a>
-                    <Link to="/bazar/registro">Registrar un negocio nuevo</Link>
+                    <Link to={bazarPath('/registro')}>Registrar un negocio nuevo</Link>
                   </div>
                 </form>
               )}

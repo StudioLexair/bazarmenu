@@ -48,33 +48,33 @@ describe('Bazar v17 mejoras visuales, banderas, monedas, rutas /bazar/:slug y sc
     expect(screen.queryByLabelText('Desplazar categorías hacia la derecha')).not.toBeInTheDocument();
   });
 
-  it('/bazar/registro usa enlace directo /bazar/, banderas de país e iconos en tipo de negocio', () => {
+  it('/registro usa enlace directo en raíz (/), banderas de país e iconos en tipo de negocio', () => {
     render(
       <MemoryRouter>
         <BazarRegistroPage />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { level: 1, name: /Publica tu negocio en Bazar Studio Lexair/ })).toBeInTheDocument();
-    expect(screen.getByText('/bazar/')).toBeInTheDocument();
-    expect(screen.queryByText('/bazar/tienda/')).not.toBeInTheDocument();
+    expect(screen.getByText('/')).toBeInTheDocument();
+    expect(screen.queryByText('/bazar/')).not.toBeInTheDocument();
     expect(screen.queryByText(/7 días gratis/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Ciclos de permanencia/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Regístrate/i })).toHaveAttribute('href', '#crear-catalogo');
   });
 
-  it('/bazar/bienvenida apunta directo a /bazar/:slug sin "7 días gratis"', () => {
+  it('/bienvenida apunta directo a /:slug sin "7 días gratis"', () => {
     render(
-      <MemoryRouter initialEntries={['/bazar/bienvenida?s=yole-shop&n=Yole%20Shop']}>
+      <MemoryRouter initialEntries={['/bienvenida?s=yole-shop&n=Yole%20Shop']}>
         <BazarBienvenidaPage />
       </MemoryRouter>,
     );
     expect(screen.queryByText(/7 días gratis/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/\/bazar\/yole-shop/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Ver mi vitrina pública/i })).toHaveAttribute('href', '/bazar/yole-shop');
+    expect(screen.getByText(/\/yole-shop/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ver mi vitrina pública/i })).toHaveAttribute('href', '/yole-shop');
   });
 
-  it('publicStoreUrl devuelve /bazar/:slug y soporta 18 monedas con banderas y logotipos', () => {
-    expect(publicStoreUrl({ slug: 'mi-tienda', catalog_mode: 'bazar', external_url: '' })).toBe('/bazar/mi-tienda');
+  it('publicStoreUrl apunta a bazarmenu.pages.dev/:slug fuera de Bazar y soporta 18 monedas', () => {
+    expect(publicStoreUrl({ slug: 'mi-tienda', catalog_mode: 'bazar', external_url: '' })).toBe('https://bazarmenu.pages.dev/mi-tienda');
     expect(BAZAR_CURRENCY_PRESETS.length).toBeGreaterThanOrEqual(18);
 
     const { container: fC } = render(<CountryFlagIcon code="CU" />);

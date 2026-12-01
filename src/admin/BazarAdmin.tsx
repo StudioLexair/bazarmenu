@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { BAZAR_PRIMARY_URL } from '../lib/bazarHost';
 import { Icon } from '../components/Icon';
 import {
   adminApplyBazarCredit,
@@ -99,12 +100,12 @@ export function BazarAdmin() {
         <div>
           <h2>Bazar Studio Lexair · Comercios y Tokens (BAZR / BAZ)</h2>
           <p className="adm-small adm-muted">
-            Administra los negocios registrados en /bazar, verifica tiendas, aprueba compras de tokens (1 BAZR = 10 BAZ) y ajusta saldos BAZR (100/día) y BAZ acumulativos.
+            Administra los negocios registrados en Bazar (bazarmenu.pages.dev), verifica tiendas, aprueba compras de tokens (1 BAZR = 10 BAZ) y ajusta saldos BAZR (100/día) y BAZ acumulativos.
           </p>
         </div>
         <div className="btn-row">
-          <a href="/bazar" target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small">
-            <Icon name="external" size={14} /> Abrir /bazar
+          <a href={BAZAR_PRIMARY_URL} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small">
+            <Icon name="external" size={14} /> Abrir Bazar
           </a>
           <button type="button" className="btn btn--ghost btn--small" onClick={() => void loadAll()}>
             Recargar

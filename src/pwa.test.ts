@@ -17,10 +17,20 @@ describe('pwa app isolation', () => {
     expect(resolveAppChannel('/stockdesk/')).toBe('stockdesk-web');
     expect(resolveAppChannel('/stockdesk/panel')).toBe('stockdesk-panel');
     expect(resolveAppChannel('/admin')).toBe('private');
-    expect(resolveAppChannel('/bazar')).toBe('private');
-    expect(resolveAppChannel('/bazar/panel')).toBe('private');
     expect(resolveAppChannel('/embajadores/panel')).toBe('private');
     expect(resolveAppChannel('/colaboradores/panel')).toBe('private');
+
+    const originalLoc = window.location;
+    Object.defineProperty(window, 'location', {
+      value: { ...originalLoc, hostname: 'bazarmenu.pages.dev' },
+      configurable: true,
+    });
+    try {
+      expect(resolveAppChannel('/')).toBe('private');
+      expect(resolveAppChannel('/panel')).toBe('private');
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLoc, configurable: true });
+    }
   });
 
   it('asigna el manifiesto e icono propio de StockDesk en /stockdesk y /stockdesk/panel, y lo retira en /admin', () => {

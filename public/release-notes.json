@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.02-studio-wolf-v18.2",
-  "releasedAt": "2026-12-02T03:00:00Z",
+  "version": "2026.12.02-studio-wolf-v18.3",
+  "releasedAt": "2026-12-02T03:30:00Z",
   "mandatory": false,
-  "title": "Bazar Studio Lexair v18.2: Modo Agente directo, 5 estilos visuales reales y dominio bazar.ddns.net",
-  "description": "Ejecución directa en Modo Agente sin doble confirmación, transformación visual completa en vitrinas (Shein, Temu, Amazon, Boutique y Clásico), texto y contrastes corregidos sin brillos neón, loader esqueleto completo y soporte nativo para bazar.ddns.net.",
+  "title": "Separación total de Bazar en bazarmenu.pages.dev y retiro de studiolexair.ddns.net/bazar",
+  "description": "Se retiró completamente la ruta /bazar de studiolexair.ddns.net (devuelve 404 sin indexar) y Bazar opera exclusivamente desde su plataforma independiente en bazarmenu.pages.dev (y bazar.ddns.net).",
   "features": [
-    "Modo Agente Pro inmediato: aplica cambios y estilos en 1 clic gastando solo el BAZ correspondiente",
-    "5 diseños de tienda totalmente diferenciados (Amazon, Shein, Temu, Boutique y Clásico) + contraste corregido en burbujas y botones",
-    "Nuevo dominio independiente bazar.ddns.net (bazarmenu.pages.dev) y mejoras de indexación SEO en studiolexair.ddns.net"
+    "Retiro completo de /bazar en studiolexair.ddns.net (navegación, pie, sitemap y rutas)",
+    "Bazar operando exclusivamente en bazarmenu.pages.dev y bazar.ddns.net en rutas limpias de raíz",
+    "Enlaces externos desde Studio Lexair actualizados hacia bazarmenu.pages.dev"
   ]
 }

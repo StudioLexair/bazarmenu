@@ -2,6 +2,8 @@
 // (Studio Lexair Web, StockDesk Web Comercial y StockDesk Panel Administrativo)
 // e instalación PWA controlada por modal según la ruta activa.
 
+import { isStandaloneBazarHost } from './lib/bazarHost';
+
 export type AppChannel = 'studio' | 'stockdesk-web' | 'stockdesk-panel' | 'private';
 
 export interface InstallPromptEvent extends Event {
@@ -110,8 +112,7 @@ export function resolveAppChannel(pathname?: string): AppChannel {
   if (p === '/stockdesk/panel' || p.startsWith('/stockdesk/panel/')) return 'stockdesk-panel';
   if (p === '/stockdesk' || p === '/stockdesk/') return 'stockdesk-web';
   if (
-    p === '/bazar' ||
-    p.startsWith('/bazar/') ||
+    isStandaloneBazarHost() ||
     p === '/admin' ||
     p.startsWith('/admin/') ||
     p === '/embajadores/panel' ||

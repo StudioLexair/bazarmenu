@@ -276,7 +276,7 @@ export function buildAgentPlan(
     const origin =
       typeof window !== 'undefined' && window.location.origin && !/localhost|127\.0\.0\.1/.test(window.location.origin)
         ? window.location.origin
-        : 'https://bazar.ddns.net';
+        : 'https://bazarmenu.pages.dev';
     const url = `${origin}${storePath}`;
     const deliveryTag = biz.delivery_enabled ? 'con entrega a domicilio' : 'listos para recoger';
 

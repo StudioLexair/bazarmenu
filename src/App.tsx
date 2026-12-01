@@ -231,16 +231,6 @@ export function AppRoutes() {
         <Route path="stockdesk/panel" element={<StockDeskAdminDashboard />} />
         <Route path="stockdesk/app" element={<StaticAppBridge to="/stockdesk/app/" label="Stock Desk Online" />} />
         <Route path="stockdesk/app/*" element={<StaticAppBridge to="/stockdesk/app/" label="Stock Desk Online" />} />
-        {/* Aplicación independiente del Bazar Studio Lexair: sin barra corporativa ni botón Volver. */}
-        <Route path="bazar" element={<BazarPage />} />
-        <Route path="bazar/registro" element={<BazarRegistroPage />} />
-        <Route path="bazar/bienvenida" element={<BazarBienvenidaPage />} />
-        <Route path="bazar/acceder" element={<BazarAccederPage />} />
-        <Route path="bazar/login" element={<Navigate to="/bazar/acceder" replace />} />
-        <Route path="bazar/panel" element={<BazarPanelPage />} />
-        <Route path="bazar/ayuda" element={<BazarAyudaPage />} />
-        <Route path="bazar/tienda/:slug" element={<BazarStorefrontPage />} />
-        <Route path="bazar/:slug" element={<BazarStorefrontPage />} />
         {/* Editor «Diseña tu web»: pantalla propia que se abre en otra pestaña. */}
         <Route path="editor" element={<EditorPage />} />
         {/* Catálogo temporal de 24 h con nombre propio (enlace compartido, solo lectura). */}

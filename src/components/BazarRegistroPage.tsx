@@ -11,7 +11,7 @@ import {
   registerBazarMerchant,
   slugifyBazar,
 } from '../lib/bazar';
-import { bazarPath, isStandaloneBazarHost } from '../lib/bazarHost';
+import { bazarPath } from '../lib/bazarHost';
 import { getSupabase } from '../lib/supabase';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { CategoryIconSelect, CountryFlagIcon, CountryFlagSelect } from './BazarVisualControls';
@@ -144,7 +144,9 @@ export function BazarRegistroPage() {
     }
   };
 
-  const brandUrlSample = isStandaloneBazarHost() ? 'bazar.ddns.net/tu-marca' : 'studiolexair.ddns.net/bazar/tu-marca';
+  const brandUrlSample = typeof window !== 'undefined' && window.location.hostname === 'bazar.ddns.net'
+    ? 'bazar.ddns.net/tu-marca'
+    : 'bazarmenu.pages.dev/tu-marca';
 
   return (
     <div className="bazar-market">
@@ -267,7 +269,7 @@ export function BazarRegistroPage() {
                   <Icon name="store" size={14} /> ALTA RÁPIDA DE NEGOCIO
                 </span>
                 <h2>Registra tu negocio</h2>
-                <p>Completa estos datos y tendrás tu enlace directo /bazar/tu-marca listo al instante.</p>
+                <p>Completa estos datos y tendrás tu enlace directo {brandUrlSample} listo al instante.</p>
               </div>
 
               {sessionEmail && (
@@ -293,7 +295,7 @@ export function BazarRegistroPage() {
                 <div className="bazar-field">
                   <label htmlFor="bz-slug">Enlace directo de tu tienda *</label>
                   <div className="bazar-slug-input">
-                    <span className="bazar-slug-prefix">/bazar/</span>
+                    <span className="bazar-slug-prefix">/</span>
                     <input
                       id="bz-slug"
                       type="text"
@@ -307,7 +309,7 @@ export function BazarRegistroPage() {
                   </div>
                   <div className="bazar-slug-status">
                     {slugStatus === 'checking' && <span className="is-muted">Comprobando disponibilidad...</span>}
-                    {slugStatus === 'ok' && <span className="is-ok">Disponible · /bazar/{slug}</span>}
+                    {slugStatus === 'ok' && <span className="is-ok">Disponible · /{slug}</span>}
                     {slugStatus === 'taken' && <span className="is-err">Ese enlace ya existe. Elige otro.</span>}
                   </div>
                 </div>

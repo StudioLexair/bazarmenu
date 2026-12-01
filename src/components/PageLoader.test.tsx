@@ -84,23 +84,32 @@ describe('PageLoader', () => {
     expect(screen.getByText('Sincronizando panel administrativo y árbol de cajas…')).toBeInTheDocument();
   });
 
-  it('muestra un splash rápido y propio sin lobo para /bazar que se cierra en menos de 1 segundo', () => {
+  it('muestra un splash rápido y propio sin lobo en el host de Bazar (bazarmenu.pages.dev) que se cierra en menos de 1 segundo', () => {
     vi.useFakeTimers();
-    const { container } = render(<PageLoader forceShow pathname="/bazar" />);
-    const loader = screen.getByRole('status', { name: 'Cargando Bazar Studio Lexair' });
-    expect(loader).toHaveClass('page-loader--bazar');
-    expect(screen.getByText('Bazar Studio Lexair')).toBeInTheDocument();
-    expect(screen.getByText('Abriendo Bazar Studio Lexair…')).toBeInTheDocument();
-    expect(container.querySelectorAll('img.page-loader__logo')).toHaveLength(1);
-
-    act(() => {
-      vi.advanceTimersByTime(900);
+    const originalLoc = window.location;
+    Object.defineProperty(window, 'location', {
+      value: { ...originalLoc, hostname: 'bazarmenu.pages.dev' },
+      configurable: true,
     });
-    expect(loader).toHaveClass('is-leaving');
+    try {
+      const { container } = render(<PageLoader forceShow pathname="/" />);
+      const loader = screen.getByRole('status', { name: 'Cargando Bazar Studio Lexair' });
+      expect(loader).toHaveClass('page-loader--bazar');
+      expect(screen.getByText('Bazar Studio Lexair')).toBeInTheDocument();
+      expect(screen.getByText('Abriendo Bazar Studio Lexair…')).toBeInTheDocument();
+      expect(container.querySelectorAll('img.page-loader__logo')).toHaveLength(1);
 
-    act(() => {
-      vi.advanceTimersByTime(350);
-    });
-    expect(screen.queryByRole('status', { name: 'Cargando Bazar Studio Lexair' })).not.toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+      expect(loader).toHaveClass('is-leaving');
+
+      act(() => {
+        vi.advanceTimersByTime(350);
+      });
+      expect(screen.queryByRole('status', { name: 'Cargando Bazar Studio Lexair' })).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLoc, configurable: true });
+    }
   });
 });

@@ -22,6 +22,7 @@ import { useProjects } from './data/useRepoData';
 import { useRates } from './data/settings';
 import { rateFor, type Currency } from './lib/currency';
 import { CurrencySwitch } from './components/CurrencyConverter';
+import { BAZAR_PRIMARY_URL } from './lib/bazarHost';
 import { loadPublicReviews, summarizeReviews, type ReviewSummary, type WebReview } from './lib/reviews';
 import logoSquareInline from './assets/logo-square-256.webp?inline';
 
@@ -66,7 +67,7 @@ const HERO_SHOWCASES = [
     image: '/portfolio/yoleshop-desktop.webp',
     alt: 'Vista real de Yole Shop, Tienda Online desarrollada por Studio Lexair',
     metrics: ['+430 productos WebP', 'Gestores + WhatsApp'],
-    href: '/bazar/yole-shop',
+    href: `${BAZAR_PRIMARY_URL}/yole-shop`,
     ctaLabel: 'Ver en el Bazar',
   },
   {
@@ -90,7 +91,7 @@ const HERO_SHOWCASES = [
     image: '/portfolio/pequemodas-desktop.webp',
     alt: 'Vista real de la tienda en línea PequeModas-Juguetería con buscador y catálogo en CUP y USD',
     metrics: ['Buscador y categorías', 'Chat en vivo + carrito'],
-    href: '/bazar/pequemodas',
+    href: `${BAZAR_PRIMARY_URL}/pequemodas`,
     ctaLabel: 'Ver en el Bazar',
   },
   {
@@ -102,7 +103,7 @@ const HERO_SHOWCASES = [
     image: '/portfolio/menis-cake-desktop.webp',
     alt: "Vista real del catálogo interactivo de Meñi's Cake en Santa Clara desarrollado por Studio Lexair",
     metrics: ['Funciona sin internet (PWA)', 'Pedidos directo a WhatsApp'],
-    href: '/bazar/menis-cake',
+    href: `${BAZAR_PRIMARY_URL}/menis-cake`,
     ctaLabel: 'Ver en el Bazar',
   },
 ] as const;
@@ -139,11 +140,11 @@ function Hero() {
             <img src={logoSquareInline} alt="" width={54} height={54} className="hero__wolf-emblem" />
             <div className="hero__wolf-meta">
               <span className="hero__wolf-kicker">{LANDING_BADGE}</span>
-              <Link to="/bazar" className="hero-promo-pill">
+              <a href={BAZAR_PRIMARY_URL} target="_blank" rel="noopener noreferrer" className="hero-promo-pill">
                 <span className="hero-promo-pill__dot" aria-hidden="true" />
                 <span>Bazar · 7 días gratis → 2.500 CUP/mes</span>
                 <Icon name="arrow" size={12} />
-              </Link>
+              </a>
             </div>
           </div>
           <h1 id="landing-title" className="hero__title">
@@ -172,9 +173,9 @@ function Hero() {
             <a className="btn btn--primary btn--lg hero__btn-cyan" href="#soluciones">
               Ver las 3 formas de empezar
             </a>
-            <Link className="btn btn--ghost btn--lg hero__btn-glass" to="/bazar">
+            <a className="btn btn--ghost btn--lg hero__btn-glass" href={BAZAR_PRIMARY_URL} target="_blank" rel="noopener noreferrer">
               Explorar Bazar en vivo
-            </Link>
+            </a>
             <a className="btn btn--whatsapp btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
               <Icon name="whatsapp" size={18} /> WhatsApp directo
             </a>
@@ -245,23 +246,29 @@ function Hero() {
                   <span className="is-promo">En línea hoy</span>
                 </div>
               </div>
-              <Link to={activeShot.href} className="btn btn--primary btn--small hero-showcase__action hero__btn-cyan">
-                {activeShot.ctaLabel} <Icon name="arrow" size={14} />
-              </Link>
+              {activeShot.href.startsWith('http') ? (
+                <a href={activeShot.href} target="_blank" rel="noopener noreferrer" className="btn btn--primary btn--small hero-showcase__action hero__btn-cyan">
+                  {activeShot.ctaLabel} <Icon name="arrow" size={14} />
+                </a>
+              ) : (
+                <Link to={activeShot.href} className="btn btn--primary btn--small hero-showcase__action hero__btn-cyan">
+                  {activeShot.ctaLabel} <Icon name="arrow" size={14} />
+                </Link>
+              )}
             </figcaption>
           </div>
         </figure>
       </div>
       <div className="container hero__modes-wrap">
         <div className="hero__modes-strip" aria-label="Resumen rápido de las 3 rutas">
-          <Link to="/bazar" className="hero-mode-pill">
+          <a href={BAZAR_PRIMARY_URL} target="_blank" rel="noopener noreferrer" className="hero-mode-pill">
             <span className="hero-mode-pill__num">01</span>
             <div>
               <strong>Bazar Studio Lexair</strong>
               <span>7 días gratis · 2.500 CUP/mes</span>
             </div>
             <Icon name="arrow" size={14} />
-          </Link>
+          </a>
           <a href="#soluciones" className="hero-mode-pill is-highlight">
             <span className="hero-mode-pill__num">02</span>
             <div>
@@ -289,13 +296,13 @@ function TrustStrip({ summary }: { summary: ReviewSummary }) {
   return (
     <section className="trust-strip" aria-label="Indicadores de Studio Lexair">
       <div className="container trust-strip__grid">
-        <Link to="/bazar" className="trust-strip__item">
+        <a href={BAZAR_PRIMARY_URL} target="_blank" rel="noopener noreferrer" className="trust-strip__item">
           <span className="trust-strip__icon"><Icon name="store" size={18} /></span>
           <div>
             <strong>Bazar Studio Lexair</strong>
             <span>7 días gratis → 2.500 CUP/mes</span>
           </div>
-        </Link>
+        </a>
         <a href="#soluciones" className="trust-strip__item">
           <span className="trust-strip__icon"><Icon name="bolt" size={18} /></span>
           <div>
@@ -410,9 +417,9 @@ function FinalCta() {
               <a className="btn btn--primary btn--lg" href={GENERIC_LINK} target="_blank" rel="noopener noreferrer">
                 <Icon name="whatsapp" size={18} /> Escribir por WhatsApp
               </a>
-              <Link className="btn btn--ghost btn--lg" to="/bazar">
+              <a className="btn btn--ghost btn--lg" href={BAZAR_PRIMARY_URL} target="_blank" rel="noopener noreferrer">
                 Ver Bazar Studio Lexair
-              </Link>
+              </a>
             </div>
             <p className="final__contact" data-copiable="true">
               <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
