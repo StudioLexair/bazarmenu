@@ -169,7 +169,7 @@ export function BazarRegistroPage() {
               <div className="bazar-signup-hero__emblem">
                 <img src={logoBazarInline} alt="Bazar" width={72} height={72} />
               </div>
-              <span className="bazar-signup-hero__who">Ecosistema comercial · Studio Lexair</span>
+              <span className="bazar-signup-hero__who">Plataforma comercial independiente</span>
               <h1>Publica tu negocio en Bazar</h1>
               <p className="bazar-signup-hero__msg">
                 Crea tu vitrina profesional en <strong>{brandUrlSample}</strong> con precios en varias monedas, ubicación callejera exacta y pedidos directo a tu WhatsApp.
@@ -231,7 +231,7 @@ export function BazarRegistroPage() {
             {/* Bloque de ventajas original */}
             <section className="bazar-signup-why">
               <span className="bazar-signup-eyebrow">
-                <Icon name="sparkle" size={14} /> VENTAJAS REALES DE BAZAR LEXAIR
+                <Icon name="sparkle" size={14} /> VENTAJAS REALES DE BAZAR
               </span>
               <h2>Vitrina propia, mapa real y cobro multi-moneda</h2>
               <div className="bazar-why-grid">

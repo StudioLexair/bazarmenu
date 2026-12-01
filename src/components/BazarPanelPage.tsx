@@ -2252,7 +2252,7 @@ export function BazarPanelPage() {
                       <div>
                         <div className="bazar-token-ticker__name">
                           <strong>BAZR</strong>
-                          <span>Token de Permanencia · Studio Lexair</span>
+                          <span>Token de Permanencia · Bazar</span>
                         </div>
                         <div className="bazar-token-ticker__rate">
                           <strong>{formatTokenRefMoney(BAZAR_UNIT_REF_PRICE)}</strong>
@@ -2316,7 +2316,7 @@ export function BazarPanelPage() {
                   <form onSubmit={handleAdminSetWallets} className="bazar-panel-card bazar-admin-wallet-box">
                     <div className="bazar-panel-subhead">
                       <div>
-                        <h2>Control directo de tokens (Admin Studio Lexair)</h2>
+                        <h2>Control directo de tokens (Admin Bazar)</h2>
                         <p className="bazar-muted-note">Como cuenta administradora puedes ajustar ambos tokens acumulativos al instante.</p>
                       </div>
                       <span className="bazar-pill-green">Admin verificado</span>

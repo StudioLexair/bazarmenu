@@ -133,3 +133,10 @@
 
 /bazar/*
   X-Robots-Tag: noindex, nofollow
+
+/bazar-sw.js
+  Cache-Control: no-store
+  Service-Worker-Allowed: /
+
+/bazar.webmanifest
+  Cache-Control: public, max-age=300

@@ -1,6 +1,7 @@
 // Bazar only: cache immutable assets, never merchant sessions, API calls or panel HTML.
-const CACHE = 'bazar-v18.4';
-const PUBLIC_SHELL = ['/index.html', '/bazar.webmanifest', '/brand/logo-bazar-192.png'];
+const BUILD = '__BUILD_ID__';
+const CACHE = `bazar-${BUILD}`;
+const PUBLIC_SHELL = ['/index.html', '/bazar.webmanifest', '/brand/logo-bazar-192.png', '/brand/logo-bazar-512.png'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then(async (cache) => {
     await Promise.all(PUBLIC_SHELL.map(async (path) => {

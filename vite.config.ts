@@ -119,6 +119,11 @@ function serviceWorkerPrecache(buildIds: {
         .replace(/const POS_PRECACHE = \/\*__POS_PRECACHE__\*\/ \[\];/, `const POS_PRECACHE = ${JSON.stringify(['/stockdesk/app/', ...posPrecache])};`);
       if (!out.includes(buildId) || out === source) throw new Error('No se pudo preparar sw.js');
       writeFileSync(swPath, out);
+      const bazarSwPath = join(dir, 'bazar-sw.js');
+      if (existsSync(bazarSwPath)) {
+        writeFileSync(bazarSwPath, readFileSync(bazarSwPath, 'utf-8')
+          .replace("'__BUILD_ID__'", JSON.stringify(buildId)));
+      }
 
       stampJsonFile(join(dir, 'release-notes.json'), buildIds.app, buildId);
       stampJsonFile(join(dir, 'stockdesk/release-notes.json'), buildIds.sdWeb, buildId);
