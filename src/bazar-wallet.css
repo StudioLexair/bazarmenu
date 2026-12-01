@@ -1,0 +1,144 @@
+/* v21: wallet visual system. Scoped to merchant tools; no shared Studio styles. */
+.bazar-money-label { display:inline-flex;align-items:center;gap:8px;vertical-align:middle;white-space:nowrap;font-weight:650;font-size:inherit;line-height:1.2; }
+.bazar-money-label svg { flex:none; }
+.bazar-money-label > span { color:inherit; }
+.bazar-market .bazar-wallet-v21 { gap:24px;max-width:1080px;padding:6px 0 24px;color:#203b4e; }
+.bazar-wallet-heading { display:flex;align-items:center;justify-content:space-between;gap:16px; }
+.bazar-wallet-eyebrow { display:block;font-size:10px;font-weight:750;letter-spacing:.16em;color:#587184;margin-bottom:8px; }
+.bazar-market .bazar-wallet-heading h2 { font-size:32px;line-height:1.2;letter-spacing:-.04em; }
+.bazar-wallet-secure { display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#526f7d; }
+.bazar-wallet-v21 .bazar-wallet-balances { gap:18px; }
+.bazar-wallet-v21 .bazar-wallet-balance { position:relative;display:flex;flex-direction:column;align-items:stretch;gap:24px;overflow:hidden;padding:26px 28px 20px;border:1px solid #cddfe9;background:linear-gradient(115deg,#f1f8fc,#fff 80%);border-radius:20px; }
+.bazar-wallet-v21 .bazar-wallet-balance.is-baz { border-color:#dfd8ef;background:linear-gradient(115deg,#f6f2fc,#fff 80%); }
+.bazar-wallet-v21 .bazar-wallet-balance__head { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+.bazar-wallet-v21 .bazar-wallet-balance__head > .bazar-money-label { font-size:17px;letter-spacing:.035em;color:#14618b; }
+.bazar-wallet-v21 .is-baz .bazar-wallet-balance__head > .bazar-money-label { color:#68429d; }
+.bazar-wallet-v21 .bazar-wallet-balance__head > span:last-child { font-size:12px;color:#577081; }
+.bazar-wallet-v21 .bazar-wallet-balance > strong { display:block;font-size:clamp(30px,3.5vw,46px);line-height:1;letter-spacing:-.045em;font-weight:700;font-variant-numeric:tabular-nums; }
+.bazar-wallet-v21 .bazar-wallet-balance__foot { display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #dce8ef;padding-top:16px; }
+.bazar-wallet-v21 .is-baz .bazar-wallet-balance__foot { border-color:#e7def1; }
+.bazar-wallet-v21 .bazar-wallet-balance__foot span { display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:#506b7d; }
+.bazar-wallet-v21 .bazar-wallet-actions { display:flex;gap:4px;flex-wrap:nowrap;border:1px solid #dbe5eb;background:#fff;border-radius:15px;padding:6px; }
+.bazar-wallet-v21 .bazar-wallet-actions button { flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:#4c6373;font:inherit;font-size:13px;font-weight:600;cursor:pointer;line-height:1.3; }
+.bazar-wallet-v21 .bazar-wallet-actions button:hover { background:#f2f6f9; }
+.bazar-wallet-v21 .bazar-wallet-actions button.is-active { background:#183e56;color:#fff; }
+.bazar-market .bazar-wallet-v21 .bazar-wallet-tool { display:flex;flex-direction:column;align-items:stretch;gap:24px;padding:28px;border:1px solid #dbe4eb;border-radius:20px;background:#fff;box-shadow:0 3px 10px #1a354504; }
+.bazar-wallet-tool__head { display:flex;align-items:center;justify-content:space-between;gap:16px; }
+.bazar-wallet-v21 .bazar-wallet-tool__head h3 { margin:0;font-size:19px;line-height:1.3;letter-spacing:-.025em; }
+.bazar-wallet-tool__head p { margin:5px 0 0;font-size:13px;color:#617583; }
+.bazar-wallet-rate,.bazar-wallet-manual { display:inline-flex;align-items:center;gap:6px;flex:none;border:1px solid #e0e9ed;padding:8px 11px;border-radius:10px;font-size:11px;font-weight:600;color:#547080; }
+.bazar-wallet-rate .bazar-money-label { gap:4px; }
+.bazar-market .bazar-coin-picker { display:flex;gap:10px;flex-wrap:wrap;padding:0;border:0;margin:0;min-width:0; }
+.bazar-coin-picker legend { font-size:12px;color:#526b7c;font-weight:600;margin-bottom:10px; }
+.bazar-market .bazar-coin-picker button { display:flex;align-items:center;justify-content:flex-start;gap:16px;min-height:48px;min-width:138px;border:1px solid #d7e1e9;border-radius:12px;padding:10px 14px;background:#fff;color:#375263;font:inherit;font-size:14px;cursor:pointer; }
+.bazar-market .bazar-coin-picker button[aria-pressed='true'] { border-color:#2581ac;background:#f0f8fc;color:#145576; }
+.bazar-market .bazar-coin-picker button[aria-pressed='true'] .bazar-money-label.is-baz { color:#613ba0; }
+.bazar-market .bazar-coin-picker button > svg { margin-left:auto; }
+.bazar-market .bazar-coin-picker.is-recharge button { flex:1;min-height:78px; }
+.bazar-coin-picker.is-recharge small { font-size:12px;color:#587082; }
+.bazar-exchange-stage { display:grid;grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr);gap:12px;align-items:center; }
+.bazar-market .bazar-wallet-v21 .bazar-amount-box { min-width:0;display:flex;flex-direction:column;gap:12px;border:1px solid #d9e3eb;border-radius:15px;padding:20px;background:#f8fafc; }
+.bazar-market .bazar-wallet-v21 .bazar-amount-box > label,.bazar-amount-box > span { display:block;font-size:12px;color:#526b7c;font-weight:600; }
+.bazar-amount-box__value { display:flex;align-items:center;gap:12px;min-width:0; }
+.bazar-market .bazar-wallet-v21 input:not([type='checkbox']):not([type='radio']):not([type='file']) { width:100%;min-width:0;min-height:52px;padding:13px 15px;background:#f8fafc;border:1px solid #cedbe5;border-radius:12px;color:#183c52;font-family:inherit;font-size:16px;line-height:1.4;box-shadow:none;box-sizing:border-box; }
+.bazar-market .bazar-wallet-v21 .bazar-amount-box__value input:not([type='checkbox']):not([type='radio']):not([type='file']) { width:0;flex:1;min-height:48px;border:0;border-radius:5px;padding:0;background:transparent;font-size:32px;font-weight:650;letter-spacing:-.04em;appearance:textfield;-moz-appearance:textfield; }
+.bazar-wallet-v21 input::-webkit-inner-spin-button,.bazar-wallet-v21 input::-webkit-outer-spin-button { appearance:none;margin:0; }
+.bazar-market .bazar-wallet-v21 input:focus-visible { outline:2px solid #2581ac;outline-offset:3px; }
+.bazar-wallet-v21 .bazar-amount-box__value .bazar-money-label { font-size:13px; }
+.bazar-market .bazar-wallet-v21 .bazar-amount-box small { font-size:11px;color:#5e7483; }
+.bazar-market .bazar-wallet-v21 .bazar-amount-box.is-result { background:#f2f6fc;border-color:#d4e1ee; }
+.bazar-market .bazar-wallet-v21 .bazar-wallet-quote { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:32px;line-height:1.4;font-weight:700;color:#183c52;min-height:48px;font-variant-numeric:tabular-nums; }
+.bazar-wallet-v21 .bazar-wallet-quote .bazar-money-label { font-size:14px; }
+.bazar-market .bazar-wallet-swap { width:42px;height:42px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #cddce6;border-radius:50%;color:#246684;cursor:pointer;padding:0; }
+.bazar-wallet-tool__foot { display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:1px solid #e8eef2;padding-top:20px; }
+.bazar-market .bazar-wallet-v21 .bazar-wallet-tool__foot > .btn { display:inline-flex;align-items:center;justify-content:center;gap:12px;width:auto;align-self:center;margin:0;min-height:48px;padding:12px 22px;border-radius:12px;font-size:13px;white-space:normal; }
+.bazar-wallet-impact,.bazar-wallet-tool__foot > small { display:inline-flex;align-items:center;gap:8px;color:#567081;font-size:12px; }
+.bazar-wallet-confirm { display:flex;align-items:center;gap:12px;background:#f9f7ee;border:1px solid #e7dfc4;padding:14px;border-radius:12px;color:#645533;font-size:13px;line-height:1.9; }
+.bazar-wallet-confirm > svg { flex:none; }
+.bazar-wallet-confirm .bazar-money-label { font-size:12px;gap:4px;margin-inline:2px; }
+.bazar-wallet-v21 .bazar-field-row { gap:18px; }
+.bazar-wallet-v21 .bazar-field-row label { font-size:12px;line-height:1.4;font-weight:600; }
+.bazar-currency-pair { display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);gap:12px;align-items:end; }
+.bazar-currency-pair > label { display:flex;flex-direction:column;gap:9px;font-size:12px;font-weight:600;color:#526b7c; }
+.bazar-currency-control { position:relative;display:flex;align-items:center;gap:12px;padding:13px 15px;min-height:56px;border:1px solid #cedbe5;border-radius:12px;background:#f8fafc; }
+.bazar-currency-control > svg { margin-left:auto; }
+.bazar-market .bazar-wallet-v21 .bazar-currency-control select { position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;font-size:16px; }
+.bazar-currency-control:focus-within { outline:2px solid #2581ac;outline-offset:3px; }
+.bazar-currency-arrow { display:flex;align-items:center;justify-content:center;height:56px;color:#5c7b8d; }
+.bazar-fiat-result { display:flex;flex-direction:column;gap:8px;padding:22px;border-radius:14px;background:#f1f6fa; }
+.bazar-fiat-result > span { font-size:12px;color:#526d7e; }
+.bazar-fiat-result small { font-size:11px;color:#5b7180; }
+.bazar-wallet-bonus { display:flex;align-items:center;gap:12px;background:#f6f1fd;color:#654297;border:1px solid #e6dbf5;border-radius:12px;padding:13px 16px;font-size:13px; }
+.bazar-wallet-bonus .bazar-money-label { gap:4px; }
+.bazar-wallet-reference { font-size:12px;color:#5b7180; }
+.bazar-wallet-reference summary { cursor:pointer;padding-block:3px; }
+.bazar-wallet-reference p { font-size:12px;line-height:1.8; }
+.bazar-wallet-v21 .bazar-wallet-feedback { display:flex;align-items:center;gap:12px;margin:0;font-size:13px; }
+.bazar-wallet-empty { display:flex;flex-direction:column;align-items:center;gap:12px;padding:34px;background:#f8fafc;border-radius:12px;color:#637c8d;font-size:13px; }
+.bazar-wallet-empty p { margin:0; }
+.bazar-wallet-v21 .bazar-wallet-entry { border-bottom:1px solid #e7edf1;padding:16px 0; }
+.bazar-wallet-v21 .bazar-wallet-entry summary { display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center; }
+.bazar-wallet-v21 .bazar-wallet-entry summary > span:not(.bazar-wallet-entry__icon) { font-size:13px; }
+.bazar-wallet-entry__icon { width:34px;height:34px;border-radius:10px;display:flex!important;align-items:center;justify-content:center;color:#427084;background:#eff5f8; }
+.bazar-wallet-entry__icon.is-in { color:#25806c;background:#eef8f3; }
+.bazar-wallet-v21 .bazar-wallet-entry summary strong { display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:13px;flex-wrap:wrap; }
+.bazar-wallet-v21 .bazar-wallet-entry .bazar-money-label { font-size:11px;gap:4px; }
+.bazar-market .bazar-bal-pill { display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:6px 10px;border:1px solid #c9dce7;border-radius:11px;background:#f1f8fb;font:inherit;font-size:11px;color:#155c7c;cursor:pointer; }
+.bazar-market .bazar-bal-pill.is-baz { color:#68419b;border-color:#dfd2ee;background:#f7f2fc; }
+.bazar-market .bazar-panel-biz-actions { display:flex;gap:8px; }
+.bazar-market .bazar-panel-biz-actions .btn { min-width:0;white-space:nowrap; }
+/* Agent: compact entry, clear wallet destination, five equally weighted styles. */
+.bazar-agent-v21 .bazar-agent-headcard { border:1px solid #dbe2ec;background:#fff;padding:24px;border-radius:20px; }
+.bazar-agent-v21 .bazar-agent-pro-pill { display:inline-flex;align-items:center;gap:6px;background:#f0edf8;color:#60418a;font-size:10px;letter-spacing:.08em;padding:7px 10px; }
+.bazar-agent-v21 .bazar-agent-headcard h2 { font-size:24px;letter-spacing:-.035em;margin:10px 0 4px; }
+.bazar-agent-v21 .bazar-agent-headcard p { margin:0;font-size:13px; }
+.bazar-agent-v21 .bazar-agent-walletbox { display:grid;grid-template-columns:auto auto;align-items:center;gap:8px 16px;min-width:0;padding:14px 18px;background:#faf8fe;border:1px solid #e5dcf0;border-radius:14px; }
+.bazar-agent-v21 .bazar-agent-walletbox strong { font-size:18px; }
+.bazar-agent-v21 .bazar-agent-walletbox .btn { grid-column:1/-1;padding:7px 10px;min-height:34px;font-size:12px;border-radius:9px;background:#fff; }
+.bazar-agent-v21 .bazar-style-strip { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:24px; }
+.bazar-agent-v21 .bazar-style-card { padding:14px 12px;min-width:0;align-items:flex-start;border-radius:12px; }
+.bazar-agent-v21 .bazar-style-card strong { font-size:12px;line-height:1.4; }
+.bazar-agent-v21 .bazar-style-card small { display:flex;align-items:center;gap:5px;margin-top:8px;font-size:11px; }
+.bazar-agent-v21 .bazar-agent-chat { border-radius:20px;padding:22px; }
+.bazar-agent-v21 .bazar-agent-bubble { font-size:14px;line-height:1.6; }
+@media(max-width:1100px) {
+ .bazar-wallet-tool__head { align-items:flex-start;flex-wrap:wrap; }
+ .bazar-agent-v21 .bazar-style-strip { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:640px) {
+ .bazar-market .bazar-wallet-v21 { gap:18px; }
+ .bazar-wallet-heading { align-items:flex-start; }
+ .bazar-wallet-secure { font-size:0;gap:0;padding-top:10px; }
+ .bazar-market .bazar-wallet-heading h2 { font-size:27px; }
+ .bazar-wallet-eyebrow { font-size:8px;letter-spacing:.1em; }
+ .bazar-wallet-v21 .bazar-wallet-balances { grid-template-columns:1fr;gap:12px; }
+ .bazar-wallet-v21 .bazar-wallet-balance { padding:20px;gap:18px; }
+ .bazar-wallet-v21 .bazar-wallet-balance > strong { font-size:36px; }
+ .bazar-wallet-v21 .bazar-wallet-actions { display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px; }
+ .bazar-wallet-v21 .bazar-wallet-actions button { justify-content:flex-start;font-size:11px;padding:10px;gap:7px; }
+ .bazar-market .bazar-wallet-v21 .bazar-wallet-tool { padding:18px;gap:20px; }
+ .bazar-wallet-tool__head p { font-size:12px; }
+ .bazar-wallet-rate { font-size:10px; }
+ .bazar-exchange-stage { grid-template-columns:1fr;gap:8px; }
+ .bazar-market .bazar-wallet-swap { justify-self:center;width:34px;height:34px; }
+ .bazar-market .bazar-wallet-v21 .bazar-amount-box { padding:16px; }
+ .bazar-wallet-tool__foot { flex-direction:column;align-items:stretch;gap:14px;padding-top:16px; }
+ .bazar-market .bazar-wallet-v21 .bazar-wallet-tool__foot > .btn { align-self:stretch; }
+ .bazar-coin-picker.is-recharge small { display:none; }
+ .bazar-market .bazar-coin-picker button { flex:1;min-width:0;gap:8px;padding:10px; }
+ .bazar-market .bazar-coin-picker.is-recharge button { min-height:66px; }
+ .bazar-currency-pair { gap:7px;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr); }
+ .bazar-currency-control { padding:12px 10px;gap:5px; }
+ .bazar-currency-control .bazar-money-label { gap:5px;font-size:12px; }
+ .bazar-wallet-v21 .bazar-wallet-entry summary { grid-template-columns:30px minmax(0,1fr) auto;gap:8px; }
+ .bazar-wallet-v21 .bazar-wallet-entry summary strong { max-width:125px;gap:5px;font-size:12px; }
+ .bazar-wallet-entry__icon { width:28px;height:28px; }
+ .bazar-agent-v21 .bazar-agent-headcard { padding:18px; }
+ .bazar-agent-v21 .bazar-agent-headcard__top { display:flex;flex-direction:column;align-items:stretch;gap:18px; }
+ .bazar-agent-v21 .bazar-agent-headcard h2 { font-size:22px; }
+ .bazar-agent-v21 .bazar-style-strip { grid-template-columns:1fr 1fr; }
+ .bazar-agent-v21 .bazar-agent-chat { padding:16px; }
+}
+.bazar-money-label > span { font-size:inherit;font-weight:inherit;line-height:inherit; }
+.bazar-market .bazar-panel-bizlinks { display:flex;gap:8px; }
+.bazar-market .bazar-panel-bizlinks .btn { display:inline-flex;flex:1;min-width:0;gap:6px;white-space:nowrap;padding:10px;font-size:12px; }

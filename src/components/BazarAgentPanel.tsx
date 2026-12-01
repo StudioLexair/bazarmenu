@@ -14,7 +14,7 @@ import {
 } from '../lib/bazar';
 import { buildAgentPlan, enhanceTextWithUserApi, type AgentPlan } from '../lib/bazarAgent';
 import { formatCup } from '../data/repo';
-import { BazTokenIcon } from './BazarVisualControls';
+import { BazarTokenLabel } from './BazarTokenLabel';
 import { BazarIcon as Icon } from './BazarIcon';
 
 interface ChatTurn {
@@ -58,7 +58,7 @@ export function BazarAgentPanel({
       id: 'welcome-agent',
       role: 'agent',
       text:
-        `¡Hola ${biz.name}! Soy tu Asistente del Modo Agente (Pro). Todo lo que me pidas o selecciones arriba se aplica directo en tu vitrina al instante consumiendo solo los BAZ de la acción:\n• Diseños Shein, Temu, Amazon, Boutique o Clásico\n• Creación de productos desde lista rápida\n• Ajuste de precios, auditoría, promos e inventario`,
+        `Hola, ${biz.name}. ¿Qué cambiamos hoy en tu tienda?`,
     },
   ]);
 
@@ -214,22 +214,22 @@ export function BazarAgentPanel({
   ];
 
   return (
-    <div className="bazar-panel-section">
+    <div className="bazar-panel-section bazar-agent-v21">
       {/* Cabecera Modo Agente + Billetera BAZ */}
       <div className="bazar-panel-card bazar-agent-headcard">
         <div className="bazar-agent-headcard__top">
           <div>
-            <span className="bazar-agent-pro-pill">PRO · MODO AGENTE</span>
-            <h2>Diseña y gestiona tu tienda conversando</h2>
+            <span className="bazar-agent-pro-pill"><Icon name="sparkle" size={14}/> TU ASISTENTE</span>
+            <h2>Tu próxima idea, en tu tienda.</h2>
             <p className="bazar-muted-note">
-              Motor nativo rápido de Bazar. Cada instrucción se aplica al instante consumiendo solo los BAZ de la acción.
+              Elige un estilo o cuéntame qué necesitas.
             </p>
           </div>
           <div className="bazar-agent-walletbox">
-            <span className="bazar-token-inline"><BazTokenIcon size={15} /> Disponible (acumulativo)</span>
-            <strong>{formatBaz(bazBalance)}</strong>
+            <BazarTokenLabel code="BAZ" size={28}/>
+            <strong>{bazBalance.toLocaleString('es-ES', { maximumFractionDigits: 2 })}</strong>
             <button type="button" className="btn btn--ghost btn--small" onClick={onGoRecharge}>
-              + Comprar tokens
+              Mi billetera
             </button>
           </div>
         </div>
@@ -248,7 +248,7 @@ export function BazarAgentPanel({
                 <span className="bazar-style-card__dot" style={{ background: st.accent }} />
                 <div>
                   <strong>{st.label}</strong>
-                  <small>{active ? 'Activo ahora' : `${BAZ_ACTION_COSTS.agent_style} BAZ · Aplicar al toque`}</small>
+                  <small>{active ? <><Icon name="check" size={14}/> Activo</> : <>{BAZ_ACTION_COSTS.agent_style} <BazarTokenLabel code="BAZ" size={16}/></>}</small>
                 </div>
               </button>
             );

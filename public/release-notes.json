@@ -1,15 +1,15 @@
 {
-  "version": "2026.12.01-bazar-v20.0",
-  "releasedAt": "2026-12-01T19:39:26.155517+00:00",
+  "version": "2026.12.01-bazar-v21.0",
+  "releasedAt": "2026-12-01T20:03:04.326993+00:00",
   "mandatory": false,
-  "title": "Bazar: más limpio, billetera real y administración separada",
-  "description": "Tarjetas de imagen y nombre, billetera simplificada, conversión de tokens y acciones sin vaciar la pantalla.",
+  "title": "Billetera renovada, monedas siempre visibles",
+  "description": "Acceso correcto desde BAZ, selectores visuales de moneda, formularios cómodos y agente más limpio.",
   "features": [
-    "Tarjetas de negocios sin descripciones ni etiquetas",
-    "Billetera con monedas grandes y movimientos reales",
-    "Conversión BAZR ↔ BAZ a 1:10, sin bono adicional",
-    "Conversor de monedas con tasa manual, sin mover saldos",
-    "Administración exclusiva en /admin, validada por rol",
-    "Foco de contraseña corregido y borrado de productos con feedback local"
+    "BAZ y BAZR abren siempre la billetera",
+    "Icono y nombre de moneda en selectores, resultados y movimientos",
+    "Conversión con origen y resultado visuales",
+    "Campos grandes y botones proporcionados en móvil y escritorio",
+    "Referencia de compra formateada a cuatro decimales",
+    "Agente con menos texto y estilos más claros"
   ]
 }

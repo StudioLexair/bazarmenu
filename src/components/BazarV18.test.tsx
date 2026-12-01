@@ -217,7 +217,9 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     );
 
     expect(container.querySelector('.bazar-token-svg')).toBeInTheDocument();
-    expect(screen.getByText('7,000 BAZ')).toBeInTheDocument();
+    expect(container.querySelector('.bazar-agent-walletbox strong')).toHaveTextContent('7000');
+    expect(container.querySelector('.bazar-agent-walletbox .bazar-money-label')).toHaveTextContent('BAZ');
+    expect(container.querySelector('.bazar-agent-walletbox .bazar-money-label svg')).toBeInTheDocument();
     expect(screen.getByText('Estilo Shein')).toBeInTheDocument();
     expect(screen.getByText(/Conectar tu propia API Key \(opcional avanzado\)/i)).toBeInTheDocument();
 

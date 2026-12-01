@@ -902,18 +902,20 @@ export function BazarPanelPage() {
               type="button"
               className={`bazar-bal-pill is-${perm.tone}`}
               onClick={() => setTab('billing')}
+              aria-label="Abrir billetera BAZR"
               title={`Permanencia diaria (${perm.dailyRateBazr} BAZR/día)`}
             >
-              <BazrTokenIcon size={15} />
+              <BazrTokenIcon size={22} />
               <span>{formatBazr(perm.bazrCredits)} · {perm.daysLeft}d</span>
             </button>
             <button
               type="button"
               className="bazar-bal-pill is-baz"
-              onClick={() => setTab('agent')}
-              title="Tokens BAZ acumulativos de uso y Modo Agente"
+              onClick={() => setTab('billing')}
+              aria-label="Abrir billetera BAZ"
+              title="Abrir billetera BAZ"
             >
-              <BazTokenIcon size={15} />
+              <BazTokenIcon size={22} />
               <span>{formatBaz(perm.bazCredits)}</span>
             </button>
             <button type="button" className="btn btn--ghost btn--small" onClick={() => setTab('agent')}>

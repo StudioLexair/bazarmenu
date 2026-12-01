@@ -13,6 +13,7 @@ import './portal.css';
 import './polish.css';
 import './wolf-redesign.css';
 import './bazar-interface.css';
+import './bazar-wallet.css';
 
 // Bloquea ejecución en clones o copias descargadas antes de hidratar la aplicación.
 enforceOriginLock();
