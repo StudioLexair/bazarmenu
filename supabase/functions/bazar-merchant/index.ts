@@ -91,7 +91,7 @@ async function provisionBusiness(ownerId: string, payload: Record<string, unknow
   const check = await isSlugAvailable(slug);
   if (!check.available) {
     if (payload.slug && String(payload.slug).trim()) {
-      throw new Error(`El enlace /bazar/${slug} ya está en uso. Elige otro nombre o agrega tu ciudad.`);
+      throw new Error(`El enlace /${slug} ya está en uso. Elige otro nombre o agrega tu ciudad.`);
     }
     slug = `${slug.slice(0, 40)}-${crypto.randomUUID().slice(0, 4)}`;
   }
@@ -217,6 +217,7 @@ async function provisionBusiness(ownerId: string, payload: Record<string, unknow
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin');
+  if (origin && !isAllowedOrigin(origin)) return json({ error: 'Origen no autorizado.' }, 403, origin);
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
 
   try {
@@ -236,6 +237,45 @@ Deno.serve(async (req: Request) => {
     const action = url.searchParams.get('action') ?? 'signup';
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body) return json({ error: 'Datos inválidos.' }, 400, origin);
+
+    if (action === 'agent_enhance') {
+      const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+      const { data: auth, error: authError } = await admin.auth.getUser(jwt);
+      if (authError || !auth.user) return json({ error: 'Inicia sesión.' }, 401, origin);
+      const { data: business } = await admin.from('bazar_businesses').select('owner_id')
+        .eq('id', String(body.business_id ?? '')).maybeSingle();
+      if (!business || business.owner_id !== auth.user.id) return json({ error: 'Sin permisos.' }, 403, origin);
+      const config = (body.config ?? {}) as Record<string, unknown>;
+      let endpoint: URL;
+      try { endpoint = new URL(String(config.api_endpoint ?? '')); }
+      catch { return json({ error: 'Endpoint inválido.' }, 400, origin); }
+      // Explicit provider allowlist prevents SSRF, redirects and calls to internal services.
+      const providers = new Set(['api.openai.com', 'api.groq.com', 'api.deepseek.com',
+        'api.mistral.ai', 'openrouter.ai', 'api.together.xyz', 'api.fireworks.ai',
+        'generativelanguage.googleapis.com']);
+      if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password ||
+          (endpoint.port && endpoint.port !== '443') || !providers.has(endpoint.hostname)) {
+        return json({ error: 'Usa HTTPS con un proveedor compatible: OpenAI, Groq, DeepSeek, Mistral, OpenRouter, Together, Fireworks o Gemini.' }, 400, origin);
+      }
+      const apiKey = String(config.api_key ?? '').trim();
+      if (!apiKey || apiKey.length > 4096) return json({ error: 'Clave inválida.' }, 400, origin);
+      try {
+        const upstream = await fetch(endpoint.href, {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+          headers: { 'content-type': 'application/json', Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify({ model: String(config.api_model || 'gpt-4o-mini').slice(0, 120),
+            messages: [{ role: 'system', content: 'Eres un asistente comercial breve en español. Responde en máximo dos párrafos.' },
+              { role: 'user', content: String(body.instruction ?? '').slice(0, 4000) }],
+            temperature: 0.6, max_tokens: 260 }),
+        });
+        if (!upstream.ok) return json({ error: 'El proveedor externo no está disponible. El motor incluido sigue funcionando.' }, 502, origin);
+        const result = await upstream.json();
+        const content = String(result?.choices?.[0]?.message?.content ?? '').slice(0, 8000);
+        return json({ choices: [{ message: { content } }] }, 200, origin);
+      } catch {
+        return json({ error: 'No se pudo contactar con el proveedor. Los cambios locales ya se ejecutaron.' }, 502, origin);
+      }
+    }
 
     if (action === 'create_business') {
       const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');

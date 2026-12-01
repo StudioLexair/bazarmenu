@@ -54,7 +54,7 @@ describe('Bazar v17 mejoras visuales, banderas, monedas, rutas /bazar/:slug y sc
         <BazarRegistroPage />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { level: 1, name: /Publica tu negocio en Bazar Studio Lexair/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Publica tu negocio en Bazar/ })).toBeInTheDocument();
     expect(screen.getByText('/')).toBeInTheDocument();
     expect(screen.queryByText('/bazar/')).not.toBeInTheDocument();
     expect(screen.queryByText(/7 días gratis/i)).not.toBeInTheDocument();

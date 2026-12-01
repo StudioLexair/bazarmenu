@@ -15,7 +15,7 @@ const STUDIO_STEPS = [
 ];
 
 const BAZAR_STEPS = [
-  'Abriendo Bazar Studio Lexair…',
+  'Abriendo Bazar…',
   'Cargando catálogos y tiendas activas…',
   'Listo para explorar…',
 ];
@@ -106,7 +106,7 @@ export function PageLoader({
     if (typeof document === 'undefined') return;
     if (mode === 'stockdesk-panel') document.title = 'StockDesk Panel · Centro de control';
     else if (mode === 'stockdesk-web') document.title = 'StockDesk · Inventario, Ventas y Control';
-    else if (mode === 'bazar') document.title = 'Bazar Studio Lexair · Catálogos y negocios en Cuba';
+    else if (mode === 'bazar') document.title = 'Bazar · Catálogos y negocios en Cuba';
   }, [mode]);
 
   // Cuando el usuario entra desde Studio Lexair hacia /stockdesk o /bazar,
@@ -189,7 +189,7 @@ export function PageLoader({
         isBridge
           ? 'Sincronizando Studio Lexair con StockDesk'
           : isBazar
-            ? 'Cargando Bazar Studio Lexair'
+            ? 'Cargando Bazar'
             : 'Cargando StudioLexair'
       }
     >
@@ -287,7 +287,7 @@ export function PageLoader({
         <div className="page-loader__copy">
           {!isBridge && (
             <strong className="page-loader__brand">
-              {isBazar ? 'Bazar Studio Lexair' : 'Studio Lexair'}
+              {isBazar ? 'Bazar' : 'Studio Lexair'}
             </strong>
           )}
           <span className="page-loader__sub">{steps[stepIdx]}</span>

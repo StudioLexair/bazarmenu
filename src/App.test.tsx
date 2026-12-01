@@ -83,7 +83,7 @@ describe('navegación y páginas', () => {
     try {
       const { container } = renderAt('/');
       await waitFor(() =>
-        expect(screen.getByRole('heading', { level: 1, name: /Bazar Studio Lexair/ })).toBeInTheDocument(),
+        expect(screen.getByRole('heading', { level: 1, name: /Bazar/ })).toBeInTheDocument(),
       );
       expect(container.querySelector('.bazar-theme-toggle')).toBeNull();
       expect(container.querySelector('#bazar-planes')).toBeNull();
@@ -116,7 +116,7 @@ describe('navegación y páginas', () => {
     try {
       renderAt('/registro');
       await waitFor(() =>
-        expect(screen.getByRole('heading', { level: 1, name: /Publica tu negocio en Bazar Studio Lexair/ })).toBeInTheDocument(),
+        expect(screen.getByRole('heading', { level: 1, name: /Publica tu negocio en Bazar/ })).toBeInTheDocument(),
       );
       expect(screen.queryByText(/Ciclos de permanencia/)).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Registrar mi negocio' })).toBeInTheDocument();
@@ -128,7 +128,7 @@ describe('navegación y páginas', () => {
 
       renderAt('/bienvenida?s=amanda&n=Amanda');
       await waitFor(() =>
-        expect(screen.getByRole('heading', { level: 1, name: /Ya eres parte de Bazar Studio Lexair/ })).toBeInTheDocument(),
+        expect(screen.getByRole('heading', { level: 1, name: /Ya eres parte de Bazar/ })).toBeInTheDocument(),
       );
 
       renderAt('/ayuda');

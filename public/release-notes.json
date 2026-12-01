@@ -1,12 +1,14 @@
 {
-  "version": "2026.12.02-studio-wolf-v18.3",
-  "releasedAt": "2026-12-02T03:30:00Z",
+  "version": "2026.12.01-bazar-v18.4",
+  "releasedAt": "2026-12-01T16:20:00Z",
   "mandatory": false,
-  "title": "Separación total de Bazar en bazarmenu.pages.dev y retiro de studiolexair.ddns.net/bazar",
-  "description": "Se retiró completamente la ruta /bazar de studiolexair.ddns.net (devuelve 404 sin indexar) y Bazar opera exclusivamente desde su plataforma independiente en bazarmenu.pages.dev (y bazar.ddns.net).",
+  "title": "Bazar independiente: acceso, agente y PWA",
+  "description": "CORS para los dominios y previews de Bazar, identidad independiente, manifiesto propio y configuración privada del Modo Agente sin alterar la separación de Studio Lexair.",
   "features": [
-    "Retiro completo de /bazar en studiolexair.ddns.net (navegación, pie, sitemap y rutas)",
-    "Bazar operando exclusivamente en bazarmenu.pages.dev y bazar.ddns.net en rutas limpias de raíz",
-    "Enlaces externos desde Studio Lexair actualizados hacia bazarmenu.pages.dev"
+    "Registro y operaciones autorizados desde bazarmenu.pages.dev y bazar.ddns.net",
+    "Modo Agente ejecuta antes de consultar una API externa, con timeout y proxy autenticado",
+    "Claves de comerciantes aisladas del catálogo público mediante RLS",
+    "Protección de billeteras frente a escrituras directas del cliente",
+    "Marca, condiciones e iconos propios de Bazar; /bazar de Studio conserva 404 y noindex"
   ]
 }

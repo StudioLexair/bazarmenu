@@ -25,7 +25,7 @@ export function useBazarHead(title: string) {
 }
 
 export function BazarSubHeader({
-  title = 'Bazar Studio Lexair',
+  title = 'Bazar',
   subtitle = 'Catálogos y negocios verificados',
   right,
 }: {
@@ -37,8 +37,8 @@ export function BazarSubHeader({
     <header className="bazar-market-top">
       <div className="container">
         <div className="bazar-top-bar">
-          <Link to={bazarPath('/')} className="bazar-brand-pill" aria-label="Inicio de Bazar Studio Lexair">
-            <img src={logoBazarInline} alt="Logo Bazar Studio Lexair" width={40} height={40} className="bazar-brand-pill__img" />
+          <Link to={bazarPath('/')} className="bazar-brand-pill" aria-label="Inicio de Bazar">
+            <img src={logoBazarInline} alt="Logo Bazar" width={40} height={40} className="bazar-brand-pill__img" />
             <div>
               <span className="bazar-top-title" style={{ display: 'block' }}>{title}</span>
               <p className="bazar-top-sub">{subtitle}</p>
@@ -63,7 +63,7 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
   const standalone = isStandaloneBazarHost();
   return (
     <>
-      {showAds && <SiteAds projectSlug="studiolexair" slot="inline" />}
+      {showAds && <SiteAds projectSlug="bazarmenu" slot="inline" />}
 
       <footer className="bazar-footer bazar-footer--rich">
         <div className="container bazar-footer__grid">
@@ -71,7 +71,7 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
             <Link to={bazarPath('/')} className="bazar-footer__brand">
               <img src={logoBazarInline} alt="" width={38} height={38} />
               <div>
-                <strong>Bazar Studio Lexair</strong>
+                <strong>Bazar</strong>
                 <span>Catálogo digital y vitrina comercial</span>
               </div>
             </Link>
@@ -113,22 +113,22 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
         </div>
 
         <div className="container bazar-footer__bottom">
-          <span>© {new Date().getFullYear()} Bazar Studio Lexair · Todos los derechos reservados</span>
+          <span>© {new Date().getFullYear()} Bazar · Todos los derechos reservados</span>
           <span>Sin comisiones por venta · Tu vitrina propia</span>
         </div>
       </footer>
 
       <a
         className="wa-float wa-float--compact"
-        href={whatsappLink('Hola Yolexis, quiero publicar mi tienda en Bazar Studio Lexair.')}
+        href={whatsappLink('Hola Yolexis, quiero publicar mi tienda en Bazar.')}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Escribir a Bazar Studio Lexair por WhatsApp"
+        aria-label="Escribir a Bazar por WhatsApp"
       >
         <Icon name="whatsapp" size={22} /> <span className="wa-float__label">WhatsApp</span>
       </a>
 
-      <SiteAds projectSlug="studiolexair" slot="floating" />
+      {showAds && <SiteAds projectSlug="bazarmenu" slot="floating" />}
     </>
   );
 }

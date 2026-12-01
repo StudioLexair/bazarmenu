@@ -14,19 +14,19 @@ import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { BazTokenIcon, BazrTokenIcon } from './BazarVisualControls';
 
 export function BazarAyudaPage() {
-  useBazarHead('Ayuda y Economía de Tokens BAZR / BAZ · Bazar Studio Lexair');
+  useBazarHead('Ayuda y Economía de Tokens BAZR / BAZ · Bazar');
 
   return (
     <div className="bazar-market">
-      <BazarSubHeader title="Bazar Studio Lexair" subtitle="Guía de tokens BAZR y BAZ" />
+      <BazarSubHeader title="Bazar" subtitle="Guía de tokens BAZR y BAZ" />
 
       <main className="bazar-main">
         <div className="container bazar-help-wrap">
           <div className="bazar-help-hero">
             <span className="bazar-pill-sky">Centro de ayuda · Tokenómica acumulativa</span>
-            <h1>Cómo funciona Bazar Studio Lexair y su Sistema de Créditos de Permanencia</h1>
+            <h1>Cómo funciona Bazar y su Sistema de Créditos de Permanencia</h1>
             <p>
-              Todo lo que necesitas saber sobre nuestros dos tokens acumulativos (BAZR y BAZ), sin planes ni expiración de saldo de herramientas.
+              Todo lo que necesitas saber sobre nuestros dos tokens acumulativos (BAZR y BAZ), con saldo de herramientas acumulativo y sin caducidad.
             </p>
           </div>
 
@@ -45,7 +45,7 @@ export function BazarAyudaPage() {
                 <BazTokenIcon size={20} /> 2. Compra acumulativa y relación 1 BAZR = {BAZ_PER_BAZR_RATIO} BAZ
               </h2>
               <p>
-                No existen planes mensuales cerrados: compras la cantidad de tokens que necesites a tasa de referencia <strong>{formatTokenRefMoney(BAZAR_UNIT_REF_PRICE)} / BAZR</strong>. Por ejemplo, <strong>3,000 BAZR</strong> ($2,500) cubren 30 días y te acreditan automáticamente <strong>+30,000 BAZ</strong> (1,000 BAZ/día) que nunca caducan ni se reinician.
+                Compras la cantidad de tokens que necesites a tasa de referencia <strong>{formatTokenRefMoney(BAZAR_UNIT_REF_PRICE)} / BAZR</strong>. Por ejemplo, <strong>3,000 BAZR</strong> ($2,500) cubren 30 días y te acreditan automáticamente <strong>+30,000 BAZ</strong> (1,000 BAZ/día) que nunca caducan ni se reinician.
               </p>
             </article>
 
@@ -71,7 +71,7 @@ export function BazarAyudaPage() {
           <div className="bazar-help-cta">
             <Link to={bazarPath('/registro')} className="btn bazar-btn-sky">Registrar mi negocio</Link>
             <a
-              href={whatsappLink('Hola Studio Lexair, tengo una consulta sobre los tokens BAZR y BAZ de Bazar Studio Lexair.')}
+              href={whatsappLink('Hola Studio Lexair, tengo una consulta sobre los tokens BAZR y BAZ de Bazar.')}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn--ghost"

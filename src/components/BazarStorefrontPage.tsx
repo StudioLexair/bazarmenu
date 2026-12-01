@@ -43,7 +43,7 @@ export function BazarStorefrontPage() {
   const [sending, setSending] = useState(false);
   const [orderDoneId, setOrderDoneId] = useState<string | null>(null);
 
-  useBazarHead(business ? `${business.name} · Bazar Studio Lexair` : 'Tienda · Bazar Studio Lexair');
+  useBazarHead(business ? `${business.name} · Bazar` : 'Tienda · Bazar');
 
   useEffect(() => {
     let mounted = true;
@@ -138,7 +138,7 @@ export function BazarStorefrontPage() {
 
       const phoneDigits = (business.whatsapp_phone || business.orders_phone || '+5354218939').replace(/\D/g, '');
       const lines = [
-        `Hola *${business.name}*, nuevo pedido desde Bazar Studio Lexair:`,
+        `Hola *${business.name}*, nuevo pedido desde Bazar:`,
         ...items.map(
           (it) =>
             `• ${it.qty}x ${it.title}${it.variant ? ` (${it.variant})` : ''} — ${(it.qty * it.priceCup).toLocaleString('es-ES')} CUP`,
@@ -161,7 +161,7 @@ export function BazarStorefrontPage() {
   if (loading) {
     return (
       <div className="bazar-market">
-        <BazarSubHeader title="Bazar Studio Lexair" subtitle="Cargando tienda..." />
+        <BazarSubHeader title="Bazar" subtitle="Cargando tienda..." />
         <main className="bazar-main">
           <div className="container">
             <div className="bazar-empty-state">
@@ -176,7 +176,7 @@ export function BazarStorefrontPage() {
   if (!business) {
     return (
       <div className="bazar-market">
-        <BazarSubHeader title="Bazar Studio Lexair" subtitle="Tienda no encontrada" />
+        <BazarSubHeader title="Bazar" subtitle="Tienda no encontrada" />
         <main className="bazar-main">
           <div className="container">
             <section className="bazar-empty-state">

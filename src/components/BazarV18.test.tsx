@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BAZ_ACTION_COSTS,
+  consumeBazarBaz,
   BAZ_PER_BAZR_RATIO,
   BAZ_STARTER_TOKENS,
   BAZAR_BAZ_PACKAGES,
@@ -17,6 +18,7 @@ import {
 } from '../lib/bazar';
 import { buildAgentPlan, detectRequestedStyle, parseCatalogTextList } from '../lib/bazarAgent';
 import { bazarExternalUrl, bazarPath, isStandaloneBazarHost } from '../lib/bazarHost';
+import * as agentApi from '../lib/bazarAgent';
 import { BazarAgentPanel } from './BazarAgentPanel';
 import { BazarAyudaPage } from './BazarAyudaPage';
 import { BazarRegistroPage } from './BazarRegistroPage';
@@ -227,6 +229,34 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
       expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument();
     });
     expect(screen.queryByText(/Aplicar cambios/i)).not.toBeInTheDocument();
+  });
+
+  it('never waits for the optional external API before showing an applied action', async () => {
+    const enhance = vi.spyOn(agentApi, 'enhanceTextWithUserApi').mockImplementation(() => new Promise(() => {}));
+    try {
+      render(<BazarAgentPanel biz={{ ...MOCK_BIZ, agent_config_json: {
+        api_endpoint: 'https://api.openai.com/v1/chat/completions', api_key: 'qa-not-a-real-key',
+      } }} products={MOCK_PRODUCTS} onBusinessUpdated={vi.fn()} onReloadStore={vi.fn(async () => {})}
+        onFlash={vi.fn()} onGoRecharge={vi.fn()} />);
+      const input = screen.getByPlaceholderText(/Estilo Shein con:/i);
+      fireEvent.change(input, { target: { value: 'Cambia a estilo Temu' } });
+      fireEvent.submit(input.closest('form')!);
+      await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
+      expect(enhance).toHaveBeenCalled();
+      expect(input).not.toBeDisabled();
+    } finally { enhance.mockRestore(); }
+  });
+
+  it('locks duplicate submissions synchronously so an action is charged only once', async () => {
+    vi.mocked(consumeBazarBaz).mockClear();
+    render(<BazarAgentPanel biz={MOCK_BIZ} products={MOCK_PRODUCTS} onBusinessUpdated={vi.fn()}
+      onReloadStore={vi.fn(async () => {})} onFlash={vi.fn()} onGoRecharge={vi.fn()} />);
+    const input = screen.getByPlaceholderText(/Estilo Shein con:/i);
+    fireEvent.change(input, { target: { value: 'Cambia a estilo Temu' } });
+    fireEvent.submit(input.closest('form')!);
+    fireEvent.submit(input.closest('form')!);
+    await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
+    expect(consumeBazarBaz).toHaveBeenCalledTimes(1);
   });
 
   it('/bazar/ayuda muestra iconos BAZR/BAZ, relación 1 BAZR = 10 BAZ y cero menciones a CUP', () => {

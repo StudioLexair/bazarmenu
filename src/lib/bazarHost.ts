@@ -10,8 +10,7 @@ export function isStandaloneBazarHost(hostname?: string): boolean {
   return (
     h === 'bazar.ddns.net' ||
     h === 'bazarmenu.pages.dev' ||
-    /^[a-z0-9-]+\.bazarmenu\.pages\.dev$/.test(h) ||
-    h.startsWith('bazar.')
+    /^[a-z0-9-]+\.bazarmenu\.pages\.dev$/.test(h)
   );
 }
 

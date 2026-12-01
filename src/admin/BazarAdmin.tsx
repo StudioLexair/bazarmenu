@@ -98,7 +98,7 @@ export function BazarAdmin() {
     <section className="adm-card">
       <div className="adm-section-head">
         <div>
-          <h2>Bazar Studio Lexair · Comercios y Tokens (BAZR / BAZ)</h2>
+          <h2>Bazar · Comercios y Tokens (BAZR / BAZ)</h2>
           <p className="adm-small adm-muted">
             Administra los negocios registrados en Bazar (bazarmenu.pages.dev), verifica tiendas, aprueba compras de tokens (1 BAZR = 10 BAZ) y ajusta saldos BAZR (100/día) y BAZ acumulativos.
           </p>

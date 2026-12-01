@@ -9,7 +9,7 @@ import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { Icon } from './Icon';
 
 export function BazarAccederPage() {
-  useBazarHead('Acceder a mi negocio · Bazar Studio Lexair');
+  useBazarHead('Acceder a mi negocio · Bazar');
   const navigate = useNavigate();
 
   const [activeEmail, setActiveEmail] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function BazarAccederPage() {
   return (
     <div className="bazar-market">
       <BazarSubHeader
-        title="Bazar Studio Lexair"
+        title="Bazar"
         subtitle="Acceso para comercios"
         right={
           <>
@@ -59,7 +59,7 @@ export function BazarAccederPage() {
           <div className="bazar-login-wrap">
             <section className="bazar-reg-card bazar-login-card">
               <div className="bazar-login-brand">
-                <img src={logoBazarInline} alt="Bazar Studio Lexair" width={54} height={54} className="bazar-brand-pill__img" />
+                <img src={logoBazarInline} alt="Bazar" width={54} height={54} className="bazar-brand-pill__img" />
                 <div>
                   <span className="bazar-pill-sky">Panel comercial verificado</span>
                   <h1>Acceder a tu negocio</h1>

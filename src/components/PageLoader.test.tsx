@@ -93,10 +93,10 @@ describe('PageLoader', () => {
     });
     try {
       const { container } = render(<PageLoader forceShow pathname="/" />);
-      const loader = screen.getByRole('status', { name: 'Cargando Bazar Studio Lexair' });
+      const loader = screen.getByRole('status', { name: 'Cargando Bazar' });
       expect(loader).toHaveClass('page-loader--bazar');
-      expect(screen.getByText('Bazar Studio Lexair')).toBeInTheDocument();
-      expect(screen.getByText('Abriendo Bazar Studio Lexair…')).toBeInTheDocument();
+      expect(screen.getByText('Bazar')).toBeInTheDocument();
+      expect(screen.getByText('Abriendo Bazar…')).toBeInTheDocument();
       expect(container.querySelectorAll('img.page-loader__logo')).toHaveLength(1);
 
       act(() => {
@@ -107,7 +107,7 @@ describe('PageLoader', () => {
       act(() => {
         vi.advanceTimersByTime(350);
       });
-      expect(screen.queryByRole('status', { name: 'Cargando Bazar Studio Lexair' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('status', { name: 'Cargando Bazar' })).not.toBeInTheDocument();
     } finally {
       Object.defineProperty(window, 'location', { value: originalLoc, configurable: true });
     }

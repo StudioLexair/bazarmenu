@@ -1,5 +1,5 @@
 // Edge Middleware anticlonación, antiarchivadores, separación de metadatos PWA e inyección SEO por ruta en Cloudflare Pages.
-// Inyecta títulos, descripciones, canonical y JSON-LD desde el borde para /bazar y rutas principales (Googlebot y WhatsApp).
+// Inyecta títulos, descripciones, canonical y JSON-LD desde el borde para Bazar independiente y rutas principales (Googlebot y WhatsApp).
 
 interface CfContext {
   request: Request;
@@ -77,17 +77,18 @@ function patchHtmlForRoute(html: string, pathname: string, hostname = 'studiolex
   if (isBazarDomain(hostname)) {
     const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
     const canonical = `https://bazar.ddns.net${normalized === '/' ? '/' : normalized}`;
-    const title = 'Bazar Studio Lexair · Catálogos digitales y tiendas en línea';
+    const title = 'Bazar · Catálogos digitales y tiendas en línea';
     const desc =
       'Crea tu catálogo profesional en bazar.ddns.net/tu-marca con 700 BAZR + 7,000 BAZ iniciales, múltiples monedas y pedidos directos a WhatsApp.';
     return html
       .replace(/<title>[^<]*<\/title>/i, `<title>${escapeAttr(title)}</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapeAttr(desc)}" />`)
       .replace(/<meta name="theme-color" content="[^"]*"\s*\/?>/i, '<meta name="theme-color" content="#0ea5e9" />')
+      .replace(/<link rel="manifest"[^>]*href="[^"]*"\s*\/?>/i, '<link rel="manifest" href="/bazar.webmanifest" />')
       .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeAttr(canonical)}" />`)
       .replace(/<link rel="icon"[^>]*href="[^"]*"\s*\/?>/i, '<link rel="icon" type="image/png" href="/brand/logo-bazar-192.png" />')
       .replace(/<link rel="apple-touch-icon"[^>]*href="[^"]*"\s*\/?>/i, '<link rel="apple-touch-icon" href="/brand/logo-bazar-192.png" />')
-      .replace(/<meta property="og:site_name" content="[^"]*"\s*\/?>/i, '<meta property="og:site_name" content="Bazar Studio Lexair" />')
+      .replace(/<meta property="og:site_name" content="[^"]*"\s*\/?>/i, '<meta property="og:site_name" content="Bazar" />')
       .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapeAttr(title)}" />`)
       .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapeAttr(desc)}" />`)
       .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeAttr(canonical)}" />`)
@@ -166,6 +167,10 @@ export async function onRequest(context: CfContext): Promise<Response> {
         headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
       });
     }
+  }
+
+  if (isBazarDomain(url.hostname) && path === '/manifest.webmanifest') {
+    return Response.redirect(`${url.origin}/bazar.webmanifest`, 302);
   }
 
   if (isBazarDomain(url.hostname) && path === '/robots.txt') {

@@ -15,7 +15,7 @@ import { Icon } from './Icon';
 import { BazarFooter, useBazarHead } from './BazarChrome';
 
 export function BazarPage() {
-  useBazarHead('Bazar Studio Lexair · Catálogos y Negocios en Cuba');
+  useBazarHead('Bazar · Catálogos y Negocios en Cuba');
 
   const [activeCat, setActiveCat] = useState<BazarCategory>('Todos');
   const [query, setQuery] = useState('');
@@ -72,7 +72,7 @@ export function BazarPage() {
             extraCategories: extra,
             city,
             deliveryLabel: deliveryParts.join(' · ') || 'Catálogo online',
-            tagline: b.description || `Catálogo verificado de ${b.name} en Bazar Studio Lexair.`,
+            tagline: b.description || `Catálogo verificado de ${b.name} en Bazar.`,
             highlights: [b.currency || 'CUP', deliveryParts[0] || 'WhatsApp directo', b.verified ? 'Verificado' : 'Activo'],
             url: publicStoreUrl(b),
             image: b.cover_url || safeLogo,
@@ -166,16 +166,16 @@ export function BazarPage() {
       <header className="bazar-market-top">
         <div className="container">
           <div className="bazar-top-bar">
-            <Link to={bazarPath('/')} className="bazar-brand-pill" aria-label="Inicio de Bazar Studio Lexair">
+            <Link to={bazarPath('/')} className="bazar-brand-pill" aria-label="Inicio de Bazar">
               <img
                 src={logoBazarInline}
-                alt="Logo Bazar Studio Lexair"
+                alt="Logo Bazar"
                 width={40}
                 height={40}
                 className="bazar-brand-pill__img"
               />
               <div>
-                <h1 className="bazar-top-title">Bazar Studio Lexair</h1>
+                <h1 className="bazar-top-title">Bazar</h1>
                 <p className="bazar-top-sub">Catálogos y negocios verificados · Abre cada tienda directo</p>
               </div>
             </Link>
@@ -187,7 +187,7 @@ export function BazarPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar productos, tiendas o rubros..."
-                aria-label="Buscar en Bazar Studio Lexair"
+                aria-label="Buscar en Bazar"
               />
               {query && (
                 <button

@@ -1,3 +1,4 @@
+import { getSupabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase';
 import {
   BAZ_ACTION_COSTS,
   BAZAR_STORE_STYLES,
@@ -109,7 +110,7 @@ export function parseCatalogTextList(rawText: string, defaultCategory: string): 
   for (const chunk of chunks) {
     const match = chunk.match(/(.+?)[\s:\-–—=]+\$?\s*(\d{1,3}(?:[.,]\d{3})+|\d+(?:\.\d{1,2})?)\s*(?:cup|usd|mlc|pesos|\$)?$/i);
     if (!match) continue;
-    const rawTitle = match[1].replace(/[:\-–—$]+$/, '').trim();
+    const rawTitle = match[1].replace(/^[:\s\-–—$]+|[:\-–—$]+$/g, '').trim();
     const rawNum = match[2].replace(/\.(?=\d{3}\b)/g, '').replace(/,/g, '');
     const price = Math.round(Number(rawNum) * 100) / 100;
     if (!rawTitle || rawTitle.length < 2 || !Number.isFinite(price) || price <= 0) continue;
@@ -359,30 +360,23 @@ export function buildAgentPlan(
 export async function enhanceTextWithUserApi(
   instruction: string,
   config: BazarAgentConfig | undefined,
+  businessId?: string,
 ): Promise<string | null> {
   const key = config?.api_key?.trim();
   const endpoint = config?.api_endpoint?.trim();
   if (!key || !endpoint) return null;
 
   try {
-    const res = await fetch(endpoint, {
+    const sb = getSupabase();
+    const session = await sb?.auth.getSession();
+    const token = session?.data.session?.access_token;
+    if (!token || !businessId) return null;
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/bazar-merchant?action=agent_enhance`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${key}`,
-      },
-      body: JSON.stringify({
-        model: config?.api_model?.trim() || 'gpt-4o-mini',
-        messages: [
-          {
-            role: 'system',
-            content: 'Eres un asistente comercial breve en español para catálogos online. Responde en máximo 2 párrafos claros y prácticos.',
-          },
-          { role: 'user', content: instruction },
-        ],
-        temperature: 0.6,
-        max_tokens: 260,
-      }),
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ business_id: businessId, instruction, config }),
+      signal: AbortSignal.timeout(12000),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as {

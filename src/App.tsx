@@ -182,6 +182,7 @@ function StaticAppBridge({ to, label }: { to: string; label: string }) {
 }
 
 import { isStandaloneBazarHost } from './lib/bazarHost';
+import { BazarLegalPage } from './components/BazarLegalPage';
 
 export function AppRoutes() {
   const { pathname } = useLocation();
@@ -212,10 +213,8 @@ export function AppRoutes() {
           <Route path="bazar/panel" element={<Navigate to="/panel" replace />} />
           <Route path="bazar/ayuda" element={<Navigate to="/ayuda" replace />} />
           <Route path="bazar/:slug" element={<BazarStorefrontPage />} />
-          <Route element={<Layout />}>
-            <Route path="condiciones" element={<ConditionsPage />} />
-            <Route path="privacidad" element={<PrivacyPage />} />
-          </Route>
+          <Route path="condiciones" element={<BazarLegalPage />} />
+          <Route path="privacidad" element={<BazarLegalPage privacy />} />
           <Route path=":slug" element={<BazarStorefrontPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

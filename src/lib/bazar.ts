@@ -727,26 +727,35 @@ export async function fetchMerchantBusinesses(): Promise<BazarBusiness[]> {
     .order('created_at', { ascending: true });
 
   const list = (data ?? []) as BazarBusiness[];
+  if (!list.length) return [];
   const synced = await Promise.all(
     list.map(async (b) => {
       const { data: s } = await sb.rpc('bazar_sync_permanence', { p_business_id: b.id });
       return (s as BazarBusiness | null) ?? b;
     }),
   );
-  return synced;
+  const { data: configs, error: cfgError } = await sb.from('bazar_agent_settings')
+    .select('business_id,config').in('business_id', list.map((b) => b.id));
+  if (cfgError) throw new Error('No pudimos cargar la configuración privada del agente.');
+  return synced.map((b) => ({ ...b, agent_config_json:
+    configs?.find((c) => c.business_id === b.id)?.config ?? {} }));
 }
 
 export async function updateBazarBusiness(id: string, patch: Partial<BazarBusiness>): Promise<BazarBusiness> {
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
-  const { data, error } = await sb
-    .from('bazar_businesses')
-    .update(patch)
-    .eq('id', id)
-    .select('*')
-    .single();
+  const { agent_config_json: config, ...publicPatch } = patch;
+  if (config !== undefined) {
+    const { error } = await sb.from('bazar_agent_settings')
+      .upsert({ business_id: id, config, updated_at: new Date().toISOString() });
+    if (error) throw new Error('No pudimos guardar la configuración privada del agente.');
+  }
+  const query = Object.keys(publicPatch).length
+    ? sb.from('bazar_businesses').update(publicPatch).eq('id', id).select('*')
+    : sb.from('bazar_businesses').select('*').eq('id', id);
+  const { data, error } = await query.single();
   if (error || !data) throw new Error(error?.message || 'No pudimos guardar los cambios.');
-  return data as BazarBusiness;
+  return { ...data, ...(config !== undefined ? { agent_config_json: config } : {}) } as BazarBusiness;
 }
 
 export async function fetchMerchantStoreData(businessId: string): Promise<{

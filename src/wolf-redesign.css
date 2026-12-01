@@ -183,7 +183,7 @@
 }
 
 .page-loader--bazar .page-loader__fill {
-  background: linear-gradient(90deg, #38bdf8 0%, #0ea5e9 100%);
+  background: linear-gradient(90deg, #38bdf8 0%, #0369a1 100%);
 }
 
 .page-loader--bazar .page-loader__brand {
@@ -192,7 +192,7 @@
 
 .page-loader--bazar .page-loader__sub,
 .page-loader--bazar .page-loader__skip {
-  color: #0284c7;
+  color: #0369a1;
 }
 
 .page-loader--bazar .page-loader__skip:hover,
@@ -926,9 +926,9 @@
 
 /* ---------- Bazar Studio Lexair (/bazar) — Solo Tema Claro Blanco + Azul Clarito ---------- */
 .bazar-market {
-  --bz-sky: #0ea5e9;
+  --bz-sky: #0369a1;
   --bz-sky-soft: #38bdf8;
-  --bz-sky-deep: #0284c7;
+  --bz-sky-deep: #0369a1;
   --bz-sky-tint: #f0f9ff;
   --bz-sky-border: #bae6fd;
   --bz-bg: #ffffff;
@@ -1016,15 +1016,15 @@
 }
 
 .bazar-btn-sky {
-  background: #0ea5e9;
-  border-color: #0ea5e9;
+  background: #0369a1;
+  border-color: #0369a1;
   color: #ffffff;
   font-weight: 700;
 }
 
 .bazar-btn-sky:hover {
-  background: #0284c7;
-  border-color: #0284c7;
+  background: #0369a1;
+  border-color: #0369a1;
   color: #ffffff;
 }
 
@@ -1141,7 +1141,7 @@
 }
 
 .bazar-search-pill__go:hover {
-  background: #0ea5e9;
+  background: #0369a1;
 }
 
 .bazar-top-actions {
@@ -1219,7 +1219,7 @@
 
 .bazar-cat-item.is-on .bazar-cat-item__icon {
   background: #e0f2fe;
-  color: #0284c7;
+  color: #0369a1;
 }
 
 .bazar-cat-item__label {
@@ -1590,7 +1590,7 @@
 
 .bazar-field input:focus,
 .bazar-field select:focus {
-  border-color: #0ea5e9;
+  border-color: #0369a1;
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14);
 }
 
@@ -1714,9 +1714,9 @@
 }
 
 .bazar-cycle-btn.is-on {
-  background: #0ea5e9;
+  background: #0369a1;
   color: #ffffff;
-  border-color: #0ea5e9;
+  border-color: #0369a1;
   font-weight: 700;
 }
 
@@ -1744,7 +1744,7 @@
 }
 
 .bazar-offer-list svg {
-  color: #0ea5e9;
+  color: #0369a1;
   flex: none;
 }
 
@@ -1947,7 +1947,7 @@
 .bazar-footer__brand span {
   display: block;
   font-size: 0.78rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-footer__links {
@@ -1961,7 +1961,7 @@
 
 .bazar-footer__links a,
 .bazar-footer__linkbtn {
-  color: #0284c7;
+  color: #0369a1;
   text-decoration: none;
   background: transparent;
   border: 0;
@@ -1977,7 +1977,7 @@
 }
 
 .bazar-market .wa-float--compact {
-  background: #0ea5e9;
+  background: #0369a1;
   border-color: #38bdf8;
   color: #ffffff;
 }
@@ -2023,7 +2023,7 @@
   border-radius: 999px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  color: #0284c7;
+  color: #0369a1;
 }
 
 .bazar-top-search:focus-within {
@@ -2080,7 +2080,7 @@
 
 .bazar-cat-arrow:hover {
   border-color: #38bdf8;
-  color: #0284c7;
+  color: #0369a1;
 }
 
 .bazar-cat-rail {
@@ -2129,7 +2129,7 @@
   height: 34px;
   border-radius: 10px;
   background: #f8fafc;
-  color: #0284c7;
+  color: #0369a1;
   display: grid;
   place-items: center;
 }
@@ -2172,7 +2172,7 @@
 
 .bazar-sec-hint {
   font-size: 0.84rem;
-  color: #64748b;
+  color: #475569;
   font-weight: 600;
 }
 
@@ -2202,7 +2202,7 @@
 
 .bazar-trend-item:hover .bazar-trend-ring {
   transform: translateY(-2px);
-  border-color: #0ea5e9;
+  border-color: #0369a1;
 }
 
 .bazar-trend-ring img {
@@ -2219,7 +2219,7 @@
 
 .bazar-trend-item small {
   font-size: 0.72rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-product-grid {
@@ -2256,7 +2256,7 @@
   margin: 0;
   font-size: 0.98rem;
   font-weight: 800;
-  color: #0284c7 !important;
+  color: #0369a1 !important;
 }
 
 .bazar-product-card__prices {
@@ -2274,13 +2274,13 @@
 
 .bazar-product-card__usd {
   font-size: 0.75rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-product-card__desc {
   margin: 0;
   font-size: 0.81rem;
-  color: #64748b;
+  color: #475569;
   line-height: 1.38;
 }
 
@@ -2375,7 +2375,7 @@
 .bazar-store-card__meta {
   margin: 0.1rem 0 0;
   font-size: 0.78rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-store-card__desc {
@@ -2416,7 +2416,7 @@
 .bazar-store-card__delivery {
   font-size: 0.77rem;
   font-weight: 600;
-  color: #64748b;
+  color: #475569;
 }
 
 /* Estado vacío centrado ("Todavía no hay datos aquí") */
@@ -2439,7 +2439,7 @@
   height: 68px;
   border-radius: 999px;
   background: #e0f2fe;
-  color: #0284c7;
+  color: #0369a1;
   display: grid;
   place-items: center;
 }
@@ -2522,7 +2522,7 @@
   justify-content: space-between;
   gap: 0.6rem;
   font-size: 0.8rem;
-  color: #64748b;
+  color: #475569;
 }
 
 /* Páginas de registro, bienvenida, login y ayuda */
@@ -2600,7 +2600,7 @@
   height: 30px;
   border-radius: 999px;
   background: #e0f2fe;
-  color: #0284c7;
+  color: #0369a1;
   display: grid;
   place-items: center;
   flex: none;
@@ -2642,7 +2642,7 @@
 .bazar-reg-plan-row small {
   display: block;
   font-size: 0.76rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-reg-plan-row__price {
@@ -2671,7 +2671,7 @@
 .bazar-reg-card__head p {
   margin: 0 0 1rem;
   font-size: 0.89rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-form {
@@ -2752,7 +2752,7 @@
 
 .bazar-slug-status .is-ok { color: #166534; }
 .bazar-slug-status .is-err { color: #b91c1c; }
-.bazar-slug-status .is-muted { color: #64748b; }
+.bazar-slug-status .is-muted { color: #475569; }
 
 .bazar-mode-switch button {
   flex: 1 1 200px;
@@ -2879,7 +2879,7 @@
 
 .bazar-welcome-note {
   font-size: 0.84rem;
-  color: #64748b;
+  color: #475569;
   margin: 0;
 }
 
@@ -3013,8 +3013,8 @@
 }
 
 .bazar-store-cats button.is-active {
-  background: #0ea5e9;
-  border-color: #0ea5e9;
+  background: #0369a1;
+  border-color: #0369a1;
   color: #ffffff;
 }
 
@@ -3098,7 +3098,7 @@
 
 .bazar-cart-row small {
   display: block;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-qty-ctrl {
@@ -3200,7 +3200,7 @@
 .bazar-panel-bizname span {
   display: block;
   font-size: 0.73rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-panel-bizlinks {
@@ -3246,7 +3246,7 @@
 .bazar-perm-card__amount {
   font-size: 1.32rem;
   font-weight: 800;
-  color: #16a34a;
+  color: #15803d;
 }
 
 .bazar-perm-card.is-warn .bazar-perm-card__amount { color: #d97706; }
@@ -3268,7 +3268,7 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-weight: 800;
-  color: #64748b;
+  color: #475569;
   padding: 0 0.4rem 0.25rem;
 }
 
@@ -3310,7 +3310,7 @@
 
 .bazar-panel-foot__link {
   font-size: 0.82rem;
-  color: #0284c7;
+  color: #0369a1;
   font-weight: 600;
   text-decoration: none;
 }
@@ -3379,7 +3379,7 @@
 
 .bazar-kpi-card span {
   font-size: 0.78rem;
-  color: #64748b;
+  color: #475569;
   font-weight: 700;
 }
 
@@ -3388,7 +3388,7 @@
 }
 
 .bazar-kpi-card strong.is-ok,
-.bazar-ledger-amt strong.is-ok { color: #16a34a; }
+.bazar-ledger-amt strong.is-ok { color: #15803d; }
 .bazar-kpi-card strong.is-warn { color: #d97706; }
 .bazar-kpi-card strong.is-paused,
 .bazar-ledger-amt strong.is-paused { color: #dc2626; }
@@ -3467,8 +3467,8 @@
 }
 
 .bazar-tag-chip.is-active {
-  background: #0ea5e9;
-  border-color: #0ea5e9;
+  background: #0369a1;
+  border-color: #0369a1;
   color: #ffffff;
   font-weight: 700;
 }
@@ -3513,7 +3513,7 @@
 
 .bazar-table-row small {
   display: block;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-row-actions {
@@ -3576,7 +3576,7 @@
 }
 
 .bazar-pack-card.is-active {
-  border-color: #0ea5e9;
+  border-color: #0369a1;
   background: #e0f2fe;
 }
 
@@ -3642,7 +3642,7 @@
 }
 
 .bazar-muted-note {
-  color: #64748b;
+  color: #475569;
   font-size: 0.88rem;
 }
 
@@ -3710,7 +3710,7 @@
 .bazar-map-pin {
   position: absolute;
   transform: translate(-50%, -90%);
-  color: #0284c7;
+  color: #0369a1;
   filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.28));
   pointer-events: none;
 }
@@ -3775,7 +3775,7 @@
 }
 
 .bazar-signup-hero {
-  background: linear-gradient(160deg, #0369a1 0%, #0284c7 100%);
+  background: linear-gradient(160deg, #0369a1 0%, #0369a1 100%);
   border-radius: 22px;
   padding: clamp(1.8rem, 4vw, 2.5rem) clamp(1.25rem, 3vw, 2rem) 1.5rem;
   text-align: center;
@@ -3904,7 +3904,7 @@
   margin: 0 0 0.4rem;
   font-size: 0.81rem;
   line-height: 1.4;
-  color: #64748b !important;
+  color: #475569 !important;
 }
 
 .bazar-market .bazar-field input:not([type='checkbox']),
@@ -3946,8 +3946,8 @@
 }
 
 .bazar-market .bazar-tag-chip.is-active {
-  background: #0ea5e9 !important;
-  border-color: #0ea5e9 !important;
+  background: #0369a1 !important;
+  border-color: #0369a1 !important;
   color: #ffffff !important;
 }
 
@@ -3968,7 +3968,7 @@
 
 .bazar-market .bazar-pack-card.is-active {
   background: #f0f9ff !important;
-  border-color: #0284c7 !important;
+  border-color: #0369a1 !important;
   box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.14);
 }
 
@@ -4060,7 +4060,7 @@
 
 .bazar-panel-brand__text small {
   font-size: 0.74rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-panel-bizname__meta {
@@ -4118,7 +4118,7 @@
 .bazar-burger-btn:hover {
   background: #f0f9ff;
   border-color: #38bdf8;
-  color: #0284c7;
+  color: #0369a1;
 }
 
 .bazar-panel-topbar__crumb {
@@ -4132,7 +4132,7 @@
 
 .bazar-panel-topbar__crumb span {
   font-size: 0.76rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-panel-main {
@@ -4216,7 +4216,7 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0ea5e9, #16a34a);
+  background: linear-gradient(90deg, #0369a1, #15803d);
 }
 
 /* Gestor de monedas múltiples */
@@ -4234,7 +4234,7 @@
 
 .bazar-cur-row__id small {
   display: block;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-cur-rate {
@@ -4348,7 +4348,7 @@
   border-radius: 14px;
   background: #ffffff;
   border: 1px solid #bae6fd;
-  color: #0284c7;
+  color: #0369a1;
 }
 
 .bazar-why-item strong {
@@ -4396,7 +4396,7 @@
 }
 
 .bazar-custom-select__val small {
-  color: #64748b;
+  color: #475569;
   font-size: 0.78rem;
 }
 
@@ -4430,7 +4430,7 @@
   padding: 0.35rem 0.55rem;
   border-bottom: 1px solid #e2e8f0;
   margin-bottom: 0.25rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-custom-select__search input {
@@ -4466,7 +4466,7 @@
 
 .bazar-custom-select__opt small {
   margin-left: auto;
-  color: #64748b;
+  color: #475569;
   font-size: 0.76rem;
 }
 
@@ -4481,7 +4481,7 @@
   padding: 0.75rem;
   text-align: center;
   font-size: 0.85rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-cat-badge-ico {
@@ -4489,7 +4489,7 @@
   height: 24px;
   border-radius: 7px;
   background: #e0f2fe;
-  color: #0284c7;
+  color: #0369a1;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -4558,7 +4558,7 @@
   height: 54px;
   border-radius: 16px;
   background: #e0f2fe;
-  color: #0284c7;
+  color: #0369a1;
   display: grid;
   place-items: center;
 }
@@ -4590,7 +4590,7 @@
 .bazar-panel-accordion__trigger:hover,
 .bazar-panel-accordion__trigger.has-active {
   background: #f0f9ff;
-  color: #0284c7;
+  color: #0369a1;
 }
 
 .bazar-panel-accordion__lbl {
@@ -4603,7 +4603,7 @@
   display: grid;
   place-items: center;
   transition: transform 0.16s ease;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-panel-accordion__chev.is-open {
@@ -4681,7 +4681,7 @@
 .bazar-chart-card__avg {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #0284c7;
+  color: #0369a1;
   background: #f0f9ff;
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
@@ -4711,7 +4711,7 @@
   border-radius: 999px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-cat-search-mini input {
@@ -4843,7 +4843,7 @@
 
 .bazar-cur-preset-card.is-active {
   background: #f0f9ff !important;
-  border-color: #0284c7 !important;
+  border-color: #0369a1 !important;
 }
 
 .bazar-cur-preset-card__meta {
@@ -4860,7 +4860,7 @@
 .bazar-cur-preset-card__meta small {
   display: block;
   font-size: 0.73rem;
-  color: #64748b;
+  color: #475569;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4873,14 +4873,14 @@
   display: grid;
   place-items: center;
   background: #f1f5f9;
-  color: #64748b;
+  color: #475569;
   font-size: 0.78rem;
   font-weight: 800;
   flex-shrink: 0;
 }
 
 .bazar-cur-check.is-on {
-  background: #0284c7;
+  background: #0369a1;
   color: #ffffff;
 }
 
@@ -4903,7 +4903,7 @@
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #0284c7;
+  background: #0369a1;
   color: #ffffff;
   font-size: 9px;
   font-weight: 900;
@@ -5005,7 +5005,7 @@
   height: 30px;
   border-radius: 999px;
   border: 3px solid #e0f2fe;
-  border-top-color: #0284c7;
+  border-top-color: #0369a1;
   animation: bazarSpin 0.75s linear infinite;
 }
 
@@ -5112,7 +5112,7 @@
   justify-content: center;
   gap: 0.35rem;
   background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-  color: #0284c7;
+  color: #0369a1;
   font-size: 0.8rem;
   font-weight: 500;
 }
@@ -5169,7 +5169,7 @@
 }
 
 .bazar-fulfill-pill.is-delivery {
-  background: #16a34a;
+  background: #15803d;
   color: #ffffff;
 }
 
@@ -5269,7 +5269,7 @@
 }
 
 .bazar-store--temu .bazar-store-marquee {
-  background: linear-gradient(90deg, #f97316, #ea580c);
+  background: linear-gradient(90deg, #c2410c, #c2410c);
   color: #ffffff;
   font-weight: 700;
 }
@@ -5286,7 +5286,7 @@
 }
 
 .bazar-store--temu .bazar-product-card__cat {
-  background: #ea580c;
+  background: #c2410c;
   color: #ffffff;
 }
 
@@ -5302,13 +5302,13 @@
 }
 
 .bazar-store--temu .bazar-product-card__price {
-  color: #ea580c !important;
+  color: #c2410c !important;
   font-size: 1.14rem;
 }
 
 .bazar-store--temu .bazar-btn-sky {
-  background: #ff5b00;
-  border-color: #ff5b00;
+  background: #c2410c;
+  border-color: #c2410c;
   border-radius: 999px;
   color: #ffffff !important;
 }
@@ -5320,8 +5320,8 @@
 }
 
 .bazar-store--temu .bazar-btn-sky:hover {
-  background: #ea580c;
-  border-color: #ea580c;
+  background: #c2410c;
+  border-color: #c2410c;
   color: #ffffff !important;
 }
 
@@ -5544,7 +5544,7 @@
 }
 
 .bazar-style-chip.is-active {
-  border-color: #0284c7;
+  border-color: #0369a1;
   background: #f0f9ff;
 }
 
@@ -5563,7 +5563,7 @@
 .bazar-style-chip small {
   display: block;
   font-size: 0.73rem;
-  color: #64748b;
+  color: #475569;
 }
 
 /* Modo Agente (Pro) */
@@ -5608,7 +5608,7 @@
 
 .bazar-agent-walletbox span {
   font-size: 0.74rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-agent-walletbox strong {
@@ -5640,7 +5640,7 @@
 }
 
 .bazar-style-card.is-active {
-  border-color: #0284c7;
+  border-color: #0369a1;
   background: #f0f9ff;
 }
 
@@ -5660,7 +5660,7 @@
 .bazar-style-card small {
   display: block;
   font-size: 0.73rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-agent-chat {
@@ -5917,7 +5917,7 @@
 
 .bazar-token-ticker__name span {
   font-size: 0.82rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-token-ticker__rate {
@@ -5947,7 +5947,7 @@
 .bazar-token-ticker__metrics small {
   display: block;
   font-size: 0.74rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-token-ticker__metrics strong {
@@ -5971,12 +5971,12 @@
   align-items: center;
   justify-content: space-between;
   font-size: 0.78rem;
-  color: #64748b;
+  color: #475569;
   margin-bottom: 0.4rem;
 }
 
 .bazar-token-ticker__chart-head strong {
-  color: #0284c7;
+  color: #0369a1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -6012,7 +6012,7 @@
 
 .bazar-trade-summary span {
   font-size: 0.76rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .bazar-trade-summary strong {
@@ -6040,3 +6040,10 @@
 
 
 
+
+/* Bazar v18.4: AA contrast for small text in every storefront, no colored card glow. */
+.bazar-market .bazar-style-card.is-active small { color: #475569; }
+.bazar-market .bazar-panel-card,
+.bazar-market .bazar-store-card,
+.bazar-market .bazar-product-card,
+.bazar-market .bazar-reg-card { box-shadow: none; }

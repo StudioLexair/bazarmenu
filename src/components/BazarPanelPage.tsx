@@ -154,10 +154,11 @@ function WeeklyMiniChart({
 }
 
 export function BazarPanelPage() {
-  useBazarHead('Panel de Negocio · Bazar Studio Lexair');
+  useBazarHead('Panel de Negocio · Bazar');
   const navigate = useNavigate();
 
   const [authChecked, setAuthChecked] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [businesses, setBusinesses] = useState<BazarBusiness[]>([]);
   const [activeBizId, setActiveBizId] = useState<string>('');
@@ -187,24 +188,28 @@ export function BazarPanelPage() {
   }, []);
 
   const loadBusinesses = useCallback(async () => {
-    const sb = getSupabase();
-    if (!sb) {
+    setAuthError('');
+    setAuthChecked(false);
+    try {
+      const sb = getSupabase();
+      if (!sb) { setUserEmail(null); return; }
+      const { data, error } = await sb.auth.getUser();
+      if (!data.user) {
+        if (error && error.name !== 'AuthSessionMissingError') throw error;
+        setUserEmail(null);
+        return;
+      }
+      setUserEmail(data.user.email ?? '');
+      const list = await fetchMerchantBusinesses();
+      setBusinesses(list);
+      if (list.length > 0) {
+        setActiveBizId((prev) => (prev && list.some((b) => b.id === prev) ? prev : list[0].id));
+      }
+    } catch {
+      setAuthError('No pudimos validar tu sesión o cargar tu negocio. Comprueba tu conexión y vuelve a intentarlo.');
+    } finally {
       setAuthChecked(true);
-      return;
     }
-    const { data } = await sb.auth.getUser();
-    if (!data.user) {
-      setAuthChecked(true);
-      setUserEmail(null);
-      return;
-    }
-    setUserEmail(data.user.email ?? '');
-    const list = await fetchMerchantBusinesses();
-    setBusinesses(list);
-    if (list.length > 0) {
-      setActiveBizId((prev) => (prev && list.some((b) => b.id === prev) ? prev : list[0].id));
-    }
-    setAuthChecked(true);
   }, []);
 
   useEffect(() => {
@@ -644,7 +649,7 @@ export function BazarPanelPage() {
             <div className="bazar-brand-pill">
               <img src={logoBazarInline} alt="" width={34} height={34} className="bazar-brand-pill__img" />
               <div className="bazar-panel-brand__text">
-                <strong>Bazar Lexair</strong>
+                <strong>Bazar</strong>
                 <small>Panel de comercio</small>
               </div>
             </div>
@@ -686,6 +691,13 @@ export function BazarPanelPage() {
     );
   }
 
+  if (authError) {
+    return <div className="bazar-market"><main className="container" style={{ padding: 48 }}>
+      <section className="bazar-empty-state" role="alert"><h2>No se pudo cargar el panel</h2>
+        <p>{authError}</p><button type="button" className="btn bazar-btn-sky" onClick={() => void loadBusinesses()}>Reintentar</button>
+      </section></main></div>;
+  }
+
   if (!userEmail) {
     return (
       <div className="bazar-market">
@@ -693,7 +705,7 @@ export function BazarPanelPage() {
           <section className="bazar-empty-state">
             <div className="bazar-empty-state__icon"><Icon name="lock" size={34} /></div>
             <h2>Inicia sesión para entrar a tu panel</h2>
-            <p>Accede con el correo y contraseña con los que registraste tu negocio en Bazar Studio Lexair.</p>
+            <p>Accede con el correo y contraseña con los que registraste tu negocio en Bazar.</p>
             <div className="bazar-empty-state__actions">
               <Link to={bazarPath('/acceder')} className="btn bazar-btn-sky">Acceder a mi cuenta</Link>
               <Link to={bazarPath('/registro')} className="btn btn--ghost">Registrar negocio</Link>
@@ -866,7 +878,7 @@ export function BazarPanelPage() {
           <Link to={bazarPath('/')} className="bazar-brand-pill" title="Ir al directorio Bazar">
             <img src={logoBazarInline} alt="" width={34} height={34} className="bazar-brand-pill__img" />
             <div className="bazar-panel-brand__text">
-              <strong>Bazar Lexair</strong>
+              <strong>Bazar</strong>
               <small>Panel de comercio</small>
             </div>
           </Link>
@@ -2371,7 +2383,7 @@ export function BazarPanelPage() {
                   <div className="bazar-panel-subhead">
                     <div>
                       <h2>Comprar tokens acumulativos</h2>
-                      <p className="bazar-muted-note">Sin planes ni fechas de vencimiento rígidas: cada compra suma directo a tus saldos BAZR y BAZ.</p>
+                      <p className="bazar-muted-note">Cada compra suma directo a tus saldos BAZR y BAZ.</p>
                     </div>
                     <div className="bazar-store-cats">
                       <button

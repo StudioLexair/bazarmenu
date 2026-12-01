@@ -218,7 +218,16 @@ export function syncRoutePwaContext(pathname?: string) {
     const appleLink = ensureHeadLink('apple-touch-icon');
     const themeMeta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 
-    if (group === 'stockdesk') {
+    if (isStandaloneBazarHost()) {
+      const m = ensureHeadLink('manifest');
+      if (m) m.setAttribute('href', '/bazar.webmanifest');
+      if (iconLink) {
+        iconLink.setAttribute('type', 'image/png');
+        iconLink.setAttribute('href', '/brand/logo-bazar-192.png');
+      }
+      if (appleLink) appleLink.setAttribute('href', '/brand/logo-bazar-192.png');
+      if (themeMeta) themeMeta.setAttribute('content', '#0369a1');
+    } else if (group === 'stockdesk') {
       const m = ensureHeadLink('manifest');
       if (m) m.setAttribute('href', '/stockdesk/platform.webmanifest');
       if (iconLink) {
@@ -590,8 +599,9 @@ export function registerServiceWorker() {
 
   const start = () => {
     if ('serviceWorker' in navigator) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker
-        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+        .register(isStandaloneBazarHost() ? '/bazar-sw.js' : '/sw.js', { scope: '/', updateViaCache: 'none' })
         .then((reg) => {
           activeReg = reg;
           if (reg.waiting && navigator.serviceWorker.controller) {
@@ -618,7 +628,8 @@ export function registerServiceWorker() {
 
       let reloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (reloaded) return;
+        // Initial installation must not interrupt a merchant action or erase chat state.
+        if (reloaded || !hadController || isStandaloneBazarHost()) return;
         reloaded = true;
         window.location.reload();
       });

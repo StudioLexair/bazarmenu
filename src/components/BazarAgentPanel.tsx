@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   BAZ_ACTION_COSTS,
   BAZAR_STORE_STYLES,
@@ -46,6 +46,7 @@ export function BazarAgentPanel({
   const currentStyle: BazarStoreStyle = biz.store_style || 'clasico';
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
+  const executionLock = useRef(false);
 
   const [apiCfgOpen, setApiCfgOpen] = useState(false);
   const [apiEndpoint, setApiEndpoint] = useState(biz.agent_config_json?.api_endpoint || '');
@@ -64,10 +65,11 @@ export function BazarAgentPanel({
   const executePlanImmediately = async (plan: AgentPlan): Promise<{ latestBiz: BazarBusiness; applied: boolean; insufficientBaz: boolean }> => {
     const nothingToAudit =
       plan.actionKind === 'audit' && (!plan.businessPatch || Object.keys(plan.businessPatch).length === 0);
+    const nothingToPrice = plan.actionKind === 'prices' && !plan.priceChanges?.length;
     const nothingToStockHide =
       plan.actionKind === 'stock' && (!plan.stockReport || plan.stockReport.outOfStock.length === 0);
 
-    if (plan.costBaz <= 0 || nothingToAudit || nothingToStockHide) {
+    if (plan.costBaz <= 0 || nothingToAudit || nothingToStockHide || nothingToPrice) {
       return { latestBiz: biz, applied: true, insufficientBaz: false };
     }
 
@@ -77,6 +79,8 @@ export function BazarAgentPanel({
     }
 
     let latestBiz = await consumeBazarBaz(biz.id, plan.costBaz, `agent_${plan.actionKind}`, plan.title);
+    // Reflect the committed debit even if a later catalog write fails.
+    onBusinessUpdated(latestBiz);
 
     if (plan.actionKind === 'catalog' && plan.draftProducts?.length) {
       for (const item of plan.draftProducts) {
@@ -121,7 +125,8 @@ export function BazarAgentPanel({
 
   const sendPrompt = async (rawPrompt: string) => {
     const clean = rawPrompt.trim();
-    if (!clean || thinking) return;
+    if (!clean || executionLock.current) return;
+    executionLock.current = true;
 
     const userTurn: ChatTurn = {
       id: `u-${Date.now()}`,
@@ -135,21 +140,13 @@ export function BazarAgentPanel({
 
     try {
       const plan = buildAgentPlan(clean, biz, products);
-      let extraNote: string | undefined;
-      if (apiKey.trim() && apiEndpoint.trim()) {
-        const aiExtra = await enhanceTextWithUserApi(
-          `Tienda: ${biz.name} (${biz.categories[0] || 'General'}). Solicitud del dueño: ${clean}`,
-          { api_endpoint: apiEndpoint, api_model: apiModel, api_key: apiKey },
-        );
-        if (aiExtra) extraNote = aiExtra;
-      }
-
+      // Execute before contacting an optional external service.
       const exec = await executePlanImmediately(plan);
-
+      const agentTurnId = `a-${Date.now()}`;
       setTurns((prev) => [
         ...prev,
         {
-          id: `a-${Date.now()}`,
+          id: agentTurnId,
           role: 'agent',
           text: exec.insufficientBaz
             ? `No cuentas con suficientes BAZ para "${plan.title}" (${plan.costBaz} BAZ requeridos).`
@@ -157,9 +154,17 @@ export function BazarAgentPanel({
           plan,
           applied: exec.applied,
           insufficientBaz: exec.insufficientBaz,
-          extraNote,
         },
       ]);
+      if (exec.applied && apiKey.trim() && apiEndpoint.trim()) {
+        // Optional advice arrives independently; never delay the action or next prompt.
+        void enhanceTextWithUserApi(
+          `Tienda: ${biz.name} (${biz.categories[0] || 'General'}). Solicitud del dueño: ${clean}`,
+          { api_endpoint: apiEndpoint, api_model: apiModel, api_key: apiKey }, biz.id,
+        ).then((extraNote) => setTurns((prev) => prev.map((turn) => turn.id === agentTurnId
+          ? { ...turn, extraNote: extraNote || 'El proveedor externo no está disponible; el motor incluido ya procesó la instrucción.' }
+          : turn)));
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'No se pudo ejecutar la instrucción.';
       onFlash('err', msg);
@@ -172,6 +177,7 @@ export function BazarAgentPanel({
         },
       ]);
     } finally {
+      executionLock.current = false;
       setThinking(false);
     }
   };
@@ -191,7 +197,7 @@ export function BazarAgentPanel({
       };
       const updated = await updateBazarBusiness(biz.id, { agent_config_json: cfg });
       onBusinessUpdated(updated);
-      onFlash('ok', 'Configuración opcional de API guardada.');
+      onFlash('ok', 'Configuración privada de API guardada.');
     } catch (err) {
       onFlash('err', err instanceof Error ? err.message : 'No pudimos guardar esa configuración.');
     }
@@ -216,7 +222,7 @@ export function BazarAgentPanel({
             <span className="bazar-agent-pro-pill">PRO · MODO AGENTE</span>
             <h2>Diseña y gestiona tu tienda conversando</h2>
             <p className="bazar-muted-note">
-              Motor nativo rápido de Bazar Studio Lexair. Cada instrucción se aplica al instante consumiendo solo los BAZ de la acción.
+              Motor nativo rápido de Bazar. Cada instrucción se aplica al instante consumiendo solo los BAZ de la acción.
             </p>
           </div>
           <div className="bazar-agent-walletbox">
@@ -416,7 +422,7 @@ export function BazarAgentPanel({
         {apiCfgOpen && (
           <div className="bazar-form" style={{ marginTop: 12 }}>
             <p className="bazar-muted-note">
-              El Modo Agente funciona 100% con nuestro motor nativo sin necesidad de API externa. Si ya dispones de tu propia clave compatible con OpenAI, puedes conectarla aquí opcionalmente.
+              El motor incluido funciona sin API externa. Puedes conectar una clave compatible con OpenAI de OpenAI, Groq, DeepSeek, Mistral, OpenRouter, Together, Fireworks o Gemini. Se guarda de forma privada y las llamadas pasan por un proxy autenticado; nunca bloquean la ejecución local.
             </p>
             <div className="bazar-field-row">
               <div className="bazar-field">

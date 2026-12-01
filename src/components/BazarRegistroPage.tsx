@@ -24,7 +24,7 @@ const REG_CATEGORIES = BAZAR_CATEGORIES.filter((c) => c.id !== 'Todos') as reado
 }[];
 
 export function BazarRegistroPage() {
-  useBazarHead('Registra tu negocio · Bazar Studio Lexair');
+  useBazarHead('Registra tu negocio · Bazar');
   const navigate = useNavigate();
 
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
@@ -151,7 +151,7 @@ export function BazarRegistroPage() {
   return (
     <div className="bazar-market">
       <BazarSubHeader
-        title="Bazar Studio Lexair"
+        title="Bazar"
         subtitle="Alta de comercios y catálogos"
         right={
           <>
@@ -167,10 +167,10 @@ export function BazarRegistroPage() {
             {/* Tarjeta hero azul cielo */}
             <section className="bazar-signup-hero">
               <div className="bazar-signup-hero__emblem">
-                <img src={logoBazarInline} alt="Bazar Studio Lexair" width={72} height={72} />
+                <img src={logoBazarInline} alt="Bazar" width={72} height={72} />
               </div>
               <span className="bazar-signup-hero__who">Ecosistema comercial · Studio Lexair</span>
-              <h1>Publica tu negocio en Bazar Studio Lexair</h1>
+              <h1>Publica tu negocio en Bazar</h1>
               <p className="bazar-signup-hero__msg">
                 Crea tu vitrina profesional en <strong>{brandUrlSample}</strong> con precios en varias monedas, ubicación callejera exacta y pedidos directo a tu WhatsApp.
               </p>
@@ -459,7 +459,7 @@ export function BazarRegistroPage() {
                     onChange={(e) => setAcceptTerms(e.target.checked)}
                   />
                   <span>
-                    Acepto las <Link to="/condiciones" target="_blank">condiciones del servicio</Link> de Bazar Studio Lexair.
+                    Acepto las <Link to="/condiciones" target="_blank">condiciones del servicio</Link> de Bazar.
                   </span>
                 </label>
 
