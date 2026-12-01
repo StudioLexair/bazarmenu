@@ -1,7 +1,7 @@
-// Edge Function de Bazar Studio Lexair:
-// - GET  ?check=slug               -> Comprueba disponibilidad del enlace /bazar/<slug>
+// Edge Function de Bazar:
+// - GET  ?check=slug               -> Comprueba disponibilidad del enlace /<slug>
 // - POST ?action=signup            -> Crea cuenta confirmada (o valida contraseña si el correo ya existe),
-//                                     abre el negocio con 7 días de prueba gratis (583.33 CUP de permanencia)
+//                                     abre el negocio con 700 BAZR (7 días) + 7,000 BAZ acumulativos
 //                                     y registra el bono inicial en bazar_credit_ledger.
 // - POST ?action=create_business   -> Crea un negocio adicional para un usuario autenticado.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -10,12 +10,17 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 
-const ALLOWED_ORIGINS = new Set(['https://studiolexair.ddns.net', 'https://studiolexair.pages.dev']);
-const PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.studiolexair\.pages\.dev$/;
+const ALLOWED_ORIGINS = new Set([
+  'https://bazarmenu.pages.dev',
+  'https://bazar.ddns.net',
+  'https://studiolexair.ddns.net',
+  'https://studiolexair.pages.dev',
+]);
+const PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.(?:bazarmenu|studiolexair)\.pages\.dev$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,48}$/;
 const RESERVED_SLUGS = new Set([
   'registro', 'acceder', 'login', 'panel', 'admin', 'tienda', 'bienvenida', 'ayuda', 'planes',
-  'api', 'soporte', 'todos', 'bazar', 'studiolexair', 'lexair', 'www', 'static', 'assets',
+  'condiciones', 'privacidad', 'api', 'soporte', 'todos', 'bazar', 'studiolexair', 'lexair', 'www', 'static', 'assets',
 ]);
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
@@ -27,7 +32,7 @@ function isAllowedOrigin(origin: string | null): origin is string {
 }
 
 function corsHeaders(origin: string | null): Record<string, string> {
-  const allow = isAllowedOrigin(origin) ? origin : 'https://studiolexair.ddns.net';
+  const allow = isAllowedOrigin(origin) ? origin : 'https://bazarmenu.pages.dev';
   return {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',
