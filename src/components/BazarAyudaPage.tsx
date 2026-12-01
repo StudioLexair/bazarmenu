@@ -9,6 +9,7 @@ import {
   BAZAR_UNIT_REF_PRICE,
   formatTokenRefMoney,
 } from '../lib/bazar';
+import { bazarPath } from '../lib/bazarHost';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { BazTokenIcon, BazrTokenIcon } from './BazarVisualControls';
 
@@ -68,7 +69,7 @@ export function BazarAyudaPage() {
           </div>
 
           <div className="bazar-help-cta">
-            <Link to="/bazar/registro" className="btn bazar-btn-sky">Registrar mi negocio</Link>
+            <Link to={bazarPath('/registro')} className="btn bazar-btn-sky">Registrar mi negocio</Link>
             <a
               href={whatsappLink('Hola Studio Lexair, tengo una consulta sobre los tokens BAZR y BAZ de Bazar Studio Lexair.')}
               target="_blank"

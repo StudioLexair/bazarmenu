@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.02-studio-wolf-v18.1",
-  "releasedAt": "2026-12-02T01:00:00Z",
+  "version": "2026.12.02-studio-wolf-v18.2",
+  "releasedAt": "2026-12-02T03:00:00Z",
   "mandatory": false,
-  "title": "Bazar Studio Lexair v18.1: Mercado de Tokens Acumulativos BAZR y BAZ",
-  "description": "Economía acumulativa dual sin planes ni vencimiento de herramientas: BAZR ($0.8333 ref., 100/día, 700 iniciales) y BAZ (1 BAZR = 10 BAZ, 7,000 iniciales), cotización estilo trading, iconos SVG propios y Modo Agente Pro.",
+  "title": "Bazar Studio Lexair v18.2: Modo Agente directo, 5 estilos visuales reales y dominio bazar.ddns.net",
+  "description": "Ejecución directa en Modo Agente sin doble confirmación, transformación visual completa en vitrinas (Shein, Temu, Amazon, Boutique y Clásico), texto y contrastes corregidos sin brillos neón, loader esqueleto completo y soporte nativo para bazar.ddns.net.",
   "features": [
-    "Mercado de tokens acumulativos BAZR y BAZ estilo trading con calculadora en vivo (3,000 BAZR = 30 días + 30,000 BAZ)",
-    "Iconos personalizados para monedas BAZR y BAZ en billeteras, barra superior e historial",
-    "Modo Agente Pro con 5 estilos de vitrina (Clásico, Shein, Temu, Amazon y Boutique)"
+    "Modo Agente Pro inmediato: aplica cambios y estilos en 1 clic gastando solo el BAZ correspondiente",
+    "5 diseños de tienda totalmente diferenciados (Amazon, Shein, Temu, Boutique y Clásico) + contraste corregido en burbujas y botones",
+    "Nuevo dominio independiente bazar.ddns.net (bazar-lexair.pages.dev) y mejoras de indexación SEO en studiolexair.ddns.net"
   ]
 }

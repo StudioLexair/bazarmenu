@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isStandaloneBazarHost } from '../lib/bazarHost';
 import logoSquareInline from '../assets/logo-square-256.webp?inline';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import stockdeskIconInline from '../assets/stockdesk-icon.webp?inline';
@@ -37,6 +38,7 @@ function isStockDeskPlatformPath(pathname: string): boolean {
 }
 
 function isBazarPlatformPath(pathname: string): boolean {
+  if (isStandaloneBazarHost()) return true;
   const p = pathname.toLowerCase();
   return p === '/bazar' || p.startsWith('/bazar/');
 }
@@ -85,7 +87,7 @@ export function PageLoader({
       const low = p.toLowerCase();
       if (low === '/stockdesk/panel' || low.startsWith('/stockdesk/panel/')) return 'stockdesk-panel';
       if (low === '/stockdesk' || low === '/stockdesk/') return 'stockdesk-web';
-      if (low === '/bazar' || low.startsWith('/bazar/')) return 'bazar';
+      if (isStandaloneBazarHost() || low === '/bazar' || low.startsWith('/bazar/')) return 'bazar';
       return 'studio';
     },
     [forceMode],

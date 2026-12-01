@@ -11,6 +11,7 @@ import {
   type BazarProduct,
   type BazarStoreCategory,
 } from '../lib/bazar';
+import { bazarPath } from '../lib/bazarHost';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { CurrencyBadgeIcon } from './BazarVisualControls';
 import { Icon } from './Icon';
@@ -183,8 +184,8 @@ export function BazarStorefrontPage() {
               <h2>Todavía no hay datos aquí</h2>
               <p>Este negocio aún no está publicado o cambió su enlace.</p>
               <div className="bazar-empty-state__actions">
-                <Link to="/bazar" className="btn btn--ghost">Volver al Bazar</Link>
-                <Link to="/bazar/registro" className="btn bazar-btn-sky">Publicar mi negocio</Link>
+                <Link to={bazarPath('/')} className="btn btn--ghost">Volver al Bazar</Link>
+                <Link to={bazarPath('/registro')} className="btn bazar-btn-sky">Publicar mi negocio</Link>
               </div>
             </section>
           </div>
@@ -197,6 +198,27 @@ export function BazarStorefrontPage() {
   const perm = permanenceSummary(business);
   const storeStyle = business.store_style || 'clasico';
   const accentHex = business.accent_color || '#0284c7';
+  const styleRibbonText =
+    business.marquee_text ||
+    (storeStyle === 'amazon'
+      ? `Marketplace ${business.name} · Envío rápido y compra verificada por WhatsApp`
+      : storeStyle === 'shein'
+        ? `${business.name.toUpperCase()} · NUEVOS INGRESOS Y TENDENCIAS`
+        : storeStyle === 'temu'
+          ? `OFERTAS RELÁMPAGO EN ${business.name.toUpperCase()} · COMPRA DIRECTA`
+          : storeStyle === 'boutique'
+            ? `${business.name} · Colección curada`
+            : '');
+  const ctaLabel =
+    storeStyle === 'shein'
+      ? 'AÑADIR A LA BOLSA'
+      : storeStyle === 'temu'
+        ? '¡Lo quiero!'
+        : storeStyle === 'amazon'
+          ? 'Agregar al carrito'
+          : storeStyle === 'boutique'
+            ? 'Añadir a selección'
+            : '+ Añadir al pedido';
 
   return (
     <div className={`bazar-market bazar-store--${storeStyle}`}>
@@ -205,7 +227,7 @@ export function BazarStorefrontPage() {
         subtitle={`${business.categories[0] || 'Catálogo'} · ${[business.municipality, business.province].filter(Boolean).join(', ')}`}
         right={
           <>
-            <Link to="/bazar" className="btn btn--ghost btn--small">Explorar Bazar</Link>
+            <Link to={bazarPath('/')} className="btn btn--ghost btn--small">Explorar Bazar</Link>
             {cartCount > 0 && (
               <button type="button" className="btn bazar-btn-sky btn--small" onClick={() => setCartOpen(true)}>
                 <Icon name="shopbag" size={14} /> Pedido ({cartCount})
@@ -215,9 +237,9 @@ export function BazarStorefrontPage() {
         }
       />
 
-      {business.marquee_text && (
+      {styleRibbonText && (
         <div className="bazar-store-marquee">
-          <div className="container">{business.marquee_text}</div>
+          <div className="container">{styleRibbonText}</div>
         </div>
       )}
 
@@ -370,8 +392,8 @@ export function BazarStorefrontPage() {
               <h2>Este catálogo está temporalmente pausado</h2>
               <p>Si eres el dueño de {business.name}, recarga créditos de permanencia en tu panel para reactivarlo al instante.</p>
               <div className="bazar-empty-state__actions">
-                <Link to="/bazar" className="btn btn--ghost">Volver al Bazar</Link>
-                <Link to="/bazar/panel" className="btn bazar-btn-sky">Ir a mi panel</Link>
+                <Link to={bazarPath('/')} className="btn btn--ghost">Volver al Bazar</Link>
+                <Link to={bazarPath('/panel')} className="btn bazar-btn-sky">Ir a mi panel</Link>
               </div>
             </section>
           ) : (
@@ -455,9 +477,25 @@ export function BazarStorefrontPage() {
                             </div>
                           )}
                           {soldOut && <span className="bazar-product-card__cat is-soldout">Agotado</span>}
-                          {!soldOut && p.is_featured && <span className="bazar-product-card__cat">Destacado</span>}
+                          {!soldOut && p.is_featured && (
+                            <span className="bazar-product-card__cat">
+                              {storeStyle === 'temu' ? 'OFERTA' : storeStyle === 'shein' ? 'FLASH' : storeStyle === 'amazon' ? 'TOP' : 'Destacado'}
+                            </span>
+                          )}
                         </div>
                         <div className="bazar-product-card__body">
+                          {storeStyle === 'amazon' && (
+                            <div className="bazar-amz-meta">
+                              <span className="bazar-amz-stars">★★★★★</span>
+                              <span className="bazar-amz-prime">Envío rápido</span>
+                            </div>
+                          )}
+                          {storeStyle === 'temu' && !soldOut && (
+                            <span className="bazar-temu-deal">Precio directo · Top tienda</span>
+                          )}
+                          {storeStyle === 'shein' && (
+                            <span className="bazar-shein-tag">{p.bazar_category}</span>
+                          )}
                           <h3>{p.title}</h3>
                           {p.description && <p className="bazar-product-card__desc">{p.description}</p>}
                           <div className="bazar-product-card__prices">
@@ -474,7 +512,7 @@ export function BazarStorefrontPage() {
                               className="btn bazar-btn-sky btn--small bazar-btn-block"
                               onClick={() => addToCart(p, p.variants[0] || '')}
                             >
-                              {soldOut ? 'Sin stock' : '+ Añadir al pedido'}
+                              {soldOut ? 'Sin stock' : ctaLabel}
                             </button>
                           </div>
                         </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { bazarPath } from '../lib/bazarHost';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { BazTokenIcon, BazrTokenIcon } from './BazarVisualControls';
 import { Icon } from './Icon';
@@ -11,8 +12,9 @@ export function BazarBienvenidaPage() {
   const name = params.get('n') || slug.toUpperCase();
   const [copied, setCopied] = useState(false);
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://studiolexair.ddns.net';
-  const fullUrl = `${origin}/bazar/${slug}`;
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://bazar.ddns.net';
+  const storeRel = bazarPath(`/${slug}`);
+  const fullUrl = `${origin}${storeRel}`;
 
   const copyLink = () => {
     if (navigator.clipboard) {
@@ -28,7 +30,7 @@ export function BazarBienvenidaPage() {
       <BazarSubHeader
         title="Bazar Studio Lexair"
         subtitle="Registro completado"
-        right={<Link to="/bazar/panel" className="btn bazar-btn-sky btn--small">Ir a mi panel</Link>}
+        right={<Link to={bazarPath('/panel')} className="btn bazar-btn-sky btn--small">Ir a mi panel</Link>}
       />
 
       <main className="bazar-auth-main">
@@ -54,10 +56,10 @@ export function BazarBienvenidaPage() {
             </div>
 
             <div className="bazar-welcome-actions">
-              <Link to="/bazar/panel" className="btn bazar-btn-sky">
+              <Link to={bazarPath('/panel')} className="btn bazar-btn-sky">
                 Comenzar a editar mi catálogo
               </Link>
-              <Link to={`/bazar/${slug}`} className="btn btn--ghost">
+              <Link to={storeRel} className="btn btn--ghost">
                 Ver mi vitrina pública <Icon name="external" size={14} />
               </Link>
             </div>

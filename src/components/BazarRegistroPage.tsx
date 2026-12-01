@@ -11,6 +11,7 @@ import {
   registerBazarMerchant,
   slugifyBazar,
 } from '../lib/bazar';
+import { bazarPath, isStandaloneBazarHost } from '../lib/bazarHost';
 import { getSupabase } from '../lib/supabase';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { CategoryIconSelect, CountryFlagIcon, CountryFlagSelect } from './BazarVisualControls';
@@ -135,13 +136,15 @@ export function BazarRegistroPage() {
             password,
           });
 
-      navigate(`/bazar/bienvenida?s=${encodeURIComponent(biz.slug)}&n=${encodeURIComponent(biz.name)}`);
+      navigate(bazarPath(`/bienvenida?s=${encodeURIComponent(biz.slug)}&n=${encodeURIComponent(biz.name)}`));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos completar el registro.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const brandUrlSample = isStandaloneBazarHost() ? 'bazar.ddns.net/tu-marca' : 'studiolexair.ddns.net/bazar/tu-marca';
 
   return (
     <div className="bazar-market">
@@ -150,8 +153,8 @@ export function BazarRegistroPage() {
         subtitle="Alta de comercios y catálogos"
         right={
           <>
-            <Link to="/bazar" className="btn btn--ghost btn--small">Explorar Bazar</Link>
-            <Link to="/bazar/acceder" className="btn bazar-btn-sky btn--small">Acceder</Link>
+            <Link to={bazarPath('/')} className="btn btn--ghost btn--small">Explorar Bazar</Link>
+            <Link to={bazarPath('/acceder')} className="btn bazar-btn-sky btn--small">Acceder</Link>
           </>
         }
       />
@@ -159,7 +162,7 @@ export function BazarRegistroPage() {
       <main className="bazar-auth-main">
         <div className="container">
           <div className="bazar-signup-center">
-            {/* Tarjeta hero original azul cielo */}
+            {/* Tarjeta hero azul cielo */}
             <section className="bazar-signup-hero">
               <div className="bazar-signup-hero__emblem">
                 <img src={logoBazarInline} alt="Bazar Studio Lexair" width={72} height={72} />
@@ -167,7 +170,7 @@ export function BazarRegistroPage() {
               <span className="bazar-signup-hero__who">Ecosistema comercial · Studio Lexair</span>
               <h1>Publica tu negocio en Bazar Studio Lexair</h1>
               <p className="bazar-signup-hero__msg">
-                Crea tu vitrina profesional en <strong>studiolexair.ddns.net/bazar/tu-marca</strong> con precios en varias monedas, ubicación callejera exacta y pedidos directo a tu WhatsApp.
+                Crea tu vitrina profesional en <strong>{brandUrlSample}</strong> con precios en varias monedas, ubicación callejera exacta y pedidos directo a tu WhatsApp.
               </p>
 
               <div className="bazar-signup-hero__cta">
@@ -188,26 +191,37 @@ export function BazarRegistroPage() {
               </div>
 
               <div className="bazar-signup-awning" aria-hidden="true">
-                <svg viewBox="0 0 320 150" width="248" height="116">
-                  {/* Techo inclinado */}
-                  <path d="M22 34 L46 6 H274 L298 34 Z" fill="#0369a1" />
-                  {/* Cuerpo principal de la tienda */}
-                  <rect x="28" y="64" width="264" height="86" rx="10" fill="#ffffff" />
-                  {/* Vitrina y puerta */}
-                  <rect x="46" y="84" width="128" height="48" rx="8" fill="#e0f2fe" stroke="#bae6fd" strokeWidth="2" />
-                  <rect x="60" y="96" width="52" height="10" rx="5" fill="#38bdf8" opacity="0.55" />
-                  <rect x="60" y="112" width="38" height="8" rx="4" fill="#0284c7" opacity="0.3" />
-                  <rect x="192" y="84" width="82" height="66" rx="8" fill="#0284c7" opacity="0.14" stroke="#7dd3fc" strokeWidth="2" />
-                  <circle cx="260" cy="118" r="4" fill="#0284c7" />
-                  {/* Toldo con ondas altas y definidas */}
-                  <g>
-                    <path d="M18 34 H64 V60 A23 20 0 0 1 18 60 Z" fill="#0c4a6e" />
-                    <path d="M64 34 H110 V60 A23 20 0 0 1 64 60 Z" fill="#f8fafc" />
-                    <path d="M110 34 H156 V60 A23 20 0 0 1 110 60 Z" fill="#0c4a6e" />
-                    <path d="M156 34 H202 V60 A23 20 0 0 1 156 60 Z" fill="#f8fafc" />
-                    <path d="M202 34 H248 V60 A23 20 0 0 1 202 60 Z" fill="#0c4a6e" />
-                    <path d="M248 34 H302 V60 A27 20 0 0 1 248 60 Z" fill="#f8fafc" />
-                  </g>
+                <svg viewBox="0 0 220 176" width="200" height="160">
+                  {/* Sombra suave en el suelo */}
+                  <ellipse cx="110" cy="168" rx="92" ry="5" fill="rgba(12,74,110,0.28)" />
+                  {/* Cuerpo vertical proporcionado de la tienda */}
+                  <rect x="26" y="72" width="168" height="94" rx="10" fill="#ffffff" />
+                  {/* Rótulo superior de tienda */}
+                  <rect x="38" y="80" width="144" height="14" rx="4" fill="#f1f5f9" />
+                  <rect x="74" y="84" width="72" height="6" rx="3" fill="#0284c7" opacity="0.45" />
+                  {/* Escaparate amplio con reflejos */}
+                  <rect x="38" y="102" width="84" height="50" rx="8" fill="#e0f2fe" stroke="#bae6fd" strokeWidth="2" />
+                  <path d="M48 112 L68 112 M48 122 L82 122" stroke="#0284c7" strokeWidth="4" strokeLinecap="round" opacity="0.38" />
+                  <rect x="48" y="132" width="32" height="10" rx="4" fill="#38bdf8" opacity="0.45" />
+                  {/* Puerta de acceso con marco */}
+                  <rect x="132" y="102" width="50" height="64" rx="6" fill="#0ea5e9" opacity="0.18" stroke="#7dd3fc" strokeWidth="2" />
+                  <rect x="139" y="110" width="36" height="24" rx="4" fill="#e0f2fe" />
+                  <circle cx="173" cy="138" r="3.2" fill="#0284c7" />
+                  {/* Techo inclinado y toldo alto con rayas */}
+                  <path d="M16 40 L38 10 H182 L204 40 Z" fill="#0369a1" />
+                  <path d="M38 10 H70 L52 40 H16 Z" fill="#0c4a6e" />
+                  <path d="M70 10 H102 L90 40 H52 Z" fill="#f8fafc" />
+                  <path d="M102 10 H118 L130 40 H90 Z" fill="#0c4a6e" />
+                  <path d="M118 10 H150 L168 40 H130 Z" fill="#f8fafc" />
+                  <path d="M150 10 H182 L204 40 H168 Z" fill="#0c4a6e" />
+                  {/* Ondas del toldo */}
+                  <path d="M16 40 H54 V62 A19 16 0 0 1 16 62 Z" fill="#0c4a6e" />
+                  <path d="M54 40 H92 V62 A19 16 0 0 1 54 62 Z" fill="#f8fafc" />
+                  <path d="M92 40 H130 V62 A19 16 0 0 1 92 62 Z" fill="#0c4a6e" />
+                  <path d="M130 40 H168 V62 A19 16 0 0 1 130 62 Z" fill="#f8fafc" />
+                  <path d="M168 40 H204 V62 A18 16 0 0 1 168 62 Z" fill="#0c4a6e" />
+                  {/* Base escalón */}
+                  <rect x="20" y="162" width="180" height="6" rx="3" fill="#cbd5e1" />
                 </svg>
               </div>
             </section>
@@ -241,7 +255,7 @@ export function BazarRegistroPage() {
                   </div>
                 </div>
               </div>
-              <Link to="/bazar" className="btn bazar-btn-sky">
+              <Link to={bazarPath('/')} className="btn bazar-btn-sky">
                 Explorar vitrinas del Bazar →
               </Link>
             </section>
@@ -458,7 +472,7 @@ export function BazarRegistroPage() {
                 </button>
 
                 <p className="bazar-auth-switch">
-                  ¿Ya tienes cuenta en el Bazar? <Link to="/bazar/acceder">Inicia sesión aquí</Link>
+                  ¿Ya tienes cuenta en el Bazar? <Link to={bazarPath('/acceder')}>Inicia sesión aquí</Link>
                 </p>
               </form>
             </section>

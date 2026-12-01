@@ -181,8 +181,12 @@ function StaticAppBridge({ to, label }: { to: string; label: string }) {
   );
 }
 
+import { isStandaloneBazarHost } from './lib/bazarHost';
+
 export function AppRoutes() {
   const { pathname } = useLocation();
+  const standaloneBazar = typeof window !== 'undefined' && isStandaloneBazarHost(window.location.hostname);
+
   return (
     <>
     <PageLoader pathname={pathname} />
@@ -191,7 +195,32 @@ export function AppRoutes() {
     <SyncPill />
     <ErrorBoundary resetKey={pathname}>
       <Suspense fallback={null}>
-      <Routes>
+      {standaloneBazar ? (
+        <Routes>
+          <Route index element={<BazarPage />} />
+          <Route path="registro" element={<BazarRegistroPage />} />
+          <Route path="bienvenida" element={<BazarBienvenidaPage />} />
+          <Route path="acceder" element={<BazarAccederPage />} />
+          <Route path="login" element={<Navigate to="/acceder" replace />} />
+          <Route path="panel" element={<BazarPanelPage />} />
+          <Route path="ayuda" element={<BazarAyudaPage />} />
+          <Route path="tienda/:slug" element={<BazarStorefrontPage />} />
+          <Route path="bazar" element={<Navigate to="/" replace />} />
+          <Route path="bazar/registro" element={<Navigate to="/registro" replace />} />
+          <Route path="bazar/bienvenida" element={<Navigate to="/bienvenida" replace />} />
+          <Route path="bazar/acceder" element={<Navigate to="/acceder" replace />} />
+          <Route path="bazar/panel" element={<Navigate to="/panel" replace />} />
+          <Route path="bazar/ayuda" element={<Navigate to="/ayuda" replace />} />
+          <Route path="bazar/:slug" element={<BazarStorefrontPage />} />
+          <Route element={<Layout />}>
+            <Route path="condiciones" element={<ConditionsPage />} />
+            <Route path="privacidad" element={<PrivacyPage />} />
+          </Route>
+          <Route path=":slug" element={<BazarStorefrontPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      ) : (
+        <Routes>
         {/* Panel privado: sin cabecera ni pie públicos y sin indexar. */}
         <Route path="admin" element={<AdminPage />} />
         {/* Paneles dedicados de embajadores y colaboradores: sin cabecera ni pie públicos y sin indexar. */}
@@ -240,6 +269,7 @@ export function AppRoutes() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
+      )}
       </Suspense>
     </ErrorBoundary>
     </>

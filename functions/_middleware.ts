@@ -10,7 +10,7 @@ const CLONER_UA_RE =
   /httrack|winhttrack|saveweb2zip|web2zip|webcopier|cyotek|webcopy|sitesucker|webzip|teleport|offline\s*explorer|website-downloader|site-ripper|ia_archiver|archive\.org_bot|wayback|scrapy|wget\/|libwww-perl|nikto|sqlmap|webreaper|pavuk|blackwidow|urlgrabber|getright|python-requests|python-urllib|aiohttp|axios\/|node-fetch|undici|go-http-client/i;
 
 const ALLOWED_BOT_RE =
-  /googlebot|bingbot|whatsapp|telegrambot|facebookexternalhit|facebot|twitterbot|discordbot|slackbot|linkedinbot|studiolexair-verify|stockdesknative\/|dart\//i;
+  /googlebot|google-inspectiontool|adsbot-google|bingbot|duckduckbot|applebot|yandexbot|whatsapp|telegrambot|facebookexternalhit|facebot|twitterbot|discordbot|slackbot|linkedinbot|studiolexair-verify|stockdesknative\/|dart\//i;
 
 const BLOCKED_PATH_RE =
   /(?:^\/(?:\.git|\.env|\.vscode|src|supabase|node_modules)\b|\.map$|^\/(?:package(?:-lock)?\.json|tsconfig(?:\.[^.]+)?\.json|vite\.config\.[jt]s)$|^\/docs\/.*\.md$)/i;
@@ -68,10 +68,20 @@ const PUBLIC_SEO_ROUTES: Record<string, RouteSeoMeta> = {
   },
 };
 
+function isBazarDomain(hostname: string): boolean {
+  const h = hostname.trim().toLowerCase();
+  return h === 'bazar.ddns.net' || h === 'bazar-lexair.pages.dev' || h.endsWith('.bazar-lexair.pages.dev');
+}
+
 function isAuthorizedOriginUrl(rawUrl: string): boolean {
   try {
     const h = new URL(rawUrl).hostname.toLowerCase();
-    return h === 'studiolexair.ddns.net' || h === 'studiolexair.pages.dev' || h.endsWith('.studiolexair.pages.dev');
+    return (
+      h === 'studiolexair.ddns.net' ||
+      h === 'studiolexair.pages.dev' ||
+      h.endsWith('.studiolexair.pages.dev') ||
+      isBazarDomain(h)
+    );
   } catch {
     return false;
   }
@@ -81,7 +91,27 @@ function escapeAttr(val: string): string {
   return val.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function patchHtmlForRoute(html: string, pathname: string): string {
+function patchHtmlForRoute(html: string, pathname: string, hostname = 'studiolexair.ddns.net'): string {
+  if (isBazarDomain(hostname)) {
+    const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
+    const canonical = `https://bazar.ddns.net${normalized === '/' ? '/' : normalized}`;
+    const title = 'Bazar Studio Lexair · Catálogos digitales y tiendas en línea';
+    const desc =
+      'Crea tu catálogo profesional en bazar.ddns.net/tu-marca con 700 BAZR + 7,000 BAZ iniciales, múltiples monedas y pedidos directos a WhatsApp.';
+    return html
+      .replace(/<title>[^<]*<\/title>/i, `<title>${escapeAttr(title)}</title>`)
+      .replace(/<meta name="description" content="[^"]*"\s*\/?>/i, `<meta name="description" content="${escapeAttr(desc)}" />`)
+      .replace(/<meta name="theme-color" content="[^"]*"\s*\/?>/i, '<meta name="theme-color" content="#0ea5e9" />')
+      .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeAttr(canonical)}" />`)
+      .replace(/<link rel="icon"[^>]*href="[^"]*"\s*\/?>/i, '<link rel="icon" type="image/png" href="/brand/logo-bazar-192.png" />')
+      .replace(/<link rel="apple-touch-icon"[^>]*href="[^"]*"\s*\/?>/i, '<link rel="apple-touch-icon" href="/brand/logo-bazar-192.png" />')
+      .replace(/<meta property="og:site_name" content="[^"]*"\s*\/?>/i, '<meta property="og:site_name" content="Bazar Studio Lexair" />')
+      .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${escapeAttr(title)}" />`)
+      .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${escapeAttr(desc)}" />`)
+      .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${escapeAttr(canonical)}" />`)
+      .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${escapeAttr(title)}" />`);
+  }
+
   if (STOCKDESK_PLATFORM_RE.test(pathname)) {
     const isPanel = pathname.toLowerCase().startsWith('/stockdesk/panel');
     const title = isPanel
@@ -159,6 +189,16 @@ export async function onRequest(context: CfContext): Promise<Response> {
     }
   }
 
+  if (isBazarDomain(url.hostname) && path === '/robots.txt') {
+    return new Response(
+      'User-agent: *\nAllow: /\nDisallow: /panel\nDisallow: /acceder\nDisallow: /admin\n',
+      {
+        status: 200,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+      },
+    );
+  }
+
   const res = await next();
   const headers = new Headers(res.headers);
   if (!headers.has('x-robots-tag')) {
@@ -171,6 +211,7 @@ export async function onRequest(context: CfContext): Promise<Response> {
   const ct = (headers.get('content-type') || '').toLowerCase();
   const normalizedPath = path.length > 1 ? path.replace(/\/+$/, '') : '/';
   const shouldPatchSeo =
+    isBazarDomain(url.hostname) ||
     STOCKDESK_PLATFORM_RE.test(path) ||
     PRIVATE_CONSOLE_RE.test(path) ||
     normalizedPath.startsWith('/bazar') ||
@@ -178,7 +219,7 @@ export async function onRequest(context: CfContext): Promise<Response> {
 
   if (ct.includes('text/html') && shouldPatchSeo) {
     const originalHtml = await res.text();
-    const patchedHtml = patchHtmlForRoute(originalHtml, path);
+    const patchedHtml = patchHtmlForRoute(originalHtml, path, url.hostname);
     headers.delete('content-length');
     return new Response(patchedHtml, {
       status: res.status,

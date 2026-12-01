@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { whatsappLink } from '../content';
 import { signInBazarMerchant, signOutBazarMerchant } from '../lib/bazar';
+import { bazarPath } from '../lib/bazarHost';
 import { getSupabase } from '../lib/supabase';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { Icon } from './Icon';
@@ -32,7 +33,7 @@ export function BazarAccederPage() {
     setLoading(true);
     try {
       await signInBazarMerchant(email, password);
-      navigate('/bazar/panel');
+      navigate(bazarPath('/panel'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos iniciar sesión.');
     } finally {
@@ -47,8 +48,8 @@ export function BazarAccederPage() {
         subtitle="Acceso para comercios"
         right={
           <>
-            <Link to="/bazar" className="btn btn--ghost btn--small">Explorar Bazar</Link>
-            <Link to="/bazar/registro" className="btn bazar-btn-sky btn--small">+ Crear negocio</Link>
+            <Link to={bazarPath('/')} className="btn btn--ghost btn--small">Explorar Bazar</Link>
+            <Link to={bazarPath('/registro')} className="btn bazar-btn-sky btn--small">+ Crear negocio</Link>
           </>
         }
       />
@@ -80,7 +81,7 @@ export function BazarAccederPage() {
                   </div>
                   <p>Ya tienes sesión iniciada como <strong>{activeEmail}</strong>.</p>
                   <div className="bazar-empty-state__actions">
-                    <Link to="/bazar/panel" className="btn bazar-btn-sky">
+                    <Link to={bazarPath('/panel')} className="btn bazar-btn-sky">
                       <Icon name="home" size={15} /> Ir a mi panel
                     </Link>
                     <button

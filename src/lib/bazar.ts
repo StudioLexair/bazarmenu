@@ -1,4 +1,5 @@
 import { getSupabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './supabase';
+import { bazarPath } from './bazarHost';
 import type { BazarCategory } from '../data/solutions';
 
 export const BAZAR_FN_URL = `${SUPABASE_URL}/functions/v1/bazar-merchant`;
@@ -509,7 +510,7 @@ export function publicStoreUrl(biz: Pick<BazarBusiness, 'slug' | 'catalog_mode' 
   if (biz.catalog_mode === 'external' && /^https?:\/\//i.test(biz.external_url)) {
     return biz.external_url;
   }
-  return `/bazar/${biz.slug}`;
+  return bazarPath(`/${biz.slug}`);
 }
 
 export async function compressBazarImage(file: File, maxSide = 900, maxChars = 280_000): Promise<string> {

@@ -222,7 +222,7 @@ export function BazarAdmin() {
                       <strong>{b.name}</strong>
                       <br />
                       <a href={publicStoreUrl(b)} target="_blank" rel="noopener noreferrer" className="adm-small">
-                        {b.catalog_mode === 'external' ? b.external_url : `/bazar/${b.slug}`}
+                        {b.catalog_mode === 'external' ? b.external_url : publicStoreUrl(b)}
                       </a>
                       <br />
                       <span className="adm-small adm-muted">{b.contact_email} · {b.whatsapp_phone}</span>

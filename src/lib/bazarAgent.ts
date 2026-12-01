@@ -6,6 +6,7 @@ import {
   type BazarProduct,
   type BazarStoreStyle,
 } from './bazar';
+import { bazarPath } from './bazarHost';
 
 export interface AgentDraftProduct {
   title: string;
@@ -149,8 +150,8 @@ export function buildAgentPlan(
         ? `Crear ${parsedProducts.length} productos y aplicar ${styleInfo.label}`
         : `Crear ${parsedProducts.length} productos desde tu texto`,
       reply: styleInfo
-        ? `Detecté ${parsedProducts.length} productos con precios y preparé sus descripciones y categorías. Además cambiaré el diseño visual de tu tienda a ${styleInfo.label} (${styleInfo.tagline}). Revisa la vista previa antes de aplicar:`
-        : `Detecté ${parsedProducts.length} productos listos con descripción comercial y categoría sugerida. Si quieres además cambiar el diseño visual (Shein, Temu, Amazon o Boutique), solo dímelo antes o después:`,
+        ? `Detecté ${parsedProducts.length} productos con precios y creé sus descripciones y categorías con diseño ${styleInfo.label} (${styleInfo.tagline}).`
+        : `Detecté ${parsedProducts.length} productos listos con descripción comercial y categoría sugerida. Puedes también pedir un diseño (Shein, Temu, Amazon o Boutique) cuando quieras:`,
       targetStyle: styleWanted,
       draftProducts: parsedProducts,
       suggestions: [
@@ -169,7 +170,7 @@ export function buildAgentPlan(
       actionKind: 'style',
       costBaz: BAZ_ACTION_COSTS.agent_style,
       title: `Transformar vitrina a ${styleInfo.label}`,
-      reply: `¡Perfecto! Preparé el rediseño de /bazar/${biz.slug} con el formato ${styleInfo.label}: ${styleInfo.tagline}. Tus productos y enlaces siguen intactos, solo cambia la presentación visual para tus clientes.`,
+      reply: `¡Listo! Rediseñé ${bazarPath(`/${biz.slug}`)} con el formato ${styleInfo.label}: ${styleInfo.tagline}. Tus productos y enlaces siguen intactos, solo cambió la vitrina para tus clientes.`,
       targetStyle: styleWanted,
       suggestions: [
         'Agrega productos pegando lista con precios',
@@ -189,7 +190,7 @@ export function buildAgentPlan(
         actionKind: 'guide',
         costBaz: 0,
         title: 'Asistente de precios en lote',
-        reply: 'Dime exactamente qué ajuste quieres hacer y te muestro la simulación antes de cobrar BAZ. Ejemplos:\n• "Sube 10% todos los productos"\n• "Aplica 15% de descuento a Destacados"\n• "Baja 200 CUP a todo"',
+        reply: 'Dime exactamente qué ajuste quieres hacer y lo aplicaré al instante en tu catálogo. Ejemplos:\n• "Sube 10% todos los productos"\n• "Aplica 15% de descuento a Destacados"\n• "Baja 200 CUP a todo"',
         suggestions: [
           'Sube 10% todos los productos',
           'Aplica 15% de descuento a Destacados',
@@ -234,7 +235,7 @@ export function buildAgentPlan(
       costBaz: BAZ_ACTION_COSTS.agent_prices,
       title: `Ajuste de precios en ${changes.length} producto(s)`,
       reply: changes.length > 0
-        ? `Simulé el cambio en ${changes.length} producto(s). Revisa los montos anteriores y nuevos abajo antes de aplicar:`
+        ? `Ajusté los precios de ${changes.length} producto(s). Aquí tienes el detalle anterior y nuevo aplicado:`
         : 'No encontré productos activos que coincidan con ese filtro para modificar el precio.',
       priceChanges: changes,
       suggestions: [
@@ -271,7 +272,12 @@ export function buildAgentPlan(
   if (/\b(promo|promocion|anuncio|banner|cintillo|whatsapp|estado|telegram|publicidad|copy)\b/.test(norm)) {
     const topNames = products.filter((p) => p.active).slice(0, 3).map((p) => p.title);
     const sampleList = topNames.length > 0 ? topNames.join(', ') : 'nuestro catálogo actualizado';
-    const url = `https://studiolexair.ddns.net/bazar/${biz.slug}`;
+    const storePath = bazarPath(`/${biz.slug}`);
+    const origin =
+      typeof window !== 'undefined' && window.location.origin && !/localhost|127\.0\.0\.1/.test(window.location.origin)
+        ? window.location.origin
+        : 'https://bazar.ddns.net';
+    const url = `${origin}${storePath}`;
     const deliveryTag = biz.delivery_enabled ? 'con entrega a domicilio' : 'listos para recoger';
 
     return {
@@ -318,7 +324,7 @@ export function buildAgentPlan(
       costBaz: BAZ_ACTION_COSTS.agent_audit,
       title: improvedCount > 0 ? `Optimización automática (${improvedCount} mejoras)` : 'Ficha optimizada al 100%',
       reply: improvedCount > 0
-        ? `Revisé tu ficha y detecté ${improvedCount} puntos clave que ayudarán a convertir más visitas en pedidos. Pulsa aplicar para guardarlos en tu tienda:`
+        ? `Revisé tu ficha y apliqué ${improvedCount} mejora(s) automática(s) para convertir más visitas en pedidos:`
         : '¡Tu ficha ya está muy completa! Tiene buena descripción, especialidad visible y cintillo activo.',
       businessPatch: patch,
       suggestions: [

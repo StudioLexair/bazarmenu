@@ -9,6 +9,7 @@ import {
   type BazarStoreItem,
 } from '../data/solutions';
 import { fetchActiveBazarDirectory, publicStoreUrl } from '../lib/bazar';
+import { bazarPath } from '../lib/bazarHost';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { Icon } from './Icon';
 import { BazarFooter, useBazarHead } from './BazarChrome';
@@ -165,7 +166,7 @@ export function BazarPage() {
       <header className="bazar-market-top">
         <div className="container">
           <div className="bazar-top-bar">
-            <Link to="/bazar" className="bazar-brand-pill" aria-label="Inicio de Bazar Studio Lexair">
+            <Link to={bazarPath('/')} className="bazar-brand-pill" aria-label="Inicio de Bazar Studio Lexair">
               <img
                 src={logoBazarInline}
                 alt="Logo Bazar Studio Lexair"
@@ -201,10 +202,10 @@ export function BazarPage() {
             </div>
 
             <div className="bazar-top-actions">
-              <Link to="/bazar/acceder" className="btn btn--ghost btn--small">
+              <Link to={bazarPath('/acceder')} className="btn btn--ghost btn--small">
                 Acceder
               </Link>
-              <Link to="/bazar/registro" className="btn bazar-btn-sky btn--small">
+              <Link to={bazarPath('/registro')} className="btn bazar-btn-sky btn--small">
                 + Publicar negocio
               </Link>
             </div>
@@ -287,7 +288,7 @@ export function BazarPage() {
                 >
                   Ver todas las categorías
                 </button>
-                <Link to="/bazar/registro" className="btn bazar-btn-sky">
+                <Link to={bazarPath('/registro')} className="btn bazar-btn-sky">
                   + Publicar mi negocio aquí
                 </Link>
               </div>

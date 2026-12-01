@@ -8,7 +8,10 @@ export function isAuthorizedHost(hostname: string): boolean {
   if (!host) return false;
   if (host === 'studiolexair.ddns.net') return true;
   if (host === 'studiolexair.pages.dev') return true;
-  return /^[a-z0-9-]+\.studiolexair\.pages\.dev$/.test(host);
+  if (/^[a-z0-9-]+\.studiolexair\.pages\.dev$/.test(host)) return true;
+  if (host === 'bazar.ddns.net') return true;
+  if (host === 'bazar-lexair.pages.dev') return true;
+  return /^[a-z0-9-]+\.bazar-lexair\.pages\.dev$/.test(host);
 }
 
 export function hasClonerSignatures(htmlHead: string, baseHref?: string | null): boolean {
@@ -76,11 +79,12 @@ function renderBlockedView(): void {
   h1.textContent = 'Copia no autorizada';
   h1.setAttribute('style', 'margin:0 0 10px;font-size:1.35rem;');
   const p = document.createElement('p');
-  p.textContent = 'Esta copia de la plataforma no está autorizada. Accede únicamente desde el dominio oficial de Studio Lexair.';
+  p.textContent = 'Esta copia de la plataforma no está autorizada. Accede únicamente desde el dominio oficial (studiolexair.ddns.net o bazar.ddns.net).';
   p.setAttribute('style', 'margin:0 0 18px;color:#cbd5e1;line-height:1.5;');
   const link = document.createElement('a');
-  link.href = OFFICIAL_ORIGIN;
-  link.textContent = 'Ir a studiolexair.ddns.net';
+  const isBazar = typeof window !== 'undefined' && /bazar/i.test(window.location.hostname);
+  link.href = isBazar ? 'https://bazar.ddns.net' : OFFICIAL_ORIGIN;
+  link.textContent = isBazar ? 'Ir a bazar.ddns.net' : 'Ir a studiolexair.ddns.net';
   link.setAttribute(
     'style',
     'display:inline-block;padding:10px 18px;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;text-decoration:none;',

@@ -8,10 +8,13 @@ import {
 } from './antiClone';
 
 describe('protección anticlonación (antiClone + _middleware)', () => {
-  it('autoriza únicamente el dominio oficial y subdominios de studiolexair.pages.dev', () => {
+  it('autoriza únicamente los dominios oficiales de Studio Lexair y Bazar', () => {
     expect(isAuthorizedHost('studiolexair.ddns.net')).toBe(true);
     expect(isAuthorizedHost('studiolexair.pages.dev')).toBe(true);
     expect(isAuthorizedHost('25bb2f1c.studiolexair.pages.dev')).toBe(true);
+    expect(isAuthorizedHost('bazar.ddns.net')).toBe(true);
+    expect(isAuthorizedHost('bazar-lexair.pages.dev')).toBe(true);
+    expect(isAuthorizedHost('a1b2c3.bazar-lexair.pages.dev')).toBe(true);
 
     expect(isAuthorizedHost('clon-studiolexair.vercel.app')).toBe(false);
     expect(isAuthorizedHost('studiolexair.ddns.net.evil.com')).toBe(false);

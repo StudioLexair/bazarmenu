@@ -52,6 +52,7 @@ import {
   type BazarStoreStyle,
 } from '../lib/bazar';
 import { getSupabase } from '../lib/supabase';
+import { bazarPath } from '../lib/bazarHost';
 import { BazarAgentPanel } from './BazarAgentPanel';
 import { useBazarHead } from './BazarChrome';
 import { BazarMapPicker } from './BazarMapPicker';
@@ -637,10 +638,49 @@ export function BazarPanelPage() {
 
   if (!authChecked) {
     return (
-      <div className="bazar-market">
-        <div className="bazar-empty-state bazar-panel-loading" style={{ marginTop: 64 }}>
-          <span className="bazar-loader-ring" aria-hidden="true" />
-          <p>Cargando tu panel de comercio...</p>
+      <div className="bazar-market bazar-panel-shell">
+        <aside className="bazar-panel-sidebar bazar-skel-sidebar" aria-hidden="true">
+          <div className="bazar-panel-brand">
+            <div className="bazar-brand-pill">
+              <img src={logoBazarInline} alt="" width={34} height={34} className="bazar-brand-pill__img" />
+              <div className="bazar-panel-brand__text">
+                <strong>Bazar Lexair</strong>
+                <small>Panel de comercio</small>
+              </div>
+            </div>
+          </div>
+          <div className="bazar-skel-block is-tall" />
+          <div className="bazar-skel-block" />
+          <div className="bazar-skel-block" />
+          <div className="bazar-skel-block" />
+          <div className="bazar-skel-block" />
+        </aside>
+        <div className="bazar-panel-workspace">
+          <header className="bazar-panel-topbar">
+            <div className="bazar-panel-topbar__left">
+              <span className="bazar-loader-ring" aria-hidden="true" />
+              <div className="bazar-panel-topbar__crumb">
+                <strong>Cargando tu panel de comercio...</strong>
+                <span>Sincronizando catálogo y billeteras BAZR / BAZ</span>
+              </div>
+            </div>
+            <div className="bazar-panel-topbar__right">
+              <span className="bazar-skel-pill" />
+              <span className="bazar-skel-pill" />
+            </div>
+          </header>
+          <main className="bazar-panel-main">
+            <div className="bazar-kpi-grid" aria-hidden="true">
+              <div className="bazar-panel-card bazar-skel-kpi" />
+              <div className="bazar-panel-card bazar-skel-kpi" />
+              <div className="bazar-panel-card bazar-skel-kpi" />
+              <div className="bazar-panel-card bazar-skel-kpi" />
+            </div>
+            <div className="bazar-dash-grid" aria-hidden="true">
+              <div className="bazar-panel-card bazar-skel-chart" />
+              <div className="bazar-panel-card bazar-skel-chart" />
+            </div>
+          </main>
         </div>
       </div>
     );
@@ -655,8 +695,8 @@ export function BazarPanelPage() {
             <h2>Inicia sesión para entrar a tu panel</h2>
             <p>Accede con el correo y contraseña con los que registraste tu negocio en Bazar Studio Lexair.</p>
             <div className="bazar-empty-state__actions">
-              <Link to="/bazar/acceder" className="btn bazar-btn-sky">Acceder a mi cuenta</Link>
-              <Link to="/bazar/registro" className="btn btn--ghost">Registrar negocio</Link>
+              <Link to={bazarPath('/acceder')} className="btn bazar-btn-sky">Acceder a mi cuenta</Link>
+              <Link to={bazarPath('/registro')} className="btn btn--ghost">Registrar negocio</Link>
             </div>
           </section>
         </div>
@@ -673,11 +713,11 @@ export function BazarPanelPage() {
             <h2>Todavía no tienes un negocio registrado</h2>
             <p>Tu sesión ({userEmail}) está activa. Crea ahora tu primera tienda.</p>
             <div className="bazar-empty-state__actions">
-              <Link to="/bazar/registro" className="btn bazar-btn-sky">+ Crear mi primer negocio</Link>
+              <Link to={bazarPath('/registro')} className="btn bazar-btn-sky">+ Crear mi primer negocio</Link>
               <button
                 type="button"
                 className="btn btn--ghost"
-                onClick={() => signOutBazarMerchant().then(() => navigate('/bazar/acceder'))}
+                onClick={() => signOutBazarMerchant().then(() => navigate(bazarPath('/acceder')))}
               >
                 Cerrar sesión
               </button>
@@ -823,7 +863,7 @@ export function BazarPanelPage() {
       {/* Sidebar izquierdo desplegable tipo acordeón */}
       <aside className={`bazar-panel-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
         <div className="bazar-panel-brand">
-          <Link to="/bazar" className="bazar-brand-pill" title="Ir al directorio Bazar">
+          <Link to={bazarPath('/')} className="bazar-brand-pill" title="Ir al directorio Bazar">
             <img src={logoBazarInline} alt="" width={34} height={34} className="bazar-brand-pill__img" />
             <div className="bazar-panel-brand__text">
               <strong>Bazar Lexair</strong>
@@ -862,7 +902,7 @@ export function BazarPanelPage() {
             <a href={storeHref} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small">
               Ver tienda <Icon name="external" size={12} />
             </a>
-            <Link to="/bazar/registro" className="btn btn--ghost btn--small">+ Otro</Link>
+            <Link to={bazarPath('/registro')} className="btn btn--ghost btn--small">+ Otro</Link>
           </div>
         </div>
 
@@ -957,11 +997,11 @@ export function BazarPanelPage() {
         </nav>
 
         <div className="bazar-panel-foot">
-          <Link to="/bazar" className="bazar-panel-foot__link">← Directorio Bazar</Link>
+          <Link to={bazarPath('/')} className="bazar-panel-foot__link">← Directorio Bazar</Link>
           <button
             type="button"
             className="bazar-panel-foot__logout"
-            onClick={() => signOutBazarMerchant().then(() => navigate('/bazar/acceder'))}
+            onClick={() => signOutBazarMerchant().then(() => navigate(bazarPath('/acceder')))}
           >
             Cerrar sesión
           </button>
@@ -2713,7 +2753,7 @@ export function BazarPanelPage() {
                   <button
                     type="button"
                     className="btn btn--ghost"
-                    onClick={() => signOutBazarMerchant().then(() => navigate('/bazar/acceder'))}
+                    onClick={() => signOutBazarMerchant().then(() => navigate(bazarPath('/acceder')))}
                   >
                     Cerrar sesión en este dispositivo
                   </button>

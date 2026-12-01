@@ -23,6 +23,7 @@ interface ChatTurn {
   text: string;
   plan?: AgentPlan;
   applied?: boolean;
+  insufficientBaz?: boolean;
   extraNote?: string;
 }
 
@@ -44,7 +45,6 @@ export function BazarAgentPanel({
   const bazBalance = Math.max(0, Number(biz.baz_credits ?? 0));
   const currentStyle: BazarStoreStyle = biz.store_style || 'clasico';
   const [input, setInput] = useState('');
-  const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
 
   const [apiCfgOpen, setApiCfgOpen] = useState(false);
@@ -57,9 +57,67 @@ export function BazarAgentPanel({
       id: 'welcome-agent',
       role: 'agent',
       text:
-        `¡Hola ${biz.name}! Soy tu Asistente del Modo Agente (Pro). Puedo diseñar tu vitrina al estilo Shein, Temu, Amazon o Boutique, convertir listas rápidas de WhatsApp en productos con precios y descripciones, ajustar lotes de precios, auditar tu ficha y revisar tu inventario.\n\nEscríbeme abajo qué quieres hacer o toca una opción rápida para previsualizar el cambio y su costo en BAZ.`,
+        `¡Hola ${biz.name}! Soy tu Asistente del Modo Agente (Pro). Todo lo que me pidas o selecciones arriba se aplica directo en tu vitrina al instante consumiendo solo los BAZ de la acción:\n• Diseños Shein, Temu, Amazon, Boutique o Clásico\n• Creación de productos desde lista rápida\n• Ajuste de precios, auditoría, promos e inventario`,
     },
   ]);
+
+  const executePlanImmediately = async (plan: AgentPlan): Promise<{ latestBiz: BazarBusiness; applied: boolean; insufficientBaz: boolean }> => {
+    const nothingToAudit =
+      plan.actionKind === 'audit' && (!plan.businessPatch || Object.keys(plan.businessPatch).length === 0);
+    const nothingToStockHide =
+      plan.actionKind === 'stock' && (!plan.stockReport || plan.stockReport.outOfStock.length === 0);
+
+    if (plan.costBaz <= 0 || nothingToAudit || nothingToStockHide) {
+      return { latestBiz: biz, applied: true, insufficientBaz: false };
+    }
+
+    if (bazBalance < plan.costBaz) {
+      onFlash('err', `Necesitas ${plan.costBaz} BAZ (tienes ${formatBaz(bazBalance)}). Compra BAZ para continuar.`);
+      return { latestBiz: biz, applied: false, insufficientBaz: true };
+    }
+
+    let latestBiz = await consumeBazarBaz(biz.id, plan.costBaz, `agent_${plan.actionKind}`, plan.title);
+
+    if (plan.actionKind === 'catalog' && plan.draftProducts?.length) {
+      for (const item of plan.draftProducts) {
+        await saveBazarProduct(biz.id, {
+          title: item.title,
+          price_cup: item.price_cup,
+          bazar_category: item.bazar_category,
+          description: item.description,
+          is_featured: item.is_featured,
+          active: true,
+          currency: biz.currency || 'CUP',
+        });
+      }
+      if (plan.targetStyle) {
+        latestBiz = await updateBazarBusiness(biz.id, { store_style: plan.targetStyle });
+      }
+      await onReloadStore(biz.id);
+    } else if (plan.actionKind === 'style' && plan.targetStyle) {
+      latestBiz = await updateBazarBusiness(biz.id, { store_style: plan.targetStyle });
+    } else if (plan.actionKind === 'prices' && plan.priceChanges?.length) {
+      for (const ch of plan.priceChanges) {
+        const orig = products.find((p) => p.id === ch.id);
+        if (!orig) continue;
+        await saveBazarProduct(biz.id, { ...orig, price_cup: ch.newPrice });
+      }
+      await onReloadStore(biz.id);
+    } else if (plan.actionKind === 'audit' && plan.businessPatch && Object.keys(plan.businessPatch).length > 0) {
+      latestBiz = await updateBazarBusiness(biz.id, plan.businessPatch);
+    } else if (plan.actionKind === 'promo' && plan.promoCopy) {
+      latestBiz = await updateBazarBusiness(biz.id, { marquee_text: plan.promoCopy.marquee });
+    } else if (plan.actionKind === 'stock' && plan.stockReport?.outOfStock.length) {
+      for (const outP of plan.stockReport.outOfStock) {
+        await saveBazarProduct(biz.id, { ...outP, active: false });
+      }
+      await onReloadStore(biz.id);
+    }
+
+    onBusinessUpdated(latestBiz);
+    onFlash('ok', `Aplicado al instante (-${plan.costBaz} BAZ).`);
+    return { latestBiz, applied: true, insufficientBaz: false };
+  };
 
   const sendPrompt = async (rawPrompt: string) => {
     const clean = rawPrompt.trim();
@@ -86,14 +144,31 @@ export function BazarAgentPanel({
         if (aiExtra) extraNote = aiExtra;
       }
 
+      const exec = await executePlanImmediately(plan);
+
       setTurns((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: 'agent',
-          text: plan.reply,
+          text: exec.insufficientBaz
+            ? `No cuentas con suficientes BAZ para "${plan.title}" (${plan.costBaz} BAZ requeridos).`
+            : plan.reply,
           plan,
+          applied: exec.applied,
+          insufficientBaz: exec.insufficientBaz,
           extraNote,
+        },
+      ]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo ejecutar la instrucción.';
+      onFlash('err', msg);
+      setTurns((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'agent',
+          text: msg,
         },
       ]);
     } finally {
@@ -104,71 +179,6 @@ export function BazarAgentPanel({
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
     void sendPrompt(input);
-  };
-
-  const markPlanApplied = (planId: string) => {
-    setTurns((prev) => prev.map((t) => (t.plan?.id === planId ? { ...t, applied: true } : t)));
-  };
-
-  const applyPlan = async (plan: AgentPlan) => {
-    if (plan.costBaz > 0 && bazBalance < plan.costBaz) {
-      onFlash('err', `Necesitas ${plan.costBaz} BAZ (tienes ${formatBaz(bazBalance)}). Recarga BAZ primero.`);
-      return;
-    }
-
-    setBusyPlanId(plan.id);
-    try {
-      // 1. Cobro atómico BAZ si corresponde
-      let latestBiz = biz;
-      if (plan.costBaz > 0) {
-        latestBiz = await consumeBazarBaz(biz.id, plan.costBaz, `agent_${plan.actionKind}`, plan.title);
-      }
-
-      // 2. Ejecución según tipo de plan
-      if (plan.actionKind === 'catalog' && plan.draftProducts?.length) {
-        for (const item of plan.draftProducts) {
-          await saveBazarProduct(biz.id, {
-            title: item.title,
-            price_cup: item.price_cup,
-            bazar_category: item.bazar_category,
-            description: item.description,
-            is_featured: item.is_featured,
-            active: true,
-            currency: biz.currency || 'CUP',
-          });
-        }
-        if (plan.targetStyle) {
-          latestBiz = await updateBazarBusiness(biz.id, { store_style: plan.targetStyle });
-        }
-        await onReloadStore(biz.id);
-      } else if (plan.actionKind === 'style' && plan.targetStyle) {
-        latestBiz = await updateBazarBusiness(biz.id, { store_style: plan.targetStyle });
-      } else if (plan.actionKind === 'prices' && plan.priceChanges?.length) {
-        for (const ch of plan.priceChanges) {
-          const orig = products.find((p) => p.id === ch.id);
-          if (!orig) continue;
-          await saveBazarProduct(biz.id, { ...orig, price_cup: ch.newPrice });
-        }
-        await onReloadStore(biz.id);
-      } else if (plan.actionKind === 'audit' && plan.businessPatch && Object.keys(plan.businessPatch).length > 0) {
-        latestBiz = await updateBazarBusiness(biz.id, plan.businessPatch);
-      } else if (plan.actionKind === 'promo' && plan.promoCopy) {
-        latestBiz = await updateBazarBusiness(biz.id, { marquee_text: plan.promoCopy.marquee });
-      } else if (plan.actionKind === 'stock' && plan.stockReport?.outOfStock.length) {
-        for (const outP of plan.stockReport.outOfStock) {
-          await saveBazarProduct(biz.id, { ...outP, active: false });
-        }
-        await onReloadStore(biz.id);
-      }
-
-      onBusinessUpdated(latestBiz);
-      markPlanApplied(plan.id);
-      onFlash('ok', `Cambios aplicados (${plan.costBaz} BAZ descontados).`);
-    } catch (err) {
-      onFlash('err', err instanceof Error ? err.message : 'No se pudieron aplicar los cambios.');
-    } finally {
-      setBusyPlanId(null);
-    }
   };
 
   const handleSaveApiConfig = async () => {
@@ -206,7 +216,7 @@ export function BazarAgentPanel({
             <span className="bazar-agent-pro-pill">PRO · MODO AGENTE</span>
             <h2>Diseña y gestiona tu tienda conversando</h2>
             <p className="bazar-muted-note">
-              Motor nativo rápido de Bazar Studio Lexair. Cada ejecución descuenta solo el costo en BAZ mostrado tras confirmar.
+              Motor nativo rápido de Bazar Studio Lexair. Cada instrucción se aplica al instante consumiendo solo los BAZ de la acción.
             </p>
           </div>
           <div className="bazar-agent-walletbox">
@@ -232,7 +242,7 @@ export function BazarAgentPanel({
                 <span className="bazar-style-card__dot" style={{ background: st.accent }} />
                 <div>
                   <strong>{st.label}</strong>
-                  <small>{active ? 'Activo ahora' : `${BAZ_ACTION_COSTS.agent_style} BAZ · Vista previa`}</small>
+                  <small>{active ? 'Activo ahora' : `${BAZ_ACTION_COSTS.agent_style} BAZ · Aplicar al toque`}</small>
                 </div>
               </button>
             );
@@ -333,24 +343,17 @@ export function BazarAgentPanel({
                     )}
 
                     <div className="bazar-agent-plancard__actions">
-                      {turn.applied ? (
+                      {turn.insufficientBaz ? (
+                        <button type="button" className="btn bazar-btn-sky btn--small" onClick={onGoRecharge}>
+                          Comprar BAZ ({turn.plan.costBaz} BAZ)
+                        </button>
+                      ) : (
                         <>
-                          <span className="bazar-pill-green">Aplicado correctamente</span>
+                          <span className="bazar-pill-green">Aplicado · -{turn.plan.costBaz} BAZ</span>
                           <a href={publicStoreUrl(biz)} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small">
-                            Ver resultado en tienda <Icon name="external" size={12} />
+                            Ver tienda actualizada <Icon name="external" size={12} />
                           </a>
                         </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn bazar-btn-sky btn--small"
-                          disabled={busyPlanId === turn.plan.id}
-                          onClick={() => void applyPlan(turn.plan!)}
-                        >
-                          {busyPlanId === turn.plan.id
-                            ? 'Aplicando...'
-                            : `Aplicar cambios (${turn.plan.costBaz} BAZ)`}
-                        </button>
                       )}
                     </div>
                   </div>
@@ -370,7 +373,7 @@ export function BazarAgentPanel({
           ))}
           {thinking && (
             <div className="bazar-agent-msg is-agent">
-              <div className="bazar-agent-bubble">Analizando instrucciones y calculando vista previa...</div>
+              <div className="bazar-agent-bubble">Aplicando cambios en tu tienda...</div>
             </div>
           )}
         </div>

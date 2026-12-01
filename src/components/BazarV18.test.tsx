@@ -16,6 +16,7 @@ import {
   type BazarProduct,
 } from '../lib/bazar';
 import { buildAgentPlan, detectRequestedStyle, parseCatalogTextList } from '../lib/bazarAgent';
+import { bazarPath, isStandaloneBazarHost } from '../lib/bazarHost';
 import { BazarAgentPanel } from './BazarAgentPanel';
 import { BazarAyudaPage } from './BazarAyudaPage';
 import { BazarRegistroPage } from './BazarRegistroPage';
@@ -112,10 +113,31 @@ vi.mock('../lib/bazar', async (importOriginal) => {
         products: MOCK_PRODUCTS,
       };
     }),
+    consumeBazarBaz: vi.fn(async (_id: string, amount: number) => ({
+      ...MOCK_BIZ,
+      baz_credits: Math.max(0, 7000 - amount),
+    })),
+    updateBazarBusiness: vi.fn(async (_id: string, patch: Partial<BazarBusiness>) => ({
+      ...MOCK_BIZ,
+      ...patch,
+    })),
   };
 });
 
 describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y fixes visuales', () => {
+  it('resuelve rutas limpias en raíz para bazar.ddns.net y /bazar en studiolexair.ddns.net', () => {
+    expect(isStandaloneBazarHost('bazar.ddns.net')).toBe(true);
+    expect(isStandaloneBazarHost('bazar-lexair.pages.dev')).toBe(true);
+    expect(isStandaloneBazarHost('studiolexair.ddns.net')).toBe(false);
+
+    expect(bazarPath('/', 'bazar.ddns.net')).toBe('/');
+    expect(bazarPath('/panel', 'bazar.ddns.net')).toBe('/panel');
+    expect(bazarPath('/bazar/studio-lexair', 'bazar.ddns.net')).toBe('/studio-lexair');
+
+    expect(bazarPath('/', 'studiolexair.ddns.net')).toBe('/bazar');
+    expect(bazarPath('/panel', 'studiolexair.ddns.net')).toBe('/bazar/panel');
+    expect(bazarPath('/studio-lexair', 'studiolexair.ddns.net')).toBe('/bazar/studio-lexair');
+  });
   it('aplica economía acumulativa v5: 100 BAZR/día, tasa $0.8333, 1 BAZR = 10 BAZ, 700+7000 inicio y 75k+750k admin', () => {
     expect(BAZAR_DAILY_RATE).toBe(100);
     expect(BAZ_PER_BAZR_RATIO).toBe(10);
@@ -178,13 +200,14 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     expect(promoPlan.costBaz).toBe(50);
   });
 
-  it('BazarAgentPanel muestra saldo BAZ con icono SVG, estilos, vista previa con confirmación y API opcional', () => {
+  it('BazarAgentPanel ejecuta al instante sin pedir confirmación, muestra iconos y descuenta BAZ', async () => {
+    const onBiz = vi.fn();
     const starterBiz = { ...MOCK_BIZ, baz_credits: 7000, store_style: 'clasico' as const };
     const { container } = render(
       <BazarAgentPanel
         biz={starterBiz}
         products={MOCK_PRODUCTS}
-        onBusinessUpdated={vi.fn()}
+        onBusinessUpdated={onBiz}
         onReloadStore={vi.fn(async () => {})}
         onFlash={vi.fn()}
         onGoRecharge={vi.fn()}
@@ -200,7 +223,10 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     fireEvent.change(input, { target: { value: 'Cambia mi tienda a estilo Temu' } });
     fireEvent.submit(input.closest('form')!);
 
-    expect(screen.getByText(/Aplicar cambios \(100 BAZ\)/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Aplicar cambios/i)).not.toBeInTheDocument();
   });
 
   it('/bazar/ayuda muestra iconos BAZR/BAZ, relación 1 BAZR = 10 BAZ y cero menciones a CUP', () => {
@@ -215,15 +241,15 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     expect(container.textContent).not.toMatch(/\bCUP\b/);
   });
 
-  it('/bazar/registro muestra el toldo de tienda proporcional (sin aplastarse) y bono dual 700 BAZR + 7,000 BAZ', () => {
+  it('/bazar/registro muestra la ilustración de tienda proporcionada (220x176) y bono dual 700 BAZR + 7,000 BAZ', () => {
     const { container } = render(
       <MemoryRouter>
         <BazarRegistroPage />
       </MemoryRouter>,
     );
     const svg = container.querySelector('.bazar-signup-awning svg');
-    expect(svg).toHaveAttribute('viewBox', '0 0 320 150');
-    expect(svg).toHaveAttribute('height', '116');
+    expect(svg).toHaveAttribute('viewBox', '0 0 220 176');
+    expect(svg).toHaveAttribute('height', '160');
     expect(screen.getByText(/700 BAZR \+ 7,000 BAZ/i)).toBeInTheDocument();
   });
 
