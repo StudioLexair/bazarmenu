@@ -1,15 +1,15 @@
 {
-  "version": "2026.12.01-bazar-v22.0",
-  "releasedAt": "2026-12-01T20:21:39.516271+00:00",
+  "version": "2026.12.01-bazar-v23.0",
+  "releasedAt": "2026-12-01T20:37:41.240776+00:00",
   "mandatory": false,
-  "title": "Productos más claros, acciones más seguras",
-  "description": "Catálogo con búsqueda y filtros, formularios coherentes y navegación móvil accesible.",
+  "title": "Tus productos, sin perder cambios",
+  "description": "Borradores locales con recuperación explícita y sin publicar por accidente.",
   "features": [
-    "Productos con tarjetas limpias y moneda identificada",
-    "Filtros Todos, Visibles y Sin stock con contadores reales",
-    "Confirmación de borrado con error en el mismo diálogo y sin recargar",
-    "Menú móvil y editor compatibles con Escape y navegación por teclado",
-    "Campos cómodos y etiquetas asociadas en el editor de productos",
-    "Resultados vacíos que distinguen filtros sin coincidencias de un catálogo nuevo"
+    "Guardado automático de cambios en productos en este dispositivo",
+    "Recupera o descarta borradores al volver al editor",
+    "Borradores separados por cuenta, negocio y producto",
+    "Si falla la publicación, el borrador se conserva",
+    "Aviso cuando el navegador no permite guardar localmente",
+    "Recuperar un borrador no publica ni consume BAZ"
   ]
 }

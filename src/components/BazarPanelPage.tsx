@@ -41,6 +41,7 @@ import {
 } from '../lib/bazar';
 import { getSupabase } from '../lib/supabase';
 import { bazarPath } from '../lib/bazarHost';
+import { useBazarProductDraft, type BazarProductDraft } from '../lib/useBazarProductDraft';
 import { BazarDialog } from './BazarDialog';
 import { BazarProducts } from './BazarProducts';
 import { BazarTokenLabel } from './BazarTokenLabel';
@@ -90,6 +91,7 @@ export function BazarPanelPage() {
 
   const [authChecked, setAuthChecked] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [userId, setUserId] = useState('');
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [businesses, setBusinesses] = useState<BazarBusiness[]>([]);
   const [activeBizId, setActiveBizId] = useState<string>('');
@@ -139,6 +141,7 @@ export function BazarPanelPage() {
         setUserEmail(null);
         return;
       }
+      setUserId(data.user.id);
       setUserEmail(data.user.email ?? '');
       const list = await fetchMerchantBusinesses();
       setBusinesses(list);
@@ -427,20 +430,7 @@ export function BazarPanelPage() {
   // ---------- Productos ----------
   const [prodModalOpen, setProdModalOpen] = useState(false);
   const [stockSearch, setStockSearch] = useState('');
-  const [prodDraft, setProdDraft] = useState<{
-    id?: string;
-    title: string;
-    description: string;
-    store_category_id: string;
-    bazar_category: string;
-    price_cup: string;
-    compare_price_cup: string;
-    stock_qty: string;
-    variantsText: string;
-    image_url: string;
-    is_featured: boolean;
-    active: boolean;
-  }>({
+  const [prodDraft, setProdDraft] = useState<BazarProductDraft>({
     title: '',
     description: '',
     store_category_id: '',
@@ -454,8 +444,13 @@ export function BazarPanelPage() {
     active: true,
   });
 
+  const draftScope = `${userId}:${biz?.id ?? ''}`;
+  const productDraft = useBazarProductDraft(prodDraft, setProdDraft, prodModalOpen, draftScope);
+  useEffect(() => { setProdModalOpen(false); }, [draftScope]);
+
   const openNewProduct = () => {
-    setProdDraft({
+    if (!biz || !userId) return;
+    productDraft.begin({
       title: '',
       description: '',
       store_category_id: categories[0]?.id ?? '',
@@ -467,12 +462,13 @@ export function BazarPanelPage() {
       image_url: '',
       is_featured: true,
       active: true,
-    });
+    }, userId, biz.id);
     setProdModalOpen(true);
   };
 
   const openEditProduct = (p: BazarProduct) => {
-    setProdDraft({
+    if (!biz || !userId) return;
+    productDraft.begin({
       id: p.id,
       title: p.title,
       description: p.description,
@@ -485,7 +481,7 @@ export function BazarPanelPage() {
       image_url: p.image_url,
       is_featured: p.is_featured,
       active: p.active,
-    });
+    }, userId, biz.id);
     setProdModalOpen(true);
   };
 
@@ -504,7 +500,7 @@ export function BazarPanelPage() {
   const [savingProduct, setSavingProduct] = useState(false);
   const handleSaveProduct = async (e: FormEvent) => {
     e.preventDefault();
-    if (!biz || !prodDraft.title.trim() || productSaveLock.current) return;
+    if (!biz || productDraft.pending || !prodDraft.title.trim() || productSaveLock.current) return;
     productSaveLock.current = true; setSavingProduct(true);
     try {
       await spendBaz(BAZ_ACTION_COSTS.save_product, 'save_product', `Producto: ${prodDraft.title.trim()}`);
@@ -526,6 +522,7 @@ export function BazarPanelPage() {
         is_featured: prodDraft.is_featured,
         active: prodDraft.active,
       });
+      productDraft.clear();
       setProdModalOpen(false);
       await reloadStoreData(biz.id);
       flash('ok', `Producto publicado (-${BAZ_ACTION_COSTS.save_product} BAZ).`);
@@ -2201,9 +2198,17 @@ export function BazarPanelPage() {
       </BazarDialog>}
 
       {prodModalOpen && (
-        <BazarDialog initialFocus="#bz-product-title" title={prodDraft.id ? 'Editar producto' : 'Nuevo producto'} onClose={() => setProdModalOpen(false)} busy={savingProduct}>
+        <BazarDialog initialFocus={productDraft.pending ? ".bazar-draft-recovery button" : "#bz-product-title"} title={prodDraft.id ? 'Editar producto' : 'Nuevo producto'} onClose={() => setProdModalOpen(false)} busy={savingProduct}>
 
+            {productDraft.pending && <div className="bazar-draft-recovery" role="region" aria-label="Borrador disponible">
+              <strong>Tienes un borrador sin publicar</strong>
+              <p>Guardado en este dispositivo. ¿Quieres recuperarlo?</p>
+              <div><button type="button" className="btn bazar-btn-sky" onClick={productDraft.recover}>Recuperar borrador</button>
+              <button type="button" className="btn btn--ghost" onClick={productDraft.discard}>Descartar borrador</button></div>
+            </div>}
+            <p className="bazar-draft-status" role="status">{productDraft.status}</p>
             <form onSubmit={handleSaveProduct} className="bazar-form">
+              <fieldset className="bazar-product-fields" disabled={!!productDraft.pending || savingProduct}>
               <div className="bazar-upload-preview is-cover">
                 {prodDraft.image_url ? (
                   <img src={prodDraft.image_url} alt="Vista previa" />
@@ -2234,7 +2239,7 @@ export function BazarPanelPage() {
 
               <div className="bazar-field-row">
                 <div className="bazar-field">
-                  <label htmlFor="bz-product-price">Precio en CUP *</label>
+                  <label htmlFor="bz-product-price">Precio en {biz.currency || 'CUP'} *</label>
                   <input id="bz-product-price"
                     type="number"
                     min="0"
@@ -2336,6 +2341,7 @@ export function BazarPanelPage() {
               <button type="submit" className="btn bazar-btn-sky bazar-btn-block" disabled={savingProduct}>
                 {savingProduct ? 'Guardando…' : <><Icon name="check" size={17}/> Guardar producto <span className="bazar-action-cost">{BAZ_ACTION_COSTS.save_product} <BazarTokenLabel code="BAZ" size={18}/></span></>}
               </button>
+              </fieldset>
             </form>
         </BazarDialog>
       )}

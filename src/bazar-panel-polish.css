@@ -106,3 +106,12 @@
  .bazar-products-toolbar nav button span { min-width:16px;padding:2px 3px; }
  .bazar-products-heading h2 { font-size:22px; }
 }
+
+/* Local product drafts: compact recovery, no automatic publishing. */
+.bazar-product-fields{border:0;padding:0;margin:0;min-width:0;display:grid;gap:16px}
+.bazar-product-fields:disabled{opacity:.6}
+.bazar-draft-status{font-size:.82rem;color:#526b80;margin:0 0 16px;line-height:1.5}
+.bazar-draft-recovery{padding:16px;border:1px solid #b9cfdd;border-radius:16px;background:#f0f7fb;margin-bottom:12px;color:#203e52}
+.bazar-draft-recovery p{font-size:.875rem;line-height:1.5;margin:6px 0 12px}
+.bazar-draft-recovery>div{display:flex;gap:8px;flex-wrap:wrap}
+.bazar-draft-recovery button{min-height:44px}
