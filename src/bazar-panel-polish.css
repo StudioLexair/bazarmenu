@@ -1,0 +1,108 @@
+/* v22: consistent merchant forms, concise product cards and accessible overlays. */
+.bazar-panel-shell .bazar-field > label { color:#526a7b;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0; }
+.bazar-panel-shell .bazar-field input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.bazar-panel-shell .bazar-field select,.bazar-panel-shell .bazar-field textarea {
+ width:100%;min-width:0;min-height:48px;padding:12px 14px;border:1px solid #ccdbe5;border-radius:11px;background:#f9fbfc;color:#203c51;font:inherit;font-size:14px;line-height:1.45;box-sizing:border-box;
+}
+.bazar-panel-shell .bazar-field textarea { resize:vertical;min-height:90px; }
+.bazar-panel-shell .bazar-field select { padding-right:32px; }
+.bazar-panel-shell .bazar-field input:focus-visible,.bazar-panel-shell .bazar-field select:focus-visible,.bazar-panel-shell .bazar-field textarea:focus-visible { outline:2px solid #2581ac;outline-offset:3px;box-shadow:none; }
+.bazar-panel-shell .bazar-field input::placeholder,.bazar-panel-shell .bazar-field textarea::placeholder { color:#6b8090; }
+.bazar-panel-shell .bazar-panel-section > .bazar-panel-card { border-radius:18px;box-shadow:none; }
+.bazar-products-view { max-width:1280px;width:100%;margin-inline:auto; }
+.bazar-products-heading { display:flex;align-items:center;justify-content:space-between;gap:16px; }
+.bazar-products-heading h2 { margin:0;font-size:28px;letter-spacing:-.035em;color:#203d51; }
+.bazar-products-heading > div > span { display:block;color:#617788;font-size:12px;margin-top:5px; }
+.bazar-products-heading > .btn { display:flex;align-items:center;gap:8px;border-radius:12px;min-height:46px; }
+.bazar-products-toolbar { display:flex;justify-content:space-between;align-items:center;gap:20px;background:#fff;border:1px solid #dce5eb;border-radius:15px;padding:12px; }
+.bazar-products-search { display:flex;align-items:center;gap:9px;flex:1;min-width:0;color:#5b7b90;padding-inline:5px; }
+.bazar-market .bazar-products-search input:not([type='checkbox']):not([type='radio']):not([type='file']) { min-width:0;width:100%;height:40px;border:0;background:transparent;color:#203d51;padding:5px;font:inherit;font-size:14px;box-shadow:none; }
+.bazar-products-search:focus-within { outline:2px solid #2581ac;outline-offset:3px;border-radius:7px; }
+.bazar-products-search input:focus-visible { outline:0!important; }
+.bazar-products-search > svg { flex:none; }
+.bazar-products-search > button { display:flex;align-items:center;justify-content:center;flex:none;border:0;background:transparent;color:#5b7b90;width:36px;height:36px;cursor:pointer; }
+.bazar-products-toolbar nav { display:flex;gap:4px; }
+.bazar-products-toolbar nav button { display:flex;align-items:center;gap:7px;min-height:40px;padding:9px 11px;border:0;border-radius:10px;background:transparent;font:inherit;font-size:12px;color:#526b7c;cursor:pointer;white-space:nowrap; }
+.bazar-products-toolbar nav button[aria-pressed='true'] { background:#edf5fa;color:#145e80;font-weight:650; }
+.bazar-products-toolbar nav button span { display:flex;align-items:center;justify-content:center;padding:2px 5px;min-width:20px;border-radius:5px;background:#edf1f5;font-size:10px; }
+.bazar-products-view .bazar-admin-prod-grid { grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:18px; }
+.bazar-products-view .bazar-admin-prod-card { border:1px solid #dce5eb;border-radius:17px;background:#fff;min-width:0; }
+.bazar-product-photo { position:relative;aspect-ratio:16/11;overflow:hidden;background:#eff4f7; }
+.bazar-products-view .bazar-product-photo img { width:100%;height:100%;aspect-ratio:auto;object-fit:cover; }
+.bazar-product-visibility { display:inline-flex;align-items:center;gap:5px;position:absolute;top:11px;left:11px;background:#fff;color:#2d6658;border:1px solid #d7e7de;padding:5px 8px;border-radius:7px;font-size:10px;font-weight:650; }
+.bazar-product-visibility > span { width:5px;height:5px;border-radius:50%;background:#25836b; }
+.bazar-product-visibility.is-hidden { color:#5e6a76;border-color:#dce3e9; }
+.bazar-product-visibility.is-hidden > span { background:#80909f; }
+.bazar-products-view .bazar-admin-prod-card__body { padding:17px;gap:12px;display:flex;flex-direction:column; }
+.bazar-admin-prod-card__body h3 { margin:0;color:#233f53;font-size:15px;line-height:1.4;font-weight:650;overflow-wrap:anywhere; }
+.bazar-product-value { display:flex;align-items:center;gap:9px;flex-wrap:wrap; }
+.bazar-product-value > strong { font-size:21px;line-height:1;color:#204c67;font-weight:700; }
+.bazar-product-value .bazar-money-label { font-size:10px;color:#546e7f;gap:4px; }
+.bazar-product-stock { display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#5f7686; }
+.bazar-product-stock.is-empty { color:#996138; }
+.bazar-products-view .bazar-row-actions { margin-top:auto;padding-top:12px;border-top:1px solid #ebeff3;display:flex;gap:10px; }
+.bazar-products-view .bazar-row-actions .btn { flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:10px;border-radius:10px;font-size:12px; }
+.bazar-product-delete { flex:none;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid #efd9dc;border-radius:10px;background:#fff;color:#a34754;cursor:pointer; }
+.bazar-product-delete:hover { background:#fff4f5; }
+.bazar-products-empty { display:flex;flex-direction:column;align-items:center;gap:12px;padding:56px 20px;border:1px dashed #cadce7;background:#fff;border-radius:18px;text-align:center; }
+.bazar-products-empty > span { display:flex;align-items:center;justify-content:center;width:70px;height:70px;background:#f0f6fa;color:#54809c;border-radius:19px;margin-bottom:6px; }
+.bazar-products-empty h3 { color:#25465b;font-size:20px;margin:0; }
+.bazar-products-empty p { color:#5c7485;font-size:13px;margin:0 0 8px; }
+.bazar-product-skeleton { display:grid;gap:18px;padding-bottom:24px;border:1px solid #dce5eb;background:#fff;border-radius:17px;overflow:hidden; }
+.bazar-product-skeleton > div { aspect-ratio:16/11;background:#eaf0f4; }
+.bazar-product-skeleton > span { display:block;margin-inline:20px;height:14px;background:#eaf0f4;border-radius:5px;width:60%; }
+.bazar-product-skeleton > span:last-child { width:35%; }
+.bazar-market .bazar-dialog { width:min(600px,100%);padding:26px;border:1px solid #dce5eb;box-shadow:0 16px 64px #18394b24;border-radius:20px;outline:none; }
+.bazar-dialog .bazar-modal-head { gap:20px;margin-bottom:24px; }
+.bazar-dialog .bazar-modal-head h2 { font-size:21px;letter-spacing:-.025em;color:#203d51; }
+.bazar-dialog .bazar-modal-head button { display:flex;align-items:center;justify-content:center;border:1px solid #dce5eb;background:#f8fafc;color:#546e80;width:40px;height:40px;border-radius:11px;flex:none; }
+.bazar-dialog .bazar-upload-preview { border-radius:13px;overflow:hidden; }
+.bazar-dialog .bazar-form > button[type='submit'] { min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;flex-wrap:wrap; }
+.bazar-action-cost { display:inline-flex;align-items:center;gap:5px;border-left:1px solid #ffffff59;padding-left:10px;margin-left:2px;font-size:12px; }
+.bazar-action-cost .bazar-money-label { font-size:11px;gap:4px; }
+.bazar-market .bazar-dialog.is-destructive { width:min(430px,100%); }
+.bazar-delete-symbol { display:flex;align-items:center;justify-content:center;width:58px;height:58px;background:#fff1f2;border:1px solid #f2d9de;border-radius:16px;color:#a43e50;margin-bottom:18px; }
+.bazar-delete-name { font-size:18px;font-weight:650;line-height:1.4;color:#253f51;margin:0 0 9px;overflow-wrap:anywhere; }
+.bazar-delete-note { font-size:13px;color:#627684;line-height:1.7;margin:0; }
+.bazar-dialog-actions { display:flex;justify-content:flex-end;gap:10px;margin-top:26px; }
+.bazar-dialog-actions .btn { min-height:44px;border-radius:11px;font-size:13px; }
+.bazar-market .bazar-btn-danger { background:#aa4052;border:1px solid #aa4052;color:#fff; }
+.bazar-market .bazar-btn-danger:hover { background:#923447;color:#fff; }
+.bazar-panel-shell .bazar-panel-close { width:40px;height:40px;padding:8px;color:#4a697e;border:1px solid #dce5eb;border-radius:10px; }
+@media(max-width:900px) {
+ .bazar-products-toolbar { flex-direction:column;align-items:stretch;gap:10px; }
+ .bazar-products-toolbar nav { justify-content:space-between;border-top:1px solid #e9eff3;padding-top:8px; }
+ .bazar-products-toolbar nav button { justify-content:center;flex:1; }
+}
+@media(max-width:640px) {
+ .bazar-products-heading { align-items:flex-start;gap:10px; }
+ .bazar-products-heading h2 { font-size:24px; }
+ .bazar-products-heading > .btn { font-size:11px;padding:10px 12px;min-height:44px;gap:5px; }
+ .bazar-products-heading > .btn svg { width:16px; }
+ .bazar-products-view .bazar-admin-prod-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
+ .bazar-products-view .bazar-admin-prod-card__body { padding:12px;gap:10px; }
+ .bazar-admin-prod-card__body h3 { font-size:13px; }
+ .bazar-product-value > strong { font-size:17px; }
+ .bazar-product-value { gap:5px; }
+ .bazar-product-visibility { font-size:9px;top:7px;left:7px;padding:4px 6px; }
+ .bazar-products-view .bazar-row-actions { gap:6px;flex-wrap:nowrap; }
+ .bazar-products-view .bazar-row-actions .btn { min-width:0;font-size:11px;gap:4px;padding:8px 4px; }
+ .bazar-product-delete { width:38px; }
+ .bazar-market .bazar-dialog { padding:20px;max-height:calc(100dvh - 24px); }
+ .bazar-modal-backdrop { padding:12px; }
+ .bazar-dialog .bazar-field-row { display:grid;grid-template-columns:1fr;gap:14px; }
+ .bazar-dialog-actions { flex-direction:column-reverse; }
+ .bazar-products-empty { padding:36px 16px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .bazar-products-view *, .bazar-dialog * { transition:none!important;animation:none!important; }
+}
+.bazar-panel-shell .bazar-products-view { display:flex;flex-direction:column;gap:22px; }
+.bazar-dialog .bazar-upload-preview.is-cover { border:1px dashed #cbdce7;background:#f8fbfd; }
+.bazar-dialog .bazar-cover-fallback { color:#52758c; }
+.bazar-dialog .bazar-upload-preview label:focus-within { outline:2px solid #2581ac;outline-offset:3px; }
+@media(max-width:640px) {
+ .bazar-products-toolbar nav button { min-width:0;padding:8px 6px;font-size:11px;gap:4px; }
+ .bazar-products-toolbar nav button span { min-width:16px;padding:2px 3px; }
+ .bazar-products-heading h2 { font-size:22px; }
+}

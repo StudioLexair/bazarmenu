@@ -41,6 +41,10 @@ import {
 } from '../lib/bazar';
 import { getSupabase } from '../lib/supabase';
 import { bazarPath } from '../lib/bazarHost';
+import { BazarDialog } from './BazarDialog';
+import { BazarProducts } from './BazarProducts';
+import { BazarTokenLabel } from './BazarTokenLabel';
+import { useBazarFocusScope } from '../lib/useBazarFocusScope';
 import { BazarWallet } from './BazarWallet';
 import { BazarAgentPanel } from './BazarAgentPanel';
 import { useBazarHead } from './BazarChrome';
@@ -91,6 +95,14 @@ export function BazarPanelPage() {
   const [activeBizId, setActiveBizId] = useState<string>('');
   const [tab, setTab] = useState<PanelTab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const [isNarrowPanel, setIsNarrowPanel] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900);
+  useBazarFocusScope(sidebarOpen, sidebarRef, () => setSidebarOpen(false), '.bazar-panel-close');
+  useEffect(() => {
+    const resize = () => { const narrow = window.innerWidth <= 900; setIsNarrowPanel(narrow); if (!narrow) setSidebarOpen(false); };
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<NavGroupId, boolean>>({
     settings: true,
@@ -151,6 +163,8 @@ export function BazarPanelPage() {
 
   const deletingLock = useRef(new Set<string>());
   const [deletingProducts, setDeletingProducts] = useState<string[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<{ product: BazarProduct; businessId: string } | null>(null);
+  const [deleteError, setDeleteError] = useState('');
   const loadedBusiness = useRef<string | null>(null);
   const activeBusinessRef = useRef(biz?.id);
   activeBusinessRef.current = biz?.id;
@@ -412,7 +426,6 @@ export function BazarPanelPage() {
 
   // ---------- Productos ----------
   const [prodModalOpen, setProdModalOpen] = useState(false);
-  const [prodSearch, setProdSearch] = useState('');
   const [stockSearch, setStockSearch] = useState('');
   const [prodDraft, setProdDraft] = useState<{
     id?: string;
@@ -631,10 +644,6 @@ export function BazarPanelPage() {
       ? (storeHref.startsWith('http') ? storeHref : `${window.location.origin}${storeHref}`)
       : `https://bazarmenu.pages.dev${storeHref}`;
 
-  const filteredProds = products.filter((p) => {
-    const t = prodSearch.trim().toLowerCase();
-    return !t || `${p.title} ${p.bazar_category} ${p.description}`.toLowerCase().includes(t);
-  });
   const filteredStockProds = products.filter((p) => {
     const t = stockSearch.trim().toLowerCase();
     return !t || `${p.title} ${p.bazar_category}`.toLowerCase().includes(t);
@@ -751,7 +760,7 @@ export function BazarPanelPage() {
       {sidebarOpen && <div className="bazar-panel-backdrop" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
 
       {/* Sidebar izquierdo desplegable tipo acordeón */}
-      <aside className={`bazar-panel-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
+      <aside ref={sidebarRef} id="bazar-merchant-sidebar" className={`bazar-panel-sidebar ${sidebarOpen ? 'is-open' : ''}`} role={sidebarOpen ? 'dialog' : undefined} aria-modal={sidebarOpen ? true : undefined} aria-label={sidebarOpen ? 'Menú del negocio' : undefined}>
         <div className="bazar-panel-brand">
           <Link to={bazarPath('/')} className="bazar-brand-pill" title="Ir al directorio Bazar">
             <img src={logoBazarInline} alt="" width={34} height={34} className="bazar-brand-pill__img" />
@@ -760,7 +769,7 @@ export function BazarPanelPage() {
               <small>Panel de comercio</small>
             </div>
           </Link>
-          <button type="button" className="bazar-panel-close" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú">×</button>
+          <button type="button" className="bazar-panel-close" onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú"><Icon name="close" size={20}/></button>
         </div>
 
         <div className="bazar-panel-bizbox">
@@ -886,6 +895,8 @@ export function BazarPanelPage() {
               type="button"
               className="bazar-burger-btn"
               onClick={handleToggleSidebar}
+              aria-controls="bazar-merchant-sidebar"
+              aria-expanded={isNarrowPanel ? sidebarOpen : !sidebarCollapsed}
               aria-label={sidebarCollapsed ? 'Expandir menú lateral' : 'Encoger o desplegar menú lateral'}
               title="Desplegar / encoger panel"
             >
@@ -1833,92 +1844,9 @@ export function BazarPanelPage() {
             </div>
           )}
 
-          {/* 6. PRODUCTOS */}
-          {tab === 'products' && (
-            <div className="bazar-panel-section">
-              <div className="bazar-panel-toolbar bazar-panel-toolbar--row">
-                <input
-                  type="search"
-                  value={prodSearch}
-                  onChange={(e) => setProdSearch(e.target.value)}
-                  placeholder="Buscar producto..."
-                  className="bazar-search-plain"
-                />
-                <button type="button" className="btn bazar-btn-sky btn--small" onClick={openNewProduct}>
-                  + Nuevo producto
-                </button>
-              </div>
-
-              {loadingStore ? (
-                <p>Cargando productos...</p>
-              ) : filteredProds.length === 0 ? (
-                <section className="bazar-empty-state">
-                  <div className="bazar-empty-state__icon"><Icon name="shopbag" size={30} /></div>
-                  <h2>Todavía no hay datos aquí</h2>
-                  <p>Agrega tu primer producto con foto, precio y categoría.</p>
-                  <button type="button" className="btn bazar-btn-sky" onClick={openNewProduct}>
-                    + Agregar primer producto
-                  </button>
-                </section>
-              ) : (
-                <div className="bazar-admin-prod-grid">
-                  {filteredProds.map((p) => (
-                    <article key={p.id} className="bazar-admin-prod-card">
-                      {p.image_url ? (
-                        <img src={p.image_url} alt={p.title} />
-                      ) : biz.logo_url && biz.logo_url !== 'none' ? (
-                        <img src={biz.logo_url} alt={p.title} />
-                      ) : (
-                        <div className="bazar-admin-prod-placeholder" aria-hidden="true">
-                          <Icon name="shopbag" size={26} />
-                        </div>
-                      )}
-                      <div className="bazar-admin-prod-card__body">
-                        <div className="bazar-admin-prod-card__tags">
-                          <span className="bazar-pill-sky">{p.bazar_category}</span>
-                          {p.is_featured && <span className="bazar-pill-green">Portada</span>}
-                          {!p.active && <span className="bazar-pill-muted">Oculto</span>}
-                        </div>
-                        <strong>{p.title}</strong>
-                        <p className="bazar-product-card__price">
-                          {formatCup(Number(p.price_cup))}
-                        </p>
-                        <small>Stock: {p.stock_qty === null ? 'Ilimitado' : p.stock_qty}</small>
-                        <div className="bazar-row-actions">
-                          <button type="button" className="btn btn--ghost btn--small" onClick={() => openEditProduct(p)}>
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn--ghost btn--small"
-                            disabled={deletingProducts.includes(p.id)}
-                            aria-label={`Borrar ${p.title}`}
-                            onClick={async () => {
-                              if (deletingLock.current.has(p.id)) return;
-                              deletingLock.current.add(p.id);
-                              setDeletingProducts(prev => [...prev, p.id]);
-                              try {
-                                await deleteBazarProduct(p.id);
-                                setProducts(prev => prev.filter(item => item.id !== p.id));
-                                flash('ok', 'Producto eliminado.');
-                              } catch (err) {
-                                flash('err', err instanceof Error ? err.message : 'No pudimos borrar el producto.');
-                              } finally {
-                                deletingLock.current.delete(p.id);
-                                setDeletingProducts(prev => prev.filter(id => id !== p.id));
-                              }
-                            }}
-                          >
-                            {deletingProducts.includes(p.id) ? 'Borrando…' : 'Borrar'}
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          {tab === 'products' && <BazarProducts products={products} loading={loadingStore} busyIds={deletingProducts}
+            onNew={openNewProduct} onEdit={openEditProduct}
+            onDelete={product => { setDeleteError(''); setDeleteTarget({ product, businessId: biz.id }); }} />}
 
           {/* 7. INVENTARIO / STOCK */}
           {tab === 'stock' && (
@@ -2250,13 +2178,30 @@ export function BazarPanelPage() {
         </main>
       </div>
 
+      {deleteTarget && <BazarDialog title="Borrar producto" destructive busy={deletingProducts.includes(deleteTarget.product.id)} onClose={() => setDeleteTarget(null)}>
+        <div className="bazar-delete-symbol"><Icon name="trash" size={27}/></div>
+        <p className="bazar-delete-name">{deleteTarget.product.title}</p>
+        <p className="bazar-delete-note">Se quitará de tu catálogo. Esta acción no se puede deshacer.</p>
+        {deleteError && <p className="bazar-form-err" role="alert">{deleteError}</p>}
+        <div className="bazar-dialog-actions">
+          <button type="button" className="btn btn--ghost" data-dialog-cancel disabled={deletingProducts.includes(deleteTarget.product.id)} onClick={() => setDeleteTarget(null)}>Cancelar</button>
+          <button type="button" className="btn bazar-btn-danger" disabled={deletingProducts.includes(deleteTarget.product.id)} onClick={async () => {
+            const target = deleteTarget;
+            if (deletingLock.current.has(target.product.id)) return;
+            if (activeBusinessRef.current !== target.businessId) { setDeleteTarget(null); return; }
+            deletingLock.current.add(target.product.id); setDeletingProducts(prev => [...prev, target.product.id]); setDeleteError('');
+            try {
+              await deleteBazarProduct(target.product.id);
+              if (activeBusinessRef.current === target.businessId) setProducts(prev => prev.filter(p => p.id !== target.product.id));
+              setDeleteTarget(null); flash('ok', 'Producto eliminado.');
+            } catch (err) { setDeleteError(err instanceof Error ? err.message : 'No pudimos borrarlo. Inténtalo de nuevo.'); }
+            finally { deletingLock.current.delete(target.product.id); setDeletingProducts(prev => prev.filter(id => id !== target.product.id)); }
+          }}>{deletingProducts.includes(deleteTarget.product.id) ? 'Borrando…' : 'Sí, borrar producto'}</button>
+        </div>
+      </BazarDialog>}
+
       {prodModalOpen && (
-        <div className="bazar-modal-backdrop" onClick={() => setProdModalOpen(false)}>
-          <div className="bazar-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="bazar-modal-head">
-              <h2>{prodDraft.id ? 'Editar producto' : 'Nuevo producto'}</h2>
-              <button type="button" onClick={() => setProdModalOpen(false)}>×</button>
-            </div>
+        <BazarDialog initialFocus="#bz-product-title" title={prodDraft.id ? 'Editar producto' : 'Nuevo producto'} onClose={() => setProdModalOpen(false)} busy={savingProduct}>
 
             <form onSubmit={handleSaveProduct} className="bazar-form">
               <div className="bazar-upload-preview is-cover">
@@ -2265,20 +2210,20 @@ export function BazarPanelPage() {
                 ) : biz.logo_url && biz.logo_url !== 'none' ? (
                   <img src={biz.logo_url} alt="Vista previa" />
                 ) : (
-                  <div className="bazar-cover-fallback" style={{ background: 'linear-gradient(135deg, #0ea5e9, #0c4a6e)' }}>
+                  <div className="bazar-cover-fallback" style={{ background: 'linear-gradient(135deg, #eef5fa, #e2edf4)' }}>
                     <Icon name="shopbag" size={24} />
                     <span>Sin foto aún</span>
                   </div>
                 )}
                 <label className="btn btn--ghost btn--small">
                   Subir foto del producto
-                  <input type="file" accept="image/*" hidden onChange={(e) => void handleProductPhoto(e)} />
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Foto del producto" className="bazar-visually-hidden" onChange={(e) => void handleProductPhoto(e)} />
                 </label>
               </div>
 
               <div className="bazar-field">
-                <label>Nombre del producto *</label>
-                <input
+                <label htmlFor="bz-product-title">Nombre del producto *</label>
+                <input id="bz-product-title"
                   type="text"
                   required
                   value={prodDraft.title}
@@ -2289,8 +2234,8 @@ export function BazarPanelPage() {
 
               <div className="bazar-field-row">
                 <div className="bazar-field">
-                  <label>Precio en CUP *</label>
-                  <input
+                  <label htmlFor="bz-product-price">Precio en CUP *</label>
+                  <input id="bz-product-price"
                     type="number"
                     min="0"
                     step="0.01"
@@ -2300,8 +2245,8 @@ export function BazarPanelPage() {
                   />
                 </div>
                 <div className="bazar-field">
-                  <label>Precio anterior (opcional)</label>
-                  <input
+                  <label htmlFor="bz-product-previous">Precio anterior (opcional)</label>
+                  <input id="bz-product-previous"
                     type="number"
                     min="0"
                     step="0.01"
@@ -2313,8 +2258,8 @@ export function BazarPanelPage() {
 
               <div className="bazar-field-row">
                 <div className="bazar-field">
-                  <label>Categoría en tienda</label>
-                  <select
+                  <label htmlFor="bz-product-category">Categoría en tienda</label>
+                  <select id="bz-product-category"
                     value={prodDraft.store_category_id}
                     onChange={(e) => setProdDraft((p) => ({ ...p, store_category_id: e.target.value }))}
                   >
@@ -2325,8 +2270,8 @@ export function BazarPanelPage() {
                   </select>
                 </div>
                 <div className="bazar-field">
-                  <label>Categoría en el Bazar</label>
-                  <select
+                  <label htmlFor="bz-product-bazar-category">Categoría en el Bazar</label>
+                  <select id="bz-product-bazar-category"
                     value={prodDraft.bazar_category}
                     onChange={(e) => setProdDraft((p) => ({ ...p, bazar_category: e.target.value }))}
                   >
@@ -2339,8 +2284,8 @@ export function BazarPanelPage() {
 
               <div className="bazar-field-row">
                 <div className="bazar-field">
-                  <label>Stock (vacío = ilimitado)</label>
-                  <input
+                  <label htmlFor="bz-product-stock">Stock (vacío = ilimitado)</label>
+                  <input id="bz-product-stock"
                     type="number"
                     min="0"
                     step="1"
@@ -2350,8 +2295,8 @@ export function BazarPanelPage() {
                   />
                 </div>
                 <div className="bazar-field">
-                  <label>Variantes (separadas por coma)</label>
-                  <input
+                  <label htmlFor="bz-product-variants">Variantes (separadas por coma)</label>
+                  <input id="bz-product-variants"
                     type="text"
                     value={prodDraft.variantsText}
                     onChange={(e) => setProdDraft((p) => ({ ...p, variantsText: e.target.value }))}
@@ -2361,8 +2306,8 @@ export function BazarPanelPage() {
               </div>
 
               <div className="bazar-field">
-                <label>Descripción corta</label>
-                <textarea
+                <label htmlFor="bz-product-description">Descripción corta</label>
+                <textarea id="bz-product-description"
                   rows={2}
                   value={prodDraft.description}
                   onChange={(e) => setProdDraft((p) => ({ ...p, description: e.target.value }))}
@@ -2389,11 +2334,10 @@ export function BazarPanelPage() {
               </div>
 
               <button type="submit" className="btn bazar-btn-sky bazar-btn-block" disabled={savingProduct}>
-                {savingProduct ? 'Guardando…' : `Guardar producto · ${BAZ_ACTION_COSTS.save_product} BAZ`}
+                {savingProduct ? 'Guardando…' : <><Icon name="check" size={17}/> Guardar producto <span className="bazar-action-cost">{BAZ_ACTION_COSTS.save_product} <BazarTokenLabel code="BAZ" size={18}/></span></>}
               </button>
             </form>
-          </div>
-        </div>
+        </BazarDialog>
       )}
     </div>
   );

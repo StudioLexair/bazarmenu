@@ -1,15 +1,15 @@
 {
-  "version": "2026.12.01-bazar-v21.0",
-  "releasedAt": "2026-12-01T20:03:04.326993+00:00",
+  "version": "2026.12.01-bazar-v22.0",
+  "releasedAt": "2026-12-01T20:21:39.516271+00:00",
   "mandatory": false,
-  "title": "Billetera renovada, monedas siempre visibles",
-  "description": "Acceso correcto desde BAZ, selectores visuales de moneda, formularios cómodos y agente más limpio.",
+  "title": "Productos más claros, acciones más seguras",
+  "description": "Catálogo con búsqueda y filtros, formularios coherentes y navegación móvil accesible.",
   "features": [
-    "BAZ y BAZR abren siempre la billetera",
-    "Icono y nombre de moneda en selectores, resultados y movimientos",
-    "Conversión con origen y resultado visuales",
-    "Campos grandes y botones proporcionados en móvil y escritorio",
-    "Referencia de compra formateada a cuatro decimales",
-    "Agente con menos texto y estilos más claros"
+    "Productos con tarjetas limpias y moneda identificada",
+    "Filtros Todos, Visibles y Sin stock con contadores reales",
+    "Confirmación de borrado con error en el mismo diálogo y sin recargar",
+    "Menú móvil y editor compatibles con Escape y navegación por teclado",
+    "Campos cómodos y etiquetas asociadas en el editor de productos",
+    "Resultados vacíos que distinguen filtros sin coincidencias de un catálogo nuevo"
   ]
 }
