@@ -70,7 +70,7 @@ const PUBLIC_SEO_ROUTES: Record<string, RouteSeoMeta> = {
 
 function isBazarDomain(hostname: string): boolean {
   const h = hostname.trim().toLowerCase();
-  return h === 'bazar.ddns.net' || h === 'bazar-lexair.pages.dev' || h.endsWith('.bazar-lexair.pages.dev');
+  return h === 'bazar.ddns.net' || h === 'bazarmenu.pages.dev' || h.endsWith('.bazarmenu.pages.dev');
 }
 
 function isAuthorizedOriginUrl(rawUrl: string): boolean {

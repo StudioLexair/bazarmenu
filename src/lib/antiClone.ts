@@ -10,8 +10,8 @@ export function isAuthorizedHost(hostname: string): boolean {
   if (host === 'studiolexair.pages.dev') return true;
   if (/^[a-z0-9-]+\.studiolexair\.pages\.dev$/.test(host)) return true;
   if (host === 'bazar.ddns.net') return true;
-  if (host === 'bazar-lexair.pages.dev') return true;
-  return /^[a-z0-9-]+\.bazar-lexair\.pages\.dev$/.test(host);
+  if (host === 'bazarmenu.pages.dev') return true;
+  return /^[a-z0-9-]+\.bazarmenu\.pages\.dev$/.test(host);
 }
 
 export function hasClonerSignatures(htmlHead: string, baseHref?: string | null): boolean {

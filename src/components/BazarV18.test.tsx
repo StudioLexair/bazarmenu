@@ -127,7 +127,7 @@ vi.mock('../lib/bazar', async (importOriginal) => {
 describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y fixes visuales', () => {
   it('resuelve rutas limpias en raíz para bazar.ddns.net y /bazar en studiolexair.ddns.net', () => {
     expect(isStandaloneBazarHost('bazar.ddns.net')).toBe(true);
-    expect(isStandaloneBazarHost('bazar-lexair.pages.dev')).toBe(true);
+    expect(isStandaloneBazarHost('bazarmenu.pages.dev')).toBe(true);
     expect(isStandaloneBazarHost('studiolexair.ddns.net')).toBe(false);
 
     expect(bazarPath('/', 'bazar.ddns.net')).toBe('/');
