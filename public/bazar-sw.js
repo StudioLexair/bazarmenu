@@ -26,7 +26,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   // Authenticated/registration pages remain network-only, including offline.
-  if (/^\/(?:panel|acceder|login|registro|bienvenida)(?:\/|$)/.test(url.pathname)) return;
+  if (/^\/(?:panel|admin|acceder|login|registro|bienvenida)(?:\/|$)/.test(url.pathname)) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(async () => {
       return (await caches.match('/index.html')) || new Response('Sin conexión. Vuelve a intentarlo cuando tengas internet.', {

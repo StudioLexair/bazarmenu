@@ -11,6 +11,7 @@ const BazarPage = lazyWithRetry(() => import('./components/BazarPage').then((m) 
 const BazarRegistroPage = lazyWithRetry(() => import('./components/BazarRegistroPage').then((m) => ({ default: m.BazarRegistroPage })));
 const BazarBienvenidaPage = lazyWithRetry(() => import('./components/BazarBienvenidaPage').then((m) => ({ default: m.BazarBienvenidaPage })));
 const BazarAccederPage = lazyWithRetry(() => import('./components/BazarAccederPage').then((m) => ({ default: m.BazarAccederPage })));
+const BazarAdminPage = lazyWithRetry(() => import('./components/BazarAdminPage').then((m) => ({ default: m.BazarAdminPage })));
 const BazarPanelPage = lazyWithRetry(() => import('./components/BazarPanelPage').then((m) => ({ default: m.BazarPanelPage })));
 const BazarStorefrontPage = lazyWithRetry(() => import('./components/BazarStorefrontPage').then((m) => ({ default: m.BazarStorefrontPage })));
 const BazarAyudaPage = lazyWithRetry(() => import('./components/BazarAyudaPage').then((m) => ({ default: m.BazarAyudaPage })));
@@ -204,6 +205,7 @@ export function AppRoutes() {
           <Route path="acceder" element={<BazarAccederPage />} />
           <Route path="login" element={<Navigate to="/acceder" replace />} />
           <Route path="panel" element={<BazarPanelPage />} />
+          <Route path="admin" element={<BazarAdminPage />} />
           <Route path="ayuda" element={<BazarAyudaPage />} />
           <Route path="tienda/:slug" element={<BazarStorefrontPage />} />
           <Route path="bazar" element={<Navigate to="/" replace />} />

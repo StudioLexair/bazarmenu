@@ -1,13 +1,15 @@
 {
-  "version": "2026.12.01-bazar-v19.0",
-  "releasedAt": "2026-12-01T16:54:23.602645+00:00",
+  "version": "2026.12.01-bazar-v20.0",
+  "releasedAt": "2026-12-01T19:39:26.155517+00:00",
   "mandatory": false,
-  "title": "Bazar: iconos renovados e interfaz estable",
-  "description": "Iconografía coherente, categorías sin saltos de texto, búsqueda más clara y portada adaptable a móvil y escritorio.",
+  "title": "Bazar: más limpio, billetera real y administración separada",
+  "description": "Tarjetas de imagen y nombre, billetera simplificada, conversión de tokens y acciones sin vaciar la pantalla.",
   "features": [
-    "Iconos SVG propios de Bazar en categorías, panel, agente y vitrinas",
-    "Selección de categorías con tipografía y dimensiones constantes",
-    "Vista completa de categorías y navegación mediante teclado",
-    "Portada compacta, buscador limpio y tarjetas adaptables sin brillo neón"
+    "Tarjetas de negocios sin descripciones ni etiquetas",
+    "Billetera con monedas grandes y movimientos reales",
+    "Conversión BAZR ↔ BAZ a 1:10, sin bono adicional",
+    "Conversor de monedas con tasa manual, sin mover saldos",
+    "Administración exclusiva en /admin, validada por rol",
+    "Foco de contraseña corregido y borrado de productos con feedback local"
   ]
 }

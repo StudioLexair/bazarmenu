@@ -304,22 +304,7 @@ export function BazarPage() {
 
       <main className="bazar-main">
         <div className="container">
-          <section className="bazar-discover-intro" aria-label="Descubre Bazar">
-            <div>
-              <span className="bazar-discover-eyebrow"><span /> TU PRÓXIMO HALLAZGO ESTÁ AQUÍ</span>
-              <h2>Lo que buscas.<br className="bazar-mobile-break" /> Más cerca de ti.</h2>
-              <p>Tiendas con personalidad. Productos para tu día a día. Contacto directo, sin intermediarios.</p>
-              <div className="bazar-discover-benefits">
-                <span><Icon name="store" size={16} /> Tiendas independientes</span>
-                <span><Icon name="chatDots" size={16} /> Pedidos directos</span>
-              </div>
-            </div>
-            <Link className="bazar-discover-invite" to={bazarPath('/registro')}>
-              <span className="bazar-discover-invite__icon"><Icon name="shopbag" size={30} /></span>
-              <span><strong>Tu negocio también va aquí</strong><small>Crea tu propia vitrina en Bazar</small></span>
-              <Icon name="arrow" size={22} />
-            </Link>
-          </section>
+          <section className="bazar-discover-welcome"><h2>Descubre tu próxima tienda.</h2><Link to={bazarPath('/registro')}>Publicar mi negocio <Icon name="arrow" size={18}/></Link></section>
           {(activeCat !== 'Todos' || query) && <div className="bazar-results-bar">
             <span>{query ? `Resultados para “${query}”` : `Explorando ${activeCat}`}</span>
             <button type="button" onClick={() => { setActiveCat('Todos'); setQuery(''); }}>
@@ -363,7 +348,7 @@ export function BazarPage() {
               {hasAnyMatches && filteredStores.length > 0 && (
                 <section className="bazar-section bazar-discover-trending">
                   <div className="bazar-sec-head">
-                    <div><span className="bazar-section-kicker">CONOCE SUS CATÁLOGOS</span><h2 className="bazar-sec-title">Negocios en Tendencia</h2></div>
+                    <div><span className="bazar-section-kicker">CONOCE SUS CATÁLOGOS</span><h2 className="bazar-sec-title">Descubre tiendas</h2></div>
                     <span className="bazar-sec-hint">
                       {activeCat === 'Todos'
                         ? `${allStores.length} ${allStores.length === 1 ? 'negocio activo' : 'negocios activos'}`
@@ -392,10 +377,31 @@ export function BazarPage() {
                 </section>
               )}
 
+              {filteredStores.length > 0 && (
+                <section className="bazar-section" aria-label="Directorio de negocios">
+                  <div className="bazar-sec-head">
+                    <h2 className="bazar-sec-title">
+                      {activeCat === 'Todos' ? 'Tiendas' : `Tiendas en ${activeCat}`}
+                    </h2>
+                    <span className="bazar-sec-hint">
+                      {filteredStores.length} {filteredStores.length === 1 ? 'negocio' : 'negocios'}
+                    </span>
+                  </div>
+
+                  <div className="bazar-store-grid">
+                    {filteredStores.map((s) => (
+                      <a key={s.slug} className="bazar-store-card bazar-store-card--minimal" href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir tienda ${s.name}`}>
+                        <div className="bazar-store-card__media"><BazarImage src={s.image} alt="" loading="lazy" /></div>
+                        <div className="bazar-store-card__name"><h3>{s.name}</h3><Icon name="arrow" size={22}/></div>
+                      </a>
+                    ))}
+                  </div>
+                </section>
+              )}
               {filteredProducts.length > 0 && (
                 <section className="bazar-section">
                   <div className="bazar-sec-head">
-                    <div><span className="bazar-section-kicker">ALGO QUE TE VA A GUSTAR</span><h2 className="bazar-sec-title">Productos de alta demanda</h2></div>
+                    <div><span className="bazar-section-kicker">ALGO QUE TE VA A GUSTAR</span><h2 className="bazar-sec-title">Productos destacados</h2></div>
                     <span className="bazar-sec-hint">{filteredProducts.length} destacados</span>
                   </div>
 
@@ -427,69 +433,7 @@ export function BazarPage() {
                 </section>
               )}
 
-              {filteredStores.length > 0 && (
-                <section className="bazar-section" aria-label="Directorio de negocios">
-                  <div className="bazar-sec-head">
-                    <h2 className="bazar-sec-title">
-                      {activeCat === 'Todos' ? 'Catálogos y Tiendas del Bazar' : `Tiendas en ${activeCat}`}
-                    </h2>
-                    <span className="bazar-sec-hint">
-                      {filteredStores.length} {filteredStores.length === 1 ? 'negocio' : 'negocios'}
-                    </span>
-                  </div>
 
-                  <div className="bazar-store-grid">
-                    {filteredStores.map((s) => (
-                      <article key={s.slug} className="bazar-store-card">
-                        <a
-                          href={s.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="bazar-store-card__media"
-                          aria-label={`Abrir catálogo de ${s.name}`}
-                        >
-                          <BazarImage src={s.image} alt={`Vista de ${s.name}`} loading="lazy" />
-                          <span className="bazar-store-card__badge">{s.verifiedLabel}</span>
-                        </a>
-                        <div className="bazar-store-card__body">
-                          <div className="bazar-store-card__top">
-                            <BazarImage
-                              src={s.avatar}
-                              alt=""
-                              width={40}
-                              height={40}
-                              className="bazar-store-card__avatar"
-                            />
-                            <div>
-                              <h3>{s.name}</h3>
-                              <p className="bazar-store-card__meta">
-                                {s.category} · {s.city}
-                              </p>
-                            </div>
-                          </div>
-                          <p className="bazar-store-card__desc">{s.tagline}</p>
-                          <ul className="bazar-store-card__tags">
-                            {s.highlights.map((h) => (
-                              <li key={h}>{h}</li>
-                            ))}
-                          </ul>
-                          <div className="bazar-store-card__foot">
-                            <span className="bazar-store-card__delivery">{s.deliveryLabel}</span>
-                            <a
-                              href={s.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn bazar-btn-sky btn--small"
-                            >
-                              Ir a la tienda <Icon name="external" size={14} />
-                            </a>
-                          </div>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                </section>
-              )}
             </>
           )}
         </div>

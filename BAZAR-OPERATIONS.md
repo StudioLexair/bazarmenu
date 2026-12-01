@@ -36,3 +36,17 @@
 - Comprobar un débito BAZ y su movimiento de ledger al cambiar estilo desde el agente.
 - Validar una respuesta externa real solo con una clave de proveedor destinada a esa prueba.
 - Mantener protegidos y rotar los tokens operativos compartidos por archivos. No son necesarios tokens de Telegram para este despliegue.
+
+## v20: billetera y administración independiente
+
+- Aplicar una sola vez `migration_bazar_v7_exchange.sql` y `migration_bazar_v8_admin_operations.sql` después de v6. No reinician saldos ni modifican StockDesk.
+- `/panel` es exclusivamente comercial, incluso si su propietario tiene rol ADMIN. `/admin` en Bazar carga solo la administración de Bazar, no el panel general de Studio.
+- El acceso administrativo se verifica con `is_admin()` (rol de servidor). Las RPC de asignación de saldos y acreditación requieren ese mismo rol; no se usa una comparación de correo en el frontend.
+- Intercambio autorizado: **1 BAZR ↔ 10 BAZ**, sin comisión ni bono de recarga. Solo para el propietario autenticado, con bloqueo de fila y transacción única. La conversión cambia los días de permanencia y genera dos movimientos con la misma referencia.
+- Precisión: BAZR a centésimas; BAZ de origen en múltiplos de 0.10 para evitar pérdidas/ganancias por redondeo. No se permiten saldos negativos, negocios suspendidos ni importes inválidos.
+- Cada intercambio exige un UUID de idempotencia. Tras un error de red, el frontend conserva la referencia para reintentar sin volver a debitar.
+- La aprobación de una solicitud de recarga es idempotente: aprobar de nuevo la misma solicitud no repite ni crédito ni bono.
+- El conversor de monedas es una calculadora con tasa manual: **no es una fuente de cotizaciones en vivo ni mueve dinero**.
+- Se eliminan las gráficas de cotización y visitas con puntos inventados. La actividad muestra solo movimientos persistidos; el directorio no afirma tendencias/demanda sin analítica.
+- El borrado de un producto confirma la operación remota y retira solo esa tarjeta. Las recargas de datos posteriores preservan la interfaz, sin sustituirla por una pantalla de carga.
+- Mantener `migration_bazar_v5_tokenomics.sql` sin repetir: sigue conteniendo asignaciones históricas de saldos.

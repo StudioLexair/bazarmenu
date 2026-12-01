@@ -202,7 +202,7 @@ export interface BazarCreditEntry {
   id: string;
   business_id: string;
   wallet?: 'bazr' | 'baz';
-  kind: 'bono_prueba' | 'bono_baz' | 'recarga' | 'recarga_baz' | 'consumo_diario' | 'consumo_baz' | 'ajuste_admin' | 'referido' | 'solicitud_recarga';
+  kind: 'conversion' | 'bono_prueba' | 'bono_baz' | 'recarga' | 'recarga_baz' | 'consumo_diario' | 'consumo_baz' | 'ajuste_admin' | 'referido' | 'solicitud_recarga';
   amount_cup: number;
   days_delta: number;
   balance_after_cup: number;
@@ -953,8 +953,13 @@ export async function updateBazarPassword(newPassword: string): Promise<void> {
 export async function adminListBazarBusinesses(): Promise<BazarBusiness[]> {
   const sb = getSupabase();
   if (!sb) return [];
-  const { data } = await sb.from('bazar_businesses').select('*').order('created_at', { ascending: false }).limit(200);
-  return (data ?? []) as BazarBusiness[];
+  const rows: BazarBusiness[] = [];
+  for (let offset = 0; ; offset += 200) {
+    const { data, error } = await sb.from('bazar_businesses').select('*').order('created_at', { ascending: false }).order('id').range(offset, offset + 199);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []) as BazarBusiness[]);
+    if (!data || data.length < 200) return rows;
+  }
 }
 
 export async function adminListBazarRecharges(): Promise<(BazarCreditEntry & { business_name?: string; business_slug?: string })[]> {

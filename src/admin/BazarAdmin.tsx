@@ -38,6 +38,8 @@ export function BazarAdmin() {
       const [b, r] = await Promise.all([adminListBazarBusinesses(), adminListBazarRecharges()]);
       setBusinesses(b);
       setRecharges(r);
+    } catch (err) {
+      notifyAdminToast('err', err instanceof Error ? err.message : 'No pudimos cargar las cuentas.');
     } finally {
       setLoading(false);
     }
@@ -98,9 +100,9 @@ export function BazarAdmin() {
     <section className="adm-card">
       <div className="adm-section-head">
         <div>
-          <h2>Bazar · Comercios y Tokens (BAZR / BAZ)</h2>
+          <h2>Comercios y cuentas</h2>
           <p className="adm-small adm-muted">
-            Administra los negocios registrados en Bazar (bazarmenu.pages.dev), verifica tiendas, aprueba compras de tokens (1 BAZR = 10 BAZ) y ajusta saldos BAZR (100/día) y BAZ acumulativos.
+            Cuentas, comercios y solicitudes de recarga.
           </p>
         </div>
         <div className="btn-row">
