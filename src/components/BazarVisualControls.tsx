@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { BAZAR_COUNTRIES } from '../lib/bazar';
-import { Icon } from './Icon';
+import { BazarIcon as Icon } from './BazarIcon';
 
 export function CountryFlagIcon({ code, size = 20 }: { code: string; size?: number }) {
   const cid = useId();

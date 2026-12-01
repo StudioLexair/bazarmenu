@@ -6,7 +6,7 @@ import { signInBazarMerchant, signOutBazarMerchant } from '../lib/bazar';
 import { bazarPath } from '../lib/bazarHost';
 import { getSupabase } from '../lib/supabase';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
-import { Icon } from './Icon';
+import { BazarIcon as Icon } from './BazarIcon';
 
 export function BazarAccederPage() {
   useBazarHead('Acceder a mi negocio · Bazar');

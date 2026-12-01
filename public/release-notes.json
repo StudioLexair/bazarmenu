@@ -1,14 +1,13 @@
 {
-  "version": "2026.12.01-bazar-v18.4",
-  "releasedAt": "2026-12-01T16:20:00Z",
+  "version": "2026.12.01-bazar-v19.0",
+  "releasedAt": "2026-12-01T16:54:23.602645+00:00",
   "mandatory": false,
-  "title": "Bazar independiente: acceso, agente y PWA",
-  "description": "CORS para los dominios y previews de Bazar, identidad independiente, manifiesto propio y configuración privada del Modo Agente sin alterar la separación de Studio Lexair.",
+  "title": "Bazar: iconos renovados e interfaz estable",
+  "description": "Iconografía coherente, categorías sin saltos de texto, búsqueda más clara y portada adaptable a móvil y escritorio.",
   "features": [
-    "Registro y operaciones autorizados desde bazarmenu.pages.dev y bazar.ddns.net",
-    "Modo Agente ejecuta antes de consultar una API externa, con timeout y proxy autenticado",
-    "Claves de comerciantes aisladas del catálogo público mediante RLS",
-    "Protección de billeteras frente a escrituras directas del cliente",
-    "Marca, condiciones e iconos propios de Bazar; /bazar de Studio conserva 404 y noindex"
+    "Iconos SVG propios de Bazar en categorías, panel, agente y vitrinas",
+    "Selección de categorías con tipografía y dimensiones constantes",
+    "Vista completa de categorías y navegación mediante teclado",
+    "Portada compacta, buscador limpio y tarjetas adaptables sin brillo neón"
   ]
 }

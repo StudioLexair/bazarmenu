@@ -15,7 +15,7 @@ import { bazarPath } from '../lib/bazarHost';
 import { getSupabase } from '../lib/supabase';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { CategoryIconSelect, CountryFlagIcon, CountryFlagSelect } from './BazarVisualControls';
-import { Icon } from './Icon';
+import { BazarIcon as Icon } from './BazarIcon';
 
 const REG_CATEGORIES = BAZAR_CATEGORIES.filter((c) => c.id !== 'Todos') as readonly {
   id: Exclude<BazarCategory, 'Todos'>;

@@ -14,7 +14,7 @@ import {
 import { bazarPath } from '../lib/bazarHost';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { CurrencyBadgeIcon } from './BazarVisualControls';
-import { Icon } from './Icon';
+import { BazarIcon as Icon } from './BazarIcon';
 
 interface CartRow {
   product: BazarProduct;

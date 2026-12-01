@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { whatsappLink } from '../content';
 import { bazarPath, isStandaloneBazarHost } from '../lib/bazarHost';
-import { Icon } from './Icon';
+import { BazarIcon as Icon } from './BazarIcon';
 import { SiteAds } from './SiteAds';
 
 export function useBazarHead(title: string) {

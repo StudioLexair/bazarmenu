@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { CUBA_PROVINCE_COORDS } from '../lib/bazar';
-import { Icon } from './Icon';
+import { BazarIcon as Icon } from './BazarIcon';
 
 const PIN_HTML = `
   <div style="width:32px;height:40px;display:grid;place-items:center;filter:drop-shadow(0 4px 8px rgba(2,132,199,0.45));">

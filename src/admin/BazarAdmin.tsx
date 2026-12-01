@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { BAZAR_PRIMARY_URL } from '../lib/bazarHost';
-import { Icon } from '../components/Icon';
+import { BazarIcon as Icon } from '../components/BazarIcon';
 import {
   adminApplyBazarCredit,
   adminListBazarBusinesses,

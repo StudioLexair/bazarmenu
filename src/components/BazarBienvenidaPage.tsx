@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { bazarPath } from '../lib/bazarHost';
 import { BazarFooter, BazarSubHeader, useBazarHead } from './BazarChrome';
 import { BazTokenIcon, BazrTokenIcon } from './BazarVisualControls';
-import { Icon } from './Icon';
+import { BazarIcon as Icon } from './BazarIcon';
 
 export function BazarBienvenidaPage() {
   useBazarHead('¡Bienvenido a Bazar!');

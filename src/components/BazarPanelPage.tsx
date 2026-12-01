@@ -63,7 +63,7 @@ import {
   CountryFlagSelect,
   CurrencyBadgeIcon,
 } from './BazarVisualControls';
-import { Icon } from './Icon';
+import { BazarIcon as Icon } from './BazarIcon';
 
 type PanelTab =
   | 'dashboard'

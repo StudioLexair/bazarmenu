@@ -92,7 +92,7 @@ describe('navegación y páginas', () => {
         screen.getAllByRole('link').filter((el) => el.getAttribute('href') === 'https://yoleshop.ddns.net/').length,
       ).toBeGreaterThan(0);
       expect(container.querySelectorAll('.bazar-cat-chip').length).toBeGreaterThanOrEqual(45);
-      expect(screen.getByRole('link', { name: /\+ Publicar negocio/ })).toHaveAttribute('href', '/registro');
+      expect(screen.getByRole('link', { name: /Publicar negocio/ })).toHaveAttribute('href', '/registro');
       expect(screen.getByRole('link', { name: 'Acceder' })).toHaveAttribute('href', '/acceder');
 
       fireEvent.click(screen.getByRole('button', { name: 'Dulcería' }));

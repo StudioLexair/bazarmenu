@@ -15,7 +15,7 @@ import {
 import { buildAgentPlan, enhanceTextWithUserApi, type AgentPlan } from '../lib/bazarAgent';
 import { formatCup } from '../data/repo';
 import { BazTokenIcon } from './BazarVisualControls';
-import { Icon } from './Icon';
+import { BazarIcon as Icon } from './BazarIcon';
 
 interface ChatTurn {
   id: string;
