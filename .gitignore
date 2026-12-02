@@ -11,3 +11,4 @@ ci-results/
 .wrangler/
 bazar-app/.wrangler/
 __pycache__/
+dist-e2e-local/

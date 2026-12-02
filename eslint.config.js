@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist-bazar/**', 'node_modules/**', 'supabase/functions/**', 'scripts/**', 'public/**', 'ci-results/**'] },
+  { ignores: ['dist-bazar/**', 'dist-e2e-local/**', 'node_modules/**', 'supabase/functions/**', 'scripts/**', 'public/**', 'ci-results/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

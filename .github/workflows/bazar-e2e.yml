@@ -1,0 +1,115 @@
+name: Bazar - E2E aislado (Supabase local desechable)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bazar-e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-isolated:
+    name: GoTrue + PostgREST + Edge Function + navegador (local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0
+      - name: Configurar stack local (confirmación de correo obligatoria; sin proyecto remoto)
+        run: |
+          supabase init --force
+          python3 - <<'PY'
+          import re, pathlib
+          p = pathlib.Path('supabase/config.toml'); s = p.read_text()
+          def section_set(s, section, key, value):
+              m = re.search(r'(?ms)^\[' + re.escape(section) + r'\]\n(.*?)(?=^\[|\Z)', s)
+              assert m, section
+              body = m.group(1)
+              if re.search(r'(?m)^' + key + r'\s*=', body):
+                  body = re.sub(r'(?m)^' + key + r'\s*=.*$', f'{key} = {value}', body, count=1)
+              else:
+                  body = f'{key} = {value}\n' + body
+              return s[:m.start(1)] + body + s[m.end(1):]
+          s = section_set(s, 'auth', 'site_url', '"http://localhost:4173"')
+          s = section_set(s, 'auth.email', 'enable_confirmations', 'true')
+          s = section_set(s, 'auth.rate_limit', 'email_sent', '1000')
+          p.write_text(s)
+          print(re.findall(r'(?m)^(site_url|enable_confirmations|email_sent)\s*=.*$', s))
+          PY
+      - name: Arrancar Supabase local
+        run: supabase start -x studio,imgproxy,realtime,storage-api,logflare,vector
+      - name: Exportar URLs y claves locales desechables
+        run: |
+          supabase status -o env | grep -E '^(API_URL|DB_URL|ANON_KEY|SERVICE_ROLE_KEY|INBUCKET_URL|MAILPIT_URL)=' | sed 's/"//g' >> "$GITHUB_ENV"
+          supabase status -o env | grep -oE '^[A-Z_]+=' | tr '\n' ' '
+      - name: Aplicar esquema canónico y migraciones 001→004 (dos veces, idempotentes)
+        run: |
+          psql "$DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -q -f infra/bazar/core-schema.sql
+          for pass in 1 2; do
+            for f in $(ls infra/bazar/migrations/*.sql | sort); do psql "$DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -q -f "$f"; done
+          done
+          psql "$DB_URL" --no-psqlrc -c "notify pgrst, 'reload schema'"
+      - name: Servir la Edge Function bazar-merchant (local, sin desplegar)
+        run: |
+          nohup supabase functions serve bazar-merchant > /tmp/functions.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/functions/v1/bazar-merchant?action=nada" -H "apikey: $ANON_KEY" -H "authorization: Bearer $ANON_KEY" -H 'content-type: application/json' -d '{}' || true)
+            if [ "$code" = "400" ]; then echo "Edge Function lista"; break; fi
+            sleep 2
+          done
+          test "$code" = "400"
+      - name: E2E API (GoTrue real, JWT real, Edge Function, RLS, cobros, pedidos)
+        run: |
+          mkdir -p ci-results
+          node tests/e2e/bazar-isolated.mjs | tee ci-results/e2e-api.log
+          echo "BAZAR_E2E_SLUG=$(tail -n 1 ci-results/e2e-api.log | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).businessSlug))")" >> "$GITHUB_ENV"
+      - name: Reconciliación de billeteras tras el E2E
+        run: |
+          bad=$(psql "$DB_URL" --no-psqlrc -Atq -c "select count(*) from public.bazar_wallet_reconciliation(null) where drift <> 0 or chain_breaks <> 0 or not mirror_ok")
+          total=$(psql "$DB_URL" --no-psqlrc -Atq -c "select count(*) from public.bazar_wallet_reconciliation(null)")
+          echo "wallets=$total con_desviacion=$bad"
+          test "$bad" = "0"
+          echo "PASS E2E-08 reconciliation after the real E2E: 0/$total wallets with drift"
+      - name: Compilar la app apuntando al stack local y servirla
+        run: |
+          export BAZAR_E2E_LOCAL_CORE_URL="$API_URL" BAZAR_E2E_LOCAL_CORE_KEY="$ANON_KEY"
+          npx vite build --config vite.config.bazar.ts
+          grep -q "$API_URL" dist-e2e-local/assets/*.js
+          if grep -q 'fqlmqdahkximswkknddd' dist-e2e-local/assets/*.js; then echo 'build E2E apunta a producción'; exit 1; fi
+          nohup npx vite preview --config vite.config.bazar.ts --host 127.0.0.1 --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
+      - name: E2E navegador (Chromium)
+        run: |
+          npx playwright install --with-deps chromium
+          BAZAR_E2E_URL=http://127.0.0.1:4173 node tests/e2e/bazar-isolated-browser.mjs
+      - name: Registros para diagnóstico
+        if: failure()
+        run: |
+          tail -n 120 /tmp/functions.log || true
+          tail -n 40 /tmp/preview.log || true
+          docker ps --format '{{.Names}}' | grep -E 'auth|edge|kong' | while read c; do echo "== $c"; docker logs --tail 60 "$c" 2>&1; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: bazar-e2e-isolated
+          path: ci-results/
+          if-no-files-found: ignore
+      - name: Detener stack
+        if: always()
+        run: supabase stop --no-backup
