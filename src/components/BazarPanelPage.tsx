@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { backfillThumbnails } from '../lib/bazarThumbBackfill';
 import QRCode from 'qrcode';
 import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
@@ -200,28 +201,24 @@ export function BazarPanelPage() {
   }, [biz?.id, reloadStoreData, flash]);
 
   // P4: lists show ≤ 20 KB thumbnails. The owner's browser derives missing ones from existing photos (free, no BAZ);
-  // original images are never modified. Each product is attempted once per session to avoid retry loops.
+  // original images are never modified. L-05: every pending product is processed, failed saves are retried and,
+  // if they still fail, released so the next data reload retries them; undecodable photos are not retried.
   const thumbAttempted = useRef(new Set<string>());
+  const thumbRunning = useRef(false);
   useEffect(() => {
     const businessId = biz?.id;
-    if (!businessId) return;
-    const pending = products.filter(p => p.image_url && !p.thumb_url && !thumbAttempted.current.has(p.id)).slice(0, 20);
-    if (!pending.length) return;
-    for (const p of pending) thumbAttempted.current.add(p.id);
-    void (async () => {
-      const items: { id: string; thumb_url: string }[] = [];
-      for (const p of pending) {
-        const thumb = await makeBazarThumbnail(p.image_url);
-        if (thumb) items.push({ id: p.id, thumb_url: thumb });
-      }
-      if (!items.length) return;
-      await saveBazarProductThumbs(businessId, items);
-      const byId = new Map(items.map(i => [i.id, i.thumb_url]));
-      if (activeBusinessRef.current === businessId) setProducts(prev => prev.map(p => byId.has(p.id) ? { ...p, thumb_url: byId.get(p.id) } : p));
-    })().catch((error: unknown) => {
+    if (!businessId || thumbRunning.current) return;
+    if (!products.some(p => p.image_url && !p.thumb_url && !thumbAttempted.current.has(p.id))) return;
+    thumbRunning.current = true;
+    void backfillThumbnails(products, thumbAttempted.current, {
+      make: makeBazarThumbnail,
+      save: (items) => saveBazarProductThumbs(businessId, items),
+    }).then((byId) => {
+      if (byId.size && activeBusinessRef.current === businessId) setProducts(prev => prev.map(p => byId.has(p.id) ? { ...p, thumb_url: byId.get(p.id) } : p));
+    }).catch((error: unknown) => {
       // Non-blocking: the storefront keeps showing the full photo until a thumbnail exists.
       console.warn('Bazar: miniaturas pendientes', error instanceof Error ? error.message : error);
-    });
+    }).finally(() => { thumbRunning.current = false; });
   }, [biz?.id, products]);
 
   useEffect(() => {

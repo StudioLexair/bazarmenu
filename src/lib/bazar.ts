@@ -233,6 +233,17 @@ export const BAZAR_PUBLIC_BUSINESS_COLUMNS = [
 export type BazarPublicBusiness = Pick<BazarBusiness, (typeof BAZAR_PUBLIC_BUSINESS_COLUMNS)[number]>;
 
 export const BAZAR_PRODUCT_COLUMNS = 'id,business_id,store_category_id,bazar_category,title,description,price_cup,compare_price_cup,currency,image_url,stock_qty,variants,is_featured,active,sort_order,created_at,updated_at';
+/**
+ * L-08: explicit column lists instead of select('*'), so a future private column is never downloaded by accident and
+ * orders/ledger omit internal hashes and keys. They mirror the TypeScript interfaces above.
+ */
+export const BAZAR_BUSINESS_COLUMNS = 'id,owner_id,slug,name,description,categories,catalog_mode,external_url,logo_url,cover_url,country,province,municipality,address,lat,lng,orders_phone,whatsapp_phone,calls_phone,phone_country,contact_email,delivery_enabled,pickup_enabled,currency,usd_rate,currencies_json,accent_color,specialty_badge,socials_json,billing_json,notifications_json,schedule_text,marquee_text,plan_tier,credits_cup,daily_rate_cup,bazr_credits,bazr_daily_rate,baz_credits,store_style,agent_config_json,trial_ends_at,active_until,last_deduction_at,status,verified,is_listed,views_count,orders_count,referral_code,created_at,updated_at';
+/** Owner panel: includes the full image_url, needed to edit the photo and to derive missing thumbnails. */
+export const BAZAR_OWNER_PRODUCT_COLUMNS = 'id,business_id,store_category_id,bazar_category,title,description,price_cup,compare_price_cup,currency,image_url,thumb_url,has_image,stock_qty,variants,is_featured,active,sort_order,created_at,updated_at';
+export const BAZAR_CATEGORY_COLUMNS = 'id,business_id,name,sort_order,active,created_at';
+export const BAZAR_ORDER_COLUMNS = 'id,business_id,customer_name,customer_phone,fulfillment,delivery_address,notes,items,total_cup,status,created_at';
+export const BAZAR_LEDGER_COLUMNS = 'id,business_id,wallet,kind,amount_cup,days_delta,balance_after_cup,cycle_id,reference,note,status,created_at';
+
 /** Public lists: thumbnail + has_image instead of the full Base64 image_url. */
 export const BAZAR_PRODUCT_LIST_COLUMNS = 'id,business_id,store_category_id,bazar_category,title,description,price_cup,compare_price_cup,currency,thumb_url,has_image,stock_qty,variants,is_featured,active,sort_order,created_at,updated_at';
 export const BAZAR_DIRECTORY_PAGE_SIZE = 60;
@@ -805,7 +816,7 @@ export async function fetchBazarStoreBySlug(slug: string): Promise<{
     // Not public: RLS only returns the row to its signed-in owner or an admin.
     const { data: ownRows, error: ownError } = await sb
       .from('bazar_businesses')
-      .select('*')
+      .select(BAZAR_BUSINESS_COLUMNS)
       .eq('slug', cleanSlug)
       .limit(1)
       .overrideTypes<BazarBusiness[], { merge: false }>();
@@ -828,7 +839,7 @@ export async function fetchBazarStoreBySlug(slug: string): Promise<{
   if (cats.error) throw new Error('No pudimos cargar el catálogo de la tienda.');
 
   if (!paused) {
-    void sb.rpc('bazar_increment_view', { p_slug: business.slug }).then(() => undefined, () => undefined);
+    if (shouldCountView(business.slug)) void sb.rpc('bazar_increment_view', { p_slug: business.slug }).then(() => undefined, () => undefined);
   }
 
   return { business, categories: cats.data ?? [], products: prods.products, paused, hasMoreProducts: prods.hasMore };
@@ -895,7 +906,7 @@ export async function fetchMerchantBusinesses(): Promise<BazarBusiness[]> {
 
   const { data } = await sb
     .from('bazar_businesses')
-    .select('*')
+    .select(BAZAR_BUSINESS_COLUMNS)
     .eq('owner_id', uid)
     .order('created_at', { ascending: true });
 
@@ -944,11 +955,13 @@ export async function fetchMerchantStoreData(businessId: string): Promise<{
   if (!sb) return { categories: [], products: [], orders: [], ledger: [] };
 
   const [cRes, pRes, oRes, lRes] = await Promise.all([
-    sb.from('bazar_store_categories').select('*').eq('business_id', businessId).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
-    sb.from('bazar_products').select('*').eq('business_id', businessId).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
-    sb.from('bazar_orders').select('*').eq('business_id', businessId).order('created_at', { ascending: false }).limit(80),
-    sb.from('bazar_credit_ledger').select('*').eq('business_id', businessId).order('created_at', { ascending: false }).limit(80),
+    sb.from('bazar_store_categories').select(BAZAR_CATEGORY_COLUMNS).eq('business_id', businessId).order('sort_order', { ascending: true }).order('created_at', { ascending: true }),
+    sb.from('bazar_products').select(BAZAR_OWNER_PRODUCT_COLUMNS).eq('business_id', businessId).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+    sb.from('bazar_orders').select(BAZAR_ORDER_COLUMNS).eq('business_id', businessId).order('created_at', { ascending: false }).limit(80),
+    sb.from('bazar_credit_ledger').select(BAZAR_LEDGER_COLUMNS).eq('business_id', businessId).order('created_at', { ascending: false }).limit(80),
   ]);
+  // Errors are surfaced (the panel shows a retry message) instead of silently rendering an empty store.
+  if (cRes.error || pRes.error || oRes.error || lRes.error) throw new Error('No pudimos cargar los datos de la tienda.');
 
   return {
     categories: (cRes.data ?? []) as BazarStoreCategory[],
@@ -1261,7 +1274,7 @@ export async function adminListBazarBusinesses(): Promise<BazarBusiness[]> {
   if (!sb) return [];
   const rows: BazarBusiness[] = [];
   for (let offset = 0; ; offset += 200) {
-    const { data, error } = await sb.from('bazar_businesses').select('*').order('created_at', { ascending: false }).order('id').range(offset, offset + 199);
+    const { data, error } = await sb.from('bazar_businesses').select(BAZAR_BUSINESS_COLUMNS).order('created_at', { ascending: false }).order('id').range(offset, offset + 199);
     if (error) throw new Error(error.message);
     rows.push(...(data ?? []) as BazarBusiness[]);
     if (!data || data.length < 200) return rows;
@@ -1272,7 +1285,7 @@ export async function adminListBazarRecharges(): Promise<(BazarCreditEntry & { b
   const sb = getSupabase();
   if (!sb) return [];
   const [{ data: entries }, { data: bizs }] = await Promise.all([
-    sb.from('bazar_credit_ledger').select('*').eq('kind', 'solicitud_recarga').order('created_at', { ascending: false }).limit(100),
+    sb.from('bazar_credit_ledger').select(BAZAR_LEDGER_COLUMNS).eq('kind', 'solicitud_recarga').order('created_at', { ascending: false }).limit(100),
     sb.from('bazar_businesses').select('id,name,slug'),
   ]);
   const map = new Map(((bizs ?? []) as { id: string; name: string; slug: string }[]).map((b) => [b.id, b]));
@@ -1333,4 +1346,17 @@ export async function adminWalletReconciliation(): Promise<BazarWalletReconcilia
   const { data, error } = await sb.rpc('bazar_wallet_reconciliation');
   if (error) throw walletRpcError(error, 'No se pudo conciliar el libro contable.');
   return (data ?? []) as BazarWalletReconciliationRow[];
+}
+
+/** L-06: one view per store and browser session (the database also caps views per store and minute). */
+export function shouldCountView(slug: string, storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof sessionStorage === 'undefined' ? null : sessionStorage): boolean {
+  const key = `bazar:view:${slug}`;
+  try {
+    if (!storage) return true;
+    if (storage.getItem(key)) return false;
+    storage.setItem(key, '1');
+  } catch {
+    // Private mode / storage disabled: count it; the server-side cap still applies.
+  }
+  return true;
 }
