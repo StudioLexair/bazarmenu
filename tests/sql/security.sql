@@ -396,3 +396,169 @@ do $$ begin
   raise notice 'PASS WAL-06 reconciliation detects a balance change without ledger delta';
 end $$;
 rollback;
+
+-- =====================================================================================================
+-- P2 registration / provisioning (migration 003). GoTrue itself (e-mail delivery, JWT signing) is not
+-- available here: auth.users.email_confirmed_at stands for "GoTrue verified this e-mail".
+-- =====================================================================================================
+create or replace function pg_temp.provision(p_req text, p_payload jsonb, p_terms text default '2026-12-01') returns jsonb language sql as $$
+  select public.bazar_provision_business(p_req::uuid, p_payload, p_terms, '2026-12-01')
+$$;
+grant execute on function pg_temp.provision(text,jsonb,text) to authenticated;
+create or replace function pg_temp.expect_provision_error(p_req text, p_payload jsonb, p_expected text, p_terms text default '2026-12-01')
+returns void language plpgsql as $$
+begin
+  perform public.bazar_provision_business(p_req::uuid, p_payload, p_terms, '2026-12-01');
+  raise exception 'FAIL REG: accepted % (expected "%")', p_payload, p_expected;
+exception when invalid_parameter_value or insufficient_privilege then
+  if sqlerrm not like '%' || p_expected || '%' then raise exception 'FAIL REG: wrong error "%" (expected "%")', sqlerrm, p_expected; end if;
+end $$;
+grant execute on function pg_temp.expect_provision_error(text,jsonb,text,text) to authenticated;
+
+-- REG-01 an unverified e-mail cannot provision anything.
+begin;
+insert into auth.users(id,email,email_confirmed_at) values ('00000000-0000-4000-8000-000000000004','new@test.invalid',null);
+set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000004');
+select pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000001', '{"name":"Nueva tienda","phone":"+53 5555 1234"}', 'Confirma tu correo');
+reset role;
+do $$ begin
+  if exists (select 1 from public.bazar_businesses where owner_id = '00000000-0000-4000-8000-000000000004')
+     or exists (select 1 from public.bazar_welcome_grants where owner_id = '00000000-0000-4000-8000-000000000004') then
+    raise exception 'FAIL REG-01: rows created for an unverified account';
+  end if;
+  raise notice 'PASS REG-01 unverified e-mail cannot provision (no business, no bonus)';
+end $$;
+rollback;
+
+-- REG-02..04 verified provisioning is atomic, idempotent, bonus once, limited.
+begin;
+insert into auth.users(id,email,email_confirmed_at) values
+  ('00000000-0000-4000-8000-000000000004','new@test.invalid',now()),
+  ('00000000-0000-4000-8000-000000000005','late@test.invalid',now()),
+  ('00000000-0000-4000-8000-000000000006','studio.lexair@gmail.com',now());
+set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000004');
+do $$ declare r jsonb; again jsonb; v_id uuid; begin
+  r := pg_temp.provision('70000000-0000-4000-8000-000000000002', '{"name":"Nueva Tienda Ñandú","phone":"+53 5555 1234","category":"Moda","agent_config_json":{"x":1},"baz_credits":999999}');
+  v_id := (r ->> 'id')::uuid;
+  if (r ->> 'welcome_bonus')::boolean is not true or (r ->> 'replayed')::boolean or (r ->> 'baz_credits')::numeric <> 7000
+     or (r ->> 'bazr_credits')::numeric <> 700 or r ->> 'status' <> 'activo' or r ->> 'slug' <> 'nueva-tienda-nandu' or r ? 'agent_config_json'
+     or r ->> 'owner_id' <> '00000000-0000-4000-8000-000000000004' or r ->> 'contact_email' <> 'new@test.invalid' then
+    raise exception 'FAIL REG-02: unexpected business %', r;
+  end if;
+  again := pg_temp.provision('70000000-0000-4000-8000-000000000002', '{"name":"Otra cosa","phone":"+53 5555 1234"}');
+  if (again ->> 'id')::uuid <> v_id or (again ->> 'replayed')::boolean is not true then raise exception 'FAIL REG-02: replay created %', again; end if;
+  if (select count(*) from public.bazar_businesses where owner_id = auth.uid()) <> 1 then raise exception 'FAIL REG-02: duplicate business'; end if;
+  raise notice 'PASS REG-02 verified owner provisioned atomically (700 BAZR + 7000 BAZ), client balances ignored, replay returns the same business';
+end $$;
+reset role; select pg_temp.as_user('00000000-0000-4000-8000-000000000003');
+do $$ declare v_id uuid := (select id from public.bazar_businesses where owner_id = '00000000-0000-4000-8000-000000000004'); begin
+  if (select count(*) from public.bazar_credit_ledger where business_id = v_id and operation_id is not null) <> 2
+     or (select count(*) from public.bazar_store_categories where business_id = v_id and name = 'Destacados') <> 1
+     or (select count(*) from public.bazar_terms_acceptances where business_id = v_id and terms_version = '2026-12-01' and context = 'registro') <> 1
+     or (select count(*) from public.bazar_provisioning_requests where business_id = v_id) <> 1
+     or (select business_id from public.bazar_welcome_grants where owner_id = '00000000-0000-4000-8000-000000000004') <> v_id
+     or exists (select 1 from public.bazar_wallet_reconciliation(v_id) where drift <> 0 or chain_breaks <> 0 or not mirror_ok) then
+    raise exception 'FAIL REG-02: ledger/category/acceptance/reconciliation incomplete';
+  end if;
+  raise notice 'PASS REG-02 welcome ledger, default category and versioned legal acceptance written in the same transaction; wallet reconciles';
+end $$;
+set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000004');
+do $$ declare r jsonb; begin
+  r := pg_temp.provision('70000000-0000-4000-8000-000000000003', '{"name":"Segunda tienda","phone":"+53 5555 1234"}');
+  if (r ->> 'welcome_bonus')::boolean or (r ->> 'baz_credits')::numeric <> 0 or (r ->> 'bazr_credits')::numeric <> 0 or r ->> 'status' <> 'pausado' then
+    raise exception 'FAIL REG-03: second business received a bonus %', r;
+  end if;
+  perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000004', '{"name":"Tercera tienda","phone":"+53 5555 1234"}', 'cada 24 horas');
+  raise notice 'PASS REG-03 welcome bonus once per owner; at most 2 new businesses per 24 h';
+end $$;
+-- Owner 2 already had businesses before 003 (backfilled welcome grant) and owns 2 of the seed stores.
+select pg_temp.as_user('00000000-0000-4000-8000-000000000002');
+do $$ declare r jsonb; begin
+  r := pg_temp.provision('70000000-0000-4000-8000-000000000005', '{"name":"Tercera de owner2","phone":"+53 5555 1234"}');
+  if (r ->> 'welcome_bonus')::boolean or (r ->> 'baz_credits')::numeric <> 0 then raise exception 'FAIL REG-04: existing owner got a second bonus %', r; end if;
+  perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000006', '{"name":"Cuarta de owner2","phone":"+53 5555 1234"}', 'máximo de 3 negocios');
+  perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000002', '{"name":"Robada","phone":"+53 5555 1234"}', 'ya utilizada');
+  raise notice 'PASS REG-04 existing owners never get a second bonus; 3 businesses per account; request ids cannot be reused across owners';
+end $$;
+-- Validation failures leave nothing behind (the bonus is not consumed).
+select pg_temp.as_user('00000000-0000-4000-8000-000000000005');
+do $$ declare r jsonb; begin
+  perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000007', '{"name":"Tienda","phone":"12"}', 'teléfono');
+  perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000007', '{"name":"X","phone":"+53 5555 1234"}', 'nombre');
+  perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000007', '{"name":"Tienda","slug":"test-store-one","phone":"+53 5555 1234"}', 'ya está en uso');
+  perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000007', '{"name":"Tienda","slug":"admin","phone":"+53 5555 1234"}', 'no está disponible');
+  perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000007', '{"name":"Tienda","catalog_mode":"external","external_url":"javascript:alert(1)","phone":"+53 5555 1234"}', 'https://');
+  perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000007', '{"name":"Tienda","phone":"+53 5555 1234"}', 'cambiaron', '2020-01-01');
+  perform pg_temp.expect_provision_error(null, '{"name":"Tienda","phone":"+53 5555 1234"}', 'Referencia');
+  if exists (select 1 from public.bazar_businesses where owner_id = auth.uid()) then raise exception 'FAIL REG-05: partial business'; end if;
+  r := pg_temp.provision('70000000-0000-4000-8000-000000000007', '{"name":"Test store one","phone":"+53 5555 1234"}');
+  if (r ->> 'welcome_bonus')::boolean is not true or r ->> 'slug' = 'test-store-one' or r ->> 'slug' !~ '^test-store-one-[0-9a-f]{4}$' then
+    raise exception 'FAIL REG-05: bonus consumed by a failed attempt or slug collision not resolved %', r;
+  end if;
+  raise notice 'PASS REG-05 validation (phone, name, taken/reserved slug, URL scheme, legal version, request id) rejects without partial rows; auto slug de-duplicated';
+end $$;
+-- Administrative starter balance by role, never by e-mail.
+select pg_temp.as_user('00000000-0000-4000-8000-000000000006');
+do $$ declare r jsonb; begin
+  r := pg_temp.provision('70000000-0000-4000-8000-000000000008', '{"name":"Correo famoso","phone":"+53 5555 1234"}');
+  if (r ->> 'baz_credits')::numeric <> 7000 then raise exception 'FAIL REG-06: e-mail granted admin balance %', r; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000003');
+do $$ declare r jsonb; begin
+  r := pg_temp.provision('70000000-0000-4000-8000-000000000009', '{"name":"Tienda admin","phone":"+53 5555 1234"}');
+  if (r ->> 'baz_credits')::numeric <> 750000 or (r ->> 'bazr_credits')::numeric <> 75000 then raise exception 'FAIL REG-06: admin role ignored %', r; end if;
+  raise notice 'PASS REG-06 administrative starter balance decided by profiles.role, not by e-mail';
+end $$;
+rollback;
+
+-- REG-07 signup throttle is service-only and limits per IP and per e-mail.
+begin; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ begin
+  perform public.bazar_signup_throttle(repeat('a', 64), repeat('b', 64));
+  raise exception 'FAIL REG-07: authenticated user can call the throttle';
+exception when insufficient_privilege then raise notice 'PASS REG-07 throttle not callable by users';
+end $$;
+reset role; set local role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+do $$ declare i integer; ok boolean; begin
+  for i in 1..5 loop
+    ok := public.bazar_signup_throttle(repeat('a', 64), md5(i::text) || md5(i::text));
+    if not ok then raise exception 'FAIL REG-07: attempt % from one IP rejected', i; end if;
+  end loop;
+  if public.bazar_signup_throttle(repeat('a', 64), repeat('f', 64)) then raise exception 'FAIL REG-07: 6th attempt per IP accepted'; end if;
+  for i in 1..3 loop
+    ok := public.bazar_signup_throttle(md5(i::text) || md5(i::text), repeat('e', 64));
+    if not ok then raise exception 'FAIL REG-07: e-mail attempt % rejected', i; end if;
+  end loop;
+  if public.bazar_signup_throttle(repeat('c', 64), repeat('e', 64)) then raise exception 'FAIL REG-07: 4th attempt per e-mail accepted'; end if;
+  raise notice 'PASS REG-07 signup throttle: 5 per IP per hour, 3 per e-mail per 24 h';
+end $$;
+rollback;
+
+-- REG-08 grants: provisioning bookkeeping is private; legal versions are public; acceptances owner-only.
+begin; set local role anon;
+do $$ begin
+  if (select count(*) from public.bazar_legal_versions) <> 2 then raise exception 'FAIL REG-08: legal versions not public'; end if;
+  begin perform public.bazar_provision_business(gen_random_uuid(), '{}', '2026-12-01', '2026-12-01');
+        raise exception 'FAIL REG-08: anon can provision';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ declare t text; begin
+  foreach t in array array['bazar_welcome_grants', 'bazar_signup_attempts', 'bazar_provisioning_requests'] loop
+    begin execute format('select 1 from public.%I limit 1', t); raise exception 'FAIL REG-08: % readable', t;
+    exception when insufficient_privilege then null; end;
+  end loop;
+  begin insert into public.bazar_terms_acceptances (owner_id, terms_version, privacy_version, context)
+        values (auth.uid(), '2026-12-01', '2026-12-01', 'registro');
+        raise exception 'FAIL REG-08: direct acceptance insert';
+  exception when insufficient_privilege then null; end;
+  perform public.bazar_accept_legal('2026-12-01', '2026-12-01');
+  if (select count(*) from public.bazar_terms_acceptances) <> 1 then raise exception 'FAIL REG-08: acceptance not visible to owner'; end if;
+  raise notice 'PASS REG-08 provisioning tables private, legal versions public, acceptance recorded only through the versioned RPC';
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000002');
+do $$ begin
+  if (select count(*) from public.bazar_terms_acceptances) <> 0 then raise exception 'FAIL REG-08: other owner acceptance visible'; end if;
+end $$;
+rollback;

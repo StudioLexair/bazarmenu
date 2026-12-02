@@ -8,8 +8,6 @@ export type BazarStatus = 'activo' | 'por_vencer' | 'pausado' | 'suspendido';
 export type BazarOrderStatus = 'pendiente' | 'confirmado' | 'entregado' | 'cancelado';
 export type BazarStoreStyle = 'clasico' | 'shein' | 'temu' | 'amazon' | 'boutique';
 
-export const BAZAR_ADMIN_EMAIL = 'studio.lexair@gmail.com';
-
 export interface BazarAgentConfig {
   style?: BazarStoreStyle;
   api_endpoint?: string;
@@ -571,7 +569,11 @@ export async function checkBazarSlug(slug: string): Promise<{ slug: string; avai
   return (await r.json()) as { slug: string; available: boolean; reason?: string };
 }
 
-export interface BazarSignupPayload {
+/** Versions of the legal texts the merchant accepts; the server rejects any other version. */
+export const BAZAR_TERMS_VERSION = '2026-12-01';
+export const BAZAR_PRIVACY_VERSION = '2026-12-01';
+
+export interface BazarBusinessDraft {
   name: string;
   slug?: string;
   category: Exclude<BazarCategory, 'Todos'>;
@@ -581,55 +583,102 @@ export interface BazarSignupPayload {
   province: string;
   municipality: string;
   phone: string;
+}
+
+export interface BazarSignupPayload {
   email: string;
   password: string;
+  name: string;
+  phone: string;
+  /** Honeypot: real people never fill it. */
+  website?: string;
+  /** Milliseconds the form was open before submitting (anti-bot). */
+  elapsed_ms: number;
+  captcha_token?: string;
 }
 
-export async function registerBazarMerchant(payload: BazarSignupPayload): Promise<BazarBusiness> {
-  const sb = getSupabase();
-  if (!sb) throw new Error('El registro no está disponible sin conexión.');
-  const r = await fetch(`${BAZAR_FN_URL}?action=signup`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: SUPABASE_PUBLISHABLE_KEY,
-    },
-    body: JSON.stringify(payload),
-  });
-  const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; business?: BazarBusiness };
-  if (!r.ok || !j.business) {
-    throw new Error(j.error || 'No pudimos completar el registro.');
-  }
-  const signed = await sb.auth.signInWithPassword({
-    email: payload.email.trim().toLowerCase(),
-    password: payload.password,
-  });
-  if (signed.error) {
-    throw new Error('Negocio creado, pero no pudimos iniciar sesión automática. Entra desde Acceder.');
-  }
-  return j.business;
+export const BAZAR_SIGNUP_SENT_MESSAGE =
+  'Si el correo es válido, te enviamos un enlace de verificación. Ábrelo en este dispositivo para terminar de crear tu negocio. Si ya tenías cuenta, inicia sesión.';
+
+const BAZAR_DRAFT_KEY = 'bazar:registro:pendiente';
+
+/** The business form is kept locally (never the password) until the e-mail is verified. */
+export function saveBazarBusinessDraft(draft: BazarBusinessDraft, requestId: string) {
+  try { window.localStorage.setItem(BAZAR_DRAFT_KEY, JSON.stringify({ draft, requestId, savedAt: Date.now() })); }
+  catch (e) { console.warn('[bazar] no se pudo guardar el borrador de registro', e); }
 }
 
-export async function createBazarBusinessForSession(
-  payload: Omit<BazarSignupPayload, 'email' | 'password'>,
-): Promise<BazarBusiness> {
+export function loadBazarBusinessDraft(): { draft: BazarBusinessDraft; requestId: string } | null {
+  try {
+    const raw = window.localStorage.getItem(BAZAR_DRAFT_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { draft?: BazarBusinessDraft; requestId?: string; savedAt?: number };
+    if (!v.draft || typeof v.requestId !== 'string' || !v.savedAt || Date.now() - v.savedAt > 7 * 86400000) return null;
+    return { draft: v.draft, requestId: v.requestId };
+  } catch (e) {
+    console.warn('[bazar] borrador de registro ilegible', e);
+    return null;
+  }
+}
+
+export function clearBazarBusinessDraft() {
+  try { window.localStorage.removeItem(BAZAR_DRAFT_KEY); }
+  catch (e) { console.warn('[bazar] no se pudo limpiar el borrador de registro', e); }
+}
+
+/**
+ * Creates an unverified account. GoTrue e-mails the verification link; nothing is provisioned and no
+ * session is opened until the owner verifies. The answer is deliberately identical for new and existing e-mails.
+ */
+export async function registerBazarMerchant(payload: BazarSignupPayload): Promise<{ message: string }> {
+  const email = payload.email.trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Escribe un correo electrónico válido.');
+  if (payload.password.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
+  let r: Response;
+  try {
+    r = await fetch(`${BAZAR_FN_URL}?action=signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ ...payload, email, terms_version: BAZAR_TERMS_VERSION, privacy_version: BAZAR_PRIVACY_VERSION }),
+    });
+  } catch {
+    throw new Error('Sin conexión. Revisa tu internet e inténtalo de nuevo.');
+  }
+  const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string };
+  if (r.status === 429) throw new Error(j.error || 'Demasiados intentos. Espera un rato antes de volver a intentarlo.');
+  if (!r.ok || !j.ok) throw new Error(j.error || 'No pudimos completar el registro. Inténtalo de nuevo.');
+  return { message: j.message || BAZAR_SIGNUP_SENT_MESSAGE };
+}
+
+/**
+ * Atomic, idempotent provisioning for a verified session (business + welcome ledger + category + legal acceptance).
+ * Retrying with the same requestId returns the same business instead of creating another one.
+ */
+export async function provisionBazarBusiness(draft: BazarBusinessDraft, requestId: string): Promise<BazarBusiness> {
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
+  if (!requestId) throw new Error('Referencia de solicitud requerida.');
   const { data } = await sb.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error('Inicia sesión para crear un negocio.');
-  const r = await fetch(`${BAZAR_FN_URL}?action=create_business`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: SUPABASE_PUBLISHABLE_KEY,
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payload),
-  });
+  let r: Response;
+  try {
+    r = await fetch(`${BAZAR_FN_URL}?action=create_business`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ request_id: requestId, payload: draft, terms_version: BAZAR_TERMS_VERSION, privacy_version: BAZAR_PRIVACY_VERSION }),
+    });
+  } catch {
+    throw new Error('Sin conexión. Tus datos siguen aquí; vuelve a pulsar cuando tengas internet.');
+  }
   const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; business?: BazarBusiness };
-  if (!r.ok || !j.business) throw new Error(j.error || 'No pudimos crear el negocio.');
+  if (!r.ok || !j.business) throw new Error(j.error || 'No pudimos crear el negocio. No se creó nada; inténtalo de nuevo.');
   return j.business;
+}
+
+/** Kept for existing callers: a signed-in owner creates another business through the same atomic path. */
+export async function createBazarBusinessForSession(draft: BazarBusinessDraft, requestId: string): Promise<BazarBusiness> {
+  return provisionBazarBusiness(draft, requestId);
 }
 
 export async function signInBazarMerchant(email: string, password: string) {
@@ -643,7 +692,12 @@ export async function signInBazarMerchant(email: string, password: string) {
     if (/Invalid login credentials/i.test(error.message)) {
       throw new Error('Correo o contraseña incorrectos.');
     }
-    throw new Error(error.message);
+    if (/not confirmed/i.test(error.message)) {
+      throw new Error('Confirma tu correo con el enlace que te enviamos antes de acceder.');
+    }
+    if (error.status === 429) throw new Error('Demasiados intentos. Espera unos minutos.');
+    console.error('[bazar] acceso', error.status);
+    throw new Error('No pudimos iniciar sesión. Inténtalo de nuevo.');
   }
   return data.user;
 }

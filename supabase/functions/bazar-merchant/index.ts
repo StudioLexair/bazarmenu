@@ -1,10 +1,12 @@
 // Edge Function de Bazar:
 // - GET  ?check=slug               -> Comprueba disponibilidad del enlace /<slug>
-// - POST ?action=signup            -> Crea cuenta confirmada (o valida contraseña si el correo ya existe),
-//                                     abre el negocio con 700 BAZR (7 días) + 7,000 BAZ acumulativos
-//                                     y registra el bono inicial en bazar_credit_ledger.
-// - POST ?action=create_business   -> Crea un negocio adicional para un usuario autenticado.
+// - POST ?action=signup            -> Crea una cuenta SIN confirmar; GoTrue envía el enlace de verificación.
+//                                     No abre sesión ni crea negocios. Respuesta idéntica para correos nuevos o existentes.
+// - POST ?action=create_business   -> Sesión verificada: provisión atómica e idempotente vía bazar_provision_business
+//                                     (negocio + saldo de bienvenida una sola vez + categoría + aceptación legal versionada).
+// - POST ?action=agent_enhance     -> Proxy con lista blanca de proveedores para el Modo Agente.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { clientIp, GENERIC_ERROR, handleProvision, handleSignup, signupRedirect } from './signup.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -75,136 +77,35 @@ async function isSlugAvailable(s: string): Promise<{ available: boolean; reason?
   return { available: true };
 }
 
-function randomCode(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+async function hmacHex(value: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(SERVICE_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function provisionBusiness(ownerId: string, payload: Record<string, unknown>, email: string) {
-  const name = String(payload.name ?? '').trim().slice(0, 80);
-  if (name.length < 2) throw new Error('Escribe el nombre de tu negocio (mínimo 2 caracteres).');
+function bearer(req: Request): string {
+  return (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+}
 
-  let slug = slugify(String(payload.slug ?? name));
-  if (!isSlugValid(slug)) slug = `tienda-${crypto.randomUUID().slice(0, 6)}`;
-  const check = await isSlugAvailable(slug);
-  if (!check.available) {
-    if (payload.slug && String(payload.slug).trim()) {
-      throw new Error(`El enlace /${slug} ya está en uso. Elige otro nombre o agrega tu ciudad.`);
-    }
-    slug = `${slug.slice(0, 40)}-${crypto.randomUUID().slice(0, 4)}`;
-  }
+function userClient(jwt: string) {
+  return createClient(SUPABASE_URL, ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${jwt}` } },
+  });
+}
 
-  const category = String(payload.category ?? 'Tienda general').trim() || 'Tienda general';
-  const catalogMode = payload.catalog_mode === 'external' ? 'external' : 'bazar';
-  const externalUrl = catalogMode === 'external' ? String(payload.external_url ?? '').trim() : '';
-  if (catalogMode === 'external' && !/^https?:\/\//i.test(externalUrl)) {
-    throw new Error('Escribe una dirección web válida que empiece con https://.');
-  }
-
-  const country = String(payload.country ?? 'Cuba').trim().slice(0, 60) || 'Cuba';
-  const province = String(payload.province ?? 'Villa Clara').trim().slice(0, 60) || 'Villa Clara';
-  const municipality = String(payload.municipality ?? '').trim().slice(0, 80);
-  const phone = String(payload.phone ?? '').trim().slice(0, 32);
-  if (phone.replace(/\D/g, '').length < 6) {
-    throw new Error('Escribe un número de teléfono o WhatsApp válido.');
-  }
-
-  const now = Date.now();
-  const isAdminAccount = email.toLowerCase() === 'studio.lexair@gmail.com';
-  const dailyRate = 100;
-  const initialBazr = isAdminAccount ? 75000 : 700;
-  const initialBaz = isAdminAccount ? 750000 : 7000;
-  const activeUntil = new Date(now + (initialBazr / dailyRate) * 24 * 60 * 60 * 1000).toISOString();
-
-  const { data: biz, error: bizErr } = await admin
-    .from('bazar_businesses')
-    .insert({
-      owner_id: ownerId,
-      slug,
-      name,
-      description: String(payload.description ?? '').trim().slice(0, 1200),
-      categories: [category],
-      catalog_mode: catalogMode,
-      external_url: externalUrl,
-      country,
-      province,
-      municipality,
-      orders_phone: phone,
-      whatsapp_phone: phone,
-      contact_email: email,
-      plan_tier: 'bazar',
-      credits_cup: initialBazr,
-      daily_rate_cup: dailyRate,
-      bazr_credits: initialBazr,
-      bazr_daily_rate: dailyRate,
-      baz_credits: initialBaz,
-      store_style: 'clasico',
-      trial_ends_at: activeUntil,
-      active_until: activeUntil,
-      last_deduction_at: new Date(now).toISOString(),
-      status: 'activo',
-      verified: false,
-      is_listed: true,
-      referral_code: randomCode('BZ'),
-    })
-    .select('*')
-    .single();
-
-  if (bizErr || !biz) {
-    console.error('provisionBusiness insert', bizErr?.message);
-    throw new Error('No pudimos crear la ficha del negocio. Intenta de nuevo.');
-  }
-
-  await admin.from('bazar_credit_ledger').insert([
-    {
-      business_id: biz.id,
-      wallet: 'bazr',
-      kind: 'bono_prueba',
-      amount_cup: initialBazr,
-      days_delta: Math.round(initialBazr / dailyRate),
-      balance_after_cup: initialBazr,
-      cycle_id: 'prueba_7d',
-      reference: isAdminAccount ? 'ADMIN-BAZR' : 'BIENVENIDA-700-BAZR',
-      note: isAdminAccount
-        ? 'Saldo administrador · 75,000 BAZR de permanencia'
-        : 'Bono de bienvenida · 700 BAZR (7 días a 100 BAZR/día)',
-      status: 'aplicado',
-    },
-    {
-      business_id: biz.id,
-      wallet: 'baz',
-      kind: 'bono_baz',
-      amount_cup: initialBaz,
-      days_delta: 0,
-      balance_after_cup: initialBaz,
-      cycle_id: 'alta_baz',
-      reference: isAdminAccount ? 'ADMIN-BAZ' : 'BAZ-INICIAL',
-      note: isAdminAccount
-        ? 'Saldo administrador · 750,000 BAZ de uso y Modo Agente'
-        : 'Bono inicial · 7,000 BAZ (1 BAZR = 10 BAZ · 1,000 BAZ/día)',
-      status: 'aplicado',
-    },
-  ]);
-
-  if (catalogMode === 'bazar') {
-    await admin.from('bazar_store_categories').insert({
-      business_id: biz.id,
-      name: 'Destacados',
-      sort_order: 0,
-      active: true,
-    });
-  }
-
+async function logOnboarding(business: Record<string, unknown>) {
   // Official services project: registration events never go to Studio's web_leads.
   const servicesUrl = Deno.env.get('BAZAR_SERVICES_URL');
   const servicesKey = Deno.env.get('BAZAR_SERVICES_SERVICE_KEY');
-  if (servicesUrl && servicesKey) {
-    const services = createClient(servicesUrl, servicesKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    await services.from('bazar_onboarding_events').insert({ business_id: biz.id, owner_id: ownerId,
-      event_type: 'merchant_registered', payload: { name, slug, email, category, country, province } })
-      .then(() => undefined, () => undefined);
-  }
-
-  return biz;
+  if (!servicesUrl || !servicesKey) return;
+  const services = createClient(servicesUrl, servicesKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error } = await services.from('bazar_onboarding_events').insert({
+    business_id: business.id, owner_id: business.owner_id, event_type: 'merchant_registered',
+    payload: { name: business.name, slug: business.slug, email: business.contact_email, category: (business.categories as string[] | null)?.[0] ?? '',
+      country: business.country, province: business.province },
+  });
+  if (error) console.warn('bazar-merchant onboarding event', error.code);
 }
 
 Deno.serve(async (req: Request) => {
@@ -270,61 +171,52 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'create_business') {
-      const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+      const jwt = bearer(req);
       if (!jwt) return json({ error: 'Inicia sesión para crear tu negocio.' }, 401, origin);
+      if (!ANON_KEY) return json({ error: GENERIC_ERROR }, 503, origin);
       const { data, error } = await admin.auth.getUser(jwt);
       if (error || !data.user) return json({ error: 'Sesión expirada. Vuelve a acceder.' }, 401, origin);
-      const biz = await provisionBusiness(data.user.id, body, data.user.email ?? '');
-      return json({ ok: true, business: biz }, 201, origin);
+      const sb = userClient(jwt);
+      const result = await handleProvision(body, {
+        rpc: async (args) => {
+          const r = await sb.rpc('bazar_provision_business', args);
+          return { data: r.data as Record<string, unknown> | null, error: r.error ? { code: r.error.code, message: r.error.message } : null };
+        },
+        onboarded: logOnboarding,
+        log: (event, detail) => console.warn('bazar-merchant', event, JSON.stringify(detail ?? {})),
+      });
+      return json(result.body, result.status, origin);
     }
 
     if (action === 'signup') {
-      const email = String(body.email ?? '').trim().toLowerCase();
-      const password = String(body.password ?? '');
-      if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: 'Escribe un correo electrónico válido.' }, 400, origin);
-      if (password.length < 8) return json({ error: 'La contraseña debe tener al menos 8 caracteres.' }, 400, origin);
-
-      let userId = '';
-      const created = await admin.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: {
-          full_name: String(body.name ?? '').trim().slice(0, 80),
-          phone: String(body.phone ?? '').trim().slice(0, 32),
-          role: 'bazar_merchant',
+      if (!ANON_KEY) return json({ error: GENERIC_ERROR }, 503, origin);
+      const anon = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+      const result = await handleSignup(body, clientIp(req.headers), signupRedirect(origin, isAllowedOrigin), {
+        legalVersions: async () => {
+          const { data, error } = await admin.from('bazar_legal_versions').select('kind, version');
+          if (error) throw new Error('legal_versions');
+          const rows = (data ?? []) as { kind: string; version: string }[];
+          return { terms: rows.find((r) => r.kind === 'terms')?.version ?? '', privacy: rows.find((r) => r.kind === 'privacy')?.version ?? '' };
         },
+        throttle: async (ipHash, emailHash) => {
+          const { data, error } = await admin.rpc('bazar_signup_throttle', { p_ip_hash: ipHash, p_email_hash: emailHash });
+          if (error) throw new Error('signup_throttle');
+          return data === true;
+        },
+        signUp: async ({ email, password, redirectTo, metadata }) => {
+          const { data, error } = await anon.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo, data: metadata } });
+          return { error: error ? { status: error.status, message: error.message } : null, sessionIssued: Boolean(data?.session) };
+        },
+        hash: hmacHex,
+        log: (event, detail) => console.warn('bazar-merchant', event, JSON.stringify(detail ?? {})),
       });
-
-      if (created.data?.user) {
-        userId = created.data.user.id;
-      } else {
-        // Si el correo ya existe en Studio Lexair, validamos su contraseña antes de vincular un negocio
-        const verifyClient = createClient(SUPABASE_URL, ANON_KEY || SERVICE_KEY, {
-          auth: { persistSession: false, autoRefreshToken: false },
-        });
-        const signed = await verifyClient.auth.signInWithPassword({ email, password });
-        if (signed.error || !signed.data.user) {
-          return json(
-            {
-              error: 'Ya existe una cuenta con ese correo. Usa tu contraseña correcta o inicia sesión en Acceder.',
-              code: 'email_exists',
-            },
-            409,
-            origin,
-          );
-        }
-        userId = signed.data.user.id;
-      }
-
-      const biz = await provisionBusiness(userId, body, email);
-      return json({ ok: true, business: biz }, 201, origin);
+      return json(result.body, result.status, origin);
     }
 
     return json({ error: 'Acción no reconocida.' }, 400, origin);
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'Error interno del servidor.';
-    console.error('bazar-merchant', msg);
-    return json({ error: msg }, 400, origin);
+    // Internal details stay in the function log; the client only receives a generic message.
+    console.error('bazar-merchant', e instanceof Error ? e.message : 'unknown');
+    return json({ error: GENERIC_ERROR }, 500, origin);
   }
 });

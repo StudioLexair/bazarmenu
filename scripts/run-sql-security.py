@@ -125,6 +125,33 @@ def wallet_concurrency():
     assert rec['rc'] == 0 and rec['out'].splitlines()[-1].startswith('0/'), rec
     print('PASS WAL-07 reconciliation after concurrent operations: 0 wallets with drift or chain breaks (' + rec['out'].splitlines()[-1] + ')', flush=True)
 
+def registration_concurrency():
+    first_json = lambda out: json.loads(next(line for line in out.splitlines() if line.startswith('{')))
+    u1, u2 = '00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000012'
+    query(f"insert into auth.users(id,email,email_confirmed_at) values ('{u1}','race1@test.invalid',now()),('{u2}','race2@test.invalid',now())")
+    prov = lambda req, name: (f"select public.bazar_provision_business('{req}', "
+                              f"jsonb_build_object('name','{name}','phone','+53 5555 0000'), '2026-12-01', '2026-12-01')")
+    req = '71000000-0000-4000-8000-000000000001'
+    r = race_sessions((u1, prov(req, 'Carrera uno')), (u1, prov(req, 'Carrera uno bis')))
+    assert r['A']['rc'] == 0 and r['B']['rc'] == 0, r
+    assert r['B']['seconds'] >= 1.5, ('B did not wait for the provisioning lock', r)
+    a, b = first_json(r['A']['out']), first_json(r['B']['out'])
+    assert a['id'] == b['id'] and a['replayed'] is False and b['replayed'] is True, (a, b)
+    assert query(f"select count(*) from public.bazar_businesses where owner_id='{u1}'") == '1'
+    print('PASS CONC-06 concurrent retry of one signup provisioning: one business, second call replayed', flush=True)
+
+    r = race_sessions((u2, prov('71000000-0000-4000-8000-000000000002', 'Doble A')), (u2, prov('71000000-0000-4000-8000-000000000003', 'Doble B')))
+    assert r['A']['rc'] == 0 and r['B']['rc'] == 0, r
+    a, b = first_json(r['A']['out']), first_json(r['B']['out'])
+    assert [a['welcome_bonus'], b['welcome_bonus']].count(True) == 1, (a, b)
+    assert query(f"select sum(baz_credits)::int || '/' || sum(bazr_credits)::int from public.bazar_businesses where owner_id='{u2}'") == '7000/700'
+    assert query(f"select count(*) from public.bazar_credit_ledger l join public.bazar_businesses b on b.id=l.business_id where b.owner_id='{u2}'") == '2'
+    print('PASS CONC-07 two concurrent businesses for one new owner: welcome bonus granted exactly once (7000 BAZ / 700 BAZR total)', flush=True)
+
+    rec = session(ADMIN, "select count(*) filter (where drift <> 0 or chain_breaks <> 0) || '/' || count(*) from public.bazar_wallet_reconciliation()")
+    assert rec['rc'] == 0 and rec['out'].splitlines()[-1].startswith('0/'), rec
+    print('PASS REG-09 reconciliation including newly provisioned wallets: 0 drift (' + rec['out'].splitlines()[-1] + ')', flush=True)
+
 sql_file(Path('tests/sql/bootstrap.sql'))
 sql_file(Path('infra/bazar/core-schema.sql'))
 sql_file(Path('tests/sql/seed.sql'))
@@ -144,4 +171,5 @@ else:
     sql_file(Path('tests/sql/security.sql'))
     concurrency()
     wallet_concurrency()
+    registration_concurrency()
     print('RECOVERY SQL SUITE COMPLETE', flush=True)
