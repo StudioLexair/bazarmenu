@@ -1969,8 +1969,17 @@ export function BazarPanelPage() {
                         </div>
                         <select
                           value={o.status}
+                          disabled={o.status === 'cancelado'}
+                          aria-label={`Estado del pedido de ${o.customer_name}`}
                           onChange={async (e) => {
-                            await updateBazarOrderStatus(o.id, e.target.value as BazarOrderStatus);
+                            const next = e.target.value as BazarOrderStatus;
+                            if (next === 'cancelado' && !window.confirm('¿Cancelar este pedido? Las unidades reservadas vuelven al stock y no se puede reabrir.')) return;
+                            try {
+                              const r = await updateBazarOrderStatus(o.id, next);
+                              if (r.restockedUnits > 0) flash('ok', `Pedido cancelado: ${r.restockedUnits} unidad(es) devueltas al stock.`);
+                            } catch (err) {
+                              flash('err', err instanceof Error ? err.message : 'No pudimos cambiar el estado del pedido.');
+                            }
                             await reloadStoreData(biz.id);
                           }}
                         >

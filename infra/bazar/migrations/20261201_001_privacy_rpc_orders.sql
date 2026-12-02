@@ -237,6 +237,65 @@ do $$ begin
   end if;
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- 4b. Anonymous order abuse protection (H-03), request fingerprint (L-02), controlled status changes (M-06).
+-- ---------------------------------------------------------------------------
+alter table public.bazar_orders add column if not exists request_hash text;
+alter table public.bazar_orders add column if not exists customer_phone_hash text;
+alter table public.bazar_orders add column if not exists stock_reserved boolean not null default false;
+alter table public.bazar_orders add column if not exists stock_restored_at timestamptz;
+create index if not exists bazar_orders_business_created_idx on public.bazar_orders (business_id, created_at desc);
+create index if not exists bazar_orders_phone_created_idx on public.bazar_orders (business_id, customer_phone_hash, created_at desc)
+  where customer_phone_hash is not null;
+-- Orders created by bazar_place_order (request_id set) decremented stock; legacy orders never did.
+update public.bazar_orders set stock_reserved = true where request_id is not null and not stock_reserved;
+
+-- Configurable limits: scope 'global' or a business id (override). Server-only table (service_role / SQL console).
+create table if not exists public.bazar_order_limits (
+  scope text primary key check (scope = 'global' or scope ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
+  window_minutes integer not null check (window_minutes between 1 and 1440),
+  max_orders_per_business integer not null check (max_orders_per_business between 1 and 10000),
+  max_orders_per_phone integer not null check (max_orders_per_phone between 1 and 1000),
+  max_units_per_product integer not null check (max_units_per_product between 1 and 99),
+  updated_at timestamptz not null default now()
+);
+insert into public.bazar_order_limits (scope, window_minutes, max_orders_per_business, max_orders_per_phone, max_units_per_product)
+values ('global', 60, 60, 5, 20)
+on conflict (scope) do nothing;
+alter table public.bazar_order_limits enable row level security;
+revoke all on public.bazar_order_limits from public, anon, authenticated;
+grant all on public.bazar_order_limits to service_role;
+
+-- Status history (append-only for API roles: they can only read their own businesses' events).
+create table if not exists public.bazar_order_events (
+  id bigint generated always as identity primary key,
+  order_id uuid not null references public.bazar_orders(id) on delete cascade,
+  business_id uuid not null references public.bazar_businesses(id) on delete cascade,
+  actor_id uuid,
+  from_status text not null,
+  to_status text not null,
+  restocked jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists bazar_order_events_order_idx on public.bazar_order_events (order_id, id);
+alter table public.bazar_order_events enable row level security;
+drop policy if exists "bazar_order_events: owner or admin read" on public.bazar_order_events;
+create policy "bazar_order_events: owner or admin read" on public.bazar_order_events
+  for select to authenticated using (public.bazar_can_manage_business(business_id));
+revoke all on public.bazar_order_events from public, anon, authenticated;
+grant select on public.bazar_order_events to authenticated;
+grant all on public.bazar_order_events to service_role;
+
+-- M-06: orders are immutable for API roles; the only change is a status transition through bazar_set_order_status.
+drop policy if exists "bazar_orders: owner update" on public.bazar_orders;
+revoke insert, update, delete on public.bazar_orders from anon, authenticated;
+
+-- Normalized phone identity: digits only, international prefix 00 removed, last 8 digits (+53 5555 1234 = 55551234).
+create or replace function public.bazar__phone_key(p text) returns text language sql immutable
+set search_path = pg_catalog, public, pg_temp as $$
+  select right(regexp_replace(regexp_replace(coalesce(p, ''), '\D', '', 'g'), '^00', ''), 8)
+$$;
+
 drop function if exists public.bazar_place_order(uuid, text, text, text, text, text, jsonb, numeric);
 create or replace function public.bazar_place_order(
   p_business_id uuid, p_customer_name text, p_customer_phone text, p_fulfillment text,
@@ -247,9 +306,13 @@ declare
   v_biz public.bazar_businesses;
   v_order public.bazar_orders;
   v_product public.bazar_products;
+  v_limits public.bazar_order_limits;
   v_name text := btrim(coalesce(p_customer_name, ''));
   v_phone text := regexp_replace(coalesce(p_customer_phone, ''), '[^0-9+]', '', 'g');
   v_address text := btrim(coalesce(p_delivery_address, ''));
+  v_phone_hash text;
+  v_hash text;
+  v_count integer;
   v_item jsonb;
   v_line record;
   v_lines jsonb := '[]'::jsonb;
@@ -257,9 +320,19 @@ declare
   v_line_total numeric(12,2);
 begin
   if p_request_id is null then raise exception 'Referencia de pedido requerida.' using errcode = '22023'; end if;
+  v_phone_hash := encode(sha256(convert_to('bazar-phone:' || public.bazar__phone_key(v_phone), 'UTF8')), 'hex');
+  -- L-02: fingerprint of the normalized request; a reused request_id must carry the same content.
+  v_hash := encode(sha256(convert_to(concat_ws('|', p_business_id::text, v_name, public.bazar__phone_key(v_phone),
+      coalesce(p_fulfillment, ''), case when p_fulfillment = 'domicilio' then v_address else '' end, btrim(coalesce(p_notes, '')),
+      (select coalesce(string_agg(x, ';' order by x), '') from (
+         select lower(coalesce(e ->> 'productId', '')) || '/' || coalesce(btrim(e ->> 'variant'), '') || '/' || coalesce(e ->> 'qty', '') as x
+           from jsonb_array_elements(case when jsonb_typeof(p_items) = 'array' then p_items else '[]'::jsonb end) e) s)), 'UTF8')), 'hex');
   select * into v_order from public.bazar_orders where request_id = p_request_id;
   if found then
     if v_order.business_id <> p_business_id then raise exception 'Referencia de pedido ya utilizada.' using errcode = '22023'; end if;
+    if v_order.request_hash is not null and v_order.request_hash <> v_hash then
+      raise exception 'Referencia de pedido ya utilizada con otro contenido.' using errcode = '22023';
+    end if;
     return jsonb_build_object('order_id', v_order.id, 'total_cup', v_order.total_cup, 'currency', v_order.currency, 'items', v_order.items, 'replayed', true);
   end if;
 
@@ -285,16 +358,48 @@ begin
     end if;
   end loop;
 
+  -- H-03: one order at a time per business, so the frequency limits below cannot be raced.
+  perform pg_advisory_xact_lock(hashtextextended('bazar_order:' || p_business_id::text, 0));
+  -- A concurrent duplicate that committed while we waited is a replay, never a new order nor a limit hit.
+  select * into v_order from public.bazar_orders where request_id = p_request_id;
+  if found then
+    if v_order.business_id <> p_business_id then raise exception 'Referencia de pedido ya utilizada.' using errcode = '22023'; end if;
+    if v_order.request_hash is not null and v_order.request_hash <> v_hash then
+      raise exception 'Referencia de pedido ya utilizada con otro contenido.' using errcode = '22023';
+    end if;
+    return jsonb_build_object('order_id', v_order.id, 'total_cup', v_order.total_cup, 'currency', v_order.currency, 'items', v_order.items, 'replayed', true);
+  end if;
+  select * into v_limits from public.bazar_order_limits where scope = p_business_id::text;
+  if not found then select * into v_limits from public.bazar_order_limits where scope = 'global'; end if;
+  if not found then
+    v_limits := row('global', 60, 60, 5, 20, now())::public.bazar_order_limits;
+  end if;
+  select count(*) into v_count from public.bazar_orders
+   where business_id = p_business_id and created_at > now() - make_interval(mins => v_limits.window_minutes);
+  if v_count >= v_limits.max_orders_per_business then
+    raise exception 'Esta tienda ha recibido muchos pedidos en poco tiempo. Inténtalo de nuevo más tarde.' using errcode = '22023';
+  end if;
+  select count(*) into v_count from public.bazar_orders
+   where business_id = p_business_id and customer_phone_hash = v_phone_hash
+     and created_at > now() - make_interval(mins => v_limits.window_minutes);
+  if v_count >= v_limits.max_orders_per_phone then
+    raise exception 'Ya enviaste varios pedidos seguidos a esta tienda. Espera un poco o contacta directamente con la tienda.' using errcode = '22023';
+  end if;
+
   -- Claim the idempotency key first: a concurrent duplicate waits on the unique index and replays.
   begin
-    insert into public.bazar_orders (business_id, customer_name, customer_phone, fulfillment, delivery_address, notes, items, total_cup, request_id, currency)
+    insert into public.bazar_orders (business_id, customer_name, customer_phone, fulfillment, delivery_address, notes, items, total_cup,
+                                     request_id, currency, request_hash, customer_phone_hash, stock_reserved)
     values (p_business_id, left(v_name, 100), left(v_phone, 40), p_fulfillment,
             case when p_fulfillment = 'domicilio' then left(v_address, 300) else '' end,
-            left(btrim(coalesce(p_notes, '')), 500), '[]'::jsonb, 0, p_request_id, 'CUP')
+            left(btrim(coalesce(p_notes, '')), 500), '[]'::jsonb, 0, p_request_id, 'CUP', v_hash, v_phone_hash, true)
     returning * into v_order;
   exception when unique_violation then
     select * into v_order from public.bazar_orders where request_id = p_request_id;
     if v_order.business_id <> p_business_id then raise exception 'Referencia de pedido ya utilizada.' using errcode = '22023'; end if;
+    if v_order.request_hash is not null and v_order.request_hash <> v_hash then
+      raise exception 'Referencia de pedido ya utilizada con otro contenido.' using errcode = '22023';
+    end if;
     return jsonb_build_object('order_id', v_order.id, 'total_cup', v_order.total_cup, 'currency', v_order.currency, 'items', v_order.items, 'replayed', true);
   end;
 
@@ -313,6 +418,9 @@ begin
       raise exception 'Un producto ya no está disponible.' using errcode = '22023';
     end if;
     if v_line.qty > 99 then raise exception 'Cantidad máxima por producto: 99.' using errcode = '22023'; end if;
+    if v_line.qty > v_limits.max_units_per_product then
+      raise exception 'Cantidad máxima por producto en un pedido: %.', v_limits.max_units_per_product using errcode = '22023';
+    end if;
     if cardinality(v_product.variants) > 0 then
       if v_line.variant is null or not (v_line.variant = any (v_product.variants)) then
         raise exception 'Elige una variante válida para %.', v_product.title using errcode = '22023';
@@ -329,7 +437,9 @@ begin
     v_total := v_total + v_line_total;
     v_lines := v_lines || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
       'productId', v_product.id, 'title', v_product.title, 'variant', v_line.variant,
-      'qty', v_line.qty, 'priceCup', v_product.price_cup, 'lineTotalCup', v_line_total)));
+      'qty', v_line.qty, 'priceCup', v_product.price_cup, 'lineTotalCup', v_line_total,
+      -- Units actually taken from stock: the only quantity a cancellation may give back.
+      'reservedQty', case when v_product.stock_qty is not null then v_line.qty end)));
   end loop;
 
   update public.bazar_orders set items = v_lines, total_cup = v_total where id = v_order.id returning * into v_order;
@@ -337,6 +447,59 @@ begin
   return jsonb_build_object('order_id', v_order.id, 'total_cup', v_order.total_cup, 'currency', v_order.currency, 'items', v_order.items, 'replayed', false);
 end;
 $function$;
+
+-- Owner/admin status change. Cancellation returns the reserved units exactly once (row lock + stock_restored_at);
+-- a cancelled order is final; every change is recorded in bazar_order_events.
+create or replace function public.bazar_set_order_status(p_order_id uuid, p_status text)
+returns jsonb language plpgsql security definer
+set search_path = pg_catalog, public, pg_temp as $function$
+declare
+  v_order public.bazar_orders;
+  v_line jsonb;
+  v_restocked jsonb := '[]'::jsonb;
+  v_allowed text[];
+begin
+  if p_status is null or p_status not in ('pendiente', 'confirmado', 'entregado', 'cancelado') then
+    raise exception 'Estado de pedido no válido.' using errcode = '22023';
+  end if;
+  select * into v_order from public.bazar_orders where id = p_order_id for update;
+  if not found or not public.bazar_can_manage_business(v_order.business_id) then
+    raise exception 'Pedido no encontrado.' using errcode = '42501';
+  end if;
+  if v_order.status = p_status then
+    return jsonb_build_object('order_id', v_order.id, 'status', v_order.status, 'changed', false, 'restocked', '[]'::jsonb);
+  end if;
+  v_allowed := case v_order.status
+    when 'pendiente' then array['confirmado', 'entregado', 'cancelado']
+    when 'confirmado' then array['pendiente', 'entregado', 'cancelado']
+    when 'entregado' then array['confirmado']
+    else array[]::text[] end;
+  if not (p_status = any (v_allowed)) then
+    raise exception '%', case when v_order.status = 'cancelado' then 'Un pedido cancelado no se puede reabrir.'
+                              when p_status = 'cancelado' then 'Un pedido entregado no se puede cancelar.'
+                              else 'Cambio de estado no permitido.' end using errcode = '22023';
+  end if;
+  if p_status = 'cancelado' and v_order.stock_reserved and v_order.stock_restored_at is null then
+    perform 1 from public.bazar_products
+     where business_id = v_order.business_id
+       and id in (select (l ->> 'productId')::uuid from jsonb_array_elements(v_order.items) l where l ? 'reservedQty')
+     order by id for update;
+    for v_line in select l from jsonb_array_elements(v_order.items) l where l ? 'reservedQty' loop
+      update public.bazar_products set stock_qty = stock_qty + (v_line ->> 'reservedQty')::integer
+       where id = (v_line ->> 'productId')::uuid and business_id = v_order.business_id and stock_qty is not null;
+      if found then
+        v_restocked := v_restocked || jsonb_build_array(jsonb_build_object('productId', v_line ->> 'productId', 'qty', (v_line ->> 'reservedQty')::integer));
+      end if;
+    end loop;
+    update public.bazar_orders set stock_restored_at = now() where id = v_order.id;
+  end if;
+  update public.bazar_orders set status = p_status where id = v_order.id;
+  insert into public.bazar_order_events (order_id, business_id, actor_id, from_status, to_status, restocked)
+  values (v_order.id, v_order.business_id, auth.uid(), v_order.status, p_status, v_restocked);
+  return jsonb_build_object('order_id', v_order.id, 'status', p_status, 'changed', true, 'restocked', v_restocked);
+end;
+$function$;
+
 
 -- ---------------------------------------------------------------------------
 -- 5. Function hardening: fixed search_path and least-privilege EXECUTE, scoped to Bazar functions (registry, section 0).
@@ -348,6 +511,7 @@ insert into public.bazar_function_grants (signature, grantees, note) values
   ('public.bazar_can_manage_business(uuid)', array['anon', 'authenticated'], 'policy helper'),
   ('public.bazar_place_order(uuid,text,text,text,text,text,jsonb,uuid)', array['anon', 'authenticated'], 'public checkout'),
   ('public.bazar_increment_view(text)', array['anon', 'authenticated'], 'public view counter'),
+  ('public.bazar_set_order_status(uuid,text)', array['authenticated'], 'owner/admin order status (M-06, H-03)'),
   ('public.bazar_sync_permanence(uuid)', array['authenticated'], 'owner/admin'),
   ('public.bazar_exchange_wallets(uuid,text,numeric,uuid)', array['authenticated'], 'owner')
 on conflict (signature) do update set grantees = excluded.grantees, note = excluded.note;

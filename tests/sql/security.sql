@@ -145,9 +145,32 @@ do $$ declare r jsonb; r2 jsonb; begin
     '40000000-0000-4000-8000-000000000001');
   if (r->>'total_cup')::numeric <> 200 then raise exception 'FAIL ORD-01: total %', r->>'total_cup'; end if;
   if r->'items'->0->>'title' <> 'Last item' or (r->'items'->0->>'priceCup')::numeric <> 100 then raise exception 'FAIL ORD-01: client title/price trusted'; end if;
+  -- Retry of the same request (same content; client-only fields such as priceCup/title and item order do not count).
   r2 := public.bazar_place_order('10000000-0000-4000-8000-000000000001','Buyer','+53 5555 5555','recogida','','',
-    '[{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"variant":"M"}]','40000000-0000-4000-8000-000000000001');
+    '[{"productId":"30000000-0000-4000-8000-000000000005","qty":2},{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"variant":"M"}]','40000000-0000-4000-8000-000000000001');
   if r2->>'order_id' <> r->>'order_id' or not (r2->>'replayed')::boolean then raise exception 'FAIL ORD-01: replay created new order'; end if;
+  -- L-02 (spec change): the same request_id with DIFFERENT content is a controlled error, never a silent replay.
+  begin
+    perform public.bazar_place_order('10000000-0000-4000-8000-000000000001','Buyer','+53 5555 5555','recogida','','',
+      '[{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"variant":"M"}]','40000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL ORD-04: different content replayed the original order';
+  exception when invalid_parameter_value then
+    if sqlerrm not like '%otro contenido%' then raise exception 'FAIL ORD-04: wrong error %', sqlerrm; end if;
+  end;
+  begin
+    perform public.bazar_place_order('10000000-0000-4000-8000-000000000001','Otro','+53 5555 5555','recogida','','',
+      '[{"productId":"30000000-0000-4000-8000-000000000005","qty":2},{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"variant":"M"}]','40000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL ORD-04: different customer replayed the original order';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.bazar_place_order('10000000-0000-4000-8000-000000000002','Buyer','+53 5555 5555','recogida','','',
+      '[{"productId":"30000000-0000-4000-8000-000000000005","qty":2},{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"variant":"M"}]','40000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL ORD-04: another business reused the request id';
+  exception when invalid_parameter_value then
+    if sqlerrm not like '%ya utilizada%' then raise exception 'FAIL ORD-04: wrong error %', sqlerrm; end if;
+  end;
+  raise notice 'PASS ORD-04 request fingerprint: same content replays, different content / other business rejected (L-02)';
   raise notice 'PASS ORD-01 server pricing and idempotent replay';
 end $$;
 reset role;
@@ -189,6 +212,191 @@ do $$ begin
     '[{"productId":"30000000-0000-4000-8000-000000000003","qty":1}]',gen_random_uuid());
   raise exception 'FAIL ORD-03: hidden store accepted order';
 exception when invalid_parameter_value then raise notice 'PASS ORD-03 inactive store rejected';
+end $$;
+rollback;
+
+-- ===========================================================================
+-- H-03 / M-06: order frequency limits, unit cap, stock, status transitions with single restock.
+-- ===========================================================================
+create function pg_temp.order_as_anon(p_biz text, p_phone text, p_items jsonb, p_name text default 'Buyer') returns jsonb language plpgsql as $$
+begin
+  return public.bazar_place_order(p_biz::uuid, p_name, p_phone, 'recogida', '', '', p_items, gen_random_uuid());
+end $$;
+grant execute on function pg_temp.order_as_anon(text,text,jsonb,text) to anon, authenticated;
+
+-- ORD-05 per-phone limit: formatting tricks on the same number do not reset the counter; error is generic.
+begin;
+update public.bazar_order_limits set max_orders_per_phone = 2, max_orders_per_business = 50 where scope = 'global';
+set local role anon;
+do $$ declare p jsonb := '[{"productId":"30000000-0000-4000-8000-000000000005","qty":1}]'; begin
+  perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5555 1234', p);
+  perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '0053-5555-1234', p, 'Otro nombre');
+  begin
+    perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '(55) 55 12 34', p, 'Tercero');
+    raise exception 'FAIL ORD-05: third order from the same phone accepted';
+  exception when invalid_parameter_value then
+    if sqlerrm not like 'Ya enviaste varios pedidos%' or sqlerrm ~ '[0-9]' then raise exception 'FAIL ORD-05: error not generic: %', sqlerrm; end if;
+  end;
+  begin
+    perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+1 (305) 5555-1234', p, 'Cuarto');
+    raise exception 'FAIL ORD-05: other country prefix bypassed the phone limit';
+  exception when invalid_parameter_value then null;
+  end;
+  -- A different phone, or the same phone in another store, is not affected.
+  perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5555 9876', p);
+  perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000002', '+53 5555 1234', '[{"productId":"30000000-0000-4000-8000-000000000002","qty":1}]');
+  raise notice 'PASS ORD-05 per-phone order limit (normalized phone hash, generic error, scoped per store)';
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.bazar_orders where customer_phone_hash is null or customer_phone_hash ~ '5555') then
+    raise exception 'FAIL ORD-05: phone hash missing or not hashed'; end if;
+end $$;
+rollback;
+
+-- ORD-06 per-business limit across many different phones (no reliance on IP or phone alone).
+begin;
+update public.bazar_order_limits set max_orders_per_phone = 5, max_orders_per_business = 3 where scope = 'global';
+set local role anon;
+do $$ declare p jsonb := '[{"productId":"30000000-0000-4000-8000-000000000005","qty":1}]'; i int; begin
+  for i in 1..3 loop perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5000 000' || i, p); end loop;
+  begin
+    perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5000 0009', p);
+    raise exception 'FAIL ORD-06: business limit exceeded';
+  exception when invalid_parameter_value then
+    if sqlerrm not like 'Esta tienda ha recibido muchos pedidos%' then raise exception 'FAIL ORD-06: wrong error %', sqlerrm; end if;
+  end;
+  raise notice 'PASS ORD-06 per-business order limit in the window';
+end $$;
+reset role;
+-- A per-business override replaces the global value; orders outside the window no longer count.
+insert into public.bazar_order_limits values ('10000000-0000-4000-8000-000000000001', 60, 4, 5, 20, now());
+set local role anon;
+select pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5000 0010', '[{"productId":"30000000-0000-4000-8000-000000000005","qty":1}]') is not null as ord06_override;
+reset role;
+update public.bazar_orders set created_at = now() - interval '2 hours';
+set local role anon;
+select pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5000 0011', '[{"productId":"30000000-0000-4000-8000-000000000005","qty":1}]') is not null as ord06_window;
+rollback;
+
+-- ORD-07 configurable unit cap per product and order (also when split across lines); stock exhausted; never negative.
+begin;
+update public.bazar_order_limits set max_units_per_product = 3 where scope = 'global';
+update public.bazar_products set stock_qty = 4 where id = '30000000-0000-4000-8000-000000000001';
+set local role anon;
+do $$ begin
+  perform pg_temp.expect_order_error('[{"productId":"30000000-0000-4000-8000-000000000005","qty":4}]', 'Cantidad máxima por producto en un pedido: 3');
+  perform pg_temp.expect_order_error('[{"productId":"30000000-0000-4000-8000-000000000005","qty":2},{"productId":"30000000-0000-4000-8000-000000000005","qty":2}]', 'Cantidad máxima por producto en un pedido');
+  perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5100 0001', '[{"productId":"30000000-0000-4000-8000-000000000001","qty":3,"variant":"M"}]');
+  perform pg_temp.expect_order_error('[{"productId":"30000000-0000-4000-8000-000000000001","qty":2,"variant":"L"}]', 'Stock insuficiente');
+  perform pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5100 0002', '[{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"variant":"L"}]');
+  perform pg_temp.expect_order_error('[{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"variant":"L"}]', 'Stock insuficiente');
+  raise notice 'PASS ORD-07 unit cap per product/order and stock exhaustion';
+end $$;
+reset role;
+do $$ begin
+  if (select stock_qty from public.bazar_products where id='30000000-0000-4000-8000-000000000001') <> 0 then raise exception 'FAIL ORD-07: stock not 0'; end if;
+  if exists (select 1 from public.bazar_products where stock_qty < 0) then raise exception 'FAIL ORD-07: negative stock'; end if;
+end $$;
+rollback;
+
+-- ORD-08 status RPC: anon denied, other owner denied, owner cancel restocks once, repeat/reopen rejected, history kept.
+begin;
+set local role anon;
+create temp table ord08 as select (pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5200 0001',
+  '[{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"variant":"M"},{"productId":"30000000-0000-4000-8000-000000000005","qty":2}]')->>'order_id')::uuid as id;
+do $$ begin
+  perform public.bazar_set_order_status((select id from ord08), 'cancelado');
+  raise exception 'FAIL ORD-08: anon changed order status';
+exception when insufficient_privilege then null;
+end $$;
+reset role; grant select on ord08 to authenticated;
+set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000002');
+do $$ begin
+  perform public.bazar_set_order_status((select id from ord08), 'cancelado');
+  raise exception 'FAIL ORD-08: other owner cancelled the order';
+exception when insufficient_privilege then null;
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ declare r jsonb; begin
+  if (select stock_qty from public.bazar_products where id='30000000-0000-4000-8000-000000000001') <> 0 then raise exception 'FAIL ORD-08: setup stock'; end if;
+  r := public.bazar_set_order_status((select id from ord08), 'confirmado');
+  r := public.bazar_set_order_status((select id from ord08), 'cancelado');
+  if not (r->>'changed')::boolean or jsonb_array_length(r->'restocked') <> 1 then raise exception 'FAIL ORD-08: cancel result %', r; end if;
+  if (select stock_qty from public.bazar_products where id='30000000-0000-4000-8000-000000000001') <> 1 then raise exception 'FAIL ORD-08: not restocked'; end if;
+  r := public.bazar_set_order_status((select id from ord08), 'cancelado');
+  if (r->>'changed')::boolean then raise exception 'FAIL ORD-08: repeated cancel changed state'; end if;
+  if (select stock_qty from public.bazar_products where id='30000000-0000-4000-8000-000000000001') <> 1 then raise exception 'FAIL ORD-08: restocked twice'; end if;
+  begin perform public.bazar_set_order_status((select id from ord08), 'pendiente'); raise exception 'FAIL ORD-08: cancelled order reopened';
+  exception when invalid_parameter_value then null; end;
+  begin perform public.bazar_set_order_status((select id from ord08), 'pagado'); raise exception 'FAIL ORD-08: unknown status';
+  exception when invalid_parameter_value then null; end;
+  if (select count(*) from public.bazar_order_events where order_id = (select id from ord08)) <> 2 then raise exception 'FAIL ORD-08: history'; end if;
+  if (select string_agg(from_status || '>' || to_status, ',' order by id) from public.bazar_order_events where order_id = (select id from ord08))
+     <> 'pendiente>confirmado,confirmado>cancelado' then raise exception 'FAIL ORD-08: history content'; end if;
+  raise notice 'PASS ORD-08 status RPC: ownership, single restock (unlimited stock untouched), final cancel, audit history';
+end $$;
+reset role;
+do $$ begin
+  if (select stock_qty from public.bazar_products where id='30000000-0000-4000-8000-000000000005') is not null then raise exception 'FAIL ORD-08: unlimited stock changed'; end if;
+  if (select actor_id from public.bazar_order_events where order_id = (select id from ord08) order by id desc limit 1) <> '00000000-0000-4000-8000-000000000001' then
+    raise exception 'FAIL ORD-08: actor not recorded'; end if;
+end $$;
+rollback;
+
+-- ORD-09 delivered orders cannot be cancelled; legacy orders (no stock reservation) are never restocked; admin allowed.
+begin;
+insert into public.bazar_orders (id, business_id, customer_name, customer_phone, fulfillment, items, total_cup, status)
+values ('40000000-0000-4000-8000-0000000000aa', '10000000-0000-4000-8000-000000000001', 'Legacy', '+5355550000', 'recogida',
+        '[{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"reservedQty":1}]', 100, 'pendiente');
+set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000003');
+do $$ declare r jsonb; begin
+  r := public.bazar_set_order_status('40000000-0000-4000-8000-0000000000aa', 'cancelado');
+  if jsonb_array_length(r->'restocked') <> 0 then raise exception 'FAIL ORD-09: legacy order restocked'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ declare v uuid; begin
+  v := (public.bazar_place_order('10000000-0000-4000-8000-000000000001','Buyer','+53 5300 0001','recogida','','',
+        '[{"productId":"30000000-0000-4000-8000-000000000001","qty":1,"variant":"M"}]',gen_random_uuid())->>'order_id')::uuid;
+  perform public.bazar_set_order_status(v, 'entregado');
+  begin perform public.bazar_set_order_status(v, 'cancelado'); raise exception 'FAIL ORD-09: delivered order cancelled';
+  exception when invalid_parameter_value then null; end;
+  raise notice 'PASS ORD-09 delivered not cancellable, legacy orders not restocked, admin authorized';
+end $$;
+reset role;
+do $$ begin
+  if (select stock_qty from public.bazar_products where id='30000000-0000-4000-8000-000000000001') <> 0 then raise exception 'FAIL ORD-09: stock %', (select stock_qty from public.bazar_products where id='30000000-0000-4000-8000-000000000001'); end if;
+end $$;
+rollback;
+
+-- ORD-10 (M-06) owners read their orders but cannot write them directly (amounts, items, phone, ids, status, delete).
+begin;
+set local role anon;
+create temp table ord10 as select (pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5400 0001',
+  '[{"productId":"30000000-0000-4000-8000-000000000005","qty":1}]')->>'order_id')::uuid as id;
+reset role; grant select on ord10 to authenticated;
+set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ declare stmt text; begin
+  if (select count(*) from public.bazar_orders where id = (select id from ord10)) <> 1 then raise exception 'FAIL ORD-10: owner cannot read own order'; end if;
+  foreach stmt in array array[
+    'update public.bazar_orders set total_cup = 1',
+    'update public.bazar_orders set items = ''[]''::jsonb',
+    'update public.bazar_orders set customer_phone = ''+0''',
+    'update public.bazar_orders set request_id = gen_random_uuid()',
+    'update public.bazar_orders set business_id = ''10000000-0000-4000-8000-000000000002''',
+    'update public.bazar_orders set status = ''cancelado''',
+    'delete from public.bazar_orders',
+    'insert into public.bazar_orders (business_id, customer_name, customer_phone, fulfillment, items, total_cup) values (''10000000-0000-4000-8000-000000000001'',''x'',''1'',''recogida'',''[]'',0)',
+    'insert into public.bazar_order_events (order_id, business_id, from_status, to_status) select id, ''10000000-0000-4000-8000-000000000001'', ''x'', ''y'' from ord10'] loop
+    begin execute stmt; raise exception 'FAIL ORD-10: allowed: %', stmt;
+    exception when insufficient_privilege then null; end;
+  end loop;
+  raise notice 'PASS ORD-10 owner order writes denied (total, items, phone, ids, status, delete, insert, history)';
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000002');
+do $$ begin
+  if exists (select 1 from public.bazar_orders) or exists (select 1 from public.bazar_order_events) then raise exception 'FAIL ORD-10: other owner reads orders'; end if;
+  raise notice 'PASS ORD-10 other owner sees no orders or history';
 end $$;
 rollback;
 

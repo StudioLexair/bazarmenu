@@ -24,20 +24,21 @@ def query(text):
 BIZ = '10000000-0000-4000-8000-000000000001'
 LAST = '30000000-0000-4000-8000-000000000001'
 
-def order_session(request_id, hold_seconds, results, key):
+def order_session(request_id, hold_seconds, results, key, buyer=None):
+    buyer = buyer or f'Buyer {key}'
     script = f"""begin; set local role anon;
-select public.bazar_place_order('{BIZ}','Buyer {key}','+5355555555','recogida','','',
+select public.bazar_place_order('{BIZ}','{buyer}','+5355555555','recogida','','',
  '[{{"productId":"{LAST}","qty":1,"variant":"M"}}]','{request_id}');
 select pg_sleep({hold_seconds}); commit;"""
     started = time.monotonic()
     r = subprocess.run(PSQL + ['-Atq'], input=script, capture_output=True, text=True)
     results[key] = {'rc': r.returncode, 'out': r.stdout.strip(), 'err': r.stderr.strip(), 'seconds': time.monotonic() - started}
 
-def race(id_a, id_b):
+def race(id_a, id_b, buyer_a=None, buyer_b=None):
     results = {}
-    a = threading.Thread(target=order_session, args=(id_a, 3, results, 'A'))
+    a = threading.Thread(target=order_session, args=(id_a, 3, results, 'A', buyer_a))
     a.start(); time.sleep(1)
-    b = threading.Thread(target=order_session, args=(id_b, 0, results, 'B'))
+    b = threading.Thread(target=order_session, args=(id_b, 0, results, 'B', buyer_b))
     b.start(); a.join(); b.join()
     return results
 
@@ -53,7 +54,8 @@ def concurrency():
 
     query(f"delete from public.bazar_orders; update public.bazar_products set stock_qty=5 where id='{LAST}'")
     same = '50000000-0000-4000-8000-00000000000c'
-    r = race(same, same)
+    # A genuine retry resends the same content (L-02 fingerprint).
+    r = race(same, same, 'Buyer', 'Buyer')
     assert r['A']['rc'] == 0 and r['B']['rc'] == 0, r
     first_json = lambda out: json.loads(next(line for line in out.splitlines() if line.startswith('{')))
     a_id = first_json(r['A']['out'])['order_id']
@@ -62,6 +64,15 @@ def concurrency():
     assert query('select count(*) from public.bazar_orders') == '1'
     assert query(f"select stock_qty from public.bazar_products where id='{LAST}'") == '4'
     print('PASS CONC-02 concurrent duplicate request: single order, stock decremented once, replay returned', flush=True)
+
+    query(f"delete from public.bazar_orders; update public.bazar_products set stock_qty=5 where id='{LAST}'")
+    same = '50000000-0000-4000-8000-00000000000d'
+    r = race(same, same, 'Buyer', 'Another buyer')
+    assert r['A']['rc'] == 0, r
+    assert r['B']['rc'] != 0 and 'otro contenido' in r['B']['err'], r
+    assert query('select count(*) from public.bazar_orders') == '1'
+    assert query(f"select stock_qty from public.bazar_products where id='{LAST}'") == '4'
+    print('PASS CONC-08 concurrent reuse of one request id with different content: controlled error, one order, stock -1 once (L-02)', flush=True)
 
 OWNER = '00000000-0000-4000-8000-000000000001'
 ADMIN = '00000000-0000-4000-8000-000000000003'
@@ -152,6 +163,48 @@ def registration_concurrency():
     assert rec['rc'] == 0 and rec['out'].splitlines()[-1].startswith('0/'), rec
     print('PASS REG-09 reconciliation including newly provisioned wallets: 0 drift (' + rec['out'].splitlines()[-1] + ')', flush=True)
 
+def order_limit_concurrency():
+    # CONC-09: 6 simultaneous orders from one phone (formatted differently) against a limit of 2 -> exactly 2 accepted.
+    query("delete from public.bazar_order_events; delete from public.bazar_orders; "
+          "update public.bazar_order_limits set max_orders_per_phone=2, max_orders_per_business=60 where scope='global'")
+    phones = ['+53 5555 7777', '005355557777', '5355557777', '(5555) 7777', '+53-5555-7777', '55557777']
+    results = {}
+    def one(i):
+        script = f"""begin; set local role anon;
+select pg_sleep(0.2);
+select public.bazar_place_order('{BIZ}','Buyer {i}','{phones[i]}','recogida','','','[{{"productId":"30000000-0000-4000-8000-000000000005","qty":1}}]',gen_random_uuid());
+select pg_sleep(1); commit;"""
+        r = subprocess.run(PSQL + ['-Atq'], input=script, capture_output=True, text=True)
+        results[i] = r
+    threads = [threading.Thread(target=one, args=(i,)) for i in range(len(phones))]
+    [t.start() for t in threads]; [t.join() for t in threads]
+    ok = [i for i, r in results.items() if r.returncode == 0]
+    rejected = [r.stderr for r in results.values() if r.returncode != 0]
+    assert len(ok) == 2, (ok, rejected)
+    assert all('Ya enviaste varios pedidos' in e for e in rejected), rejected
+    assert query('select count(*) from public.bazar_orders') == '2'
+    print('PASS CONC-09 6 concurrent orders from one normalized phone vs limit 2: exactly 2 accepted, 4 generic rejections', flush=True)
+
+    # CONC-10: two owner sessions cancel the same order at the same time -> stock restored exactly once, one history event.
+    query("delete from public.bazar_order_events; delete from public.bazar_orders; "
+          f"update public.bazar_order_limits set max_orders_per_phone=5 where scope='global'; update public.bazar_products set stock_qty=3 where id='{LAST}'")
+    out = query(f"""set role anon; select public.bazar_place_order('{BIZ}','Buyer','+53 5555 8888','recogida','','',
+ '[{{"productId":"{LAST}","qty":2,"variant":"M"}}]',gen_random_uuid())->>'order_id'""")
+    order_id = out.splitlines()[-1].strip()
+    assert query(f"select stock_qty from public.bazar_products where id='{LAST}'") == '1'
+    cancel = f"select public.bazar_set_order_status('{order_id}','cancelado')"
+    r = race_sessions((OWNER, cancel), (ADMIN, cancel))
+    assert r['A']['rc'] == 0 and r['B']['rc'] == 0, r
+    assert r['B']['seconds'] >= 1.5, ('second cancel did not wait for the order lock', r)
+    first_json = lambda o: json.loads(next(line for line in o.splitlines() if line.startswith('{')))
+    a, b = first_json(r['A']['out']), first_json(r['B']['out'])
+    assert a['changed'] is True and b['changed'] is False and b['restocked'] == [], r
+    assert query(f"select stock_qty from public.bazar_products where id='{LAST}'") == '3'
+    assert query(f"select count(*) from public.bazar_order_events where order_id='{order_id}'") == '1'
+    print('PASS CONC-10 concurrent cancel of one order (owner + admin): stock restored exactly once (1 -> 3), one history event', flush=True)
+    query("delete from public.bazar_order_events; delete from public.bazar_orders; "
+          "update public.bazar_order_limits set max_orders_per_phone=5, max_orders_per_business=60 where scope='global'")
+
 GRANT_SNAPSHOT = """select string_agg(p.oid::regprocedure::text || ':' || has_function_privilege('anon', p.oid, 'EXECUTE')::text
   || has_function_privilege('authenticated', p.oid, 'EXECUTE')::text, ',' order by p.oid::regprocedure::text)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'"""
@@ -217,5 +270,6 @@ else:
     concurrency()
     wallet_concurrency()
     registration_concurrency()
+    order_limit_concurrency()
     migration_safety()
     print('RECOVERY SQL SUITE COMPLETE', flush=True)

@@ -68,6 +68,8 @@ export function BazarStorefrontPage() {
   const [variantChoice, setVariantChoice] = useState<Record<string, string>>({});
   // One idempotency key per checkout attempt; retries after a network error reuse it.
   const checkoutIdRef = useRef<string>(newCheckoutId());
+  /** Content the current idempotency key belongs to: the server rejects a reused key with different content (L-02). */
+  const checkoutContentRef = useRef<string>('');
 
   useBazarHead(business ? `${business.name} · Bazar` : 'Tienda · Bazar');
 
@@ -182,6 +184,12 @@ export function BazarStorefrontPage() {
     if (!business || cart.length === 0 || sending) return;
     setSending(true);
     setOrderError('');
+    const items = cart.map((r) => ({ productId: r.product.id, qty: r.qty, ...(r.variant ? { variant: r.variant } : {}) }));
+    const deliveryAddress = fulfillment === 'domicilio' ? address.trim() : '';
+    const content = JSON.stringify([custName.trim(), custPhone.trim(), fulfillment, deliveryAddress, notes.trim(), items]);
+    // Same content = retry of the same attempt (replayed, never duplicated); edited content = a new attempt.
+    if (checkoutContentRef.current && checkoutContentRef.current !== content) checkoutIdRef.current = newCheckoutId();
+    checkoutContentRef.current = content;
     try {
       // Only identifiers, variant and quantity are sent; the server prices the order.
       const order = await placeBazarStoreOrder({
@@ -189,9 +197,9 @@ export function BazarStorefrontPage() {
         customerName: custName.trim(),
         customerPhone: custPhone.trim(),
         fulfillment,
-        deliveryAddress: fulfillment === 'domicilio' ? address.trim() : '',
+        deliveryAddress,
         notes: notes.trim(),
-        items: cart.map((r) => ({ productId: r.product.id, qty: r.qty, ...(r.variant ? { variant: r.variant } : {}) })),
+        items,
         requestId: checkoutIdRef.current,
       });
 
@@ -218,6 +226,7 @@ export function BazarStorefrontPage() {
         return bought && p.stock_qty !== null ? { ...p, stock_qty: Math.max(0, p.stock_qty - bought) } : p;
       }));
       checkoutIdRef.current = newCheckoutId();
+      checkoutContentRef.current = '';
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
     } catch (err) {
       // Keep the cart and the same idempotency key so a retry cannot duplicate the order.

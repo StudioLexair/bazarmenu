@@ -76,3 +76,25 @@ describe('public directory reads only allowlisted data', () => {
     await expect(fetchActiveBazarDirectory()).rejects.toThrow(/directorio/);
   });
 });
+
+describe('order status changes go through the server RPC (M-06)', () => {
+  beforeEach(() => { rpc.mockReset(); from.mockReset(); });
+
+  it('calls bazar_set_order_status and never writes bazar_orders directly', async () => {
+    const { updateBazarOrderStatus } = await import('./bazar');
+    rpc.mockResolvedValue({ data: { order_id: 'o1', status: 'cancelado', changed: true, restocked: [{ productId: 'p1', qty: 2 }, { productId: 'p2', qty: 1 }] }, error: null });
+    await expect(updateBazarOrderStatus('o1', 'cancelado')).resolves.toEqual({ changed: true, restockedUnits: 3 });
+    expect(rpc).toHaveBeenCalledWith('bazar_set_order_status', { p_order_id: 'o1', p_status: 'cancelado' });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('shows deliberate messages, maps permission errors and hides internal ones', async () => {
+    const { updateBazarOrderStatus } = await import('./bazar');
+    rpc.mockResolvedValueOnce({ data: null, error: { code: '22023', message: 'Un pedido cancelado no se puede reabrir.' } });
+    await expect(updateBazarOrderStatus('o1', 'pendiente')).rejects.toThrow('Un pedido cancelado no se puede reabrir.');
+    rpc.mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'Pedido no encontrado.' } });
+    await expect(updateBazarOrderStatus('o1', 'confirmado')).rejects.toThrow('No tienes permisos sobre este pedido.');
+    rpc.mockResolvedValueOnce({ data: null, error: { code: 'XX000', message: 'internal detail' } });
+    await expect(updateBazarOrderStatus('o1', 'confirmado')).rejects.toThrow(/No pudimos cambiar el estado/);
+  });
+});

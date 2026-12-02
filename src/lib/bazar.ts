@@ -1047,11 +1047,23 @@ export async function deleteBazarProduct(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function updateBazarOrderStatus(id: string, status: BazarOrderStatus): Promise<void> {
+/**
+ * Orders are read-only for the panel (M-06). Status changes go through bazar_set_order_status, which checks
+ * ownership, allowed transitions, returns reserved stock exactly once on cancellation and records the history.
+ */
+export async function updateBazarOrderStatus(id: string, status: BazarOrderStatus): Promise<{ changed: boolean; restockedUnits: number }> {
   const sb = getSupabase();
-  if (!sb) return;
-  const { error } = await sb.from('bazar_orders').update({ status }).eq('id', id);
-  if (error) throw new Error(error.message);
+  if (!sb) throw new Error('Sin conexión con Bazar.');
+  const { data, error } = await sb.rpc('bazar_set_order_status', { p_order_id: id, p_status: status });
+  if (error) {
+    if (error.code === '22023' && error.message) throw new Error(error.message);
+    if (error.code === '42501') throw new Error('No tienes permisos sobre este pedido.');
+    throw new Error('No pudimos cambiar el estado del pedido. Inténtalo de nuevo.');
+  }
+  const row = (data ?? {}) as { changed?: unknown; restocked?: unknown };
+  const restocked = Array.isArray(row.restocked) ? row.restocked : [];
+  const restockedUnits = restocked.reduce((sum: number, r) => sum + (Number((r as { qty?: unknown })?.qty) || 0), 0);
+  return { changed: row.changed === true, restockedUnits };
 }
 
 /** Messages raised deliberately by bazar_place_order (SQLSTATE 22023) are safe to show; anything else is generic. */

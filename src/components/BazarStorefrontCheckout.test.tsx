@@ -88,6 +88,22 @@ describe('Storefront checkout uses real, server-confirmed results', () => {
     expect(placeBazarStoreOrder.mock.calls[1][0].requestId).toBe(placeBazarStoreOrder.mock.calls[0][0].requestId);
   });
 
+  it('uses a new key when the customer edits the order after a failed attempt (server rejects a reused key with other content)', async () => {
+    await renderStore();
+    const card = await addShirtAndOpenCart();
+    fillCheckout(card);
+    placeBazarStoreOrder.mockRejectedValueOnce(new Error('Sin conexión'));
+    fireEvent.submit(card.querySelector('form')!);
+    await waitFor(() => expect(placeBazarStoreOrder).toHaveBeenCalledTimes(1));
+    const notes = card.querySelector<HTMLInputElement>('input[placeholder="Talla, color, horario..."]');
+    expect(notes).not.toBeNull();
+    fireEvent.change(notes!, { target: { value: 'Llamar antes de llegar' } });
+    placeBazarStoreOrder.mockRejectedValueOnce(new Error('Sin conexión'));
+    fireEvent.submit(card.querySelector('form')!);
+    await waitFor(() => expect(placeBazarStoreOrder).toHaveBeenCalledTimes(2));
+    expect(placeBazarStoreOrder.mock.calls[1][0].requestId).not.toBe(placeBazarStoreOrder.mock.calls[0][0].requestId);
+  });
+
   it('sends no client prices and uses the server total in the confirmation and WhatsApp message', async () => {
     await renderStore();
     const card = await addShirtAndOpenCart();
