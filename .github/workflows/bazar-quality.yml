@@ -48,18 +48,35 @@ jobs:
           echo "Resumen completo (incluye severidad baja/moderada):"
           npm audit --package-lock-only --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const m=JSON.parse(s).metadata?.vulnerabilities??{};console.log(JSON.stringify(m));})"
 
-  dependency-review:
-    name: Revisión de dependencias del PR
+  # actions/dependency-review-action is not used: the repository Dependency graph is disabled (API 403/404) and
+  # enabling it is an owner setting change outside this PR. npm audit above covers known vulnerabilities, and the
+  # lockfile diff of every dependency change is listed here for the reviewer.
+  dependency-diff:
+    name: Cambios de dependencias del PR (lockfile)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: high
+      - name: Listar paquetes añadidos, eliminados o con versión distinta respecto a la rama base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git show "$BASE_SHA:package-lock.json" > /tmp/base-lock.json
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const base = JSON.parse(readFileSync('/tmp/base-lock.json', 'utf8')).packages;
+          const head = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages;
+          const rows = [];
+          for (const [k, v] of Object.entries(head)) if (k && (!base[k] || base[k].version !== v.version)) rows.push(`${base[k] ? 'cambiado' : 'añadido '} ${k.replace(/^node_modules\//, '')} ${base[k]?.version ?? ''} -> ${v.version}${v.dev ? ' (dev)' : ''}`);
+          for (const k of Object.keys(base)) if (k && !head[k]) rows.push(`eliminado ${k.replace(/^node_modules\//, '')} ${base[k].version}`);
+          console.log(rows.length ? rows.join('\n') : 'Sin cambios de dependencias.');
+          const prodAdded = rows.filter(r => r.startsWith('añadido') && !r.endsWith('(dev)'));
+          console.log(`Total: ${rows.length}; nuevas dependencias de producción: ${prodAdded.length}`);
+          NODE
 
   secrets:
     name: Escaneo de secretos (gitleaks, historial completo)

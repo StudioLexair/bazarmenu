@@ -1,0 +1,12 @@
+# Reviewed gitleaks findings (2026-12-01). Each entry is one exact historical location, not a rule exclusion.
+# All four Supabase values are *publishable* (sb_publishable_…) keys: public by design, shipped to every browser,
+# and protected by RLS (see docs/BAZAR-SECURITY-RECOVERY.md). No secret / service_role key was found.
+# Historical StockDesk code (removed from the tree in 66199d8): localStorage cache key name, not a credential.
+7d67629145ace42ad75f92074ef199252cbe7648:public/stockdesk/app/js/modules/studiolexair-cloud.js:generic-api-key:19
+# Historical StockDesk code: Supabase publishable key of a legacy project.
+f8247d46d7f44ccbf784918fb738d09efb79af1e:public/stockdesk/app/js/modules/studiolexair-cloud.js:generic-api-key:12
+a7d49badab7c7f4f713559fedf33632c6641d2dc:public/stockdesk/app/js/modules/studiolexair-cloud.js:generic-api-key:9
+# Historical ads script: Supabase publishable key of a legacy project.
+8ebdc03418fc06f35916f941853df6ec080305b7:public/ads.js:generic-api-key:9
+# Bazar browser client fallback: Supabase publishable key (public by design).
+b65dc504a37f89da04f6e4ea39f78fce01f677a4:src/lib/supabase.ts:generic-api-key:9
