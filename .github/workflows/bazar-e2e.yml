@@ -79,15 +79,17 @@ jobs:
           test "$code" = "400"
       - name: E2E API (GoTrue real, JWT real, Edge Function, RLS, cobros, pedidos)
         run: |
+          set -o pipefail
           mkdir -p ci-results
           node tests/e2e/bazar-isolated.mjs | tee ci-results/e2e-api.log
           echo "BAZAR_E2E_SLUG=$(tail -n 1 ci-results/e2e-api.log | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).businessSlug))")" >> "$GITHUB_ENV"
-      - name: Reconciliación de billeteras tras el E2E
+      - name: Reconciliación de billeteras tras el E2E (como service_role)
         run: |
-          bad=$(psql "$DB_URL" --no-psqlrc -Atq -c "select count(*) from public.bazar_wallet_reconciliation(null) where drift <> 0 or chain_breaks <> 0 or not mirror_ok")
-          total=$(psql "$DB_URL" --no-psqlrc -Atq -c "select count(*) from public.bazar_wallet_reconciliation(null)")
+          q() { printf "begin; set local role service_role; set local request.jwt.claims = '{\"role\":\"service_role\"}'; %s; commit;\n" "$1" | psql "$DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -Atq | grep -E '^[0-9]+$'; }
+          bad=$(q "select count(*) from public.bazar_wallet_reconciliation(null) where drift <> 0 or chain_breaks <> 0 or not mirror_ok")
+          total=$(q "select count(*) from public.bazar_wallet_reconciliation(null)")
           echo "wallets=$total con_desviacion=$bad"
-          test "$bad" = "0"
+          test -n "$total" && test "$total" -gt 0 && test "$bad" = "0"
           echo "PASS E2E-08 reconciliation after the real E2E: 0/$total wallets with drift"
       - name: Compilar la app apuntando al stack local y servirla
         run: |

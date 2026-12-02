@@ -86,6 +86,7 @@ try {
   const emailB = `owner-b-${run}@e2e.test`;
   const password = `E2e-${run}-Clave!`;
   const A = await signupAndVerify(emailA, password);
+  const B = await signupAndVerify(emailB, password);
   pass('E2E-01', `GoTrue: sign-up opens no session, login refused before verification ("${A.unverifiedLoginError}"), verification link e-mailed and accepted`);
 
   // ---------------------------------------------------------------- E2E-02 anti-abuse: honeypot, enumeration, throttle
@@ -101,13 +102,14 @@ try {
   assert.ok(!users.users.some((u) => u.email === botEmail), 'honeypot submission must not create a GoTrue user');
   const stale = await edge('signup', { email: `stale-${run}@e2e.test`, password, terms_version: '2020-01-01', privacy_version: '2020-01-01', elapsed_ms: 6000 });
   assert.equal(stale.status, 409);
-  const ip = `203.0.113.${(Number.parseInt(run.slice(-2), 36) % 200) + 1}`;
+  // Throttled attempts so far from this runner: sign-up A, sign-up B, bot, repeated A (the stale one is rejected
+  // before the throttle). The gateway sets x-real-ip, so a spoofed X-Forwarded-For per request must not reset the count.
   const statuses = [];
-  for (let i = 0; i < 6; i += 1) {
-    statuses.push((await edge('signup', { email: `throttle-${i}-${run}@e2e.test`, password, ...LEGAL, elapsed_ms: 6000, website: 'x' }, { ip })).status);
+  for (let i = 0; i < 2; i += 1) {
+    statuses.push((await edge('signup', { email: `throttle-${i}-${run}@e2e.test`, password, ...LEGAL, elapsed_ms: 6000, website: 'x' }, { ip: `203.0.113.${i + 10}` })).status);
   }
-  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
-  pass('E2E-02', 'Edge: honeypot creates no user and sends no mail; identical answer for existing e-mail; stale legal version 409; 6th attempt per IP/hour 429');
+  assert.deepEqual(statuses, [200, 429]);
+  pass('E2E-02', 'Edge: honeypot creates no user and sends no mail; identical answer for existing e-mail; stale legal version 409; 6th attempt per IP/hour 429 even with a different spoofed X-Forwarded-For');
 
   // ---------------------------------------------------------------- E2E-03 atomic idempotent provisioning via Edge + real JWT
   const requestId = randomUUID();
@@ -136,7 +138,6 @@ try {
   pass('E2E-03', 'Edge + real JWT: no/forged JWT 401; provisioning 201 with 700 BAZR + 7000 BAZ (client balance ignored); replay 200 same business; second business without bonus');
 
   // ---------------------------------------------------------------- E2E-04 RLS between two real accounts and anon
-  const B = await signupAndVerify(emailB, password);
   const bPeek = await B.client.from('bazar_businesses').select('id,billing_json,baz_credits').eq('id', biz.id);
   assert.equal((bPeek.data ?? []).length, 0, 'owner B must not read owner A private row');
   const bPaid = await B.client.rpc('bazar_apply_paid_changes', { p_business_id: biz.id, p_action: 'agent_style', p_operation_id: randomUUID(), p_changes: { business: { store_style: 'temu' } }, p_note: 'ataque' });
