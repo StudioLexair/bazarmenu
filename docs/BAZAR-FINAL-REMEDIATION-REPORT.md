@@ -20,7 +20,7 @@ Los seis bloques de corrección y los hallazgos M-06 y L-01…L-10 están implem
 | **C2** (H-02) compatibilidad entre versiones | PARTIAL | TRN-01..04 y MIG-04 en PASS. Las pestañas de la SPA **anterior** no pueden mostrar el aviso de recarga: fallan cerradas (§6) |
 | **C3** (H-03) límites de pedidos, stock y restock | PASS | ORD-04..10, CONC-08..10 |
 | **C4** (M-03/04/05) migraciones | PASS | MIG-01..03 |
-| **C5** cabeceras IP y staging | PARTIAL | Lógica PASS (Vitest). E2E con cabeceras falsificadas: solo en CI (§8). Staging **BLOCKED** |
+| **C5** cabeceras IP y staging | PARTIAL | Lógica PASS (Vitest) y E2E local desechable con las 3 cabeceras falsificadas: PASS (CI, E2E-02). Staging **BLOCKED** |
 | **C6** (M-01) política de cobro | PASS | PAY-01..05, RPC-04, tabla §3 |
 | M-06, L-01, L-02, L-03 | PASS | ORD-08/09, SLUG-01, ORD-01/CONC-02, L-03 |
 | L-04 … L-10 | Ver §3 | PASS / PARTIAL / BLOCKED según el punto |
@@ -29,6 +29,7 @@ Resultados finales en local:
 - **SQL:** recovery con 84 PASS, ejecutado en C.UTF-8 y en C; baseline con NEG-01/02 en PASS.
 - **Frontend:** Vitest 31 archivos / 226 tests PASS; tsc y ESLint sin errores; build PASS; `npm audit` sin vulnerabilidades.
 - **Mutantes nuevos:** 7/7 detectados.
+- **CI** en `094e922`: seguridad, E2E (Chromium + Firefox), pruebas completas y calidad (gitleaks), todo en success (§8).
 - **Conciliación:** 0 drift, 0 rupturas de cadena.
 - **Invariantes de seguridad:** OK.
 
@@ -57,7 +58,7 @@ Resultados finales en local:
 | C5/M-02 | `clientIp` lee **una** cabecera (`BAZAR_CLIENT_IP_HEADER`, por defecto `cf-connecting-ip`), valida el formato IP y nunca usa el XFF izquierdo. El E2E falsifica las 3 cabeceras | `2111ae5` | PARTIAL (staging BLOCKED) |
 | C6/M-01 + L-03 | Escrituras del dueño solo por RPC, cobro atómico con precio del servidor, pruebas de `operation_id` entre negocios | `1a87aca` | PASS |
 | L-01 | Algoritmo único NFKD en SPA, Edge y SQL, con vectores compartidos | `9eb88b6` | PASS |
-| L-04 | Navegador E2E en Chromium **y Firefox** | `c5fb9af` | NOT TESTED hasta el CI (los motores arrancan en local) |
+| L-04 | Navegador E2E en Chromium **y Firefox** | `c5fb9af` | PASS (CI 46931904482: E2E-B1/B2 en ambos) |
 | L-05 | Reintentos de miniaturas (0,8 s y 2,5 s); se liberan los productos tras el último fallo; se procesan todos, por lotes | `c669513` | PASS |
 | L-06 | Una visita por tienda y sesión (SPA) + tope atómico por tienda y minuto en la BD (007) | `c669513`, `d9ced6b` | PASS |
 | L-07 | 007 deja el stock negativo heredado en 0, lo audita en `bazar_data_repairs` y valida los checks | `d9ced6b` | PASS |
@@ -146,8 +147,8 @@ Todas son transaccionales, reaplicables (MIG-02 reaplica cada una por separado s
 | SQL recovery: RLS, RPC, pedidos, billeteras, concurrencia, conciliación, registro, migraciones, recuperación | `scripts/run-sql-security.py recovery` (clúster PG17 nuevo) | PASS: 84 aserciones, en C.UTF-8 y en C |
 | SQL baseline (control negativo) | `run-sql-security.py baseline` | PASS: NEG-01 (la suite falla sobre el esquema original) y NEG-02 (los invariantes fallan) |
 | Supply chain | `npm audit --audit-level=high` | PASS (0) |
-| Secretos | gitleaks | NOT TESTED en local (no instalado); lo ejecuta `bazar-quality.yml` en CI (§8) |
-| E2E aislado (GoTrue, Edge, navegador) | `bazar-e2e.yml` | NOT TESTED en local (sin Docker); solo en CI (§8) |
+| Secretos | gitleaks (historial completo) | PASS en CI (46931904353). En local no está instalado |
+| E2E aislado (GoTrue, Edge, navegador) | `bazar-e2e.yml` (Supabase local desechable en el runner) | PASS en CI: E2E-01..08, B1/B2 en Chromium y Firefox |
 | Mutación (7 nuevos) | `mut2/run.sh` | PASS: 7/7 detectados |
 
 **Pruebas nuevas de esta fase:**
@@ -188,7 +189,26 @@ Las sondas se ejecutan en una sola transacción, así que el resto queda cubiert
 
 **REC-02:** se simula la antigua reversión (RLS desactivado, lectura anónima, TRUNCATE, escrituras del dueño, `consume_baz` con importe del cliente, `search_path` mutable y RPC admin para anon). Todo se detecta. Reaplicar 001→007 deja una instantánea de grants, políticas y funciones idéntica, los saldos iguales y 0 drift.
 
-**CI:** pendiente de publicar la rama (§11). Hasta que existan las ejecuciones, E2E (incluidos E2E-02 con cabeceras falsificadas y el navegador en Firefox) y gitleaks quedan en NOT TESTED.
+**CI sobre `094e922`** (rama publicada; PR #1 sigue en borrador):
+
+Todas las ejecuciones terminaron en **success**:
+
+| Workflow | Ejecución (pull_request) | Ejecución manual (workflow_dispatch) | Ejecución (push) |
+|---|---|---|---|
+| Auditoría aislada de seguridad | 46931905000 | — | 46930181301 |
+| E2E aislado | 46931904482 | 46931558908 | — |
+| Pruebas completas | 46931904481 | 46931568838 | — |
+| Calidad, dependencias y secretos | 46931904353 | 46931563737 | — |
+
+Los eventos `pull_request` llegaron con unos 10 minutos de retraso. Mientras tanto se lanzaron manualmente (`workflow_dispatch`) los mismos workflows de CI; no se usó el de publicación.
+
+Lo que muestran los registros:
+- **Auditoría de seguridad:** RECOVERY SQL SUITE COMPLETE con TRN-01..04, VIEW-01/02 y REC-01..03; NEG-01/02 en baseline.
+- **E2E:**
+  - E2E-02: «6th attempt per IP/hour 429 even with different spoofed X-Forwarded-For, X-Real-IP and CF-Connecting-IP»;
+  - E2E-08: conciliación 0/4 billeteras con drift;
+  - `[chromium]` y `[firefox]`: E2E-B1/B2 en PASS.
+- **Calidad:** `npm audit` 0, ESLint OK y gitleaks sobre el historial completo en success.
 
 ## 9. Riesgos residuales
 1. **Pestañas abiertas de la SPA anterior** tras migrar: errores genéricos hasta recargar. No hay pérdida de dinero ni de datos.
