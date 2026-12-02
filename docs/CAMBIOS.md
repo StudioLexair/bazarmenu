@@ -666,3 +666,9 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
 - **Verificación:** TypeScript y compilación correctos; 581 pruebas / 74 archivos; API de producción con 10 D1 disponibles, permisos y soporte aislados. Registro temporal en producción, billetera desde No-IP, borradores y smoke de ambos dominios correctos. Fixtures eliminados; paridad real final preservada.
 - **Despliegue:** `4ce54963-c0ac-407f-ab0a-cf4951adccc9`, proyecto `bazarmenu`. No-IP activo sin cambiar su configuración. El código completo conserva el historial previo en el repositorio propio privado. No se ha cambiado el sitio Studio ni StockDesk.
 - **Pendientes:** R2 sigue sin activarse. No hay réplica automática de escrituras hacia el backend antiguo; cualquier reversión requiere conciliación. La segunda revisión humana/por otro agente no se ha realizado.
+
+## 2026-12-01 · Bazar: pruebas en GitHub Actions y publicación del repositorio
+- Instrucción del propietario: usar Actions para ejecutar las pruebas y hacer público `StudioLexair/bazarmenu`.
+- Añadido workflow de permisos mínimos: TypeScript, toda la suite Vitest, build independiente, aislamiento de backends y Chromium/Firefox sobre los dos dominios públicos. Resultados en artefactos durante 7 días, sin despliegue ni secretos de producción.
+- Revisado el historial completo antes de publicar: sin coincidencias de patrones de credenciales privadas, tokens conocidos ni JWT de servicio en 2221 blobs. Esta comprobación no sustituye una auditoría profesional.
+- Resultado de la ejecución inicial: consultar el workflow y su commit en GitHub Actions; no se presupone aprobado antes de que termine.

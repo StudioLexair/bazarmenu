@@ -455,3 +455,8 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Publicada y verificada la aplicación independiente sobre el proyecto Pages `bazarmenu`: despliegue `4ce54963-c0ac-407f-ab0a-cf4951adccc9`. Ambos dominios devuelven 200 con el núcleo oficial nuevo y no contienen conexiones a los Supabase de Studio/StockDesk en el runtime.
 - Por pertenecer el nombre Pages a la cuenta anterior, D1 permanece en la cuenta oficial y los endpoints administrativos usan un relay servidor a servidor con autorización del administrador. Verificados 10/10 bindings, soporte aislado y auditoría en D1.
 - 581 pruebas en 74 archivos, TypeScript, build y navegador correctos; paridad de datos reales preservada y datos temporales de QA retirados. Infraestructura antigua retenida sin reimportación automática. Sin cambios de facturación ni activación de R2.
+
+## 2026-12-01 · Preferencia operativa: GitHub Actions
+- El propietario solicita que las pruebas se ejecuten en GitHub Actions y que el repositorio Bazar sea público.
+- Configurado CI en push, pull request y ejecución manual, con permisos de lectura, actions fijadas por SHA y pruebas de producción de solo lectura.
+- No se publican credenciales del workspace ni respaldos de migración. La publicación del código no modifica la infraestructura ni los saldos.

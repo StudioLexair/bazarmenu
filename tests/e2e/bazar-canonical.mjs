@@ -1,9 +1,11 @@
 // Read-only production smoke test. Does not register users or modify balances.
 // BAZAR_QA_URL=https://bazarmenu.ddns.net node tests/e2e/bazar-canonical.mjs
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 const base = process.env.BAZAR_QA_URL || 'https://bazarmenu.pages.dev';
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+const engine = process.env.BAZAR_BROWSER || 'chromium';
+assert.ok(['chromium', 'firefox'].includes(engine), 'Unsupported browser');
+const browser = await (engine === 'firefox' ? firefox : chromium).launch({ headless: true, ...(engine === 'chromium' ? { args: ['--no-sandbox'] } : {}) });
 const page = await browser.newPage({ viewport: { width: 1280, height: 960 } });
 const errors = []; const requests = [];
 page.on('pageerror', e => errors.push(e.message));

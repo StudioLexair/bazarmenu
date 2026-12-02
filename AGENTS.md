@@ -1,3 +1,9 @@
+# Regla actual para el repositorio Bazar
+
+Por instrucción del propietario, ejecutar las pruebas y compilaciones de Bazar mediante GitHub Actions (`.github/workflows/bazar-tests.yml`). Revisar el resultado remoto y corregir fallos antes de dar la tarea por terminada. No volver a llenar el workspace con capturas, logs o builds locales: los resultados de CI se conservan temporalmente en GitHub. El repositorio `StudioLexair/bazarmenu` es público por decisión del propietario; nunca subir credenciales, sesiones ni respaldos de clientes. No agregar secretos de producción a los jobs de pull requests ni desplegar automáticamente desde ellos.
+
+La guía que sigue corresponde al código histórico compartido de Studio. Para Bazar, la regla anterior prevalece respecto del lugar donde se ejecutan las pruebas.
+
 # Guía para agentes que trabajan en este repositorio
 
 Este repositorio es **studiolexair-web**. Hay al menos dos agentes que mejoran el editor de catálogos: quien lea esto debe seguir las mismas reglas que el resto.

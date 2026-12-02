@@ -1,12 +1,22 @@
 # Bazar Menu
 
+[![Pruebas de Bazar](https://github.com/StudioLexair/bazarmenu/actions/workflows/bazar-tests.yml/badge.svg)](https://github.com/StudioLexair/bazarmenu/actions/workflows/bazar-tests.yml)
+
 Código completo e historial de los avances de Bazar, conservados desde el repositorio de origen StudioLexair. La aplicación publicada utiliza una entrada, compilación, autenticación y bases de datos independientes de Studio y StockDesk.
 
 - **Sitio principal:** https://bazarmenu.pages.dev
 - **Dominio No-IP:** https://bazarmenu.ddns.net (CNAME al sitio principal, activo en Cloudflare Pages)
 - **Repositorio:** https://github.com/StudioLexair/bazarmenu
 
-## Desarrollo y pruebas
+## Pruebas en GitHub Actions
+
+La ejecución habitual de pruebas y compilaciones se realiza en [GitHub Actions](https://github.com/StudioLexair/bazarmenu/actions/workflows/bazar-tests.yml), no en el espacio de trabajo de Arena. Se activa con cada push o pull request a `main`, y manualmente mediante **Run workflow**.
+
+Incluye comprobación TypeScript, toda la suite Vitest, compilación independiente y aislamiento del artefacto, más pruebas de navegador de solo lectura con Chromium y Firefox sobre ambos dominios públicos. Los resultados se conservan como artefactos durante 7 días. No requiere secretos de producción ni despliega cambios.
+
+Las pruebas históricas de interfaz del editor Studio no se ejecutan contra Bazar: sus rutas `/editor` están bloqueadas intencionalmente. La suite unitaria completa del repositorio sí se ejecuta sin filtrar.
+
+## Desarrollo y comandos de referencia
 
 Requiere Node.js 20.19 o superior.
 
