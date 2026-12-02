@@ -26,6 +26,13 @@ set local statement_timeout = '300s';
 select set_config('bazar_reset.expected_onboarding', :'expected_onboarding_events', true) as expected_onboarding,
        set_config('bazar_reset.expected_tickets', :'expected_support_tickets', true) as expected_tickets;
 
+-- Concurrency: tickets/onboarding written meanwhile (Pages /api/support, old Edge) wait until the commit.
+select to_regclass('public.bazar_onboarding_events') is not null and to_regclass('public.bazar_support_tickets') is not null
+       and to_regclass('public.bazar_support_messages') is not null and to_regclass('public.bazar_businesses') is null as svc_ok \gset
+\if :svc_ok
+  lock table public.bazar_onboarding_events, public.bazar_support_tickets, public.bazar_support_messages in share row exclusive mode;
+\endif
+
 \echo '== structure fingerprint BEFORE'
 \set fp_prefix before_
 \ir structure-fingerprint.sql

@@ -174,6 +174,10 @@ Ensayado sobre la restauración de la copia real; el diff por tabla está en §5
 
 ### 5.2 Uso
 
+> **Sustituido (2026-12-02):** el reset ahora exige también `expected_auth_users`, `expected_ledger_rows` y
+> `expected_financial_digest`, que imprime `bazar-inventory.sql`; además, la huella es obligatoria en verify. El comando de
+> abajo aborta sin borrar nada. Usar el de `docs/BAZAR-FINAL-RECOVERY-RUNBOOK.md` (paso 10).
+
 ```bash
 # Núcleo: inventario aprobado (1 usuario de Bazar, 1 negocio)
 psql "$CORE_DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -v expected_bazar_users=1 -v expected_bazar_businesses=1 \

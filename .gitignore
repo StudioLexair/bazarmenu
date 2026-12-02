@@ -12,3 +12,5 @@ ci-results/
 bazar-app/.wrangler/
 __pycache__/
 dist-e2e-local/
+scripts/rehearsal/.gotrue/
+scripts/rehearsal/.mail/

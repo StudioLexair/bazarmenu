@@ -3,25 +3,27 @@
 -- that RLS is still enabled on every Bazar table and that the structure is intact. Raises one error listing every
 -- failure, otherwise prints "BAZAR RESET VERIFY OK". Run right after the reset, BEFORE recreating the admin account
 -- (the admin sign-up legitimately creates a user, a profile and a business):
---   psql "$DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 [-v expected_fp_structure=<md5 printed by the reset>] \
+--   psql "$DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -v expected_fp_structure=<md5> \
 --        -f infra/bazar/reset/bazar-reset-verify.sql
+-- expected_fp_structure is MANDATORY: the approved value from the runbook (core after 001→007, services unchanged),
+-- cross-checked with the one printed by the reset. Missing or different → FAIL (rc 3), never a silent pass.
 -- On a database migrated 001→007 also run infra/bazar/verify-security-invariants.sql.
 \set ON_ERROR_STOP on
+\if :{?expected_fp_structure}
+\else
+  do $abort$ begin raise exception 'FAIL: pass -v expected_fp_structure=<md5> (mandatory; see docs/BAZAR-FINAL-RECOVERY-RUNBOOK.md)'; end $abort$;
+\endif
 begin transaction read only;
 
 \echo '== structure fingerprint'
 \set fp_prefix now_
 \ir structure-fingerprint.sql
-\if :{?expected_fp_structure}
-  select (:'now_fp_structure' = :'expected_fp_structure') as fp_ok \gset
-  \if :fp_ok
-    \echo 'PASS structure fingerprint equals the expected value'
-  \else
-    \echo 'expected:' :expected_fp_structure
-    do $abort$ begin raise exception 'FAIL: structure fingerprint differs from the expected value'; end $abort$;
-  \endif
+select (:'now_fp_structure' = :'expected_fp_structure') as fp_ok \gset
+\if :fp_ok
+  \echo 'PASS structure fingerprint equals the expected value'
 \else
-  \echo 'INFO no expected_fp_structure given: fingerprint printed above, not compared'
+  \echo 'expected:' :expected_fp_structure 'found:' :now_fp_structure
+  do $abort$ begin raise exception 'FAIL: structure fingerprint differs from the expected value'; end $abort$;
 \endif
 
 do $verify$

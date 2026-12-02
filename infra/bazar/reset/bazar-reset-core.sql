@@ -3,17 +3,26 @@
 -- DESTRUCTIVE. Production use requires ALL of:
 --   1. a verified backup taken minutes before (pg_dump -Fc + disposable restore + per-table md5), see
 --      docs/BAZAR-RESET-AND-VALIDATION-REPORT.md §4 and §5;
---   2. the deployment window authorised by the owner, AFTER migrations 001→007 and the new bazar-merchant Edge Function
---      are deployed (the old Edge v2 auto-confirms sign-ups: deleting the owner while it is live lets anyone claim the
---      e-mail without verification);
---   3. the expected inventory passed explicitly, so an unexpected state aborts instead of deleting more than approved:
+--   2. the recovery window authorised by the owner, with the OLD bazar-merchant Edge Function DELETED, public sign-up
+--      closed and migrations 001→007 applied (docs/BAZAR-FINAL-RECOVERY-RUNBOOK.md). The old Edge auto-confirms
+--      sign-ups and the old RPCs trust the owner's e-mail: deleting the owner while either exists lets anyone claim the
+--      e-mail. The script refuses to run on a schema that is not migrated (old RPCs present, no API contract);
+--   3. every pending recharge request resolved first (bazar-cancel-recharge.sql); the script refuses otherwise;
+--   4. the expected inventory printed by bazar-inventory.sql on THIS schema state, passed explicitly, so an unexpected
+--      state (new account, new business, any money movement) aborts instead of deleting more than approved:
 --        psql "$CORE_DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 \
---             -v expected_bazar_users=1 -v expected_bazar_businesses=1 -f infra/bazar/reset/bazar-reset-core.sql
---      Re-running after success is a no-op with -v expected_bazar_users=0 -v expected_bazar_businesses=0 (idempotent).
+--             -v expected_bazar_users=<n> -v expected_auth_users=<n> -v expected_bazar_businesses=<n> \
+--             -v expected_ledger_rows=<n> -v expected_financial_digest=<md5> -f infra/bazar/reset/bazar-reset-core.sql
+--      Re-running after success is a no-op with the values bazar-inventory.sql prints for the empty state (idempotent).
 --
 -- What it does, in ONE transaction (any failure rolls everything back):
+--   * Locks auth.users, profiles, businesses and the wallet tables (SHARE ROW EXCLUSIVE) for the whole transaction:
+--     a sign-up, login bookkeeping or provisioning that arrives meanwhile WAITS until the commit, so the approved
+--     inventory cannot change under the reset. A sign-up that landed before the lock changes expected_auth_users and
+--     aborts the run (rc 3). Unexpected accounts are NEVER deleted automatically: the operator reviews them.
 --   * Bazar users = auth users that have a public.profiles row or own a public.bazar_businesses row. Only those are
---     deleted; any other auth user is left untouched and reported (the verify script then flags it for manual review).
+--     deleted. Any other auth user must be declared in expected_auth_users (otherwise ABORT), is left untouched and is
+--     then flagged by the verify script for manual review.
 --   * Deletes those auth.users rows. ON DELETE CASCADE removes profiles, businesses and every business-owned row
 --     (products, categories, orders, order events, credit ledger, wallet exchanges/operations/baselines, agent settings,
 --     view windows, provisioning requests) plus auth identities, sessions, MFA, one-time tokens.
@@ -34,12 +43,39 @@
 \else
   do $abort$ begin raise exception 'ABORT: pass -v expected_bazar_businesses=<n> (count approved in the impact report).'; end $abort$;
 \endif
+\if :{?expected_auth_users}
+\else
+  do $abort$ begin raise exception 'ABORT: pass -v expected_auth_users=<n> (ALL auth users, printed by bazar-inventory.sql).'; end $abort$;
+\endif
+\if :{?expected_ledger_rows}
+\else
+  do $abort$ begin raise exception 'ABORT: pass -v expected_ledger_rows=<n> (printed by bazar-inventory.sql).'; end $abort$;
+\endif
+\if :{?expected_financial_digest}
+\else
+  do $abort$ begin raise exception 'ABORT: pass -v expected_financial_digest=<md5> (printed by bazar-inventory.sql on this schema).'; end $abort$;
+\endif
 
 begin;
 set local lock_timeout = '10s';
 set local statement_timeout = '300s';
 select set_config('bazar_reset.expected_users', :'expected_bazar_users', true) as expected_users,
-       set_config('bazar_reset.expected_businesses', :'expected_bazar_businesses', true) as expected_businesses;
+       set_config('bazar_reset.expected_businesses', :'expected_bazar_businesses', true) as expected_businesses,
+       set_config('bazar_reset.expected_auth_users', :'expected_auth_users', true) as expected_auth_users,
+       set_config('bazar_reset.expected_ledger_rows', :'expected_ledger_rows', true) as expected_ledger_rows;
+
+-- Concurrency: freeze accounts, businesses and money for the whole transaction (writers wait; lock_timeout 10 s).
+lock table auth.users, public.profiles, public.bazar_businesses, public.bazar_credit_ledger in share row exclusive mode;
+
+\echo '== financial inventory (under the lock)'
+\set fin_prefix pre_
+\ir financial-inventory.sql
+select (:'pre_fin_digest' = :'expected_financial_digest') as fin_digest_ok \gset
+\if :fin_digest_ok
+  \echo 'PASS financial digest equals the approved inventory'
+\else
+  do $abort$ begin raise exception 'ABORT: the financial digest changed since the approved inventory (a balance, a ledger row or a request status changed). Re-run bazar-inventory.sql, investigate, take a new backup.'; end $abort$;
+\endif
 
 \echo '== structure fingerprint BEFORE'
 \set fp_prefix before_
@@ -50,6 +86,9 @@ declare
   v_ids uuid[];
   v_expected_users int := nullif(current_setting('bazar_reset.expected_users'), '')::int;
   v_expected_biz int := nullif(current_setting('bazar_reset.expected_businesses'), '')::int;
+  v_expected_auth int := nullif(current_setting('bazar_reset.expected_auth_users'), '')::int;
+  v_expected_ledger int := nullif(current_setting('bazar_reset.expected_ledger_rows'), '')::int;
+  v_auth_before bigint;
   v_biz int;
   v_n bigint;
   v_t text;
@@ -69,8 +108,36 @@ begin
   if to_regclass('public.bazar_businesses') is null or to_regclass('public.profiles') is null then
     raise exception 'ABORT: this is not the Bazar CORE database (public.bazar_businesses/profiles missing)';
   end if;
-  if v_expected_users is null or v_expected_biz is null or v_expected_users < 0 or v_expected_biz < 0 then
-    raise exception 'ABORT: expected_bazar_users / expected_bazar_businesses must be integers >= 0';
+  if v_expected_users is null or v_expected_biz is null or v_expected_users < 0 or v_expected_biz < 0
+     or v_expected_auth is null or v_expected_auth < v_expected_users or v_expected_ledger is null or v_expected_ledger < 0 then
+    raise exception 'ABORT: expected_* must be integers >= 0 and expected_auth_users >= expected_bazar_users';
+  end if;
+  -- Order of the window: never delete the owner while the old e-mail-trusting RPCs exist.
+  if to_regprocedure('public.bazar_api_contract()') is null
+     or exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'public' and p.proname = 'bazar_consume_baz') then
+    raise exception 'ABORT: schema not migrated (old RPCs present or no API contract). Apply 001→007 and verify invariants first.';
+  end if;
+  -- Money: no pending request may be destroyed silently; the owner's decision must be executed and audited first.
+  select count(*) into v_n from public.bazar_credit_ledger where kind = 'solicitud_recarga' and status = 'pendiente';
+  if v_n <> 0 then
+    raise exception 'ABORT: % pending recharge request(s). Resolve them with bazar-cancel-recharge.sql (audited) and re-run the inventory.', v_n;
+  end if;
+  select count(*) into v_n from public.bazar_credit_ledger;
+  if v_n <> v_expected_ledger then
+    raise exception 'ABORT: ledger rows % / expected %. Re-run bazar-inventory.sql.', v_n, v_expected_ledger;
+  end if;
+  if to_regprocedure('public.bazar_wallet_reconciliation(uuid)') is not null then
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    select count(*) into v_n from public.bazar_wallet_reconciliation() where drift <> 0 or chain_breaks <> 0 or not mirror_ok;
+    perform set_config('request.jwt.claims', '', true);
+    if v_n <> 0 then
+      raise exception 'ABORT: wallet reconciliation reports % issue(s) (drift, chain break or mirror). Investigate before deleting evidence.', v_n;
+    end if;
+  end if;
+  select count(*) into v_auth_before from auth.users;
+  if v_auth_before <> v_expected_auth then
+    raise exception 'ABORT: % auth user(s), expected % (unexpected or concurrent account). Nothing deleted; review the accounts manually.', v_auth_before, v_expected_auth;
   end if;
 
   select coalesce(array_agg(distinct u.id order by u.id), '{}') into v_ids
@@ -165,8 +232,11 @@ begin
   end if;
 
   select count(*) into v_n from auth.users;
+  if v_n <> v_auth_before - cardinality(v_ids) then
+    raise exception 'ABORT (rolled back): % auth user(s) after the reset, expected % (concurrent account).', v_n, v_auth_before - cardinality(v_ids);
+  end if;
   if v_n <> 0 then
-    raise notice 'NOTICE: % non-Bazar auth user(s) left untouched (no profile, no business) — review manually', v_n;
+    raise notice 'NOTICE: % declared non-Bazar auth user(s) left untouched (no profile, no business) — review manually', v_n;
   end if;
 end
 $reset$;

@@ -31,6 +31,8 @@ jobs:
       - run: npm run build
       - run: npm run build:bazar
       - run: node scripts/audit-bazar-build.mjs
+      - name: Páginas de mantenimiento estáticas (sin Functions, scripts, endpoints ni secretos)
+        run: python3 scripts/check-maintenance-artifacts.py --self-test
   postgres-security:
     name: PostgreSQL aislado - ${{ matrix.mode }}
     runs-on: ubuntu-latest

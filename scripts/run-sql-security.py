@@ -3,7 +3,7 @@
 baseline: original canonical schema + vulnerability reproductions (PASS = vulnerable, expected).
 recovery: canonical schema + infra/bazar/migrations/*.sql + regression and concurrency suites.
 """
-import os, subprocess, sys, threading, time, json
+import os, re, subprocess, sys, threading, time, json
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -386,6 +386,17 @@ def fingerprint():
                        capture_output=True, text=True)
     return r.stdout.strip().splitlines()[-1]
 
+def inventory():
+    """bazar-inventory.sql (read-only) → the -v expected_* values for the reset, plus the full output."""
+    rc, out = reset_file('bazar-inventory.sql', {})
+    assert rc == 0, out[-1500:]
+    line = next(l for l in out.splitlines() if l.startswith('-v expected_'))
+    return dict(re.findall(r'-v (\w+)=(\S+)', line)), out
+
+def money_snapshot():
+    return query("select md5(string_agg(id || '|' || baz_credits || '|' || bazr_credits || '|' || credits_cup, ',' order by id)) "
+                 "|| ':' || (select count(*) from public.bazar_credit_ledger) from public.bazar_businesses")
+
 def user_data_counts():
     return query("select concat_ws(',', " + ', '.join(f"(select count(*) from public.{t})" for t in USER_DATA) + ")")
 
@@ -416,19 +427,103 @@ def reset_procedure():
     fp_before, grants_before, data_before = fingerprint(), query(GRANT_SNAPSHOT), user_data_counts()
     costs_before = query("select count(*) || ':' || sum(cost_baz) from public.bazar_action_costs")
 
-    # RST-01 guards: missing inventory, a stale inventory or the wrong database abort without deleting anything.
-    for variables, expected in (({}, 'expected_bazar_users'),
-                                ({'expected_bazar_users': users + 1, 'expected_bazar_businesses': businesses}, 'inventory changed'),
-                                ({'expected_bazar_users': users, 'expected_bazar_businesses': businesses + 1}, 'inventory changed')):
+    # RST-01 guards: missing inventory variables, a stale inventory or the wrong database abort without deleting anything.
+    vals, inv_out = inventory()
+    assert int(vals['expected_bazar_users']) == users and int(vals['expected_bazar_businesses']) == businesses, vals
+    summary = inv_out.split('OPERATOR TERMINAL ONLY')[0]
+    assert 'test.invalid' not in summary and BIZ not in summary, 'inventory summary must not show e-mails or ids'
+    for k in ('expected_bazar_users', 'expected_bazar_businesses', 'expected_auth_users', 'expected_ledger_rows', 'expected_financial_digest'):
+        variables = dict(vals); variables.pop(k)
         rc, out = reset_file('bazar-reset-core.sql', variables)
-        assert rc != 0 and expected in out, (variables, out[-1500:])
+        assert rc != 0 and k in out, (k, out[-1500:])
     rc, out = reset_file('bazar-reset-services.sql', {'expected_onboarding_events': 0, 'expected_support_tickets': 0})
     assert rc != 0 and 'not the Bazar SERVICES database' in out, out[-1500:]
     assert user_data_counts() == data_before and int(query(BAZAR_USERS)) == users
-    print('PASS RST-01 reset aborts (rc != 0, nothing deleted) without an explicit inventory, with a stale inventory and on the wrong project', flush=True)
+    print('PASS RST-01 reset aborts (rc != 0, nothing deleted) without any of the 5 inventory variables and on the wrong project; inventory summary has no e-mails/ids', flush=True)
+
+    # RST-07 pending recharge requests block the reset; they are cancelled one by one with the audited script
+    # (existing RPC bazar_admin_reject_recharge), with no money movement; replay is a no-op; non-admin denied.
+    pending = int(query("select count(*) from public.bazar_credit_ledger where kind = 'solicitud_recarga' and status = 'pendiente'"))
+    if pending == 0:   # make sure the gate is exercised even if earlier suites left no pending request
+        last(session(OWNER, f"select id from public.bazar_request_recharge('{BIZ}', 100, 'bazr', '64000000-0000-4000-8000-0000000000f1')"))
+        pending = 1
+    vals, _ = inventory()
+    rc, out = reset_file('bazar-reset-core.sql', vals)
+    assert rc != 0 and 'pending recharge request' in out and int(query(BAZAR_USERS)) == users, out[-1500:]
+    first = query("select wallet || '|' || amount_cup || '|' || reference from public.bazar_credit_ledger "
+                  "where kind = 'solicitud_recarga' and status = 'pendiente' order by created_at, id limit 1").split('|')
+    base = {'admin_user_id': ADMIN, 'expected_pending_recharges': pending, 'request_wallet': first[0], 'request_amount': first[1],
+            'request_reference': first[2], 'reason': 'Cancelada por decisión del propietario (ficticio)'}
+    rc, out = reset_file('bazar-cancel-recharge.sql', dict(base, admin_user_id=OWNER, operation_id='65000000-0000-4000-8000-000000000000'))
+    assert rc != 0 and 'is not ADMIN' in out, out[-1500:]
+    rc, out = reset_file('bazar-cancel-recharge.sql', dict(base, expected_pending_recharges=pending + 1, operation_id='65000000-0000-4000-8000-000000000000'))
+    assert rc != 0 and f'expected {pending + 1}' in out, out[-1500:]
+    rc, out = reset_file('bazar-cancel-recharge.sql', dict(base, request_amount='0.01', operation_id='65000000-0000-4000-8000-000000000000'))
+    assert rc != 0 and 'match wallet' in out, out[-1500:]
+    ops_before = int(query("select count(*) from public.bazar_wallet_operations where kind = 'rechazo_recarga'"))
+    for i in range(pending):
+        row = query("select wallet || '|' || amount_cup || '|' || reference from public.bazar_credit_ledger "
+                    "where kind = 'solicitud_recarga' and status = 'pendiente' order by created_at, id limit 1").split('|')
+        money = money_snapshot()
+        op = f'65000000-0000-4000-8000-{i + 1:012d}'
+        variables = dict(base, expected_pending_recharges=pending - i, request_wallet=row[0], request_amount=row[1],
+                         request_reference=row[2], operation_id=op)
+        rc, out = reset_file('bazar-cancel-recharge.sql', variables)
+        assert rc == 0 and 'PASS request rejected' in out and 'AUDIT bazar-cancel-recharge' in out, out[-2000:]
+        assert money_snapshot() == money, 'cancelling a recharge request must not move money nor add ledger rows'
+        if i == 0:
+            rc, out = reset_file('bazar-cancel-recharge.sql', variables)
+            assert rc == 0 and 'ALREADY DONE' in out and money_snapshot() == money, out[-1500:]
+    assert int(query("select count(*) from public.bazar_wallet_operations where kind = 'rechazo_recarga'")) == ops_before + pending
+    vals, inv_out = inventory()
+    assert 'pending recharges      0' in inv_out, inv_out[-1500:]
+    print(f'PASS RST-07 {pending} pending recharge request(s) block the reset; cancelled via the audited script (non-admin, wrong count, wrong amount abort; 0 balance changes, 0 new ledger rows, +1 audited operation each, AUDIT line; replay no-op)', flush=True)
+
+    # RST-10 wallet reconciliation issues (drift, chain break, legacy mirror) block the reset. The harness seed keeps one
+    # store with legacy column defaults (credits_cup ≠ bazr_credits, see security.sql WAL-06), so the gate is exercised.
+    issues = last(session(ADMIN, "select count(*) from public.bazar_wallet_reconciliation() where drift <> 0 or chain_breaks <> 0 or not mirror_ok"))
+    assert issues != '0', 'the harness seed is expected to carry the legacy mirror difference'
+    assert re.search(r'reconciliation issues\s+' + issues + r'\b', inv_out), ('the inventory must report the issues', inv_out[-1500:])
+    rc, out = reset_file('bazar-reset-core.sql', vals)
+    assert rc != 0 and 'wallet reconciliation reports' in out and int(query(BAZAR_USERS)) == users, out[-1500:]
+    # There is no administrative mechanism that realigns the legacy mirror without moving balance (bazar_admin_set_wallets
+    # refuses a zero adjustment), so in the real window a reconciliation difference is a STOP condition
+    # (docs/BAZAR-STOP-CONDITIONS.md). Here the FICTITIOUS seed fixture is repaired directly to continue the scenario.
+    query("update public.bazar_businesses set credits_cup = bazr_credits where credits_cup <> bazr_credits")
+    assert last(session(ADMIN, "select count(*) from public.bazar_wallet_reconciliation() where drift <> 0 or chain_breaks <> 0 or not mirror_ok")) == '0'
+    vals, inv_out = inventory()
+    assert 'reconciliation issues  0' in inv_out, inv_out[-1500:]
+    print(f'PASS RST-10 {issues} wallet reconciliation issue(s) block the reset (nothing deleted; STOP in the window); after repairing the fictitious fixture the inventory reports 0', flush=True)
+
+    # RST-11 a stale inventory (accounts, businesses or ledger rows) aborts.
+    for variables, expected in ((dict(vals, expected_bazar_users=users + 1), 'inventory changed'),
+                                (dict(vals, expected_bazar_businesses=businesses + 1), 'inventory changed'),
+                                (dict(vals, expected_ledger_rows=int(vals['expected_ledger_rows']) + 1), 'ledger rows'),
+                                (dict(vals, expected_auth_users=int(vals['expected_auth_users']) + 1), 'unexpected or concurrent account')):
+        rc, out = reset_file('bazar-reset-core.sql', variables)
+        assert rc != 0 and expected in out, (variables, out[-1500:])
+    assert int(query(BAZAR_USERS)) == users
+    print('PASS RST-11 a stale inventory (users, businesses, ledger rows or auth users) aborts the reset without deleting', flush=True)
+
+    # RST-08 any money movement between the approved inventory and the reset changes the financial digest → abort.
+    last(session(OWNER, f"select public.bazar_charge_action('{BIZ}', 'agent_stock', '72000000-0000-4000-8000-0000000000f8', 'rst-08')"))
+    rc, out = reset_file('bazar-reset-core.sql', vals)
+    assert rc != 0 and 'financial digest changed' in out and int(query(BAZAR_USERS)) == users, out[-1500:]
+    print('PASS RST-08 a BAZ charge after the approved inventory changes the financial digest and aborts the reset (nothing deleted)', flush=True)
+
+    # RST-09 an unexpected / concurrent account aborts the reset; it is never deleted automatically.
+    vals, _ = inventory()
+    late = 'b0000000-0000-4000-8000-0000000000e9'
+    query(f"insert into auth.users (id, email, email_confirmed_at) values ('{late}', 'late-signup@test.invalid', null)")
+    rc, out = reset_file('bazar-reset-core.sql', vals)
+    assert rc != 0 and 'unexpected or concurrent account' in out and query(f"select count(*) from auth.users where id = '{late}'") == '1', out[-1500:]
+    assert int(query(BAZAR_USERS)) == users
+    query(f"delete from auth.users where id = '{late}'")   # operator review of the flagged fictitious account
+    print('PASS RST-09 an account created after the inventory aborts the reset (rc != 0, nothing deleted, the account is not auto-deleted)', flush=True)
 
     # RST-02 the reset removes every Bazar user and all Bazar data, and nothing else.
-    rc, out = reset_file('bazar-reset-core.sql', {'expected_bazar_users': users, 'expected_bazar_businesses': businesses})
+    vals, _ = inventory()
+    rc, out = reset_file('bazar-reset-core.sql', vals)
     assert rc == 0 and 'BAZAR CORE RESET COMMITTED' in out, out[-3000:]
     assert user_data_counts() == ','.join(['0'] * len(USER_DATA)), user_data_counts()
     assert int(query(BAZAR_USERS)) == 0 and query('select count(*) from auth.users') == '1'
@@ -436,26 +531,32 @@ def reset_procedure():
     assert query("select count(*) from public.other_app_notes where body = 'rst-other-app-row'") == '1'
     assert query("select count(*) from public.bazar_order_limits where scope = 'global'") == '1'
     assert query("select count(*) from public.bazar_order_limits where scope <> 'global'") == '0'
-    print(f'PASS RST-02 reset deleted {users} Bazar users and {businesses} businesses with all their data (17 tables at 0); another app\'s row and a non-Bazar auth user untouched', flush=True)
+    print(f'PASS RST-02 reset deleted {users} Bazar users and {businesses} businesses with all their data (17 tables at 0); another app\'s row and a declared non-Bazar auth user untouched', flush=True)
 
-    # RST-03 structure, privileges, configuration and security invariants are byte-identical.
+    # RST-03 structure, privileges, configuration and security invariants are byte-identical; verify needs the fingerprint.
     assert fingerprint() == fp_before, (fp_before, fingerprint())
     assert query(GRANT_SNAPSHOT) == grants_before
     assert query("select count(*) || ':' || sum(cost_baz) from public.bazar_action_costs") == costs_before
     ok, out = invariants()
     assert ok, out[-3000:]
     fp_structure = fp_before.split('|')[0]
+    rc, out = reset_file('bazar-reset-verify.sql', {})
+    assert rc != 0 and 'mandatory' in out, ('verify must refuse to run without the approved fingerprint', out[-1500:])
+    rc, out = reset_file('bazar-reset-verify.sql', {'expected_fp_structure': '0' * 32})
+    assert rc != 0 and 'differs' in out, ('verify must fail on a different fingerprint', out[-1500:])
     rc, out = reset_file('bazar-reset-verify.sql', {'expected_fp_structure': fp_structure})
     assert rc != 0 and 'auth.users=1' in out, ('verify must flag the remaining non-Bazar auth user', out[-1500:])
     query(f"delete from auth.users where id = '{other_user}'")   # operator review of the flagged account (fictitious)
     rc, out = reset_file('bazar-reset-verify.sql', {'expected_fp_structure': fp_structure})
     assert rc == 0 and 'BAZAR RESET VERIFY OK' in out, out[-3000:]
-    print('PASS RST-03 functions, policies, RLS, grants, triggers, constraints and kept configuration unchanged (fingerprint + grant snapshot); invariants OK; verify flags leftover auth users', flush=True)
+    print('PASS RST-03 functions, policies, RLS, grants, triggers, constraints and kept configuration unchanged (fingerprint + grant snapshot); invariants OK; verify refuses a missing/different fingerprint and flags leftover auth users', flush=True)
 
     # RST-04 idempotent: re-running on the empty state is a no-op.
-    rc, out = reset_file('bazar-reset-core.sql', {'expected_bazar_users': 0, 'expected_bazar_businesses': 0})
+    vals, _ = inventory()
+    assert vals['expected_bazar_users'] == '0' and vals['expected_auth_users'] == '0', vals
+    rc, out = reset_file('bazar-reset-core.sql', vals)
     assert rc == 0 and 'deleted auth.users: 0' in out and fingerprint() == fp_before, out[-1500:]
-    print('PASS RST-04 re-running the reset on the clean state commits nothing new and keeps the fingerprint', flush=True)
+    print('PASS RST-04 re-running the reset on the clean state (values from a new inventory) commits nothing new and keeps the fingerprint', flush=True)
 
     # RST-05 admin recreation: verified e-mail + operator script; no self-promotion, no e-mail privilege.
     admin, client = 'a1000000-0000-4000-8000-0000000000a1', 'a1000000-0000-4000-8000-0000000000b2'
@@ -464,7 +565,12 @@ def reset_procedure():
     payload = '{"name":"Tienda Ficticia Reinicio","phone":"+53 5555 0101"}'
     out = session(admin, f"select public.bazar_provision_business('71000000-0000-4000-8000-000000000001', '{payload}', '2026-12-01', '2026-12-01')")
     assert out['rc'] != 0 and 'Confirma tu correo' in out['err'], out
-    grant = {'admin_user_id': admin, 'admin_email': 'admin.reinicio@test.invalid', 'expected_existing_admins': 0}
+    grant = {'admin_user_id': admin, 'admin_email': 'admin.reinicio@test.invalid', 'expected_existing_admins': 0,
+             'admin_origin': 'signup', 'expected_auth_users': 2}
+    for k in ('admin_origin', 'expected_auth_users'):
+        variables = dict(grant); variables.pop(k)
+        rc, out = reset_file('bazar-grant-admin.sql', variables)
+        assert rc != 0 and k in out, (k, out[-1500:])
     rc, out = reset_file('bazar-grant-admin.sql', grant)
     assert rc != 0 and 'not verified' in out, out[-1500:]
     query(f"update auth.users set email_confirmed_at = now() where id = '{admin}'")   # GoTrue e-mail confirmation
@@ -473,12 +579,27 @@ def reset_procedure():
         assert out['rc'] != 0 and 'permission denied' in out['err'], out
     rc, out = reset_file('bazar-grant-admin.sql', dict(grant, admin_email='cliente.reinicio@test.invalid'))
     assert rc != 0 and 'does not match' in out, out[-1500:]
+    rc, out = reset_file('bazar-grant-admin.sql', dict(grant, expected_auth_users=1))
+    assert rc != 0 and '2 auth user(s) exist, expected 1' in out, out[-1500:]
+    # Invitation origin (window path). The harness auth.users is a subset; add GoTrue's invited_at column (real GoTrue
+    # behaviour is rehearsed separately against the GoTrue binary; hosted behaviour is checked only in the window).
+    rc, out = reset_file('bazar-grant-admin.sql', dict(grant, admin_origin='invite'))
+    assert rc != 0 and 'not created by an invitation' in out, out[-1500:]
+    query("alter table auth.users add column if not exists invited_at timestamptz")
+    query(f"update auth.users set invited_at = email_confirmed_at + interval '1 minute' where id = '{admin}'")
+    rc, out = reset_file('bazar-grant-admin.sql', dict(grant, admin_origin='invite'))
+    assert rc != 0 and 'confirmed before the invitation' in out, out[-1500:]
+    query(f"update auth.users set created_at = now() - interval '5 hours' where id = '{admin}'")
     rc, out = reset_file('bazar-grant-admin.sql', grant)
-    assert rc == 0 and 'AUDIT bazar-grant-admin' in out and 'BAZAR ADMIN GRANTED' in out, out[-1500:]
+    assert rc != 0 and 'more than 240 minutes' in out, out[-1500:]
+    query(f"update auth.users set created_at = now() - interval '10 minutes', invited_at = now() - interval '9 minutes', "
+          f"email_confirmed_at = now() - interval '5 minutes' where id = '{admin}'")
+    rc, out = reset_file('bazar-grant-admin.sql', dict(grant, admin_origin='invite'))
+    assert rc == 0 and 'AUDIT bazar-grant-admin' in out and 'origin=invite' in out and 'BAZAR ADMIN GRANTED' in out, out[-1500:]
     rc, out = reset_file('bazar-grant-admin.sql', dict(grant, expected_existing_admins=0))
     assert rc != 0 and '1 admin account(s) exist, expected 0' in out, out[-1500:]
     assert last(session(admin, 'select public.is_admin()')) == 't' and last(session(client, 'select public.is_admin()')) == 'f'
-    print('PASS RST-05 admin recreated only after e-mail verification via the operator script (uid+e-mail cross-check, admin-count guard, AUDIT line); self-promotion denied; second admin not added silently', flush=True)
+    print('PASS RST-05 admin recreated only via the operator script: mandatory origin/auth-count, e-mail verified, uid+e-mail cross-check, extra account aborts, invite origin needs invited_at + confirmation after the invite + fresh account, admin-count guard, AUDIT line; self-promotion denied', flush=True)
 
     # RST-06 post-reset scenario: business, product, order, BAZ charge, idempotency, cancel/restock, zero drift.
     last(session(admin, f"select public.bazar_provision_business('71000000-0000-4000-8000-000000000002', '{payload}', '2026-12-01', '2026-12-01')"))
