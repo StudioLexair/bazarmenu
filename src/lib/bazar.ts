@@ -1,6 +1,7 @@
 import { getSupabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './supabase';
 import { bazarExternalUrl } from './bazarHost';
 import type { BazarCategory } from '../data/bazarCategories';
+import { bazarSlugBase } from '../../supabase/functions/bazar-merchant/slug';
 
 export const BAZAR_FN_URL = `${SUPABASE_URL}/functions/v1/bazar-merchant`;
 
@@ -461,14 +462,9 @@ const BAZAR_RESERVED_SLUGS = new Set([
   'registro', 'acceder', 'login', 'panel', 'admin', 'tienda', 'bienvenida', 'ayuda', 'planes',
 ]);
 
+/** Canonical slug shared with the Edge Function and SQL (L-01); reserved words get a "-tienda" suffix. */
 export function slugifyBazar(raw: string): string {
-  const s = raw
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
+  const s = bazarSlugBase(raw);
   return BAZAR_RESERVED_SLUGS.has(s) ? `${s}-tienda` : s;
 }
 

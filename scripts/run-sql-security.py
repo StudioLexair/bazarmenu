@@ -205,6 +205,20 @@ select pg_sleep(1); commit;"""
     query("delete from public.bazar_order_events; delete from public.bazar_orders; "
           "update public.bazar_order_limits set max_orders_per_phone=5, max_orders_per_business=60 where scope='global'")
 
+def slug_vectors():
+    # SLUG-01 (L-01): SQL slug equals the shared golden vectors under every available collation (locale independent).
+    vectors = json.loads((root / 'tests/fixtures/slug-vectors.json').read_text(encoding='utf-8'))
+    literal = json.dumps(vectors, ensure_ascii=False).replace('$v$', '')
+    collations = query("select string_agg(quote_ident(collname), ',' order by collname) from pg_collation "
+                       "where collname in ('C','POSIX','C.utf8','en_US.utf8','es_ES.utf8','es-x-icu','tr-x-icu','und-x-icu')").split(',')
+    assert {'"C"', '"POSIX"'} <= set(collations), collations
+    for coll in collations:
+        bad = query(f"""select coalesce(string_agg(format('%s => %s (expected %s)', v->>0, public.bazar__slugify((v->>0) collate {coll}), v->>1), '; '), '')
+                         from jsonb_array_elements($v${literal}$v$::jsonb) v
+                        where public.bazar__slugify((v->>0) collate {coll}) is distinct from v->>1""")
+        assert bad == '', (coll, bad)
+    print(f'PASS SLUG-01 SQL slug matches {len(vectors)} shared vectors (Ñ, accents, diaeresis, Unicode, spaces, symbols, case) under {len(collations)} collations: {", ".join(collations)}', flush=True)
+
 GRANT_SNAPSHOT = """select concat_ws(E'\n',
   (select string_agg(format('fn %s secdef=%s cfg=%s body=%s anon=%s auth=%s', p.oid::regprocedure, p.prosecdef, p.proconfig, md5(p.prosrc),
           has_function_privilege('anon', p.oid, 'EXECUTE'), has_function_privilege('authenticated', p.oid, 'EXECUTE')), E'\n' order by p.oid::regprocedure::text)
@@ -278,5 +292,6 @@ else:
     wallet_concurrency()
     registration_concurrency()
     order_limit_concurrency()
+    slug_vectors()
     migration_safety()
     print('RECOVERY SQL SUITE COMPLETE', flush=True)

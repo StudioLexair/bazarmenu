@@ -7,6 +7,7 @@
 // - POST ?action=agent_enhance     -> Proxy con lista blanca de proveedores para el Modo Agente.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { clientIp, GENERIC_ERROR, handleProvision, handleSignup, signupRedirect } from './signup.ts';
+import { bazarSlugBase } from './slug.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -54,15 +55,7 @@ function json(body: unknown, status: number, origin: string | null): Response {
   });
 }
 
-function slugify(raw: string): string {
-  return raw
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-}
+const slugify = bazarSlugBase;
 
 function isSlugValid(s: string): boolean {
   return SLUG_RE.test(s) && !s.endsWith('-') && !RESERVED_SLUGS.has(s);

@@ -85,10 +85,14 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 3. Helpers.
 -- ---------------------------------------------------------------------------
+-- Canonical slug (L-01): same steps as supabase/functions/bazar-merchant/slug.ts, independent of the database
+-- locale/collation (NFKD, combining marks removed, ASCII-only lowercasing). Verified against tests/fixtures/slug-vectors.json.
 create or replace function public.bazar__slugify(p text) returns text language sql immutable
 set search_path = pg_catalog, public, pg_temp as $$
-  select left(btrim(regexp_replace(translate(lower(coalesce(p, '')), 'áàâäãéèêëíìîïóòôöõúùûüñç', 'aaaaaeeeeiiiiooooouuuunc'),
-                                   '[^a-z0-9]+', '-', 'g'), '-'), 48)
+  select btrim(left(btrim(regexp_replace(
+           translate(regexp_replace(normalize(coalesce(p, ''), NFKD), '[\u0300-\u036f]', '', 'g'),
+                     'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'),
+           '[^a-z0-9]+', '-', 'g'), '-'), 48), '-')
 $$;
 
 create or replace function public.bazar__slug_allowed(p text) returns boolean language sql immutable
