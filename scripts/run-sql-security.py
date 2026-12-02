@@ -152,9 +152,54 @@ def registration_concurrency():
     assert rec['rc'] == 0 and rec['out'].splitlines()[-1].startswith('0/'), rec
     print('PASS REG-09 reconciliation including newly provisioned wallets: 0 drift (' + rec['out'].splitlines()[-1] + ')', flush=True)
 
+GRANT_SNAPSHOT = """select string_agg(p.oid::regprocedure::text || ':' || has_function_privilege('anon', p.oid, 'EXECUTE')::text
+  || has_function_privilege('authenticated', p.oid, 'EXECUTE')::text, ',' order by p.oid::regprocedure::text)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'"""
+
+def drift(biz, wallet):
+    out = session(ADMIN, f"select drift from public.bazar_wallet_reconciliation('{biz}') where wallet='{wallet}'")
+    assert out['rc'] == 0, out
+    return out['out'].splitlines()[-1].strip()
+
+def migration_safety():
+    migrations = sorted((root / 'infra/bazar/migrations').glob('*.sql'))
+    # MIG-01 (M-05): another application's objects keep their privileges and settings.
+    assert query("select has_function_privilege('anon','public.other_app_ping()','EXECUTE')") == 't'
+    assert query("select has_function_privilege('authenticated','public.other_app_definer()','EXECUTE')") == 't'
+    assert query("select array_to_string(proconfig, ',') from pg_proc where proname='other_app_definer'") == 'search_path=public'
+    assert query("select has_table_privilege('authenticated','public.other_app_notes','TRUNCATE')") == 't'
+    print('PASS MIG-01 functions/tables of another application in public keep their grants and search_path after all migrations', flush=True)
+
+    # MIG-02 (M-04): re-applying any single migration keeps every grant of the later migrations.
+    before = query(GRANT_SNAPSHOT)
+    for path in migrations:
+        sql_file(path.relative_to(root))
+        after = query(GRANT_SNAPSHOT)
+        assert after == before, (path.name, sorted(set(before.split(',')) ^ set(after.split(','))))
+    assert query("select has_function_privilege('authenticated','public.bazar_provision_business(uuid,jsonb,text,text)','EXECUTE')") == 't'
+    assert query("select has_function_privilege('authenticated','public.bazar_set_product_thumbs(uuid,jsonb)','EXECUTE')") == 't'
+    print(f'PASS MIG-02 re-applying each migration alone ({len(migrations)}) leaves the EXECUTE grants of all functions unchanged', flush=True)
+
+    # MIG-03 (M-03): a discrepancy introduced after the first run is NOT absorbed by re-applying 002.
+    late = query("select b.id from public.bazar_businesses b where not exists (select 1 from public.bazar_wallet_baselines w where w.business_id=b.id) order by b.created_at limit 1")
+    assert late, 'expected a business created after the baseline capture'
+    baselines = query('select count(*) from public.bazar_wallet_baselines')
+    for biz in (late, BIZ):
+        assert drift(biz, 'baz') == '0.00', (biz, drift(biz, 'baz'))
+        query(f"update public.bazar_businesses set baz_credits = baz_credits + 5000 where id='{biz}'")
+        assert drift(biz, 'baz') == '5000.00'
+        sql_file(Path('infra/bazar/migrations/20261202_002_wallet_ledger.sql'))
+        assert drift(biz, 'baz') == '5000.00', ('drift absorbed by re-applying 002', biz, drift(biz, 'baz'))
+        query(f"update public.bazar_businesses set baz_credits = baz_credits - 5000 where id='{biz}'")
+        assert drift(biz, 'baz') == '0.00'
+    assert query('select count(*) from public.bazar_wallet_baselines') == baselines
+    assert query("select count(*) from public.bazar_migration_markers where name='wallet_baseline_v1'") == '1'
+    print('PASS MIG-03 drift introduced after the first run stays visible after re-applying 002 (business with and without baseline); baselines captured once', flush=True)
+
 sql_file(Path('tests/sql/bootstrap.sql'))
 sql_file(Path('infra/bazar/core-schema.sql'))
 sql_file(Path('tests/sql/seed.sql'))
+sql_file(Path('tests/sql/foreign-app.sql'))
 if mode == 'baseline':
     sql_file(Path('tests/sql/baseline.sql'))
     # Negative control: the recovery suite must detect the unpatched schema.
@@ -172,4 +217,5 @@ else:
     concurrency()
     wallet_concurrency()
     registration_concurrency()
+    migration_safety()
     print('RECOVERY SQL SUITE COMPLETE', flush=True)

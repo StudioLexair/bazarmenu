@@ -105,7 +105,8 @@ rollback;
 do $$ declare r record; begin
   for r in select c.relname, g.rolname, p.priv from pg_class c join pg_namespace n on n.oid=c.relnamespace
              cross join (values ('anon'),('authenticated')) g(rolname) cross join (values ('TRUNCATE'),('REFERENCES'),('TRIGGER')) p(priv)
-            where n.nspname='public' and c.relkind in ('r','v') and has_table_privilege(g.rolname, c.oid, p.priv) loop
+            where n.nspname='public' and c.relkind in ('r','v') and (left(c.relname,5)='bazar' or c.relname='profiles')
+              and has_table_privilege(g.rolname, c.oid, p.priv) loop
     raise exception 'FAIL RPC-03: % has % on %', r.rolname, r.priv, r.relname;
   end loop;
   if has_function_privilege('anon','public.bazar_sync_permanence(uuid)','EXECUTE')
@@ -117,7 +118,9 @@ do $$ declare r record; begin
      or has_function_privilege('authenticated','public.bazar__existing_operation(uuid,uuid,text,text)','EXECUTE')
      or to_regprocedure('public.bazar_consume_baz(uuid,numeric,text,text)') is not null
   then raise exception 'FAIL RPC-03: anon can execute wallet RPC'; end if;
+  -- Scope (M-05): Bazar functions and the Bazar role helper; other applications' functions are deliberately untouched (MIG-01).
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef
+             and (left(p.proname,5)='bazar' or p.proname='is_admin')
              and not coalesce(p.proconfig,'{}') @> array['search_path=pg_catalog, public, pg_temp'])
   then raise exception 'FAIL RPC-03: SECURITY DEFINER without fixed search_path'; end if;
   raise notice 'PASS RPC-03 grants and search_path';

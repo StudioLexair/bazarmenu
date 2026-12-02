@@ -270,11 +270,11 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 5. Grants.
 -- ---------------------------------------------------------------------------
-revoke execute on function public.bazar__slugify(text), public.bazar__slug_allowed(text),
-  public.bazar_signup_throttle(text, text), public.bazar_provision_business(uuid, jsonb, text, text),
-  public.bazar_accept_legal(text, text) from public, anon, authenticated;
-grant execute on function public.bazar_provision_business(uuid, jsonb, text, text), public.bazar_accept_legal(text, text) to authenticated;
-grant execute on function public.bazar_signup_throttle(text, text), public.bazar__slugify(text), public.bazar__slug_allowed(text),
-  public.bazar_provision_business(uuid, jsonb, text, text), public.bazar_accept_legal(text, text) to service_role;
+insert into public.bazar_function_grants (signature, grantees, note) values
+  ('public.bazar_provision_business(uuid,jsonb,text,text)', array['authenticated'], 'verified owner provisioning'),
+  ('public.bazar_accept_legal(text,text)', array['authenticated'], 'legal re-acceptance')
+on conflict (signature) do update set grantees = excluded.grantees, note = excluded.note;
+-- bazar_signup_throttle, bazar__slugify and bazar__slug_allowed stay service-only (no registry entry).
+select public.bazar__apply_function_grants();
 
 commit;

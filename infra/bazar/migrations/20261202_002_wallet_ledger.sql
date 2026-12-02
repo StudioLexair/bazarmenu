@@ -667,13 +667,39 @@ alter table public.bazar_wallet_baselines enable row level security;
 revoke all on public.bazar_wallet_baselines from public, anon, authenticated;
 grant all on public.bazar_wallet_baselines to service_role;
 
-insert into public.bazar_wallet_baselines (business_id, wallet, baseline_balance, baseline_ledger_seq, legacy_ledger_sum)
-select b.id, w.wallet, case when w.wallet = 'bazr' then b.bazr_credits else b.baz_credits end,
-       coalesce((select max(l.ledger_seq) from public.bazar_credit_ledger l where l.business_id = b.id), 0),
-       coalesce((select sum(l.amount_cup) from public.bazar_credit_ledger l where l.business_id = b.id and l.wallet = w.wallet
-                 and l.status = 'aplicado' and l.kind <> 'solicitud_recarga'), 0)
-  from public.bazar_businesses b cross join (values ('bazr'), ('baz')) w(wallet)
-on conflict do nothing;
+-- M-03: the opening balances are captured ONCE (marker row). Re-applying this migration never creates baselines for
+-- businesses created later, so a discrepancy that appears after the first run stays visible as drift.
+create table if not exists public.bazar_migration_markers (
+  name text primary key,
+  applied_at timestamptz not null default now(),
+  detail jsonb not null default '{}'::jsonb
+);
+alter table public.bazar_migration_markers enable row level security;
+revoke all on public.bazar_migration_markers from public, anon, authenticated;
+grant all on public.bazar_migration_markers to service_role;
+
+do $$
+declare v_rows integer;
+begin
+  if exists (select 1 from public.bazar_migration_markers where name = 'wallet_baseline_v1') then
+    return;
+  end if;
+  if exists (select 1 from public.bazar_wallet_baselines) then
+    -- Baselines captured by an earlier revision of this migration: keep them as they are, only record the marker.
+    insert into public.bazar_migration_markers (name, detail)
+    values ('wallet_baseline_v1', jsonb_build_object('rows', (select count(*) from public.bazar_wallet_baselines), 'adopted', true));
+    return;
+  end if;
+  insert into public.bazar_wallet_baselines (business_id, wallet, baseline_balance, baseline_ledger_seq, legacy_ledger_sum)
+    select b.id, w.wallet, case when w.wallet = 'bazr' then b.bazr_credits else b.baz_credits end,
+           coalesce((select max(l.ledger_seq) from public.bazar_credit_ledger l where l.business_id = b.id), 0),
+           coalesce((select sum(l.amount_cup) from public.bazar_credit_ledger l where l.business_id = b.id and l.wallet = w.wallet
+                     and l.status = 'aplicado' and l.kind <> 'solicitud_recarga'), 0)
+      from public.bazar_businesses b cross join (values ('bazr'), ('baz')) w(wallet)
+    on conflict do nothing;
+  get diagnostics v_rows = row_count;
+  insert into public.bazar_migration_markers (name, detail) values ('wallet_baseline_v1', jsonb_build_object('rows', v_rows));
+end $$;
 
 create or replace function public.bazar_wallet_reconciliation(p_business_id uuid default null)
 returns table (business_id uuid, wallet text, balance numeric, expected numeric, drift numeric, chain_breaks integer,
@@ -707,27 +733,24 @@ end;
 $function$;
 
 -- ---------------------------------------------------------------------------
--- 8. Grants (least privilege) and fixed search_path.
+-- 8. Grants (least privilege) through the registry of migration 001 (Bazar functions only; idempotent).
 -- ---------------------------------------------------------------------------
-do $$ declare f record; begin
-  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.prosecdef loop
-    execute format('alter function %s set search_path = pg_catalog, public, pg_temp', f.sig);
-  end loop;
-end $$;
-revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function public.is_admin(), public.bazar_is_public_business(uuid), public.bazar_can_manage_business(uuid) to anon, authenticated;
-grant execute on function public.bazar_place_order(uuid, text, text, text, text, text, jsonb, uuid), public.bazar_increment_view(text) to anon, authenticated;
-grant execute on function
-  public.bazar_sync_permanence(uuid), public.bazar_exchange_wallets(uuid, text, numeric, uuid),
-  public.bazar_charge_action(uuid, text, uuid, text), public.bazar_apply_paid_changes(uuid, text, uuid, jsonb, text),
-  public.bazar_undo_operation(uuid, uuid, uuid), public.bazar_request_recharge(uuid, numeric, text, uuid, text, text),
-  public.bazar_admin_apply_credit(uuid, numeric, text, uuid, uuid, text, text), public.bazar_admin_reject_recharge(uuid, uuid, text),
-  public.bazar_admin_set_wallets(uuid, numeric, numeric, numeric, numeric, uuid, text), public.bazar_wallet_reconciliation(uuid),
+delete from public.bazar_function_grants where note = 'legacy, replaced by 002';
+insert into public.bazar_function_grants (signature, grantees, note) values
+  ('public.bazar_charge_action(uuid,text,uuid,text)', array['authenticated'], 'owner paid action (no data change)'),
+  ('public.bazar_apply_paid_changes(uuid,text,uuid,jsonb,text)', array['authenticated'], 'owner paid change'),
+  ('public.bazar_undo_operation(uuid,uuid,uuid)', array['authenticated'], 'owner undo'),
+  ('public.bazar_request_recharge(uuid,numeric,text,uuid,text,text)', array['authenticated'], 'owner recharge request'),
+  ('public.bazar_admin_apply_credit(uuid,numeric,text,uuid,uuid,text,text)', array['authenticated'], 'admin (role checked inside)'),
+  ('public.bazar_admin_reject_recharge(uuid,uuid,text)', array['authenticated'], 'admin (role checked inside)'),
+  ('public.bazar_admin_set_wallets(uuid,numeric,numeric,numeric,numeric,uuid,text)', array['authenticated'], 'admin (role checked inside)'),
+  ('public.bazar_wallet_reconciliation(uuid)', array['authenticated'], 'admin (role checked inside)'),
   -- Internal steps called by the invoker entry points; each re-checks authorization itself.
-  public.bazar__record_operation(uuid, jsonb, jsonb),
-  public.bazar__apply_changes(uuid, jsonb), public.bazar__validate_changes(text, jsonb), public.bazar__claim_undo(uuid, uuid, uuid)
-  to authenticated;
-grant execute on all functions in schema public to service_role;
+  ('public.bazar__record_operation(uuid,jsonb,jsonb)', array['authenticated'], 'internal step'),
+  ('public.bazar__apply_changes(uuid,jsonb)', array['authenticated'], 'internal step'),
+  ('public.bazar__validate_changes(text,jsonb)', array['authenticated'], 'internal step'),
+  ('public.bazar__claim_undo(uuid,uuid,uuid)', array['authenticated'], 'internal step')
+on conflict (signature) do update set grantees = excluded.grantees, note = excluded.note;
+select public.bazar__apply_function_grants();
 
 commit;

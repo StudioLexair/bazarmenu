@@ -64,7 +64,9 @@ begin
   return v_count;
 end $$;
 
-revoke execute on function public.bazar__products_thumb_sync(), public.bazar_set_product_thumbs(uuid, jsonb) from public, anon, authenticated;
-grant execute on function public.bazar_set_product_thumbs(uuid, jsonb) to authenticated, service_role;
+insert into public.bazar_function_grants (signature, grantees, note) values
+  ('public.bazar_set_product_thumbs(uuid,jsonb)', array['authenticated'], 'owner thumbnails (free)')
+on conflict (signature) do update set grantees = excluded.grantees, note = excluded.note;
+select public.bazar__apply_function_grants();
 
 commit;
