@@ -26,7 +26,7 @@ export const BAZAR_STORE_STYLES: readonly {
   { id: 'clasico', label: 'Clásico Bazar', tagline: 'Equilibrado, tarjetas claras y navegación directa', accent: '#0284c7' },
   { id: 'shein', label: 'Estilo Shein', tagline: 'Tarjetas verticales 3:4, etiquetas de oferta y look moda', accent: '#0f172a' },
   { id: 'temu', label: 'Estilo Temu', tagline: 'Ofertas destacadas, precios grandes y badges dinámicos', accent: '#ea580c' },
-  { id: 'amazon', label: 'Estilo Amazon', tagline: 'Ficha técnica clara, envío visible y compra rápida', accent: '#0369a1' },
+  { id: 'amazon', label: 'Estilo Amazon', tagline: 'Ficha técnica clara y compra directa', accent: '#0369a1' },
   { id: 'boutique', label: 'Boutique Editorial', tagline: 'Espacios amplios y estética elegante minimalista', accent: '#6d28d9' },
 ];
 
@@ -183,6 +183,33 @@ export interface BazarOrderItem {
   qty: number;
   priceCup: number;
 }
+
+/** Line sent by the browser. Prices/titles are never trusted: the server reads them from the catalog. */
+export interface BazarOrderRequestItem {
+  productId: string;
+  qty: number;
+  variant?: string;
+}
+
+/** Server-confirmed order (authoritative prices in CUP). */
+export interface BazarPlacedOrder {
+  orderId: string;
+  totalCup: number;
+  items: (BazarOrderItem & { lineTotalCup?: number })[];
+  replayed: boolean;
+}
+
+export const BAZAR_PUBLIC_BUSINESS_COLUMNS = [
+  'id', 'slug', 'name', 'description', 'categories', 'catalog_mode', 'external_url', 'logo_url', 'cover_url',
+  'country', 'province', 'municipality', 'address', 'lat', 'lng', 'orders_phone', 'whatsapp_phone', 'calls_phone',
+  'phone_country', 'delivery_enabled', 'pickup_enabled', 'currency', 'usd_rate', 'currencies_json',
+  'schedule_text', 'marquee_text', 'verified', 'accent_color', 'specialty_badge', 'socials_json',
+  'store_style', 'created_at',
+] as const;
+/** Allowlisted storefront data (view bazar_public_businesses). No owner, contact, billing or wallet fields. */
+export type BazarPublicBusiness = Pick<BazarBusiness, (typeof BAZAR_PUBLIC_BUSINESS_COLUMNS)[number]>;
+
+export const BAZAR_PRODUCT_COLUMNS = 'id,business_id,store_category_id,bazar_category,title,description,price_cup,compare_price_cup,currency,image_url,stock_qty,variants,is_featured,active,sort_order,created_at,updated_at';
 
 export interface BazarOrder {
   id: string;
@@ -609,85 +636,107 @@ export async function signOutBazarMerchant() {
 }
 
 export async function fetchActiveBazarDirectory(): Promise<{
-  businesses: BazarBusiness[];
-  featuredProducts: (BazarProduct & { business: BazarBusiness })[];
+  businesses: BazarPublicBusiness[];
+  featuredProducts: (BazarProduct & { business: BazarPublicBusiness })[];
 }> {
   const sb = getSupabase();
   if (!sb) return { businesses: [], featuredProducts: [] };
 
-  const { data: bizRows } = await sb
-    .from('bazar_businesses')
-    .select('*')
-    .eq('is_listed', true)
-    .in('status', ['activo', 'por_vencer'])
-    .gt('active_until', new Date().toISOString())
+  // Public data only comes from the allowlisted view; the private table is not readable by anon.
+  const { data: bizRows, error: bizError } = await sb
+    .from('bazar_public_businesses')
+    .select(BAZAR_PUBLIC_BUSINESS_COLUMNS.join(','))
     .order('verified', { ascending: false })
     .order('created_at', { ascending: false })
-    .limit(60);
+    .limit(60)
+    .overrideTypes<BazarPublicBusiness[], { merge: false }>();
+  if (bizError) throw new Error('No pudimos cargar el directorio de negocios.');
 
-  const businesses = (bizRows ?? []) as BazarBusiness[];
+  const businesses = bizRows ?? [];
   if (!businesses.length) return { businesses: [], featuredProducts: [] };
 
   const bizMap = new Map(businesses.map((b) => [b.id, b]));
-  const { data: prodRows } = await sb
+  const { data: prodRows, error: prodError } = await sb
     .from('bazar_products')
-    .select('*')
+    .select(BAZAR_PRODUCT_COLUMNS)
     .in('business_id', businesses.map((b) => b.id))
     .eq('active', true)
     .eq('is_featured', true)
     .order('created_at', { ascending: false })
-    .limit(24);
+    .limit(24)
+    .overrideTypes<BazarProduct[], { merge: false }>();
+  if (prodError) throw new Error('No pudimos cargar los productos destacados.');
 
-  const featuredProducts = ((prodRows ?? []) as BazarProduct[])
+  const featuredProducts = (prodRows ?? [])
     .map((p) => {
       const b = bizMap.get(p.business_id);
       return b ? { ...p, business: b } : null;
     })
-    .filter((x): x is BazarProduct & { business: BazarBusiness } => Boolean(x));
+    .filter((x): x is BazarProduct & { business: BazarPublicBusiness } => Boolean(x));
 
   return { businesses, featuredProducts };
 }
 
 export async function fetchBazarStoreBySlug(slug: string): Promise<{
-  business: BazarBusiness | null;
+  business: BazarPublicBusiness | null;
   categories: BazarStoreCategory[];
   products: BazarProduct[];
+  /** True only when the signed-in owner/admin views a store that is paused for the public. */
+  paused: boolean;
 }> {
+  const empty = { business: null, categories: [], products: [], paused: false };
   const sb = getSupabase();
-  if (!sb || !slug) return { business: null, categories: [], products: [] };
+  const cleanSlug = slug.trim().toLowerCase();
+  if (!sb || !cleanSlug) return empty;
 
-  const { data: biz } = await sb
-    .from('bazar_businesses')
-    .select('*')
-    .eq('slug', slug.toLowerCase())
-    .maybeSingle();
+  const { data: publicBiz, error: publicError } = await sb
+    .from('bazar_public_businesses')
+    .select(BAZAR_PUBLIC_BUSINESS_COLUMNS.join(','))
+    .eq('slug', cleanSlug)
+    .limit(1)
+    .overrideTypes<BazarPublicBusiness[], { merge: false }>();
+  if (publicError) throw new Error('No pudimos cargar la tienda.');
 
-  if (!biz) return { business: null, categories: [], products: [] };
-  const business = biz as BazarBusiness;
+  let business: BazarPublicBusiness | null = publicBiz?.[0] ?? null;
+  let paused = false;
+  if (!business) {
+    // Not public: RLS only returns the row to its signed-in owner or an admin.
+    const { data: ownRows, error: ownError } = await sb
+      .from('bazar_businesses')
+      .select('*')
+      .eq('slug', cleanSlug)
+      .limit(1)
+      .overrideTypes<BazarBusiness[], { merge: false }>();
+    const ownBusiness = ownRows?.[0];
+    if (ownError || !ownBusiness) return empty;
+    business = ownBusiness;
+    paused = permanenceSummary(ownBusiness).isPaused;
+  }
 
-  const [{ data: cats }, { data: prods }] = await Promise.all([
+  const [cats, prods] = await Promise.all([
     sb
       .from('bazar_store_categories')
-      .select('*')
-      .eq('business_id', business.id)
-      .eq('active', true)
-      .order('sort_order', { ascending: true }),
-    sb
-      .from('bazar_products')
-      .select('*')
+      .select('id,business_id,name,sort_order,active,created_at')
       .eq('business_id', business.id)
       .eq('active', true)
       .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: false }),
+      .overrideTypes<BazarStoreCategory[], { merge: false }>(),
+    sb
+      .from('bazar_products')
+      .select(BAZAR_PRODUCT_COLUMNS)
+      .eq('business_id', business.id)
+      .eq('active', true)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: false })
+      .overrideTypes<BazarProduct[], { merge: false }>(),
   ]);
+  if (cats.error || prods.error) throw new Error('No pudimos cargar el catálogo de la tienda.');
 
-  void sb.rpc('bazar_increment_view', { p_slug: business.slug }).then(() => undefined, () => undefined);
+  if (!paused) {
+    void sb.rpc('bazar_increment_view', { p_slug: business.slug }).then(() => undefined, () => undefined);
+  }
 
-  return {
-    business,
-    categories: (cats ?? []) as BazarStoreCategory[],
-    products: (prods ?? []) as BazarProduct[],
-  };
+  return { business, categories: cats.data ?? [], products: prods.data ?? [], paused };
 }
 
 export async function fetchMerchantBusinesses(): Promise<BazarBusiness[]> {
@@ -837,6 +886,34 @@ export async function updateBazarOrderStatus(id: string, status: BazarOrderStatu
   if (error) throw new Error(error.message);
 }
 
+/** Messages raised deliberately by bazar_place_order (SQLSTATE 22023) are safe to show; anything else is generic. */
+const ORDER_GENERIC_ERROR = 'No pudimos registrar el pedido. Inténtalo de nuevo en unos segundos.';
+
+function parsePlacedOrder(data: unknown): BazarPlacedOrder | null {
+  if (!data || typeof data !== 'object') return null;
+  const row = data as Record<string, unknown>;
+  if (typeof row.order_id !== 'string' || !Array.isArray(row.items)) return null;
+  const totalCup = Number(row.total_cup);
+  if (!Number.isFinite(totalCup)) return null;
+  const items = row.items.flatMap((raw) => {
+    if (!raw || typeof raw !== 'object') return [];
+    const it = raw as Record<string, unknown>;
+    const qty = Number(it.qty);
+    const priceCup = Number(it.priceCup);
+    if (typeof it.productId !== 'string' || typeof it.title !== 'string' || !Number.isFinite(qty) || !Number.isFinite(priceCup)) return [];
+    return [{
+      productId: it.productId,
+      title: it.title,
+      qty,
+      priceCup,
+      ...(typeof it.variant === 'string' ? { variant: it.variant } : {}),
+      ...(Number.isFinite(Number(it.lineTotalCup)) ? { lineTotalCup: Number(it.lineTotalCup) } : {}),
+    }];
+  });
+  if (items.length !== row.items.length) return null;
+  return { orderId: row.order_id, totalCup, items, replayed: row.replayed === true };
+}
+
 export async function placeBazarStoreOrder(params: {
   businessId: string;
   customerName: string;
@@ -844,11 +921,12 @@ export async function placeBazarStoreOrder(params: {
   fulfillment: 'domicilio' | 'recogida';
   deliveryAddress: string;
   notes: string;
-  items: BazarOrderItem[];
-  totalCup: number;
-}): Promise<string | null> {
+  items: BazarOrderRequestItem[];
+  /** Stable per checkout attempt: retries replay the same order instead of duplicating it. */
+  requestId: string;
+}): Promise<BazarPlacedOrder> {
   const sb = getSupabase();
-  if (!sb) return null;
+  if (!sb) throw new Error('Sin conexión con Bazar. Tu carrito se conserva.');
   const { data, error } = await sb.rpc('bazar_place_order', {
     p_business_id: params.businessId,
     p_customer_name: params.customerName,
@@ -856,11 +934,13 @@ export async function placeBazarStoreOrder(params: {
     p_fulfillment: params.fulfillment,
     p_delivery_address: params.deliveryAddress,
     p_notes: params.notes,
-    p_items: params.items,
-    p_total_cup: params.totalCup,
+    p_items: params.items.map((it) => ({ productId: it.productId, qty: it.qty, ...(it.variant ? { variant: it.variant } : {}) })),
+    p_request_id: params.requestId,
   });
-  if (error) return null;
-  return (data as string) ?? null;
+  if (error) throw new Error(error.code === '22023' && error.message ? error.message : ORDER_GENERIC_ERROR);
+  const order = parsePlacedOrder(data);
+  if (!order) throw new Error(ORDER_GENERIC_ERROR);
+  return order;
 }
 
 export async function requestBazarRecharge(

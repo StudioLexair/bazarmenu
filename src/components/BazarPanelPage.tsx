@@ -489,7 +489,8 @@ export function BazarPanelPage() {
         bazar_category: prodDraft.bazar_category,
         price_cup: Number(prodDraft.price_cup || 0),
         compare_price_cup: prodDraft.compare_price_cup ? Number(prodDraft.compare_price_cup) : null,
-        currency: biz.currency || 'CUP',
+        // price_cup is always stored in CUP; storefront converts it with the store's rates.
+        currency: 'CUP',
         stock_qty: prodDraft.stock_qty === '' ? null : Number(prodDraft.stock_qty),
         variants: prodDraft.variantsText
           .split(',')
@@ -2224,7 +2225,7 @@ export function BazarPanelPage() {
 
               <div className="bazar-field-row">
                 <div className="bazar-field">
-                  <label htmlFor="bz-product-price">Precio en {biz.currency || 'CUP'} *</label>
+                  <label htmlFor="bz-product-price">Precio base en CUP *</label>
                   <input id="bz-product-price"
                     type="number"
                     min="0"

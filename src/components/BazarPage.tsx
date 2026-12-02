@@ -22,6 +22,7 @@ export function BazarPage() {
   const categoryRailId = useId();
   const [liveStores, setLiveStores] = useState<BazarStoreItem[]>([]);
   const [liveProducts, setLiveProducts] = useState<BazarDemandProduct[]>([]);
+  const [directoryError, setDirectoryError] = useState(false);
   const [loadingLive, setLoadingLive] = useState(true);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -99,7 +100,7 @@ export function BazarPage() {
           return {
             id: p.id,
             title: p.title,
-            priceLabel: `${Number(p.price_cup).toLocaleString('es-ES')} ${p.currency || p.business.currency || 'CUP'}`,
+            priceLabel: `${Number(p.price_cup).toLocaleString('es-ES')} CUP`,
             storeSlug: p.business.slug,
             storeName: p.business.name,
             storeAvatar: safeLogo,
@@ -113,7 +114,8 @@ export function BazarPage() {
         setLiveProducts(mappedProducts);
       })
       .catch(() => {
-        // No se muestran comercios de demostración si falla la conexión.
+        // Sin comercios de demostración: se informa del fallo real de conexión.
+        if (mounted) setDirectoryError(true);
       })
       .finally(() => {
         if (mounted) setLoadingLive(false);
@@ -295,6 +297,11 @@ export function BazarPage() {
       </header>
 
       <main className="bazar-main">
+        {directoryError && (
+          <p className="bazar-alert bazar-alert--error" role="alert">
+            No pudimos cargar el directorio de negocios. Revisa tu conexión e inténtalo de nuevo.
+          </p>
+        )}
         <div className="container">
           <section className="bazar-discover-welcome"><h2>Descubre tu próxima tienda.</h2><Link to={bazarPath('/registro')}>Publicar mi negocio <Icon name="arrow" size={18}/></Link></section>
           {(activeCat !== 'Todos' || query) && <div className="bazar-results-bar">

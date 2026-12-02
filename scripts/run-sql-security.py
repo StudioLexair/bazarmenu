@@ -68,6 +68,10 @@ sql_file(Path('infra/bazar/core-schema.sql'))
 sql_file(Path('tests/sql/seed.sql'))
 if mode == 'baseline':
     sql_file(Path('tests/sql/baseline.sql'))
+    # Negative control: the recovery suite must detect the unpatched schema.
+    neg = subprocess.run(PSQL + ['--file', str(root / 'tests/sql/security.sql')], capture_output=True, text=True)
+    assert neg.returncode != 0 and 'FAIL' in neg.stderr, ('security suite did not detect the vulnerable schema', neg.stderr[-2000:])
+    print('PASS NEG-01 recovery suite fails on the original schema:', next(l for l in neg.stderr.splitlines() if 'FAIL' in l), flush=True)
 else:
     migrations = sorted((root / 'infra/bazar/migrations').glob('*.sql'))
     for path in migrations:
