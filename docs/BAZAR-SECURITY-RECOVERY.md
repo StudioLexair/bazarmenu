@@ -155,11 +155,8 @@ Nueva firma `bazar_place_order(..., p_items jsonb, p_request_id uuid) → jsonb`
 | [46911913543](https://github.com/StudioLexair/bazarmenu/actions/runs/46911913543), [46911913913](https://github.com/StudioLexair/bazarmenu/actions/runs/46911913913), [46911913432](https://github.com/StudioLexair/bazarmenu/actions/runs/46911913432), [46911913529](https://github.com/StudioLexair/bazarmenu/actions/runs/46911913529) | `1fcf912` | **E2E aislado completo PASS**: E2E-01..08 (GoTrue, correo, JWT, Edge, RLS, cobro, miniaturas, pedido, conciliación 0/4) y E2E-B1/B2 (app compilada + pedido real por la UI); 173/173 tests; SQL completo PASS; calidad verde |
 
 ## 6. Riesgos y compatibilidad
-- **Acoplamiento de despliegue.** La migración retira la lectura anónima de la tabla privada y la firma antigua de `bazar_place_order`:
-  - el frontend publicado actualmente dejaría de cargar directorio/vitrina tras migrar;
-  - el frontend nuevo no carga contra una base sin migrar.
+- **Compatibilidad entre versiones (C2/H-02, expand-contract fail-closed).** Ver §7.1. La SPA y la Edge Function anteriores, una vez migrada la base, **fallan cerradas**: sus RPC ya no existen y sus escrituras directas están revocadas. Por eso no cobran, no acreditan, no crean negocios y no dan bonos. La SPA nueva se comprueba con `bazar_api_contract()` y pide recargar cuando la base exige un contrato mayor.
 
-  Hay que aplicar la migración y publicar el frontend en la misma ventana de mantenimiento.
 - La vista pública es propiedad del rol que la crea y omite RLS por diseño (lista blanca). El linter de Supabase la marcará como «security definer view»: es intencional y la cubre PRIV-02.
 - Los tests SQL emulan los claims del JWT; desde P4 el E2E aislado prueba además GoTrue, JWT, correo (Mailpit) y Edge Runtime **en local**. Sigue sin probarse el entorno alojado real: entrega de correo SMTP de producción, configuración de Auth del proyecto y cabeceras del proxy de Supabase.
 - **Despliegue conjunto obligatorio** de las migraciones 002–004, la Edge Function `bazar-merchant` de esta rama y el frontend: el frontend nuevo llama a `bazar_apply_paid_changes`, `bazar_provision_business` y `bazar_set_product_thumbs`, y la Edge Function nueva depende de 003.
@@ -170,19 +167,85 @@ Nueva firma `bazar_place_order(..., p_items jsonb, p_request_id uuid) → jsonb`
 - Riesgos restantes: el panel del dueño todavía descarga sus propias imágenes completas (necesarias para editar); la búsqueda de la vitrina filtra solo las páginas ya cargadas; carrito no persistente (SHOP-02).
 
 ## 7. Instrucciones de migración controlada (manual, NO ejecutadas)
+
+### 7.1 Compatibilidad entre versiones: decisión A frente a B (C2/H-02)
+| | A · expand-contract con adaptadores RPC seguros | B · corte coordinado con mantenimiento |
+|---|---|---|
+| Qué es | Mantener, durante la transición, versiones antiguas de las RPC que no confíen en el cliente | Mantenimiento, invalidar sesiones, forzar actualización del frontend y migrar a la vez |
+| Riesgos | Las sobrecargas con el mismo nombre que la función nueva vuelven **ambiguas** las llamadas posicionales con literales sin tipo (`bazar_place_order`, reproducido en ORD-01) o **capturan** las llamadas nuevas (`bazar_request_recharge` de 5 argumentos frente a WAL-04). Un `consume_baz` que cobre es inseguro, porque el panel antiguo escribe después el catálogo directamente y esas escrituras están revocadas (005): cobraría sin aplicar el cambio | Exige ventana de mantenimiento, invalidar sesiones en Supabase (cambio de configuración del proyecto que requiere autorización) y coordinar el purgado de caché en Pages |
+| Resultado | Probado y **descartado** para las RPC con nombre compartido | No hace falta un corte sincronizado gracias a la variante elegida |
+
+**Elegida: A en su variante segura, expand-contract «fail-closed», sin adaptadores.**
+- **Expand:** la SPA y la Edge nuevas solo usan RPC nuevas. 006 publica `bazar_api_contract() = {contract: 2, min_client: 2}`.
+- **Transición:** lo antiguo **no puede hacer daño**. Llamadas v1 (TRN-01):
+  - `consume_baz`, la recarga de 5 argumentos, el crédito admin y los saldos admin antiguos, y el pedido con `p_total_cup` fallan con 42883 sin efecto;
+  - la lectura directa de `bazar_businesses` falla con 42501.
+- **Edge anterior** (TRN-02/03):
+  - el trigger `bazar_guard_business_insert` rechaza con PT426 cualquier `INSERT` en `bazar_businesses` hecho fuera de `bazar_provision_business`, también por `service_role`. Así no hay negocio ni bono calculado por la Edge;
+  - las cuentas autoconfirmadas por la Edge anterior **después** del marcador `registration_v2` (metadato `role=bazar_merchant` y confirmación en los 5 s siguientes a la creación) no pueden aprovisionar;
+  - las cuentas verificadas y las anteriores al corte no se ven afectadas.
+- **Pestañas antiguas:**
+  - **del pedido:** la vitrina antigua abre igualmente WhatsApp (fallback existente), pero el pedido no queda registrado en la base;
+  - **en general:** la SPA anterior (contrato 1) no puede detectar la versión. Falla de forma segura y muestra sus errores genéricos.
+  - **SPA nueva:** `BazarVersionGuard` consulta el contrato al arrancar, al volver a la pestaña y cada 5 minutos. Si `min_client > 2`, bloquea la pantalla y pide recargar. Si está sin conexión o la respuesta es desconocida, nunca bloquea.
+- **Contract (futuro):** una migración posterior solo tiene que subir `min_client`. Reaplicar 006 nunca lo baja (MIG-04).
+- **Riesgo residual aceptado:** entre la migración y la recarga, los usuarios de la SPA anterior ven errores en el panel y en la billetera hasta recargar. No hay pérdida de dinero ni de datos. Se reduce publicando primero el frontend.
+
+**Orden de despliegue:**
+1. Publicar la SPA y la Edge Function de esta rama. Mientras la base no esté migrada, la SPA nueva **no funciona** en panel, pedidos ni billetera, porque llama a RPC que aún no existen.
+2. Aplicar 001→006 inmediatamente después, en la misma ventana corta.
+
+### 7.2 Pasos
 1. Revisar y aprobar el PR. No fusionar sin revisar §5.
 2. Ventana de mantenimiento: pausar las escrituras de la vitrina si hay tráfico.
-3. Copia de seguridad verificada del proyecto núcleo (`pg_dump` del esquema `public` + datos) y anotar los saldos BAZ/BAZR de control.
-4. Aplicar **en orden** con el rol `postgres` (`psql --set ON_ERROR_STOP=1`), cada una transaccional y reaplicable (CI las aplica dos veces):
+3. Copia de seguridad verificada del proyecto núcleo:
+   - `pg_dump -Fc` **con privilegios**; nunca `--no-privileges` ni `--no-acl`, ver REC-03;
+   - anotar los saldos BAZ/BAZR de control;
+   - ejecutar `infra/bazar/verify-security-invariants.sql` sobre una restauración de prueba local.
+4. Publicar la SPA y la Edge Function `bazar-merchant` de esta rama (§7.1). Activar «Confirm email» en Auth (§6).
+5. Aplicar **en orden** con el rol `postgres` (`psql --set ON_ERROR_STOP=1`). Cada migración es transaccional y reaplicable (CI las aplica dos veces y MIG-02 reaplica cada una por separado):
    1. `20261201_001_privacy_rpc_orders.sql`
-   2. `20261202_002_wallet_ledger.sql` — crea la **línea base de conciliación** con los saldos actuales; no altera ningún saldo. Tras aplicarla, `select * from bazar_wallet_reconciliation() where drift <> 0` (como admin) debe devolver 0 filas.
-   3. `20261203_003_registration_provisioning.sql` — marca como «bono ya recibido» a todos los dueños existentes.
-   4. `20261204_004_images_pagination.sql` — solo columnas/índices/trigger/función aditivos.
-4b. Desplegar la Edge Function `bazar-merchant` de esta rama y activar «Confirm email» en Auth (ver §6).
-5. Verificar:
-   - `select count(*) from bazar_public_businesses;` como `anon`;
-   - `has_table_privilege('anon','public.bazar_businesses','SELECT') = false`;
+   2. `20261202_002_wallet_ledger.sql`: crea la **línea base de conciliación** con los saldos actuales y no altera ningún saldo.
+   3. `20261203_003_registration_provisioning.sql`: marca como «bono ya recibido» a todos los dueños existentes, registra el marcador `registration_v2` y activa el guard de altas.
+   4. `20261204_004_images_pagination.sql`: solo columnas, índices, trigger y función aditivos.
+   5. `20261205_005_owner_writes_via_rpc.sql`: escrituras del dueño solo por RPC.
+   6. `20261206_006_api_contract_version.sql`: versión del contrato cliente/API.
+6. Verificar:
+   - `psql -f infra/bazar/verify-security-invariants.sql` → `BAZAR SECURITY INVARIANTS OK`;
+   - `select * from bazar_wallet_reconciliation() where drift <> 0` (como admin) → 0 filas;
    - saldos iguales a los anotados.
-6. Publicar el frontend de esta rama con el workflow manual existente (requiere aprobación humana explícita).
 7. Opcional, tras limpiar datos: `alter table bazar_products validate constraint bazar_products_stock_nonnegative;` y lo mismo para `bazar_products_price_nonnegative`.
-8. **Reversión:** restaurar las políticas/funciones anteriores desde `infra/bazar/core-schema.sql` (secciones de políticas, grants y funciones). Las tablas y columnas nuevas (`request_id`, `currency`, operaciones/ledger, solicitudes de aprovisionamiento, `thumb_url`, `has_image`) son aditivas y pueden quedarse; no borrar `bazar_wallet_operations` ni el ledger (son evidencia contable).
+
+## 8. Recuperación ante incidentes (solo hacia delante)
+> **Prohibido** «revertir» restaurando políticas, grants o funciones desde `infra/bazar/core-schema.sql` o desde migraciones históricas.
+>
+> Eso reintroduciría lo siguiente, que REC-02 detecta:
+> - lectura anónima de saldos y facturación;
+> - `TRUNCATE` para usuarios;
+> - funciones que confían en importes o totales del cliente (`bazar_consume_baz`, `bazar_place_order` con `p_total_cup`);
+> - autorización por correo;
+> - escrituras directas del dueño.
+>
+> **Nunca** se restauran funciones con importes del cliente ni grants públicos, nunca se desactiva RLS y no se borran `bazar_wallet_operations` ni el ledger, que son evidencia contable.
+
+Primero hay que clasificar el incidente:
+
+| Tipo | Síntomas | Qué hacer | ¿Restaurar copia? |
+|---|---|---|---|
+| **A. Fallo del frontend** (SPA o Edge) | Errores de pantalla, pantalla en blanco, flujo roto, con la base sana (invariantes OK, conciliación 0) | Volver a publicar la **versión anterior compatible con el contrato vigente** o corregir y publicar. La base no se toca. La versión anterior a esta rama (contrato 1) no es compatible tras migrar: falla cerrada y no sirve como vuelta atrás | **No** |
+| **B. Fallo al aplicar una migración** | `psql` aborta. Cada migración es una transacción, así que no queda nada a medias | Corregir el error y **reaplicar** desde esa migración. Todas son reaplicables (MIG-02). Si el fallo viene de datos heredados (p. ej. stock negativo), corregir primero esos datos con una migración correctiva revisada | **No** |
+| **C. Error lógico tras migrar** | Una regla de negocio está mal, pero los controles de seguridad están intactos (invariantes OK) | **Migración correctiva hacia delante** (`2026MMDD_NNN_fix_*.sql`), revisada y probada en PostgreSQL local con `scripts/run-sql-security.py recovery` + invariantes. Nunca se edita la base a mano | **No** |
+| **D. Corrupción de datos** | Saldos o ledger incoherentes (`drift <> 0`, `chain_breaks > 0`), filas borradas o alteradas | 1) Pausar las escrituras. 2) Acotar el alcance con la conciliación y `bazar_wallet_operations`. 3) Si la corrección puede expresarse como operaciones auditadas (ajuste admin con `operation_id`), usar una **migración o operaciones correctivas** que dejen rastro en el ledger. 4) Solo si la pérdida no se puede reconstruir: **restauración desde copia** (siguiente bloque) | Solo como último recurso |
+| **E. Controles de seguridad degradados** | `verify-security-invariants.sql` falla (RLS desactivado, grants públicos, función insegura) | **Reaplicar 001→006 en orden** sobre la base actual. Esto rehabilita RLS, revoca los grants indebidos, elimina las funciones inseguras y vuelve a dejar exactamente los mismos grants, políticas y funciones, sin tocar saldos (REC-02). Investigar el origen | **No** |
+
+**Restauración desde copia (solo en el caso D, con autorización de Studio Lexair):**
+1. Restaurar primero en una base **local o desechable** con `pg_restore` **con privilegios** (sin `--no-privileges` ni `--no-acl`).
+2. Si la copia es anterior a esta rama, aplicar 001→006 encima.
+3. Ejecutar `verify-security-invariants.sql` y la conciliación. Solo si ambos dan OK y 0 filas, restaurar en el proyecto.
+4. Después, volver a ejecutar los invariantes y la conciliación en el proyecto. Una restauración sin ACL deja los invariantes en FAIL (REC-03) y **no** se da por terminada.
+
+**Pruebas que respaldan este procedimiento** (`scripts/run-sql-security.py`):
+- **REC-01:** los invariantes pasan tras las migraciones.
+- **NEG-02:** los invariantes fallan sobre el esquema original.
+- **REC-02:** se simula la antigua «reversión»: RLS desactivado, lectura anónima, `TRUNCATE`, escrituras del dueño, `consume_baz` con importe del cliente, `search_path` mutable y RPC admin para anon. Todo se detecta. Reaplicar 001→006 deja grants, políticas y funciones idénticos, los saldos iguales y 0 drift.
+- **REC-03:** `pg_dump`/`pg_restore` con privilegios conserva todo; sin privilegios, se detecta.

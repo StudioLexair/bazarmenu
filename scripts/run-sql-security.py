@@ -276,6 +276,73 @@ def migration_safety():
     query("update public.bazar_api_contract set contract = 2, min_client = 2")
     print('PASS MIG-04 re-applying 006 keeps a raised client contract (min_client never lowered)', flush=True)
 
+INVARIANTS = 'infra/bazar/verify-security-invariants.sql'
+
+def invariants(db_url=None):
+    r = subprocess.run(['psql', db_url or url, '--no-psqlrc', '--set', 'ON_ERROR_STOP=1', '--file', str(root / INVARIANTS)],
+                       capture_output=True, text=True)
+    return r.returncode == 0 and 'BAZAR SECURITY INVARIANTS OK' in r.stderr, r.stderr
+
+def money_snapshot():
+    return query("select string_agg(id || ':' || bazr_credits || ':' || baz_credits, ',' order by id) from public.bazar_businesses")
+
+def recovery_procedure():
+    """C1 (H-01): the documented recovery is forward-only and never weakens RLS or privileges."""
+    migrations = sorted((root / 'infra/bazar/migrations').glob('*.sql'))
+    ok, out = invariants()
+    assert ok, out[-3000:]
+    print('PASS REC-01 security invariants script passes on the migrated schema', flush=True)
+
+    # REC-02: what the removed §7.8 "rollback" did (restore core-schema policies, grants and functions) is detected,
+    # and the documented forward recovery (re-apply 001..006 in order) restores every control without touching balances.
+    grants_before, money_before = query(GRANT_SNAPSHOT), money_snapshot()
+    incident = [
+        "alter table public.bazar_orders disable row level security",
+        "grant select on public.bazar_businesses to anon",
+        "grant truncate on public.bazar_agent_settings to authenticated",
+        "grant insert, update, delete on public.bazar_products to authenticated",
+        "create function public.bazar_consume_baz(p_business_id uuid, p_amount numeric, p_action text, p_note text) returns numeric "
+        "language plpgsql security definer as $f$ begin update public.bazar_businesses set baz_credits = baz_credits - p_amount "
+        "where id = p_business_id; return p_amount; end $f$",
+        "grant execute on function public.bazar_consume_baz(uuid,numeric,text,text) to anon, authenticated",
+        "alter function public.bazar_apply_paid_changes(uuid,text,uuid,jsonb,text) reset search_path",
+        "grant execute on function public.bazar_admin_reject_recharge(uuid,uuid,text) to anon",
+    ]
+    for stmt in incident:
+        query(stmt)
+    ok, out = invariants()
+    assert not ok, 'invariants did not detect the unsafe rollback'
+    for code in ('I-01 RLS disabled on bazar_orders', 'I-02 anon can SELECT bazar_businesses', 'I-03 authenticated has TRUNCATE on bazar_agent_settings',
+                 'I-04 API role can UPDATE on bazar_products', 'I-05 bazar_consume_baz', 'I-06 bazar_apply_paid_changes', 'I-07 anon can execute bazar_admin_reject_recharge'):
+        assert code in out, (code, out[-3000:])
+    for path in migrations:
+        sql_file(path.relative_to(root))
+    ok, out = invariants()
+    assert ok, ('forward recovery left violations', out[-3000:])
+    grants_after = query(GRANT_SNAPSHOT)
+    assert grants_after == grants_before, sorted(set(grants_before.splitlines()) ^ set(grants_after.splitlines()))
+    assert money_snapshot() == money_before
+    rec = session(ADMIN, "select count(*) from public.bazar_wallet_reconciliation() where drift <> 0 or chain_breaks <> 0")
+    assert rec['rc'] == 0 and rec['out'].splitlines()[-1].strip() == '0', rec
+    print('PASS REC-02 unsafe rollback (RLS off, anon read, TRUNCATE, owner writes, client-amount function, mutable search_path, anon admin RPC) is detected; forward recovery 001..006 restores identical grants/policies/functions; balances unchanged; 0 drift', flush=True)
+
+    # REC-03: a backup restore keeps RLS and privileges only when ACLs are restored; restoring without them is detected.
+    restore_db = 'bazar_security_ci_restore'
+    admin = url.rsplit('/', 1)[0] + '/postgres'
+    dump = root / '.tmp-rec03.dump'
+    try:
+        subprocess.run(['pg_dump', url, '-Fc', '-f', str(dump)], check=True)
+        for flags, expect_ok in (([], True), (['--no-privileges'], False)):
+            subprocess.run(['psql', admin, '--no-psqlrc', '-qc', f'drop database if exists {restore_db}'], check=True)
+            subprocess.run(['psql', admin, '--no-psqlrc', '-qc', f'create database {restore_db}'], check=True)
+            subprocess.run(['pg_restore', '--exit-on-error', '-d', url.rsplit('/', 1)[0] + '/' + restore_db] + flags + [str(dump)], check=True)
+            ok, out = invariants(url.rsplit('/', 1)[0] + '/' + restore_db)
+            assert ok == expect_ok, (flags, out[-3000:])
+    finally:
+        dump.unlink(missing_ok=True)
+        subprocess.run(['psql', admin, '--no-psqlrc', '-qc', f'drop database if exists {restore_db}'], check=False)
+    print('PASS REC-03 pg_dump/pg_restore with privileges keeps every invariant; a restore with --no-privileges is detected by the invariants script', flush=True)
+
 sql_file(Path('tests/sql/bootstrap.sql'))
 sql_file(Path('infra/bazar/core-schema.sql'))
 sql_file(Path('tests/sql/seed.sql'))
@@ -286,6 +353,9 @@ if mode == 'baseline':
     neg = subprocess.run(PSQL + ['--file', str(root / 'tests/sql/security.sql')], capture_output=True, text=True)
     assert neg.returncode != 0 and 'FAIL' in neg.stderr, ('security suite did not detect the vulnerable schema', neg.stderr[-2000:])
     print('PASS NEG-01 recovery suite fails on the original schema:', next(l for l in neg.stderr.splitlines() if 'FAIL' in l), flush=True)
+    ok, out = invariants()
+    assert not ok and 'I-02 anon can SELECT bazar_businesses' in out, ('invariants did not detect the original schema', out[-2000:])
+    print('PASS NEG-02 security invariants script fails on the original schema', flush=True)
 else:
     migrations = sorted((root / 'infra/bazar/migrations').glob('*.sql'))
     for path in migrations:
@@ -300,4 +370,5 @@ else:
     order_limit_concurrency()
     slug_vectors()
     migration_safety()
+    recovery_procedure()
     print('RECOVERY SQL SUITE COMPLETE', flush=True)

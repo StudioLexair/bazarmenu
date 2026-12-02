@@ -89,6 +89,14 @@ drop policy if exists "bazar_store_categories: read" on public.bazar_store_categ
 create policy "bazar_store_categories: read" on public.bazar_store_categories for select to anon, authenticated
   using ((active and public.bazar_is_public_business(business_id)) or public.bazar_can_manage_business(business_id));
 
+-- RLS is always on for Bazar tables (forward recovery re-enables it if it was ever switched off).
+do $$ declare t text; begin
+  for t in select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relkind in ('r', 'p') and (left(c.relname, 5) = 'bazar' or c.relname = 'profiles') loop
+    execute format('alter table %s enable row level security', t);
+  end loop;
+end $$;
+
 -- TRUNCATE bypasses RLS: never grant it (or REFERENCES/TRIGGER) to API roles.
 do $$ declare t text; begin
   -- Bazar tables only (M-05): tables of other applications in the shared schema are not touched.
