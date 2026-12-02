@@ -128,14 +128,14 @@ Nueva firma `bazar_place_order(..., p_items jsonb, p_request_id uuid) → jsonb`
 | FIN-03 | Billeteras | Sin rate limit en solicitudes de recarga | MEDIUM | **CORREGIDO** | WAL-04 PASS (límites de importe, máx. 3 pendientes y 10 por 24 h) |
 | REG-01 | Registro | Email autoconfirmado, bono por correo, aprovisionamiento no atómico | CRITICAL | **CORREGIDO** | REG-01..03, CONC-06/07 PASS; **E2E-01/03 con GoTrue y Edge reales** |
 | REG-02 | Registro | Sin límite de negocios/rate limit; errores internos devueltos | HIGH | **CORREGIDO** | REG-04..08 PASS; E2E-02 (honeypot, enumeración, 429) |
-| ORD-02 | Pedidos | Sin rate limit anónimo de pedidos | MEDIUM | ABIERTO | Requiere diseño (servicios/D1) |
+| ORD-02 | Pedidos | Sin rate limit anónimo de pedidos | MEDIUM | **CORREGIDO** | Límite atómico por negocio y por teléfono normalizado, tope de unidades (`7ad6b6f`): ORD-04..07, CONC-08/09 PASS |
 | AG-01 | Agente | Cobra antes, aplica cambios sin propuesta ni confirmación; un test existente lo exige | HIGH | **CORREGIDO** | `BazarAgentFlow.test.tsx` (10), `BazarV18` reescritos (`f7fc39c`) PASS |
 | IMG-01 | Imágenes | Base64 en respuestas públicas; catálogo sin paginación | MEDIUM | **CORREGIDO** | IMG-01..03 PASS; `bazarCatalogPaging`/`BazarStorefrontPaging`; E2E-06, E2E-B1 |
 | LEG-01 | Legal | Privacidad/condiciones sin versión ni aceptación fechada | MEDIUM | **CORREGIDO** | Páginas separadas y versionadas; aceptación en BD (REG-02); tests legales en `BazarAgentFlow` |
 | CI-01 | Pruebas | Sin SQL/RLS/concurrencia | HIGH | **CORREGIDO** | SQL aislado + E2E aislado completo (E2E-01..08, B1/B2) |
 | CI-02 | Pruebas | Sin ESLint, sin análisis de dependencias/secretos en CI | MEDIUM | **CORREGIDO** | `bazar-quality.yml` verde; `dependency-review-action` BLOQUEADO (ver §6) |
 | PERF-01 | Calidad | Errores de consultas ignorados, casts sin validar | MEDIUM | **PARCIAL** | Corregido en directorio/vitrina/pedido; resto pendiente |
-| OPS-01 | Ops | Referencias históricas de despliegue ≠ estado activo | LOW | ABIERTO | – |
+| OPS-01 | Ops | Referencias históricas de despliegue ≠ estado activo | LOW | **DOCUMENTADO** | `docs/BAZAR-DEPLOYMENT-INVENTORY.md` (estado en vivo NOT TESTED) |
 | SEC-06 | Historial | Claves publicables en el historial público | INFO | **REVISADO** | gitleaks: 5 coincidencias, ninguna secreta (`.gitleaksignore`) |
 | DEP-01 | Dependencias | react-router y ws con vulnerabilidades altas | HIGH | **CORREGIDO** | `npm audit`: 0 (`cae6683`) |
 
@@ -168,7 +168,7 @@ Nueva firma `bazar_place_order(..., p_items jsonb, p_request_id uuid) → jsonb`
   - **Valor ausente o malformado:** cae en un cubo compartido limitado (`desconocida`). El límite por correo no depende de la IP.
   - **Pruebas:** `bazarClientIp.test.ts` (6) y E2E-02, que en cada petición falsifica las tres cabeceras con valores distintos y aun así espera el 429.
   - **Pendiente en staging (BLOQUEADO, requiere autorización):** confirmar que `cf-connecting-ip` llega a la función alojada con la IP real. Si no llega, todas las altas caerían en el cubo compartido, que es seguro pero bloquea a usuarios legítimos tras 5 altas por hora. En ese caso hay que configurar la cabecera correcta antes de abrir el registro.
-- **BLOQUEADOS** (no ejecutados, no se marcan como PASS): `actions/dependency-review-action` (el Dependency graph del repositorio está desactivado y activarlo es un ajuste del propietario; se sustituyó por `npm audit` + diff del lockfile); rate limit anónimo de pedidos (ORD-02, requiere diseño en servicios/D1); migración de imágenes a almacenamiento de objetos (R2 403/10042, requiere decisión de facturación).
+- **BLOQUEADOS** (no ejecutados, no se marcan como PASS): `actions/dependency-review-action` (el Dependency graph del repositorio está desactivado y activarlo es un ajuste del propietario; se sustituyó por `npm audit` + diff del lockfile); migración de imágenes a almacenamiento de objetos (R2 403/10042, requiere decisión de facturación).
 - Deuda previa a este PR (no introducida aquí): `as unknown as` en tres tests antiguos (`bazarImages`, `bazarAgentApi`, `BazarV16`). Los tests nuevos de esta rama usan fixtures tipadas (`src/test/fixtures.ts`).
 - Riesgos restantes: el panel del dueño todavía descarga sus propias imágenes completas (necesarias para editar); la búsqueda de la vitrina filtra solo las páginas ya cargadas; carrito no persistente (SHOP-02).
 
