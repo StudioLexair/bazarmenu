@@ -2225,7 +2225,7 @@ export function BazarPanelPage() {
 
               <div className="bazar-field-row">
                 <div className="bazar-field">
-                  <label htmlFor="bz-product-price">Precio base en CUP *</label>
+                  <label htmlFor="bz-product-price">Precio en CUP *</label>
                   <input id="bz-product-price"
                     type="number"
                     min="0"
