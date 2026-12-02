@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { formatCup } from '../lib/formatCup';
+import { useBazarOperation } from '../lib/useBazarOperation';
 import { BAZAR_CATEGORIES, type BazarCategory } from '../data/bazarCategories';
 import {
   BAZ_ACTION_COSTS,
@@ -10,7 +11,7 @@ import {
   BAZAR_CURRENCY_PRESETS,
   BAZAR_STORE_STYLES,
   CUBA_PROVINCES,
-  consumeBazarBaz,
+  applyBazarPaidChanges,
   deleteBazarProduct,
   deleteStoreCategory,
   fetchMerchantBusinesses,
@@ -18,12 +19,11 @@ import {
   formatBaz,
   formatBazr,
   permanenceSummary,
+  productChangeSet,
   publicStoreUrl,
   resolveBusinessCurrencies,
   saveBazarProduct,
-  saveStoreCategory,
   signOutBazarMerchant,
-  updateBazarBusiness,
   updateBazarOrderStatus,
   updateBazarPassword,
   type BazarBillingInfo,
@@ -33,6 +33,9 @@ import {
   type BazarNotificationPrefs,
   type BazarOrder,
   type BazarOrderStatus,
+  type BazarPaidAction,
+  type BazarPaidChanges,
+  type BazarPaidResult,
   type BazarProduct,
   type BazarSocials,
   type BazarStoreCategory,
@@ -267,15 +270,23 @@ export function BazarPanelPage() {
     });
   }, [biz]);
 
-  const spendBaz = async (amount: number, action: string, note: string) => {
-    if (!biz || amount <= 0) return;
+  // Paid change + BAZ debit run in one server transaction: a failed change is never charged,
+  // and a retry of the same intent reuses its operation id (no double debit).
+  const paidOperation = useBazarOperation();
+  const runPaid = async (action: BazarPaidAction, changes: BazarPaidChanges, note: string): Promise<BazarPaidResult> => {
+    if (!biz) throw new Error('Selecciona un negocio.');
+    const cost = BAZ_ACTION_COSTS[action];
     const currentBaz = Number(biz.baz_credits ?? 0);
-    if (currentBaz < amount) {
-      throw new Error(`Saldo BAZ insuficiente (tienes ${formatBaz(currentBaz)}, requiere ${amount} BAZ). Recarga en Créditos.`);
+    if (currentBaz < cost) {
+      throw new Error(`Saldo BAZ insuficiente (tienes ${formatBaz(currentBaz)}, requiere ${cost} BAZ). Recarga en Créditos.`);
     }
-    const updatedBiz = await consumeBazarBaz(biz.id, amount, action, note);
-    setBusinesses((prev) => prev.map((b) => (b.id === updatedBiz.id ? updatedBiz : b)));
+    const result = await applyBazarPaidChanges(biz.id, action, paidOperation.idFor({ business: biz.id, action, changes }), changes, note);
+    paidOperation.settle();
+    const updated = result.business;
+    if (updated) setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)));
+    return result;
   };
+  const chargedLabel = (result: BazarPaidResult) => (result.replayed ? 'ya estaba aplicado, sin nuevo cobro' : `-${result.costBaz} BAZ`);
 
   const [logoBusy, setLogoBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -300,16 +311,11 @@ export function BazarPanelPage() {
     if (!biz || logoBusy || coverBusy || savingInfo) return;
     setSavingInfo(true);
     try {
-      await spendBaz(BAZ_ACTION_COSTS.save_info, 'save_info', 'Actualización de ficha / ajustes del negocio');
-      const updated = await updateBazarBusiness(biz.id, {
-        ...infoForm,
-        socials_json: socials,
-        billing_json: billingInfo,
-        notifications_json: notifPrefs,
-      });
-      setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      const result = await runPaid('save_info', {
+        business: { ...infoForm, socials_json: socials, billing_json: billingInfo, notifications_json: notifPrefs },
+      }, 'Actualización de ficha / ajustes del negocio');
       await reloadStoreData(biz.id);
-      flash('ok', `Cambios guardados (-${BAZ_ACTION_COSTS.save_info} BAZ).`);
+      flash('ok', `Cambios guardados (${chargedLabel(result)}).`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'Error al guardar.');
     } finally {
@@ -325,16 +331,16 @@ export function BazarPanelPage() {
     const usd = normalized.find((c) => c.code === 'USD' && c.active);
     setSavingInfo(true);
     try {
-      await spendBaz(BAZ_ACTION_COSTS.save_currency, 'save_currency', 'Actualización de monedas y tasas');
-      const updated = await updateBazarBusiness(biz.id, {
-        currencies_json: normalized,
-        currency: def?.code || 'CUP',
-        usd_rate: usd ? Number(usd.rate_to_cup) : Number(infoForm.usd_rate || 0),
-      });
-      setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
-      setCurrenciesList(resolveBusinessCurrencies(updated));
+      const result = await runPaid('save_currency', {
+        business: {
+          currencies_json: normalized,
+          currency: def?.code || 'CUP',
+          usd_rate: usd ? Number(usd.rate_to_cup) : Number(infoForm.usd_rate || 0),
+        },
+      }, 'Actualización de monedas y tasas');
+      if (result.business) setCurrenciesList(resolveBusinessCurrencies(result.business));
       await reloadStoreData(biz.id);
-      flash('ok', `Monedas y tasas guardadas (-${BAZ_ACTION_COSTS.save_currency} BAZ).`);
+      flash('ok', `Monedas y tasas guardadas (${chargedLabel(result)}).`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'No se pudieron guardar las monedas.');
     } finally {
@@ -399,17 +405,12 @@ export function BazarPanelPage() {
     e.preventDefault();
     if (!biz || !catName.trim()) return;
     try {
-      await spendBaz(BAZ_ACTION_COSTS.save_category, 'save_category', `Categoría: ${catName.trim()}`);
-      await saveStoreCategory(biz.id, {
-        id: editingCat?.id,
-        name: catName.trim(),
-        active: true,
-        sort_order: editingCat ? editingCat.sort_order : categories.length,
-      });
+      const set = { name: catName.trim(), active: true, sort_order: editingCat ? editingCat.sort_order : categories.length };
+      const result = await runPaid('save_category', { categories: [editingCat ? { id: editingCat.id, set } : { set }] }, `Categoría: ${catName.trim()}`);
       setCatName('');
       setEditingCat(null);
       await reloadStoreData(biz.id);
-      flash('ok', `Categoría guardada (-${BAZ_ACTION_COSTS.save_category} BAZ).`);
+      flash('ok', `Categoría guardada (${chargedLabel(result)}).`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'No se pudo guardar.');
     }
@@ -480,17 +481,14 @@ export function BazarPanelPage() {
     if (!biz || photoBusy || productDraft.pending || !prodDraft.title.trim() || productSaveLock.current) return;
     productSaveLock.current = true; setSavingProduct(true);
     try {
-      await spendBaz(BAZ_ACTION_COSTS.save_product, 'save_product', `Producto: ${prodDraft.title.trim()}`);
-      await saveBazarProduct(biz.id, {
-        id: prodDraft.id,
-        title: prodDraft.title.trim(),
+      // price_cup is always stored in CUP; storefront converts it with the store's rates.
+      const set = productChangeSet({
+        title: prodDraft.title,
         description: prodDraft.description,
         store_category_id: prodDraft.store_category_id || null,
         bazar_category: prodDraft.bazar_category,
         price_cup: Number(prodDraft.price_cup || 0),
         compare_price_cup: prodDraft.compare_price_cup ? Number(prodDraft.compare_price_cup) : null,
-        // price_cup is always stored in CUP; storefront converts it with the store's rates.
-        currency: 'CUP',
         stock_qty: prodDraft.stock_qty === '' ? null : Number(prodDraft.stock_qty),
         variants: prodDraft.variantsText
           .split(',')
@@ -500,10 +498,11 @@ export function BazarPanelPage() {
         is_featured: prodDraft.is_featured,
         active: prodDraft.active,
       });
+      const result = await runPaid('save_product', { products: [prodDraft.id ? { id: prodDraft.id, set } : { set }] }, `Producto: ${prodDraft.title.trim()}`);
       productDraft.clear();
       setProdModalOpen(false);
       await reloadStoreData(biz.id);
-      flash('ok', `Producto publicado (-${BAZ_ACTION_COSTS.save_product} BAZ).`);
+      flash('ok', `Producto publicado (${chargedLabel(result)}).`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'Error guardando producto.');
     } finally { productSaveLock.current = false; setSavingProduct(false); }
@@ -626,7 +625,6 @@ export function BazarPanelPage() {
 
   const downloadStockCsv = async () => {
     try {
-      await spendBaz(BAZ_ACTION_COSTS.export_csv, 'export_csv', `Exportación CSV (${filteredStockProds.length} productos)`);
       const rows = [
         ['Producto', 'Categoria', 'Precio CUP', 'Stock', 'Estado'],
         ...filteredStockProds.map((p) => [
@@ -639,6 +637,8 @@ export function BazarPanelPage() {
       ];
       const csv = rows.map((r) => r.join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      // The file is ready before charging; it is only delivered after the debit succeeds.
+      const result = await runPaid('export_csv', {}, `Exportación CSV (${filteredStockProds.length} productos · ${csv.length} bytes)`);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -646,7 +646,7 @@ export function BazarPanelPage() {
       a.click();
       URL.revokeObjectURL(url);
       await reloadStoreData(biz.id);
-      flash('ok', `CSV descargado (-${BAZ_ACTION_COSTS.export_csv} BAZ).`);
+      flash('ok', `CSV descargado (${chargedLabel(result)}).`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'No pudimos descargar el CSV.');
     }

@@ -306,10 +306,15 @@ grant execute on function public.is_admin(), public.bazar_is_public_business(uui
   public.bazar_can_manage_business(uuid) to anon, authenticated;
 grant execute on function public.bazar_place_order(uuid, text, text, text, text, text, jsonb, uuid),
   public.bazar_increment_view(text) to anon, authenticated;
-grant execute on function public.bazar_sync_permanence(uuid), public.bazar_consume_baz(uuid, numeric, text, text),
-  public.bazar_request_recharge(uuid, numeric, text, text, text), public.bazar_exchange_wallets(uuid, text, numeric, uuid),
-  public.bazar_admin_apply_credit(uuid, numeric, text, text, uuid, text), public.bazar_admin_set_wallets(uuid, numeric, numeric, text)
+grant execute on function public.bazar_sync_permanence(uuid), public.bazar_exchange_wallets(uuid, text, numeric, uuid)
   to authenticated;
+-- Legacy wallet signatures are replaced by migration 002; grant only while they still exist so a re-run stays safe.
+do $$ declare f text; begin
+  foreach f in array array['public.bazar_consume_baz(uuid, numeric, text, text)', 'public.bazar_request_recharge(uuid, numeric, text, text, text)',
+                           'public.bazar_admin_apply_credit(uuid, numeric, text, text, uuid, text)', 'public.bazar_admin_set_wallets(uuid, numeric, numeric, text)'] loop
+    if to_regprocedure(f) is not null then execute format('grant execute on function %s to authenticated', f); end if;
+  end loop;
+end $$;
 grant execute on all functions in schema public to service_role;
 
 commit;

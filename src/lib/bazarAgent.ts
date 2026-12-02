@@ -4,6 +4,8 @@ import {
   BAZAR_STORE_STYLES,
   type BazarAgentConfig,
   type BazarBusiness,
+  type BazarPaidAction,
+  type BazarPaidChanges,
   type BazarProduct,
   type BazarStoreStyle,
 } from './bazar';
@@ -142,7 +144,7 @@ export function buildAgentPlan(
   // 1. Petición de diseño + catálogo o catálogo desde lista pegada
   if (parsedProducts.length > 0) {
     const styleInfo = styleWanted ? BAZAR_STORE_STYLES.find((s) => s.id === styleWanted) : undefined;
-    const totalCost = styleWanted ? BAZ_ACTION_COSTS.agent_catalog + 5 : BAZ_ACTION_COSTS.agent_catalog;
+    const totalCost = styleWanted ? BAZ_ACTION_COSTS.agent_catalog_style : BAZ_ACTION_COSTS.agent_catalog;
     return {
       id,
       actionKind: 'catalog',
@@ -355,6 +357,69 @@ export function buildAgentPlan(
       'Auditar y mejorar perfil del negocio',
     ],
   };
+}
+
+export interface AgentExecution {
+  action: BazarPaidAction;
+  changes: BazarPaidChanges;
+}
+
+function expectedBusiness(biz: BazarBusiness, keys: (keyof BazarBusiness)[]): Partial<BazarBusiness> {
+  const expect: Record<string, unknown> = {};
+  for (const key of keys) if (biz[key] !== undefined) expect[key] = biz[key];
+  return expect as Partial<BazarBusiness>;
+}
+
+/**
+ * Exact database change a plan would make, as one paid operation. `null` = nothing to apply (no charge).
+ * `expect` values let the server reject a proposal whose data changed after it was shown.
+ */
+export function agentPlanExecution(plan: AgentPlan, biz: BazarBusiness): AgentExecution | null {
+  switch (plan.actionKind) {
+    case 'catalog': {
+      if (!plan.draftProducts?.length) return null;
+      const products = plan.draftProducts.map((item) => ({
+        set: {
+          title: item.title,
+          price_cup: item.price_cup,
+          bazar_category: item.bazar_category,
+          description: item.description,
+          is_featured: item.is_featured,
+          active: true,
+        },
+      }));
+      return plan.targetStyle
+        ? { action: 'agent_catalog_style', changes: { products, business: { store_style: plan.targetStyle } } }
+        : { action: 'agent_catalog', changes: { products } };
+    }
+    case 'style':
+      if (!plan.targetStyle) return null;
+      return { action: 'agent_style', changes: { business: { store_style: plan.targetStyle }, business_expect: expectedBusiness(biz, ['store_style']) } };
+    case 'prices': {
+      const changed = (plan.priceChanges ?? []).filter((ch) => ch.newPrice !== ch.oldPrice);
+      if (!changed.length) return null;
+      return {
+        action: 'agent_prices',
+        changes: { products: changed.map((ch) => ({ id: ch.id, set: { price_cup: ch.newPrice }, expect: { price_cup: ch.oldPrice } })) },
+      };
+    }
+    case 'audit': {
+      const patch = plan.businessPatch ?? {};
+      const keys = Object.keys(patch) as (keyof BazarBusiness)[];
+      if (!keys.length) return null;
+      return { action: 'agent_audit', changes: { business: patch, business_expect: expectedBusiness(biz, keys) } };
+    }
+    case 'promo':
+      if (!plan.promoCopy?.marquee) return null;
+      return { action: 'agent_promo', changes: { business: { marquee_text: plan.promoCopy.marquee }, business_expect: expectedBusiness(biz, ['marquee_text']) } };
+    case 'stock': {
+      const visible = (plan.stockReport?.outOfStock ?? []).filter((p) => p.active);
+      if (!visible.length) return null;
+      return { action: 'agent_stock', changes: { products: visible.map((p) => ({ id: p.id, set: { active: false }, expect: { active: true } })) } };
+    }
+    default:
+      return null;
+  }
 }
 
 export async function enhanceTextWithUserApi(

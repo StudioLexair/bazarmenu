@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { permanenceSummary, requestBazarRecharge, BAZAR_UNIT_REF_PRICE, type BazarBusiness, type BazarCreditEntry } from '../lib/bazar';
+import { permanenceSummary, requestBazarRecharge, isValidWalletAmount, newBazarOperationId, BAZAR_MAX_PENDING_RECHARGES, BAZAR_RECHARGE_MAX, BAZAR_RECHARGE_MIN, BAZAR_UNIT_REF_PRICE, type BazarBusiness, type BazarCreditEntry } from '../lib/bazar';
 import { conversionQuote, convertCurrency, exchangeBazarWallets } from '../lib/bazarExchange';
 import { BazarTokenLabel } from './BazarTokenLabel';
 import { BazarIcon as Icon } from './BazarIcon';
@@ -20,6 +20,7 @@ export function BazarWallet({ business, ledger, onBusiness, onRefresh }: Props) 
   const lock = useRef(false);
   // Kept after uncertain network failures: retry cannot debit twice.
   const request = useRef<{ key: string; id: string } | null>(null);
+  const rechargeRequest = useRef<{ key: string; id: string } | null>(null);
   const [from, setFrom] = useState('USD'); const [to, setTo] = useState('CUP');
   const [fiatAmount, setFiatAmount] = useState(''); const [rate, setRate] = useState('');
   const [rechargeAmount, setRechargeAmount] = useState('3000');
@@ -45,12 +46,21 @@ export function BazarWallet({ business, ledger, onBusiness, onRefresh }: Props) 
     } catch (err) { setMessage(err instanceof Error ? err.message : 'No se pudo convertir.'); }
     finally { lock.current = false; setBusy(false); }
   }
+  const pendingRecharges = ledger.filter(entry => entry.kind === 'solicitud_recarga' && entry.status === 'pendiente').length;
+  const rechargeQty = Number(rechargeAmount);
+  const rechargeValid = isValidWalletAmount(rechargeQty, BAZAR_RECHARGE_MIN, BAZAR_RECHARGE_MAX) && Number.isInteger(rechargeQty);
+  const rechargeBlocked = pendingRecharges >= BAZAR_MAX_PENDING_RECHARGES;
   async function recharge(e: FormEvent) {
     e.preventDefault(); if (lock.current) return;
-    const qty = Number(rechargeAmount); if (!Number.isFinite(qty) || qty < 100 || qty > 10000000) return;
+    if (!rechargeValid) { setMessage(`Elige una cantidad entera entre ${number(BAZAR_RECHARGE_MIN)} y ${number(BAZAR_RECHARGE_MAX)}.`); return; }
+    if (rechargeBlocked) { setMessage(`Tienes ${pendingRecharges} solicitudes pendientes. Espera su aprobación antes de pedir otra.`); return; }
     lock.current = true; setBusy(true); setMessage('');
+    // Same wallet+amount retried after an uncertain failure keeps its key: the server returns the existing request.
+    const key = `${business.id}:${rechargeWallet}:${rechargeQty}`;
+    if (rechargeRequest.current?.key !== key) rechargeRequest.current = { key, id: newBazarOperationId() };
     try {
-      const entry = await requestBazarRecharge(business.id, qty, 'tokens_custom', 'Solicitud desde mi billetera', rechargeWallet);
+      const entry = await requestBazarRecharge({ businessId: business.id, amount: rechargeQty, wallet: rechargeWallet, idempotencyKey: rechargeRequest.current.id, cycleId: 'tokens_custom', note: 'Solicitud desde mi billetera' });
+      rechargeRequest.current = null;
       setMessage(`Solicitud ${entry.reference} registrada. Pendiente de pago y aprobación.`);
       try { await onRefresh(); } catch { /* Request persisted: don't encourage duplicate submissions. */ }
     } catch (err) { setMessage(err instanceof Error ? err.message : 'No se pudo solicitar la recarga.'); }
@@ -86,10 +96,10 @@ export function BazarWallet({ business, ledger, onBusiness, onRefresh }: Props) 
     </section>}
     {section==='recharge' && <form className="bazar-panel-card bazar-form bazar-wallet-tool" onSubmit={recharge}><div className="bazar-wallet-tool__head"><div><h3>Recargar billetera</h3><p>Elige la moneda y la cantidad.</p></div><Icon name="wallet" size={25}/></div>
       <fieldset className="bazar-coin-picker is-recharge"><legend>Moneda</legend>{(['bazr','baz'] as const).map(coin=><button key={coin} type="button" aria-label={`Recargar ${coin.toUpperCase()}`} aria-pressed={rechargeWallet===coin} disabled={busy} onClick={()=>setRechargeWallet(coin)}><BazarTokenLabel code={coin} size={36}/><small>{coin==='bazr'?'Permanencia':'Herramientas'}</small>{rechargeWallet===coin&&<Icon name="check" size={18}/>}</button>)}</fieldset>
-      <div className="bazar-amount-box"><label htmlFor="bz-recharge-amount">Cantidad</label><div className="bazar-amount-box__value"><input id="bz-recharge-amount" type="number" min="100" max="10000000" step="1" required value={rechargeAmount} disabled={busy} onChange={e=>setRechargeAmount(e.target.value)}/><BazarTokenLabel code={rechargeWallet} size={30}/></div></div>
+      <div className="bazar-amount-box"><label htmlFor="bz-recharge-amount">Cantidad</label><div className="bazar-amount-box__value"><input id="bz-recharge-amount" type="number" min={BAZAR_RECHARGE_MIN} max={BAZAR_RECHARGE_MAX} step="1" required aria-describedby="bz-recharge-limits" value={rechargeAmount} disabled={busy} onChange={e=>setRechargeAmount(e.target.value)}/><BazarTokenLabel code={rechargeWallet} size={30}/></div><small id="bz-recharge-limits">Entre {number(BAZAR_RECHARGE_MIN)} y {number(BAZAR_RECHARGE_MAX)} por solicitud · máximo {BAZAR_MAX_PENDING_RECHARGES} pendientes{pendingRecharges?` (tienes ${pendingRecharges})`:''}</small></div>
       {rechargeWallet==='bazr'&&<div className="bazar-wallet-bonus"><Icon name="gift" size={20}/><span>Incluye {number(Number(rechargeAmount)*10)} <BazarTokenLabel code="BAZ" size={22}/> de bono</span></div>}
       <details className="bazar-wallet-reference"><summary>Referencia de compra</summary><p>{rateReference.toLocaleString('es-ES',{minimumFractionDigits:4,maximumFractionDigits:4})} por <BazarTokenLabel code={rechargeWallet} size={20}/>. Referencia interna, no cotización de mercado.</p></details>
-      <div className="bazar-wallet-tool__foot"><small><Icon name="shield" size={16}/> Se acredita al verificar el pago.</small><button type="submit" className="btn bazar-btn-sky" disabled={busy}>{busy?'Enviando…':'Solicitar recarga'}<Icon name="arrow" size={18}/></button></div>
+      <div className="bazar-wallet-tool__foot"><small><Icon name="shield" size={16}/> Se acredita al verificar el pago.</small><button type="submit" className="btn bazar-btn-sky" disabled={busy||!rechargeValid||rechargeBlocked}>{busy?'Enviando…':'Solicitar recarga'}<Icon name="arrow" size={18}/></button></div>
     </form>}
     {section==='activity' && <section className="bazar-panel-card bazar-wallet-tool"><div className="bazar-wallet-tool__head"><div><h3>Actividad</h3><p>Los movimientos de tu negocio.</p></div><Icon name="clock" size={24}/></div>{!ledger.length?<div className="bazar-wallet-empty"><Icon name="wallet" size={32}/><p>Sin movimientos.</p></div>:<div className="bazar-table-list">{(showAllActivity ? ledger : ledger.slice(0,6)).map(entry=><details key={entry.id} className="bazar-wallet-entry"><summary><span className={`bazar-wallet-entry__icon ${entry.amount_cup>=0?'is-in':'is-out'}`}><Icon name={entry.amount_cup>=0?'plus':'arrow'} size={18}/></span><span>{labels[entry.kind]||entry.kind}<small>{new Date(entry.created_at).toLocaleDateString('es-ES')}{entry.status==='pendiente'?' · Pendiente':''}</small></span><strong>{entry.amount_cup>0?'+':''}{number(Number(entry.amount_cup))} <BazarTokenLabel code={entry.wallet==='baz'?'BAZ':'BAZR'} size={22}/></strong></summary><p>{entry.reference} · {entry.status}</p><p>{entry.note}</p><small>Saldo: {number(Number(entry.balance_after_cup))} <BazarTokenLabel code={entry.wallet==='baz'?'BAZ':'BAZR'} size={18}/></small></details>)}</div>}{ledger.length>6&&<button type="button" className="btn btn--ghost btn--small" onClick={()=>setShowAllActivity(v=>!v)}>{showAllActivity?'Ver menos':'Ver más movimientos'}</button>}</section>}
   </div>;

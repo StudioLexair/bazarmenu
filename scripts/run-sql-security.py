@@ -63,6 +63,68 @@ def concurrency():
     assert query(f"select stock_qty from public.bazar_products where id='{LAST}'") == '4'
     print('PASS CONC-02 concurrent duplicate request: single order, stock decremented once, replay returned', flush=True)
 
+OWNER = '00000000-0000-4000-8000-000000000001'
+ADMIN = '00000000-0000-4000-8000-000000000003'
+
+def as_user(uid):
+    claims = json.dumps({'sub': uid, 'role': 'authenticated'})
+    return f"set local role authenticated; select set_config('request.jwt.claim.sub','{uid}',true), set_config('request.jwt.claims','{claims}',true);"
+
+def session(uid, statement, hold_seconds=0):
+    script = f"begin; {as_user(uid)}\n{statement};\nselect pg_sleep({hold_seconds}); commit;"
+    started = time.monotonic()
+    r = subprocess.run(PSQL + ['-Atq'], input=script, capture_output=True, text=True)
+    return {'rc': r.returncode, 'out': r.stdout.strip(), 'err': r.stderr.strip(), 'seconds': time.monotonic() - started}
+
+def race_sessions(a, b):
+    """a holds its transaction open for 3 s; b starts 1 s later and must wait for a's row lock."""
+    results = {}
+    ta = threading.Thread(target=lambda: results.__setitem__('A', session(*a, hold_seconds=3)))
+    tb = threading.Thread(target=lambda: results.__setitem__('B', session(*b)))
+    ta.start(); time.sleep(1); tb.start(); ta.join(); tb.join()
+    return results
+
+def baz():
+    return query(f"select baz_credits from public.bazar_businesses where id='{BIZ}'")
+
+def wallet_concurrency():
+    first_json = lambda out: json.loads(next(line for line in out.splitlines() if line.startswith('{')))
+    before = float(baz())
+    op = '64000000-0000-4000-8000-000000000001'
+    charge = f"select public.bazar_charge_action('{BIZ}','agent_catalog','{op}','race')"
+    r = race_sessions((OWNER, charge), (OWNER, charge))
+    assert r['A']['rc'] == 0 and r['B']['rc'] == 0, r
+    assert r['B']['seconds'] >= 1.5, ('B did not wait for the wallet lock', r)
+    assert first_json(r['B']['out'])['replayed'] is True, r
+    assert float(baz()) == before - 150, (before, baz())
+    assert query(f"select count(*) from public.bazar_credit_ledger where operation_id='{op}'") == '1'
+    print('PASS CONC-03 concurrent retry of one paid action: single 150 BAZ debit, second call replayed', flush=True)
+
+    prep = session(ADMIN, f"select public.bazar_admin_set_wallets(id, bazr_credits, 150, bazr_credits, baz_credits, gen_random_uuid(), 'Preparar CONC-04') from public.bazar_businesses where id='{BIZ}'")
+    assert prep['rc'] == 0, prep
+    a = f"select public.bazar_charge_action('{BIZ}','agent_catalog','64000000-0000-4000-8000-000000000002','race A')"
+    b = f"select public.bazar_charge_action('{BIZ}','agent_catalog','64000000-0000-4000-8000-000000000003','race B')"
+    r = race_sessions((OWNER, a), (OWNER, b))
+    assert r['A']['rc'] == 0, r
+    assert r['B']['rc'] != 0 and 'insuficiente' in r['B']['err'], r
+    assert baz() == '0.00', baz()
+    print('PASS CONC-04 two different paid actions racing for the last 150 BAZ: one debit, other rejected, balance 0 (never negative)', flush=True)
+
+    req = session(OWNER, f"select id from public.bazar_request_recharge('{BIZ}', 100, 'bazr', '64000000-0000-4000-8000-000000000004')")
+    assert req['rc'] == 0, req
+    req_id = req['out'].splitlines()[-1].strip()
+    approve = lambda op: f"select (public.bazar_admin_apply_credit('{BIZ}', 100, 'bazr', '{op}', '{req_id}', '', 'race')).baz_credits"
+    r = race_sessions((ADMIN, approve('64000000-0000-4000-8000-000000000005')), (ADMIN, approve('64000000-0000-4000-8000-000000000006')))
+    assert r['A']['rc'] == 0, r
+    assert r['B']['rc'] != 0 and 'ya fue procesada' in r['B']['err'], r
+    assert baz() == '1000.00', baz()
+    assert query(f"select count(*) from public.bazar_credit_ledger where kind='recarga' and business_id='{BIZ}'") == '1'
+    print('PASS CONC-05 concurrent double approval of one recharge request: credited once (+100 BAZR, +1000 BAZ bonus)', flush=True)
+
+    rec = session(ADMIN, "select count(*) filter (where drift <> 0 or chain_breaks <> 0) || '/' || count(*) from public.bazar_wallet_reconciliation()")
+    assert rec['rc'] == 0 and rec['out'].splitlines()[-1].startswith('0/'), rec
+    print('PASS WAL-07 reconciliation after concurrent operations: 0 wallets with drift or chain breaks (' + rec['out'].splitlines()[-1] + ')', flush=True)
+
 sql_file(Path('tests/sql/bootstrap.sql'))
 sql_file(Path('infra/bazar/core-schema.sql'))
 sql_file(Path('tests/sql/seed.sql'))
@@ -81,4 +143,5 @@ else:
         sql_file(path.relative_to(root))
     sql_file(Path('tests/sql/security.sql'))
     concurrency()
+    wallet_concurrency()
     print('RECOVERY SQL SUITE COMPLETE', flush=True)

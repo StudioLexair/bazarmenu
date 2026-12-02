@@ -76,26 +76,26 @@ rollback;
 -- RPC-02 e-mail claim no longer authorizes; NULL uid fails closed; admin authorized by role.
 begin; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000002', 'studio.lexair@gmail.com');
 do $$ begin
-  perform public.bazar_consume_baz('10000000-0000-4000-8000-000000000001', 1, 'test');
+  perform public.bazar_charge_action('10000000-0000-4000-8000-000000000001', 'save_info', gen_random_uuid(), 'test');
   raise exception 'FAIL RPC-02: e-mail bypass consume';
 exception when insufficient_privilege then raise notice 'PASS RPC-02 e-mail bypass removed (consume)';
 end $$;
 do $$ begin
-  perform public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 100);
+  perform public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 100, 'bazr', gen_random_uuid());
   raise exception 'FAIL RPC-02: e-mail bypass recharge';
 exception when insufficient_privilege then raise notice 'PASS RPC-02 e-mail bypass removed (recharge)';
 end $$;
 select set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '{"email":"studio.lexair@gmail.com"}', true);
 do $$ begin
-  perform public.bazar_consume_baz('10000000-0000-4000-8000-000000000001', 1, 'test');
+  perform public.bazar_charge_action('10000000-0000-4000-8000-000000000001', 'save_info', gen_random_uuid(), 'test');
   raise exception 'FAIL RPC-02: null uid consume';
 exception when insufficient_privilege then raise notice 'PASS RPC-02 null uid fails closed';
 end $$;
 select pg_temp.as_user('00000000-0000-4000-8000-000000000003');
-do $$ declare b public.bazar_businesses; begin
-  b := public.bazar_consume_baz('10000000-0000-4000-8000-000000000001', 10, 'admin-test');
-  if b.baz_credits <> 6990 then raise exception 'FAIL RPC-02: admin consume result %', b.baz_credits; end if;
-  begin perform public.bazar_consume_baz(b.id, 'NaN'::numeric, 'x'); raise exception 'FAIL RPC-02: NaN accepted';
+do $$ declare r jsonb; begin
+  r := public.bazar_charge_action('10000000-0000-4000-8000-000000000001', 'save_info', gen_random_uuid(), 'admin-test');
+  if (r->>'baz_balance')::numeric <> 6990 then raise exception 'FAIL RPC-02: admin consume result %', r; end if;
+  begin perform public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 'NaN'::numeric, 'bazr', gen_random_uuid()); raise exception 'FAIL RPC-02: NaN accepted';
   exception when invalid_parameter_value then null; end;
   raise notice 'PASS RPC-02 admin role authorized, invalid amount rejected';
 end $$;
@@ -109,8 +109,13 @@ do $$ declare r record; begin
     raise exception 'FAIL RPC-03: % has % on %', r.rolname, r.priv, r.relname;
   end loop;
   if has_function_privilege('anon','public.bazar_sync_permanence(uuid)','EXECUTE')
-     or has_function_privilege('anon','public.bazar_consume_baz(uuid,numeric,text,text)','EXECUTE')
-     or has_function_privilege('anon','public.bazar_admin_set_wallets(uuid,numeric,numeric,text)','EXECUTE')
+     or has_function_privilege('anon','public.bazar_charge_action(uuid,text,uuid,text)','EXECUTE')
+     or has_function_privilege('anon','public.bazar_apply_paid_changes(uuid,text,uuid,jsonb,text)','EXECUTE')
+     or has_function_privilege('anon','public.bazar_admin_set_wallets(uuid,numeric,numeric,numeric,numeric,uuid,text)','EXECUTE')
+     or has_function_privilege('anon','public.bazar_admin_apply_credit(uuid,numeric,text,uuid,uuid,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.bazar_request_recharge(uuid,numeric,text,uuid,text,text)','EXECUTE')
+     or has_function_privilege('authenticated','public.bazar__existing_operation(uuid,uuid,text,text)','EXECUTE')
+     or to_regprocedure('public.bazar_consume_baz(uuid,numeric,text,text)') is not null
   then raise exception 'FAIL RPC-03: anon can execute wallet RPC'; end if;
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef
              and not coalesce(p.proconfig,'{}') @> array['search_path=pg_catalog, public, pg_temp'])
@@ -181,5 +186,213 @@ do $$ begin
     '[{"productId":"30000000-0000-4000-8000-000000000003","qty":1}]',gen_random_uuid());
   raise exception 'FAIL ORD-03: hidden store accepted order';
 exception when invalid_parameter_value then raise notice 'PASS ORD-03 inactive store rejected';
+end $$;
+rollback;
+
+-- ===========================================================================
+-- Wallet ledger (migration 002). Seed: store one = 700 BAZR / 7000 BAZ, last deduction 2 days ago.
+-- ===========================================================================
+create function pg_temp.expect_error(p_sql text, p_state text, p_like text, p_label text) returns void language plpgsql as $$
+begin
+  execute p_sql;
+  raise exception 'FAIL %: accepted', p_label;
+exception when others then
+  if sqlerrm like 'FAIL %' then raise; end if;
+  if sqlstate <> p_state or sqlerrm not like '%' || p_like || '%' then
+    raise exception 'FAIL %: wrong error % "%"', p_label, sqlstate, sqlerrm;
+  end if;
+end $$;
+grant execute on function pg_temp.expect_error(text,text,text,text) to anon, authenticated;
+
+-- WAL-01 admin adjustment: signed per-wallet deltas, mandatory reason/reference, optimistic check, idempotent replay.
+begin; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000003');
+do $$ declare b public.bazar_businesses; n int; begin
+  b := public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 800, 6500, 700, 7000,
+        '60000000-0000-4000-8000-000000000001', 'Corrección de prueba');
+  if b.bazr_credits <> 800 or b.baz_credits <> 6500 or b.credits_cup <> 800 then raise exception 'FAIL WAL-01: balances %/%', b.bazr_credits, b.baz_credits; end if;
+  if (select amount_cup from public.bazar_credit_ledger where operation_id='60000000-0000-4000-8000-000000000001' and wallet='bazr') is distinct from 100
+     or (select balance_after_cup from public.bazar_credit_ledger where operation_id='60000000-0000-4000-8000-000000000001' and wallet='bazr') is distinct from 800
+  then raise exception 'FAIL WAL-01: BAZR delta row'; end if;
+  if (select amount_cup from public.bazar_credit_ledger where operation_id='60000000-0000-4000-8000-000000000001' and wallet='baz') is distinct from -500
+     or (select balance_after_cup from public.bazar_credit_ledger where operation_id='60000000-0000-4000-8000-000000000001' and wallet='baz') is distinct from 6500
+  then raise exception 'FAIL WAL-01: BAZ delta row'; end if;
+  b := public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 800, 6500, 700, 7000,
+        '60000000-0000-4000-8000-000000000001', 'Corrección de prueba');
+  select count(*) into n from public.bazar_credit_ledger where business_id=b.id and kind='ajuste_admin';
+  if n <> 2 or b.baz_credits <> 6500 then raise exception 'FAIL WAL-01: replay wrote again (% rows)', n; end if;
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 900, 6500, 800, 6500, '60000000-0000-4000-8000-000000000001', 'otra cosa')$q$, '22023', 'otros valores', 'WAL-01 reused reference');
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 900, 6500, 700, 7000, gen_random_uuid(), 'Saldo viejo')$q$, '22023', 'saldo cambió', 'WAL-01 stale expected');
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 900, 6500, 800, 6500, null, 'Sin referencia')$q$, '22023', 'Referencia', 'WAL-01 null reference');
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 900, 6500, 800, 6500, gen_random_uuid(), '')$q$, '22023', 'motivo', 'WAL-01 empty reason');
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', -1, 6500, 800, 6500, gen_random_uuid(), 'Negativo')$q$, '22023', 'inválidos', 'WAL-01 negative');
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 'NaN', 6500, 800, 6500, gen_random_uuid(), 'NaN test')$q$, '22023', 'inválidos', 'WAL-01 NaN');
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 'Infinity', 6500, 800, 6500, gen_random_uuid(), 'Inf test')$q$, '22023', 'inválidos', 'WAL-01 Infinity');
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 1.001, 6500, 800, 6500, gen_random_uuid(), 'Decimales')$q$, '22023', 'inválidos', 'WAL-01 precision');
+  raise notice 'PASS WAL-01 admin adjustment records signed per-wallet deltas, idempotent, validated';
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ begin
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets('10000000-0000-4000-8000-000000000001', 9999, 9999, 800, 6500, gen_random_uuid(), 'Owner intenta')$q$, '42501', 'administración', 'WAL-01 owner');
+  raise notice 'PASS WAL-01 owner cannot adjust wallets';
+end $$;
+rollback;
+
+-- WAL-02 paid action: server price, mandatory reference, idempotent, no negative balance, cross-owner denied.
+begin; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ declare r jsonb; n int; begin
+  r := public.bazar_charge_action('10000000-0000-4000-8000-000000000001', 'agent_catalog', '60000000-0000-4000-8000-000000000002', 'Catálogo');
+  if (r->>'cost_baz')::numeric <> 150 or (r->>'baz_balance')::numeric <> 6850 or (r->>'replayed')::boolean then raise exception 'FAIL WAL-02: first charge %', r; end if;
+  r := public.bazar_charge_action('10000000-0000-4000-8000-000000000001', 'agent_catalog', '60000000-0000-4000-8000-000000000002', 'Catálogo');
+  if not (r->>'replayed')::boolean or (r->>'baz_balance')::numeric <> 6850 then raise exception 'FAIL WAL-02: replay charged again %', r; end if;
+  select count(*) into n from public.bazar_credit_ledger where operation_id='60000000-0000-4000-8000-000000000002';
+  if n <> 1 then raise exception 'FAIL WAL-02: % ledger rows', n; end if;
+  perform pg_temp.expect_error($q$select public.bazar_charge_action('10000000-0000-4000-8000-000000000001', 'save_info', '60000000-0000-4000-8000-000000000002')$q$, '22023', 'otra operación', 'WAL-02 reference reuse');
+  perform pg_temp.expect_error($q$select public.bazar_charge_action('10000000-0000-4000-8000-000000000001', 'save_info', null)$q$, '22023', 'Referencia', 'WAL-02 null reference');
+  perform pg_temp.expect_error($q$select public.bazar_charge_action('10000000-0000-4000-8000-000000000001', 'free_money', gen_random_uuid())$q$, '22023', 'no reconocida', 'WAL-02 unknown action');
+  perform pg_temp.expect_error($q$select public.bazar_charge_action('10000000-0000-4000-8000-000000000002', 'save_info', gen_random_uuid())$q$, '42501', 'permisos', 'WAL-02 cross-owner');
+  if to_regprocedure('public.bazar_consume_baz(uuid,numeric,text,text)') is not null then raise exception 'FAIL WAL-02: client-priced debit still exists'; end if;
+end $$;
+reset role;
+update public.bazar_businesses set baz_credits = 140 where id = '10000000-0000-4000-8000-000000000001';
+set local role authenticated;
+do $$ begin
+  perform pg_temp.expect_error($q$select public.bazar_charge_action('10000000-0000-4000-8000-000000000001', 'agent_catalog', gen_random_uuid())$q$, '22023', 'insuficiente', 'WAL-02 insufficient');
+  if (select baz_credits from public.bazar_businesses where id='10000000-0000-4000-8000-000000000001') is distinct from 140 then raise exception 'FAIL WAL-02: balance changed on rejection'; end if;
+  raise notice 'PASS WAL-02 server-priced idempotent debit, no negative balance, cross-owner denied';
+end $$;
+rollback;
+
+-- WAL-03 paid change: debit and change commit together; failure leaves no charge; allowlist and stale-proposal checks.
+begin; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ declare r jsonb; v_id uuid; begin
+  r := public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'save_product', '60000000-0000-4000-8000-000000000003',
+        '{"products":[{"set":{"title":"Nuevo pagado","price_cup":25,"variants":["S"],"stock_qty":3}}]}', 'Producto');
+  v_id := (r->'result'->'created_product_ids'->>0)::uuid;
+  if (r->>'baz_balance')::numeric <> 6990 or not exists (select 1 from public.bazar_products where id=v_id and title='Nuevo pagado' and price_cup=25 and currency='CUP')
+  then raise exception 'FAIL WAL-03: change/charge %', r; end if;
+  if r->'business' ? 'agent_config_json' then raise exception 'FAIL WAL-03: agent config leaked'; end if;
+  r := public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'save_product', '60000000-0000-4000-8000-000000000003',
+        '{"products":[{"set":{"title":"Nuevo pagado","price_cup":25}}]}', 'Producto');
+  if not (r->>'replayed')::boolean or (select count(*) from public.bazar_products where title='Nuevo pagado') is distinct from 1 then raise exception 'FAIL WAL-03: replay duplicated product'; end if;
+  -- Failure inside the change (negative price violates constraint) rolls back the debit too.
+  begin
+    perform public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'save_product', '60000000-0000-4000-8000-000000000004',
+            '{"products":[{"set":{"title":"Malo","price_cup":-5}}]}', 'Producto');
+    raise exception 'FAIL WAL-03: invalid product accepted';
+  exception when check_violation then null; end;
+  if (select baz_credits from public.bazar_businesses where id='10000000-0000-4000-8000-000000000001') is distinct from 6990
+     or exists (select 1 from public.bazar_wallet_operations where id='60000000-0000-4000-8000-000000000004')
+     or not exists (select 1 from public.bazar_wallet_operations where id='60000000-0000-4000-8000-000000000003')
+  then raise exception 'FAIL WAL-03: charged although the change failed'; end if;
+  perform pg_temp.expect_error($q$select public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'save_info', gen_random_uuid(), '{"business":{"baz_credits":999999}}')$q$, '22023', 'no permite modificar', 'WAL-03 wallet field');
+  perform pg_temp.expect_error($q$select public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'agent_prices', gen_random_uuid(), '{"products":[{"id":"30000000-0000-4000-8000-000000000005","set":{"title":"x"}}]}')$q$, '22023', 'no permite modificar', 'WAL-03 key outside action');
+  perform pg_temp.expect_error($q$select public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'agent_prices', gen_random_uuid(), '{"products":[{"id":"30000000-0000-4000-8000-000000000005","set":{"price_cup":60},"expect":{"price_cup":49}}]}')$q$, '22023', 'cambió', 'WAL-03 stale proposal');
+  perform pg_temp.expect_error($q$select public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'agent_prices', gen_random_uuid(), '{"products":[{"id":"30000000-0000-4000-8000-000000000002","set":{"price_cup":1}}]}')$q$, '22023', 'no encontrado', 'WAL-03 foreign product');
+  perform pg_temp.expect_error($q$select public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'save_product', gen_random_uuid(), '{"products":[{"set":{"title":"x","store_category_id":"20000000-0000-4000-8000-000000000099"}}]}')$q$, '22023', 'Categoría', 'WAL-03 foreign category');
+  if (select baz_credits from public.bazar_businesses where id='10000000-0000-4000-8000-000000000001') is distinct from 6990 then raise exception 'FAIL WAL-03: rejected proposals charged'; end if;
+  r := public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'agent_prices', '60000000-0000-4000-8000-000000000005',
+        '{"products":[{"id":"30000000-0000-4000-8000-000000000005","set":{"price_cup":60},"expect":{"price_cup":50}}]}', 'Precios');
+  if (select price_cup from public.bazar_products where id='30000000-0000-4000-8000-000000000005') is distinct from 60 or (r->>'baz_balance')::numeric <> 6890 then raise exception 'FAIL WAL-03: price change %', r; end if;
+  raise notice 'PASS WAL-03 atomic paid changes: no charge on failure, allowlists, stale-proposal and ownership checks';
+end $$;
+-- Compensation: undo restores the previous values exactly once and never deletes rows.
+do $$ declare r jsonb; begin
+  r := public.bazar_undo_operation('10000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000005', '60000000-0000-4000-8000-000000000006');
+  if (select price_cup from public.bazar_products where id='30000000-0000-4000-8000-000000000005') is distinct from 50 then raise exception 'FAIL WAL-03: undo price'; end if;
+  r := public.bazar_undo_operation('10000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000005', '60000000-0000-4000-8000-000000000006');
+  if not (r->>'replayed')::boolean then raise exception 'FAIL WAL-03: undo replay'; end if;
+  perform pg_temp.expect_error($q$select public.bazar_undo_operation('10000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000005', gen_random_uuid())$q$, '22023', 'ya se deshizo', 'WAL-03 double undo');
+  r := public.bazar_undo_operation('10000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000003', gen_random_uuid());
+  if (select active from public.bazar_products where title='Nuevo pagado') or not exists (select 1 from public.bazar_products where title='Nuevo pagado')
+  then raise exception 'FAIL WAL-03: undo of creation must hide, not delete'; end if;
+  if (select baz_credits from public.bazar_businesses where id='10000000-0000-4000-8000-000000000001') is distinct from 6890 then raise exception 'FAIL WAL-03: undo touched balance'; end if;
+  raise notice 'PASS WAL-03 undo compensates once, hides created rows, does not touch balances';
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000002');
+do $$ begin
+  perform pg_temp.expect_error($q$select public.bazar_undo_operation('10000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000003', gen_random_uuid())$q$, '42501', 'permisos', 'WAL-03 cross-owner undo');
+  raise notice 'PASS WAL-03 cross-owner undo denied';
+end $$;
+rollback;
+
+-- WAL-04 recharge requests: backend limits, mandatory reference, idempotent, pending cap.
+begin; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ declare a public.bazar_credit_ledger; b public.bazar_credit_ledger; begin
+  perform pg_temp.expect_error($q$select public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 99, 'bazr', gen_random_uuid())$q$, '22023', 'entre 100', 'WAL-04 below min');
+  perform pg_temp.expect_error($q$select public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 5000000.01, 'bazr', gen_random_uuid())$q$, '22023', 'entre 100', 'WAL-04 above max');
+  perform pg_temp.expect_error($q$select public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 100, 'bazr', null)$q$, '22023', 'Referencia', 'WAL-04 null reference');
+  perform pg_temp.expect_error($q$select public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 100, 'cup', gen_random_uuid())$q$, '22023', 'Billetera', 'WAL-04 wallet');
+  a := public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 100, 'bazr', '61000000-0000-4000-8000-000000000001');
+  b := public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 100, 'bazr', '61000000-0000-4000-8000-000000000001');
+  if a.id <> b.id or (select count(*) from public.bazar_credit_ledger where kind='solicitud_recarga') is distinct from 1 then raise exception 'FAIL WAL-04: replay duplicated request'; end if;
+  perform pg_temp.expect_error($q$select public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 200, 'bazr', '61000000-0000-4000-8000-000000000001')$q$, '22023', 'ya utilizada', 'WAL-04 reference reuse');
+  perform public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 1000, 'baz', '61000000-0000-4000-8000-000000000002');
+  perform public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 300, 'bazr', '61000000-0000-4000-8000-000000000003');
+  perform pg_temp.expect_error($q$select public.bazar_request_recharge('10000000-0000-4000-8000-000000000001', 100, 'bazr', gen_random_uuid())$q$, '22023', 'pendientes', 'WAL-04 pending cap');
+  perform pg_temp.expect_error($q$select public.bazar_request_recharge('10000000-0000-4000-8000-000000000002', 100, 'bazr', gen_random_uuid())$q$, '42501', 'permisos', 'WAL-04 cross-owner');
+  raise notice 'PASS WAL-04 recharge limits enforced server-side, idempotent, pending cap';
+end $$;
+
+-- WAL-05 approval applies exactly once (10x BAZ bonus preserved), rejection is final, elapsed permanence charged first.
+select pg_temp.as_user('00000000-0000-4000-8000-000000000003');
+do $$ declare b public.bazar_businesses; v_req uuid; v_baz_req uuid; v_third uuid; begin
+  select id into v_req from public.bazar_credit_ledger where idempotency_key='61000000-0000-4000-8000-000000000001';
+  select id into v_baz_req from public.bazar_credit_ledger where idempotency_key='61000000-0000-4000-8000-000000000002';
+  select id into v_third from public.bazar_credit_ledger where idempotency_key='61000000-0000-4000-8000-000000000003';
+  b := public.bazar_admin_apply_credit('10000000-0000-4000-8000-000000000001', 100, 'bazr', '62000000-0000-4000-8000-000000000001', v_req, '', 'Aprobada');
+  -- 700 - 2 days × 100 = 500, + 100 = 600 BAZR; 7000 + 1000 bonus = 8000 BAZ.
+  if b.bazr_credits <> 600 or b.baz_credits <> 8000 then raise exception 'FAIL WAL-05: approval balances %/%', b.bazr_credits, b.baz_credits; end if;
+  b := public.bazar_admin_apply_credit('10000000-0000-4000-8000-000000000001', 100, 'bazr', '62000000-0000-4000-8000-000000000001', v_req, '', 'Aprobada');
+  if b.bazr_credits <> 600 or b.baz_credits <> 8000 then raise exception 'FAIL WAL-05: replay credited again'; end if;
+  perform pg_temp.expect_error(format($q$select public.bazar_admin_apply_credit('10000000-0000-4000-8000-000000000001', 100, 'bazr', gen_random_uuid(), %L)$q$, v_req), '22023', 'ya fue procesada', 'WAL-05 double approval');
+  perform pg_temp.expect_error($q$select public.bazar_admin_apply_credit('10000000-0000-4000-8000-000000000001', 100, 'bazr', null)$q$, '22023', 'Referencia', 'WAL-05 null reference');
+  perform pg_temp.expect_error(format($q$select public.bazar_admin_apply_credit('10000000-0000-4000-8000-000000000001', 1000, 'baz', gen_random_uuid(), %L)$q$, v_req), '22023', 'no válida', 'WAL-05 mismatched request');
+  perform public.bazar_admin_reject_recharge(v_baz_req, '62000000-0000-4000-8000-000000000002', 'Pago no recibido');
+  perform public.bazar_admin_reject_recharge(v_baz_req, '62000000-0000-4000-8000-000000000002', 'Pago no recibido');
+  perform pg_temp.expect_error(format($q$select public.bazar_admin_apply_credit('10000000-0000-4000-8000-000000000001', 1000, 'baz', gen_random_uuid(), %L)$q$, v_baz_req), '22023', 'ya fue procesada', 'WAL-05 approve rejected');
+  perform pg_temp.expect_error(format($q$select public.bazar_admin_reject_recharge(%L, gen_random_uuid(), 'Motivo largo')$q$, v_req), '22023', 'ya fue procesada', 'WAL-05 reject applied');
+  b := public.bazar_admin_apply_credit('10000000-0000-4000-8000-000000000001', 250, 'baz', '62000000-0000-4000-8000-000000000003', null, '', 'Recarga directa');
+  if b.baz_credits <> 8250 or b.bazr_credits <> 600 then raise exception 'FAIL WAL-05: direct BAZ credit'; end if;
+  if (select status from public.bazar_credit_ledger where id=v_req) is distinct from 'aplicado' or (select status from public.bazar_credit_ledger where id=v_baz_req) is distinct from 'rechazado'
+     or (select status from public.bazar_credit_ledger where id=v_third) is distinct from 'pendiente' then raise exception 'FAIL WAL-05: request states'; end if;
+  raise notice 'PASS WAL-05 approval exactly once with 10x bonus, rejection final, references mandatory';
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ begin
+  perform pg_temp.expect_error($q$select public.bazar_admin_apply_credit('10000000-0000-4000-8000-000000000001', 100, 'bazr', gen_random_uuid())$q$, '42501', 'administrador', 'WAL-05 owner credit');
+  perform pg_temp.expect_error($q$select * from public.bazar_wallet_reconciliation()$q$, '42501', 'administración', 'WAL-06 owner reconciliation');
+  raise notice 'PASS WAL-05 owner cannot credit or read reconciliation';
+end $$;
+
+-- WAL-06 reconciliation: after every kind of movement, baseline + Σ deltas = balance and the running chain matches.
+select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ begin
+  perform public.bazar_exchange_wallets('10000000-0000-4000-8000-000000000001', 'bazr', 10, '63000000-0000-4000-8000-000000000001');
+  perform public.bazar_exchange_wallets('10000000-0000-4000-8000-000000000001', 'baz', 55.5, '63000000-0000-4000-8000-000000000002');
+  perform public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'save_info', gen_random_uuid(), '{"business":{"marquee_text":"Hola"}}');
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000003');
+do $$ declare r record; n int := 0; begin
+  perform public.bazar_admin_set_wallets(b.id, b.bazr_credits + 1, b.baz_credits - 2, b.bazr_credits, b.baz_credits, gen_random_uuid(), 'Ajuste de conciliación')
+     from public.bazar_businesses b where b.id = '10000000-0000-4000-8000-000000000002';
+  perform public.bazar_sync_permanence('10000000-0000-4000-8000-000000000001');
+  for r in select * from public.bazar_wallet_reconciliation() loop
+    n := n + 1;
+    -- The hidden seed store keeps legacy column defaults (credits_cup 583.33 vs 70 BAZR): mirror is reported, not a ledger drift.
+    if r.drift <> 0 or r.chain_breaks <> 0 or (r.business_id <> '10000000-0000-4000-8000-000000000003' and not r.mirror_ok) then
+      raise exception 'FAIL WAL-06: % % balance % expected % breaks %', r.business_id, r.wallet, r.balance, r.expected, r.chain_breaks;
+    end if;
+  end loop;
+  if n <> 6 then raise exception 'FAIL WAL-06: % wallets reconciled', n; end if;
+  raise notice 'PASS WAL-06 every wallet reconciles (balance = baseline + Σ deltas, running chain intact)';
+end $$;
+reset role;
+update public.bazar_businesses set baz_credits = baz_credits + 1 where id = '10000000-0000-4000-8000-000000000001';
+set local role authenticated;
+do $$ begin
+  if (select drift from public.bazar_wallet_reconciliation('10000000-0000-4000-8000-000000000001') where wallet='baz') is distinct from 1 then
+    raise exception 'FAIL WAL-06: unrecorded balance change not detected';
+  end if;
+  raise notice 'PASS WAL-06 reconciliation detects a balance change without ledger delta';
 end $$;
 rollback;

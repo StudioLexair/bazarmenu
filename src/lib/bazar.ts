@@ -45,12 +45,31 @@ export const BAZ_ACTION_COSTS = {
   save_product: 10,
   export_csv: 30,
   agent_catalog: 150,
+  // Catalog draft + style change in one approved operation (price unchanged: 150 + 5).
+  agent_catalog_style: 155,
   agent_style: 100,
   agent_prices: 100,
   agent_audit: 100,
   agent_promo: 50,
   agent_stock: 50,
 } as const;
+
+/** Server price list (bazar_action_costs) mirrors these values; a unit test keeps both in sync. */
+export type BazarPaidAction = keyof typeof BAZ_ACTION_COSTS;
+
+// Recharge request limits, enforced again by bazar_request_recharge.
+export const BAZAR_RECHARGE_MIN = 100;
+export const BAZAR_RECHARGE_MAX = 5_000_000;
+export const BAZAR_MAX_PENDING_RECHARGES = 3;
+
+export function newBazarOperationId(): string {
+  return crypto.randomUUID();
+}
+
+/** Two-decimal, finite, inside [min, max]: same rule as bazar__valid_amount in SQL. */
+export function isValidWalletAmount(value: number, min: number, max: number): boolean {
+  return Number.isFinite(value) && value >= min && value <= max && Math.round(value * 100) === value * 100;
+}
 
 export function formatTokenRefMoney(value: number): string {
   if (!Number.isFinite(value)) return '$0';
@@ -840,6 +859,23 @@ export async function deleteStoreCategory(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/** Normalized product fields for a paid change (same rules as saveBazarProduct; products are stored in CUP). */
+export function productChangeSet(payload: Partial<BazarProduct> & { title: string }): BazarChangeSet {
+  return {
+    store_category_id: payload.store_category_id || null,
+    bazar_category: payload.bazar_category || 'Tienda general',
+    title: payload.title.trim(),
+    description: (payload.description ?? '').trim(),
+    price_cup: Math.max(0, Number(payload.price_cup ?? 0)),
+    compare_price_cup: payload.compare_price_cup ? Math.max(0, Number(payload.compare_price_cup)) : null,
+    image_url: payload.image_url ?? '',
+    stock_qty: payload.stock_qty === null || payload.stock_qty === undefined ? null : Math.max(0, Math.round(Number(payload.stock_qty))),
+    variants: payload.variants ?? [],
+    is_featured: Boolean(payload.is_featured),
+    active: payload.active !== false,
+  };
+}
+
 export async function saveBazarProduct(
   businessId: string,
   payload: Partial<BazarProduct> & { id?: string; title: string },
@@ -943,59 +979,152 @@ export async function placeBazarStoreOrder(params: {
   return order;
 }
 
-export async function requestBazarRecharge(
-  businessId: string,
-  amountCup: number,
-  cycleId: string,
-  note: string,
-  wallet: 'bazr' | 'baz' = 'bazr',
-): Promise<BazarCreditEntry> {
+function walletRpcError(error: { code?: string; message?: string } | null, fallback: string): Error {
+  if (error?.code === '22023' && error.message) return new Error(error.message);
+  if (error?.code === '42501') return new Error('No tienes permisos para esta operación.');
+  return new Error(fallback);
+}
+
+export async function requestBazarRecharge(params: {
+  businessId: string;
+  amount: number;
+  wallet: 'bazr' | 'baz';
+  idempotencyKey: string;
+  cycleId?: string;
+  note?: string;
+}): Promise<BazarCreditEntry> {
+  if (!isValidWalletAmount(params.amount, BAZAR_RECHARGE_MIN, BAZAR_RECHARGE_MAX)) {
+    throw new Error(`La recarga debe estar entre ${BAZAR_RECHARGE_MIN.toLocaleString('es-ES')} y ${BAZAR_RECHARGE_MAX.toLocaleString('es-ES')} tokens.`);
+  }
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
   const { data, error } = await sb.rpc('bazar_request_recharge', {
-    p_business_id: businessId,
-    p_amount_cup: amountCup,
-    p_cycle_id: cycleId,
-    p_note: note,
-    p_wallet: wallet,
+    p_business_id: params.businessId,
+    p_amount: params.amount,
+    p_wallet: params.wallet,
+    p_idempotency_key: params.idempotencyKey,
+    p_cycle_id: params.cycleId ?? 'tokens_custom',
+    p_note: params.note ?? '',
   });
-  if (error || !data) throw new Error(error?.message || 'No pudimos registrar la solicitud.');
+  if (error || !data) throw walletRpcError(error, 'No pudimos registrar la solicitud.');
   return data as BazarCreditEntry;
 }
 
-export async function consumeBazarBaz(
-  businessId: string,
-  amount: number,
-  action: string,
-  note: string,
-): Promise<BazarBusiness> {
-  const sb = getSupabase();
-  if (!sb) throw new Error('Sin conexión.');
-  const { data, error } = await sb.rpc('bazar_consume_baz', {
-    p_business_id: businessId,
-    p_amount: amount,
-    p_action: action,
-    p_note: note,
-  });
-  if (error || !data) throw new Error(error?.message || 'No pudimos descontar créditos BAZ.');
-  return data as BazarBusiness;
+export type BazarChangeSet = Record<string, unknown>;
+export interface BazarPaidChanges {
+  business?: Partial<BazarBusiness>;
+  /** Values the proposal was computed from; the server rejects the change if they moved. */
+  business_expect?: Partial<BazarBusiness>;
+  products?: { id?: string; set: BazarChangeSet; expect?: BazarChangeSet }[];
+  categories?: { id?: string; set: { name?: string; active?: boolean; sort_order?: number } }[];
 }
 
-export async function adminSetBazarWallets(
+export interface BazarPaidResult {
+  operationId: string;
+  replayed: boolean;
+  costBaz: number;
+  bazBalance: number;
+  business: BazarBusiness | null;
+  createdProductIds: string[];
+  updatedProductIds: string[];
+  createdCategoryIds: string[];
+  undoAvailable: boolean;
+}
+
+function idList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
+
+export function parsePaidResult(data: unknown): BazarPaidResult | null {
+  if (!data || typeof data !== 'object') return null;
+  const row = data as Record<string, unknown>;
+  const result = (row.result && typeof row.result === 'object' ? row.result : {}) as Record<string, unknown>;
+  const costBaz = Number(row.cost_baz);
+  const bazBalance = Number(row.baz_balance);
+  if (typeof row.operation_id !== 'string' || !Number.isFinite(costBaz) || !Number.isFinite(bazBalance)) return null;
+  return {
+    operationId: row.operation_id,
+    replayed: row.replayed === true,
+    costBaz,
+    bazBalance,
+    business: row.business && typeof row.business === 'object' ? row.business as BazarBusiness : null,
+    createdProductIds: idList(result.created_product_ids),
+    updatedProductIds: idList(result.updated_product_ids),
+    createdCategoryIds: idList(result.created_category_ids),
+    undoAvailable: row.undo_available === true,
+  };
+}
+
+/**
+ * Applies a paid change and its BAZ debit in ONE database transaction: if the change fails nothing is charged.
+ * Reusing the same operationId after an uncertain failure returns the original result instead of charging again.
+ */
+export async function applyBazarPaidChanges(
   businessId: string,
-  bazrCredits: number,
-  bazCredits: number,
-  note = '',
-): Promise<BazarBusiness> {
+  action: BazarPaidAction,
+  operationId: string,
+  changes: BazarPaidChanges,
+  note: string,
+): Promise<BazarPaidResult> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Sin conexión.');
+  const { data, error } = await sb.rpc('bazar_apply_paid_changes', {
+    p_business_id: businessId,
+    p_action: action,
+    p_operation_id: operationId,
+    p_changes: changes,
+    p_note: note.slice(0, 240),
+  });
+  const parsed = error ? null : parsePaidResult(data);
+  if (!parsed) throw walletRpcError(error, 'No pudimos completar la operación. No se descontaron BAZ.');
+  return parsed;
+}
+
+/** Debit for a paid action without database changes (e.g. CSV export); idempotent by operationId. */
+export async function chargeBazarAction(businessId: string, action: BazarPaidAction, operationId: string, note: string): Promise<BazarPaidResult> {
+  return applyBazarPaidChanges(businessId, action, operationId, {}, note);
+}
+
+/** Compensation for an applied paid change: restores the previous values once (balances are not touched). */
+export async function undoBazarOperation(businessId: string, operationId: string, undoOperationId: string): Promise<BazarBusiness | null> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Sin conexión.');
+  const { data, error } = await sb.rpc('bazar_undo_operation', {
+    p_business_id: businessId,
+    p_operation_id: operationId,
+    p_undo_operation_id: undoOperationId,
+  });
+  if (error || !data || typeof data !== 'object') throw walletRpcError(error, 'No pudimos deshacer la operación.');
+  const business = (data as { business?: unknown }).business;
+  return business && typeof business === 'object' ? business as BazarBusiness : null;
+}
+
+/** Admin: set exact balances. The server records signed per-wallet deltas and rejects stale expectations. */
+export async function adminSetBazarWallets(params: {
+  businessId: string;
+  bazr: number;
+  baz: number;
+  expectedBazr: number;
+  expectedBaz: number;
+  operationId: string;
+  note: string;
+}): Promise<BazarBusiness> {
+  if (!isValidWalletAmount(params.bazr, 0, 10_000_000) || !isValidWalletAmount(params.baz, 0, 100_000_000)) {
+    throw new Error('Saldos inválidos (BAZR 0 a 10,000,000; BAZ 0 a 100,000,000; máximo 2 decimales).');
+  }
+  if (params.note.trim().length < 5) throw new Error('Indica el motivo del ajuste (mínimo 5 caracteres).');
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
   const { data, error } = await sb.rpc('bazar_admin_set_wallets', {
-    p_business_id: businessId,
-    p_bazr: bazrCredits,
-    p_baz: bazCredits,
-    p_note: note,
+    p_business_id: params.businessId,
+    p_bazr: params.bazr,
+    p_baz: params.baz,
+    p_expected_bazr: params.expectedBazr,
+    p_expected_baz: params.expectedBaz,
+    p_operation_id: params.operationId,
+    p_note: params.note.trim(),
   });
-  if (error || !data) throw new Error(error?.message || 'No pudimos actualizar las billeteras.');
+  if (error || !data) throw walletRpcError(error, 'No pudimos actualizar las billeteras.');
   return data as BazarBusiness;
 }
 
@@ -1036,22 +1165,52 @@ export async function adminListBazarRecharges(): Promise<(BazarCreditEntry & { b
 
 export async function adminApplyBazarCredit(params: {
   businessId: string;
-  amountCup: number;
+  amount: number;
+  wallet: 'bazr' | 'baz';
+  operationId: string;
+  requestId?: string;
   cycleId?: string;
   note?: string;
-  requestId?: string;
-  wallet?: 'bazr' | 'baz';
 }): Promise<BazarBusiness> {
+  if (!isValidWalletAmount(params.amount, 1, 10_000_000)) throw new Error('Cantidad inválida (1 a 10,000,000 por operación).');
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
   const { data, error } = await sb.rpc('bazar_admin_apply_credit', {
     p_business_id: params.businessId,
-    p_amount_cup: params.amountCup,
-    p_cycle_id: params.cycleId ?? 'tokens_bazr',
-    p_note: params.note ?? '',
+    p_amount: params.amount,
+    p_wallet: params.wallet,
+    p_operation_id: params.operationId,
     p_request_id: params.requestId ?? null,
-    p_wallet: params.wallet ?? 'bazr',
+    p_cycle_id: params.cycleId ?? '',
+    p_note: params.note ?? '',
   });
-  if (error || !data) throw new Error(error?.message || 'No se pudo acreditar el saldo.');
+  if (error || !data) throw walletRpcError(error, 'No se pudo acreditar el saldo.');
   return data as BazarBusiness;
+}
+
+export async function adminRejectBazarRecharge(requestId: string, operationId: string, reason: string): Promise<void> {
+  if (reason.trim().length < 5) throw new Error('Indica el motivo del rechazo.');
+  const sb = getSupabase();
+  if (!sb) throw new Error('Sin conexión.');
+  const { error } = await sb.rpc('bazar_admin_reject_recharge', { p_request_id: requestId, p_operation_id: operationId, p_reason: reason.trim() });
+  if (error) throw walletRpcError(error, 'No se pudo rechazar la solicitud.');
+}
+
+export interface BazarWalletReconciliationRow {
+  business_id: string;
+  wallet: 'bazr' | 'baz';
+  balance: number;
+  expected: number;
+  drift: number;
+  chain_breaks: number;
+  mirror_ok: boolean;
+  legacy_drift: number;
+}
+
+export async function adminWalletReconciliation(): Promise<BazarWalletReconciliationRow[]> {
+  const sb = getSupabase();
+  if (!sb) return [];
+  const { data, error } = await sb.rpc('bazar_wallet_reconciliation');
+  if (error) throw walletRpcError(error, 'No se pudo conciliar el libro contable.');
+  return (data ?? []) as BazarWalletReconciliationRow[];
 }

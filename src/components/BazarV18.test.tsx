@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BAZ_ACTION_COSTS,
-  consumeBazarBaz,
+  applyBazarPaidChanges,
   BAZ_PER_BAZR_RATIO,
   BAZ_STARTER_TOKENS,
   BAZAR_BAZ_PACKAGES,
@@ -115,9 +115,16 @@ vi.mock('../lib/bazar', async (importOriginal) => {
         products: MOCK_PRODUCTS,
       };
     }),
-    consumeBazarBaz: vi.fn(async (_id: string, amount: number) => ({
-      ...MOCK_BIZ,
-      baz_credits: Math.max(0, 7000 - amount),
+    applyBazarPaidChanges: vi.fn(async (_id: string, action: keyof typeof actual.BAZ_ACTION_COSTS, operationId: string, changes: import('../lib/bazar').BazarPaidChanges) => ({
+      operationId,
+      replayed: false,
+      costBaz: actual.BAZ_ACTION_COSTS[action],
+      bazBalance: 7000 - actual.BAZ_ACTION_COSTS[action],
+      business: { ...MOCK_BIZ, ...(changes.business ?? {}), baz_credits: 7000 - actual.BAZ_ACTION_COSTS[action] },
+      createdProductIds: [],
+      updatedProductIds: [],
+      createdCategoryIds: [],
+      undoAvailable: true,
     })),
     updateBazarBusiness: vi.fn(async (_id: string, patch: Partial<BazarBusiness>) => ({
       ...MOCK_BIZ,
@@ -250,7 +257,7 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
   });
 
   it('locks duplicate submissions synchronously so an action is charged only once', async () => {
-    vi.mocked(consumeBazarBaz).mockClear();
+    vi.mocked(applyBazarPaidChanges).mockClear();
     render(<BazarAgentPanel biz={MOCK_BIZ} products={MOCK_PRODUCTS} onBusinessUpdated={vi.fn()}
       onReloadStore={vi.fn(async () => {})} onFlash={vi.fn()} onGoRecharge={vi.fn()} />);
     const input = screen.getByPlaceholderText(/Estilo Shein con:/i);
@@ -258,7 +265,7 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     fireEvent.submit(input.closest('form')!);
     fireEvent.submit(input.closest('form')!);
     await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
-    expect(consumeBazarBaz).toHaveBeenCalledTimes(1);
+    expect(applyBazarPaidChanges).toHaveBeenCalledTimes(1);
   });
 
   it('/bazar/ayuda muestra iconos BAZR/BAZ, relación 1 BAZR = 10 BAZ y cero menciones a CUP', () => {

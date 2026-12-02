@@ -2,17 +2,17 @@ import { useRef, useState, type FormEvent } from 'react';
 import {
   BAZ_ACTION_COSTS,
   BAZAR_STORE_STYLES,
-  consumeBazarBaz,
+  applyBazarPaidChanges,
   formatBaz,
+  newBazarOperationId,
   publicStoreUrl,
-  saveBazarProduct,
   updateBazarBusiness,
   type BazarAgentConfig,
   type BazarBusiness,
   type BazarProduct,
   type BazarStoreStyle,
 } from '../lib/bazar';
-import { buildAgentPlan, enhanceTextWithUserApi, type AgentPlan } from '../lib/bazarAgent';
+import { agentPlanExecution, buildAgentPlan, enhanceTextWithUserApi, type AgentPlan } from '../lib/bazarAgent';
 import { formatCup } from '../lib/formatCup';
 import { BazarTokenLabel } from './BazarTokenLabel';
 import { BazarIcon as Icon } from './BazarIcon';
@@ -63,13 +63,8 @@ export function BazarAgentPanel({
   ]);
 
   const executePlanImmediately = async (plan: AgentPlan): Promise<{ latestBiz: BazarBusiness; applied: boolean; insufficientBaz: boolean }> => {
-    const nothingToAudit =
-      plan.actionKind === 'audit' && (!plan.businessPatch || Object.keys(plan.businessPatch).length === 0);
-    const nothingToPrice = plan.actionKind === 'prices' && !plan.priceChanges?.length;
-    const nothingToStockHide =
-      plan.actionKind === 'stock' && (!plan.stockReport || plan.stockReport.outOfStock.length === 0);
-
-    if (plan.costBaz <= 0 || nothingToAudit || nothingToStockHide || nothingToPrice) {
+    const execution = agentPlanExecution(plan, biz);
+    if (!execution) {
       return { latestBiz: biz, applied: true, insufficientBaz: false };
     }
 
@@ -78,48 +73,12 @@ export function BazarAgentPanel({
       return { latestBiz: biz, applied: false, insufficientBaz: true };
     }
 
-    let latestBiz = await consumeBazarBaz(biz.id, plan.costBaz, `agent_${plan.actionKind}`, plan.title);
-    // Reflect the committed debit even if a later catalog write fails.
+    // Changes and debit commit together on the server; if any change fails nothing is charged.
+    const result = await applyBazarPaidChanges(biz.id, execution.action, newBazarOperationId(), execution.changes, plan.title);
+    const latestBiz = result.business ? { ...biz, ...result.business } : biz;
     onBusinessUpdated(latestBiz);
-
-    if (plan.actionKind === 'catalog' && plan.draftProducts?.length) {
-      for (const item of plan.draftProducts) {
-        await saveBazarProduct(biz.id, {
-          title: item.title,
-          price_cup: item.price_cup,
-          bazar_category: item.bazar_category,
-          description: item.description,
-          is_featured: item.is_featured,
-          active: true,
-          currency: biz.currency || 'CUP',
-        });
-      }
-      if (plan.targetStyle) {
-        latestBiz = await updateBazarBusiness(biz.id, { store_style: plan.targetStyle });
-      }
-      await onReloadStore(biz.id);
-    } else if (plan.actionKind === 'style' && plan.targetStyle) {
-      latestBiz = await updateBazarBusiness(biz.id, { store_style: plan.targetStyle });
-    } else if (plan.actionKind === 'prices' && plan.priceChanges?.length) {
-      for (const ch of plan.priceChanges) {
-        const orig = products.find((p) => p.id === ch.id);
-        if (!orig) continue;
-        await saveBazarProduct(biz.id, { ...orig, price_cup: ch.newPrice });
-      }
-      await onReloadStore(biz.id);
-    } else if (plan.actionKind === 'audit' && plan.businessPatch && Object.keys(plan.businessPatch).length > 0) {
-      latestBiz = await updateBazarBusiness(biz.id, plan.businessPatch);
-    } else if (plan.actionKind === 'promo' && plan.promoCopy) {
-      latestBiz = await updateBazarBusiness(biz.id, { marquee_text: plan.promoCopy.marquee });
-    } else if (plan.actionKind === 'stock' && plan.stockReport?.outOfStock.length) {
-      for (const outP of plan.stockReport.outOfStock) {
-        await saveBazarProduct(biz.id, { ...outP, active: false });
-      }
-      await onReloadStore(biz.id);
-    }
-
-    onBusinessUpdated(latestBiz);
-    onFlash('ok', `Aplicado al instante (-${plan.costBaz} BAZ).`);
+    if (execution.changes.products?.length) await onReloadStore(biz.id);
+    onFlash('ok', `Aplicado al instante (-${result.costBaz} BAZ).`);
     return { latestBiz, applied: true, insufficientBaz: false };
   };
 
