@@ -155,7 +155,9 @@ begin
   if found then
     if v_existing.owner_id <> v_uid then raise exception 'Referencia de solicitud ya utilizada.' using errcode = '22023'; end if;
     select * into v_biz from public.bazar_businesses where id = v_existing.business_id;
-    return (to_jsonb(v_biz) - 'agent_config_json') || jsonb_build_object('replayed', true, 'welcome_bonus', false);
+    -- A replay reports whether this business is the one that received the (single) welcome bonus.
+    return (to_jsonb(v_biz) - 'agent_config_json') || jsonb_build_object('replayed', true,
+      'welcome_bonus', exists (select 1 from public.bazar_welcome_grants g where g.owner_id = v_uid and g.business_id = v_biz.id));
   end if;
 
   if p_terms_version is distinct from (select version from public.bazar_legal_versions where kind = 'terms')

@@ -5263,3 +5263,7 @@ input, textarea, select, [contenteditable="true"], [data-copiable], [data-copiab
 .bazar-market .bazar-style-card.is-active small { color: #475569; }
 .bazar-market .bazar-panel-card, .bazar-market .bazar-store-card, .bazar-market .bazar-product-card, .bazar-market .bazar-reg-card { box-shadow: none; }
 
+
+/* P4: paginated lists */
+.bazar-load-more { display: flex; flex-direction: column; align-items: center; gap: .5rem; margin: 1.25rem 0 .5rem; }
+.bazar-load-more p { margin: 0; color: #b42318; font-size: .9rem; }

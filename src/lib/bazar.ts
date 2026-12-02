@@ -183,7 +183,12 @@ export interface BazarProduct {
   price_cup: number;
   compare_price_cup: number | null;
   currency: string;
+  /** Full image (may be a large Base64 data URL). Public lists do not load it: see BAZAR_PRODUCT_LIST_COLUMNS. */
   image_url: string;
+  /** Small thumbnail (≤ 20,000 chars) used by lists and cards. */
+  thumb_url?: string;
+  /** True when a full image exists, even if it was not downloaded. */
+  has_image?: boolean;
   stock_qty: number | null;
   variants: string[];
   is_featured: boolean;
@@ -227,6 +232,15 @@ export const BAZAR_PUBLIC_BUSINESS_COLUMNS = [
 export type BazarPublicBusiness = Pick<BazarBusiness, (typeof BAZAR_PUBLIC_BUSINESS_COLUMNS)[number]>;
 
 export const BAZAR_PRODUCT_COLUMNS = 'id,business_id,store_category_id,bazar_category,title,description,price_cup,compare_price_cup,currency,image_url,stock_qty,variants,is_featured,active,sort_order,created_at,updated_at';
+/** Public lists: thumbnail + has_image instead of the full Base64 image_url. */
+export const BAZAR_PRODUCT_LIST_COLUMNS = 'id,business_id,store_category_id,bazar_category,title,description,price_cup,compare_price_cup,currency,thumb_url,has_image,stock_qty,variants,is_featured,active,sort_order,created_at,updated_at';
+export const BAZAR_DIRECTORY_PAGE_SIZE = 60;
+export const BAZAR_STORE_PAGE_SIZE = 48;
+
+/** List rows come without image_url; give them the field so existing components keep a string. */
+function listProduct(row: BazarProduct): BazarProduct {
+  return { ...row, image_url: row.image_url ?? '' };
+}
 
 export interface BazarOrder {
   id: string;
@@ -710,12 +724,13 @@ export async function signOutBazarMerchant() {
   await sb.auth.signOut();
 }
 
-export async function fetchActiveBazarDirectory(): Promise<{
+export async function fetchActiveBazarDirectory(offset = 0): Promise<{
   businesses: BazarPublicBusiness[];
   featuredProducts: (BazarProduct & { business: BazarPublicBusiness })[];
+  hasMore: boolean;
 }> {
   const sb = getSupabase();
-  if (!sb) return { businesses: [], featuredProducts: [] };
+  if (!sb) return { businesses: [], featuredProducts: [], hasMore: false };
 
   // Public data only comes from the allowlisted view; the private table is not readable by anon.
   const { data: bizRows, error: bizError } = await sb
@@ -723,17 +738,22 @@ export async function fetchActiveBazarDirectory(): Promise<{
     .select(BAZAR_PUBLIC_BUSINESS_COLUMNS.join(','))
     .order('verified', { ascending: false })
     .order('created_at', { ascending: false })
-    .limit(60)
+    .order('id', { ascending: true })
+    // One extra row tells whether another page exists without a COUNT query.
+    .range(offset, offset + BAZAR_DIRECTORY_PAGE_SIZE)
     .overrideTypes<BazarPublicBusiness[], { merge: false }>();
   if (bizError) throw new Error('No pudimos cargar el directorio de negocios.');
 
-  const businesses = bizRows ?? [];
-  if (!businesses.length) return { businesses: [], featuredProducts: [] };
+  const hasMore = (bizRows ?? []).length > BAZAR_DIRECTORY_PAGE_SIZE;
+  const businesses = (bizRows ?? []).slice(0, BAZAR_DIRECTORY_PAGE_SIZE);
+  if (!businesses.length) return { businesses: [], featuredProducts: [], hasMore: false };
+  // Featured products are loaded with the first page only.
+  if (offset > 0) return { businesses, featuredProducts: [], hasMore };
 
   const bizMap = new Map(businesses.map((b) => [b.id, b]));
   const { data: prodRows, error: prodError } = await sb
     .from('bazar_products')
-    .select(BAZAR_PRODUCT_COLUMNS)
+    .select(BAZAR_PRODUCT_LIST_COLUMNS)
     .in('business_id', businesses.map((b) => b.id))
     .eq('active', true)
     .eq('is_featured', true)
@@ -742,14 +762,24 @@ export async function fetchActiveBazarDirectory(): Promise<{
     .overrideTypes<BazarProduct[], { merge: false }>();
   if (prodError) throw new Error('No pudimos cargar los productos destacados.');
 
+  // Legacy featured products without a thumbnail yet: fetch just those full images (bounded by the 24-item limit).
+  const legacyIds = (prodRows ?? []).filter((p) => p.has_image && !p.thumb_url).map((p) => p.id);
+  const legacyImages = new Map<string, string>();
+  if (legacyIds.length) {
+    const { data: imgRows } = await sb.from('bazar_products').select('id,image_url').in('id', legacyIds)
+      .overrideTypes<{ id: string; image_url: string | null }[], { merge: false }>();
+    for (const row of imgRows ?? []) legacyImages.set(row.id, row.image_url ?? '');
+  }
+
   const featuredProducts = (prodRows ?? [])
+    .map((p) => ({ ...p, image_url: legacyImages.get(p.id) ?? '' }))
     .map((p) => {
       const b = bizMap.get(p.business_id);
       return b ? { ...p, business: b } : null;
     })
     .filter((x): x is BazarProduct & { business: BazarPublicBusiness } => Boolean(x));
 
-  return { businesses, featuredProducts };
+  return { businesses, featuredProducts, hasMore };
 }
 
 export async function fetchBazarStoreBySlug(slug: string): Promise<{
@@ -758,8 +788,9 @@ export async function fetchBazarStoreBySlug(slug: string): Promise<{
   products: BazarProduct[];
   /** True only when the signed-in owner/admin views a store that is paused for the public. */
   paused: boolean;
+  hasMoreProducts: boolean;
 }> {
-  const empty = { business: null, categories: [], products: [], paused: false };
+  const empty = { business: null, categories: [], products: [], paused: false, hasMoreProducts: false };
   const sb = getSupabase();
   const cleanSlug = slug.trim().toLowerCase();
   if (!sb || !cleanSlug) return empty;
@@ -796,22 +827,67 @@ export async function fetchBazarStoreBySlug(slug: string): Promise<{
       .eq('active', true)
       .order('sort_order', { ascending: true })
       .overrideTypes<BazarStoreCategory[], { merge: false }>(),
-    sb
-      .from('bazar_products')
-      .select(BAZAR_PRODUCT_COLUMNS)
-      .eq('business_id', business.id)
-      .eq('active', true)
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: false })
-      .overrideTypes<BazarProduct[], { merge: false }>(),
+    fetchBazarStoreProducts(business.id, 0),
   ]);
-  if (cats.error || prods.error) throw new Error('No pudimos cargar el catálogo de la tienda.');
+  if (cats.error) throw new Error('No pudimos cargar el catálogo de la tienda.');
 
   if (!paused) {
     void sb.rpc('bazar_increment_view', { p_slug: business.slug }).then(() => undefined, () => undefined);
   }
 
-  return { business, categories: cats.data ?? [], products: prods.data ?? [], paused };
+  return { business, categories: cats.data ?? [], products: prods.products, paused, hasMoreProducts: prods.hasMore };
+}
+
+/** One storefront page (thumbnails only), in the storefront order. */
+export async function fetchBazarStoreProducts(businessId: string, offset: number): Promise<{ products: BazarProduct[]; hasMore: boolean }> {
+  const sb = getSupabase();
+  if (!sb) return { products: [], hasMore: false };
+  const { data, error } = await sb
+    .from('bazar_products')
+    .select(BAZAR_PRODUCT_LIST_COLUMNS)
+    .eq('business_id', businessId)
+    .eq('active', true)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: true })
+    .range(offset, offset + BAZAR_STORE_PAGE_SIZE)
+    .overrideTypes<BazarProduct[], { merge: false }>();
+  if (error) throw new Error('No pudimos cargar el catálogo de la tienda.');
+  const rows = data ?? [];
+  return { products: rows.slice(0, BAZAR_STORE_PAGE_SIZE).map(listProduct), hasMore: rows.length > BAZAR_STORE_PAGE_SIZE };
+}
+
+const fullImageCache = new Map<string, Promise<string>>();
+
+/** Full image of one product, fetched only when it is actually displayed (legacy rows without thumbnail). */
+export function fetchBazarProductImage(productId: string): Promise<string> {
+  const cached = fullImageCache.get(productId);
+  if (cached) return cached;
+  const sb = getSupabase();
+  if (!sb) return Promise.resolve('');
+  const request = Promise.resolve(
+    sb.from('bazar_products').select('image_url').eq('id', productId).limit(1)
+      .overrideTypes<{ image_url: string | null }[], { merge: false }>(),
+  ).then(({ data, error }) => {
+    if (error) {
+      // Not cached: a transient failure can be retried by the next render.
+      fullImageCache.delete(productId);
+      return '';
+    }
+    return data?.[0]?.image_url ?? '';
+  });
+  fullImageCache.set(productId, request);
+  return request;
+}
+
+/** Owner: store browser-generated thumbnails (free, only for products that have an image). */
+export async function saveBazarProductThumbs(businessId: string, items: { id: string; thumb_url: string }[]): Promise<number> {
+  if (!items.length) return 0;
+  const sb = getSupabase();
+  if (!sb) throw new Error('Sin conexión.');
+  const { data, error } = await sb.rpc('bazar_set_product_thumbs', { p_business_id: businessId, p_items: items });
+  if (error) throw walletRpcError(error, 'No pudimos guardar las miniaturas.');
+  return Number(data ?? 0);
 }
 
 export async function fetchMerchantBusinesses(): Promise<BazarBusiness[]> {

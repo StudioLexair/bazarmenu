@@ -6,7 +6,7 @@ function chain(table: string, result: unknown) {
   const builder: Record<string, unknown> = {};
   const self = () => builder;
   builder.select = (columns: string) => { calls.push({ table, columns }); return builder; };
-  for (const m of ['eq', 'in', 'order', 'limit', 'gt']) builder[m] = self;
+  for (const m of ['eq', 'in', 'order', 'limit', 'gt', 'range']) builder[m] = self;
   builder.overrideTypes = () => Promise.resolve(result);
   return builder;
 }

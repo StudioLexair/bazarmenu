@@ -6,12 +6,39 @@ import {
   type BazarDemandProduct,
   type BazarStoreItem,
 } from '../data/bazarCategories';
-import { fetchActiveBazarDirectory, publicStoreUrl } from '../lib/bazar';
+import { fetchActiveBazarDirectory, publicStoreUrl, type BazarPublicBusiness } from '../lib/bazar';
 import { bazarPath } from '../lib/bazarHost';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { BazarIcon as Icon, categoryTone } from './BazarIcon';
 import { BazarFooter, useBazarHead } from './BazarChrome';
 import { BazarImage } from './BazarImage';
+
+/** Directory card data for one public business. */
+function mapDirectoryStore(b: BazarPublicBusiness): BazarStoreItem {
+  const primaryCat = (b.categories[0] ?? 'Tienda general') as Exclude<BazarCategory, 'Todos'>;
+  const extra = b.categories.slice(1) as Exclude<BazarCategory, 'Todos'>[];
+  const city = [b.municipality, b.province].filter(Boolean).join(', ') || b.country || 'Cuba';
+  const deliveryParts = [
+    b.delivery_enabled ? 'Domicilio' : '',
+    b.pickup_enabled ? 'Recogida' : '',
+  ].filter(Boolean);
+  const safeLogo = b.logo_url && b.logo_url !== 'none' ? b.logo_url : '/brand/logo-bazar-192.png';
+  return {
+    slug: b.slug,
+    name: b.name,
+    category: primaryCat,
+    extraCategories: extra,
+    city,
+    deliveryLabel: deliveryParts.join(' · ') || 'Catálogo online',
+    tagline: b.description || `Catálogo verificado de ${b.name} en Bazar.`,
+    highlights: [b.currency || 'CUP', deliveryParts[0] || 'WhatsApp directo', b.verified ? 'Verificado' : 'Activo'],
+    url: publicStoreUrl(b),
+    image: b.cover_url || safeLogo,
+    avatar: safeLogo,
+    embeddable: false,
+    verifiedLabel: b.verified ? 'Verificado en Bazar' : 'Negocio activo',
+  };
+}
 
 export function BazarPage() {
   useBazarHead('Bazar · Catálogos y Negocios en Cuba');
@@ -21,6 +48,10 @@ export function BazarPage() {
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   const categoryRailId = useId();
   const [liveStores, setLiveStores] = useState<BazarStoreItem[]>([]);
+  const [hasMoreStores, setHasMoreStores] = useState(false);
+  const [loadingMoreStores, setLoadingMoreStores] = useState(false);
+  const [moreStoresError, setMoreStoresError] = useState(false);
+  const directoryOffset = useRef(0);
   const [liveProducts, setLiveProducts] = useState<BazarDemandProduct[]>([]);
   const [directoryError, setDirectoryError] = useState(false);
   const [loadingLive, setLoadingLive] = useState(true);
@@ -66,33 +97,10 @@ export function BazarPage() {
   useEffect(() => {
     let mounted = true;
     fetchActiveBazarDirectory()
-      .then(({ businesses, featuredProducts }) => {
+      .then(({ businesses, featuredProducts, hasMore }) => {
         if (!mounted) return;
-        const mappedStores: BazarStoreItem[] = businesses.map((b) => {
-          const primaryCat = (b.categories[0] ?? 'Tienda general') as Exclude<BazarCategory, 'Todos'>;
-          const extra = b.categories.slice(1) as Exclude<BazarCategory, 'Todos'>[];
-          const city = [b.municipality, b.province].filter(Boolean).join(', ') || b.country || 'Cuba';
-          const deliveryParts = [
-            b.delivery_enabled ? 'Domicilio' : '',
-            b.pickup_enabled ? 'Recogida' : '',
-          ].filter(Boolean);
-          const safeLogo = b.logo_url && b.logo_url !== 'none' ? b.logo_url : '/brand/logo-bazar-192.png';
-          return {
-            slug: b.slug,
-            name: b.name,
-            category: primaryCat,
-            extraCategories: extra,
-            city,
-            deliveryLabel: deliveryParts.join(' · ') || 'Catálogo online',
-            tagline: b.description || `Catálogo verificado de ${b.name} en Bazar.`,
-            highlights: [b.currency || 'CUP', deliveryParts[0] || 'WhatsApp directo', b.verified ? 'Verificado' : 'Activo'],
-            url: publicStoreUrl(b),
-            image: b.cover_url || safeLogo,
-            avatar: safeLogo,
-            embeddable: false,
-            verifiedLabel: b.verified ? 'Verificado en Bazar' : 'Negocio activo',
-          };
-        });
+        directoryOffset.current = businesses.length;
+        const mappedStores = businesses.map(mapDirectoryStore);
 
         const mappedProducts: BazarDemandProduct[] = featuredProducts.map((p) => {
           const storeUrl = publicStoreUrl(p.business);
@@ -106,12 +114,13 @@ export function BazarPage() {
             storeAvatar: safeLogo,
             storeUrl,
             category: (p.bazar_category || p.business.categories[0] || 'Tienda general') as Exclude<BazarCategory, 'Todos'>,
-            image: p.image_url || p.business.cover_url || safeLogo,
+            image: p.thumb_url || p.image_url || p.business.cover_url || safeLogo,
           };
         });
 
         setLiveStores(mappedStores);
         setLiveProducts(mappedProducts);
+        setHasMoreStores(hasMore);
       })
       .catch(() => {
         // Sin comercios de demostración: se informa del fallo real de conexión.
@@ -124,6 +133,21 @@ export function BazarPage() {
       mounted = false;
     };
   }, []);
+
+  async function loadMoreStores() {
+    if (loadingMoreStores) return;
+    setLoadingMoreStores(true); setMoreStoresError(false);
+    try {
+      const page = await fetchActiveBazarDirectory(directoryOffset.current);
+      directoryOffset.current += page.businesses.length;
+      setLiveStores((prev) => [...prev, ...page.businesses.map(mapDirectoryStore)]);
+      setHasMoreStores(page.hasMore);
+    } catch {
+      setMoreStoresError(true);
+    } finally {
+      setLoadingMoreStores(false);
+    }
+  }
 
   const allStores = useMemo(() => {
     const bySlug = new Map<string, BazarStoreItem>();
@@ -395,6 +419,14 @@ export function BazarPage() {
                       </a>
                     ))}
                   </div>
+                  {hasMoreStores && (
+                    <div className="bazar-load-more">
+                      <button type="button" className="btn btn--ghost" disabled={loadingMoreStores} onClick={() => void loadMoreStores()}>
+                        {loadingMoreStores ? 'Cargando…' : 'Ver más negocios'}
+                      </button>
+                      {moreStoresError && <p role="alert">No pudimos cargar más negocios. Inténtalo de nuevo.</p>}
+                    </div>
+                  )}
                 </section>
               )}
               {filteredProducts.length > 0 && (

@@ -16,6 +16,7 @@ import {
   deleteStoreCategory,
   fetchMerchantBusinesses,
   fetchMerchantStoreData,
+  saveBazarProductThumbs,
   formatBaz,
   formatBazr,
   permanenceSummary,
@@ -45,6 +46,7 @@ import { getSupabase } from '../lib/supabase';
 import { bazarPath } from '../lib/bazarHost';
 import { useBazarProductDraft, type BazarProductDraft } from '../lib/useBazarProductDraft';
 import { BazarPhotoUpload } from './BazarPhotoUpload';
+import { makeBazarThumbnail } from '../lib/bazarImages';
 import { BazarDialog } from './BazarDialog';
 import { BazarProducts } from './BazarProducts';
 import { BazarTokenLabel } from './BazarTokenLabel';
@@ -196,6 +198,31 @@ export function BazarPanelPage() {
   useEffect(() => {
     if (biz?.id) void reloadStoreData(biz.id).catch(() => flash('err', 'No pudimos actualizar los datos. Inténtalo de nuevo.'));
   }, [biz?.id, reloadStoreData, flash]);
+
+  // P4: lists show ≤ 20 KB thumbnails. The owner's browser derives missing ones from existing photos (free, no BAZ);
+  // original images are never modified. Each product is attempted once per session to avoid retry loops.
+  const thumbAttempted = useRef(new Set<string>());
+  useEffect(() => {
+    const businessId = biz?.id;
+    if (!businessId) return;
+    const pending = products.filter(p => p.image_url && !p.thumb_url && !thumbAttempted.current.has(p.id)).slice(0, 20);
+    if (!pending.length) return;
+    for (const p of pending) thumbAttempted.current.add(p.id);
+    void (async () => {
+      const items: { id: string; thumb_url: string }[] = [];
+      for (const p of pending) {
+        const thumb = await makeBazarThumbnail(p.image_url);
+        if (thumb) items.push({ id: p.id, thumb_url: thumb });
+      }
+      if (!items.length) return;
+      await saveBazarProductThumbs(businessId, items);
+      const byId = new Map(items.map(i => [i.id, i.thumb_url]));
+      if (activeBusinessRef.current === businessId) setProducts(prev => prev.map(p => byId.has(p.id) ? { ...p, thumb_url: byId.get(p.id) } : p));
+    })().catch((error: unknown) => {
+      // Non-blocking: the storefront keeps showing the full photo until a thumbnail exists.
+      console.warn('Bazar: miniaturas pendientes', error instanceof Error ? error.message : error);
+    });
+  }, [biz?.id, products]);
 
   useEffect(() => {
     if (!biz) return;

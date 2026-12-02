@@ -15,6 +15,7 @@ import {
   adminApplyBazarCredit,
   adminSetBazarWallets,
   applyBazarPaidChanges,
+  BazarUncertainOperationError,
   isValidWalletAmount,
   requestBazarRecharge,
   type BazarBusiness,
@@ -136,5 +137,28 @@ describe('agent plans become one exact paid operation', () => {
   it('promo and style proposals pin the values they replace', () => {
     expect(agentPlanExecution(buildAgentPlan('Genera promo para WhatsApp', biz, products), biz)?.changes.business_expect).toEqual({ marquee_text: 'Viejo' });
     expect(agentPlanExecution(buildAgentPlan('Cambia a estilo Temu', biz, products), biz)?.changes.business_expect).toEqual({ store_style: 'clasico' });
+  });
+});
+
+describe('uncertain paid operations (P3)', () => {
+  it('a PostgreSQL error code means rolled back: definitive error that states nothing was charged', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'Saldo BAZ insuficiente.' } });
+    const err = await applyBazarPaidChanges('b', 'agent_style', 'op-1', { business: { store_style: 'temu' } }, 'n').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(BazarUncertainOperationError);
+    expect(String(err)).toMatch(/No se descontaron BAZ/);
+  });
+
+  it('an error without code (network/timeout) is uncertain: never claims "no se descontaron" and asks for a same-id retry', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'TypeError: Failed to fetch' } });
+    const err = await applyBazarPaidChanges('b', 'agent_style', 'op-1', { business: { store_style: 'temu' } }, 'n').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BazarUncertainOperationError);
+    expect(String(err)).not.toMatch(/No se descontaron/);
+    expect(String(err)).toMatch(/no se cobrará dos veces/);
+  });
+
+  it('an unparseable success payload is also uncertain (not reported as failed-without-charge)', async () => {
+    rpc.mockResolvedValue({ data: { unexpected: true }, error: null });
+    await expect(applyBazarPaidChanges('b', 'agent_style', 'op-1', {}, 'n')).rejects.toBeInstanceOf(BazarUncertainOperationError);
   });
 });

@@ -468,8 +468,12 @@ do $$ declare r jsonb; begin
   if (r ->> 'welcome_bonus')::boolean or (r ->> 'baz_credits')::numeric <> 0 or (r ->> 'bazr_credits')::numeric <> 0 or r ->> 'status' <> 'pausado' then
     raise exception 'FAIL REG-03: second business received a bonus %', r;
   end if;
+  if (pg_temp.provision('70000000-0000-4000-8000-000000000002', '{"name":"x","phone":"+53 5555 1234"}') ->> 'welcome_bonus')::boolean is not true
+     or (pg_temp.provision('70000000-0000-4000-8000-000000000003', '{"name":"x","phone":"+53 5555 1234"}') ->> 'welcome_bonus')::boolean then
+    raise exception 'FAIL REG-03: replay misreports which business received the welcome bonus';
+  end if;
   perform pg_temp.expect_provision_error('70000000-0000-4000-8000-000000000004', '{"name":"Tercera tienda","phone":"+53 5555 1234"}', 'cada 24 horas');
-  raise notice 'PASS REG-03 welcome bonus once per owner; at most 2 new businesses per 24 h';
+  raise notice 'PASS REG-03 welcome bonus once per owner (replays report it truthfully); at most 2 new businesses per 24 h';
 end $$;
 -- Owner 2 already had businesses before 003 (backfilled welcome grant) and owns 2 of the seed stores.
 select pg_temp.as_user('00000000-0000-4000-8000-000000000002');
@@ -560,5 +564,75 @@ end $$;
 select pg_temp.as_user('00000000-0000-4000-8000-000000000002');
 do $$ begin
   if (select count(*) from public.bazar_terms_acceptances) <> 0 then raise exception 'FAIL REG-08: other owner acceptance visible'; end if;
+end $$;
+rollback;
+
+-- =====================================================================================================
+-- P4 thumbnails and on-demand full images (migration 004).
+-- =====================================================================================================
+begin;
+update public.bazar_products set image_url = 'data:image/jpeg;base64,' || repeat('A', 200000) where id = '30000000-0000-4000-8000-000000000001';
+do $$ begin
+  if not (select has_image from public.bazar_products where id = '30000000-0000-4000-8000-000000000001')
+     or (select has_image from public.bazar_products where id = '30000000-0000-4000-8000-000000000005') then
+    raise exception 'FAIL IMG-01: has_image does not reflect image_url';
+  end if;
+end $$;
+set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ declare v_baz numeric; v_ledger integer; n integer; begin
+  select baz_credits into v_baz from public.bazar_businesses where id = '10000000-0000-4000-8000-000000000001';
+  select count(*) into v_ledger from public.bazar_credit_ledger where business_id = '10000000-0000-4000-8000-000000000001';
+  n := public.bazar_set_product_thumbs('10000000-0000-4000-8000-000000000001', jsonb_build_array(
+    jsonb_build_object('id', '30000000-0000-4000-8000-000000000001', 'thumb_url', 'data:image/webp;base64,UklGRg=='),
+    jsonb_build_object('id', '30000000-0000-4000-8000-000000000005', 'thumb_url', 'data:image/webp;base64,UklGRg=='),
+    jsonb_build_object('id', '30000000-0000-4000-8000-000000000002', 'thumb_url', 'data:image/webp;base64,UklGRg==')));
+  if n <> 1 then raise exception 'FAIL IMG-02: % thumbnails stored (expected only the own product with an image)', n; end if;
+  if (select baz_credits from public.bazar_businesses where id = '10000000-0000-4000-8000-000000000001') <> v_baz
+     or (select count(*) from public.bazar_credit_ledger where business_id = '10000000-0000-4000-8000-000000000001') <> v_ledger then
+    raise exception 'FAIL IMG-02: thumbnails must be free';
+  end if;
+  begin
+    perform public.bazar_set_product_thumbs('10000000-0000-4000-8000-000000000001', jsonb_build_array(
+      jsonb_build_object('id', '30000000-0000-4000-8000-000000000001', 'thumb_url', 'javascript:alert(1)')));
+    raise exception 'FAIL IMG-02: non-image thumbnail accepted';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.bazar_set_product_thumbs('10000000-0000-4000-8000-000000000001', jsonb_build_array(
+      jsonb_build_object('id', '30000000-0000-4000-8000-000000000001', 'thumb_url', 'data:image/webp;base64,' || repeat('A', 20000))));
+    raise exception 'FAIL IMG-02: oversized thumbnail accepted';
+  exception when invalid_parameter_value then null; end;
+  raise notice 'PASS IMG-02 owner stores free, validated thumbnails only for own products that have an image';
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000002');
+do $$ begin
+  perform public.bazar_set_product_thumbs('10000000-0000-4000-8000-000000000001', '[]'::jsonb);
+  raise exception 'FAIL IMG-02: cross-owner thumbnails';
+exception when insufficient_privilege then raise notice 'PASS IMG-02 cross-owner thumbnails denied';
+end $$;
+reset role; set local role anon;
+do $$ begin
+  if has_function_privilege('anon', 'public.bazar_set_product_thumbs(uuid,jsonb)', 'EXECUTE') then
+    raise exception 'FAIL IMG-02: anon can execute bazar_set_product_thumbs';
+  end if;
+end $$;
+do $$ declare r record; begin
+  select thumb_url, has_image, char_length(image_url) as full_len into r from public.bazar_products where id = '30000000-0000-4000-8000-000000000001';
+  if r.thumb_url <> 'data:image/webp;base64,UklGRg==' or not r.has_image or r.full_len < 200000 then
+    raise exception 'FAIL IMG-01: public list/detail columns wrong %', r;
+  end if;
+  raise notice 'PASS IMG-01 public lists read the small thumbnail + has_image; the full Base64 image is preserved and readable on demand';
+end $$;
+reset role; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ begin
+  perform public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'save_product', gen_random_uuid(),
+    jsonb_build_object('products', jsonb_build_array(jsonb_build_object('id', '30000000-0000-4000-8000-000000000001',
+      'set', jsonb_build_object('image_url', 'data:image/png;base64,QUJD')))), 'nueva foto');
+  if (select thumb_url from public.bazar_products where id = '30000000-0000-4000-8000-000000000001') <> '' then
+    raise exception 'FAIL IMG-03: stale thumbnail kept after the image changed';
+  end if;
+  perform public.bazar_apply_paid_changes('10000000-0000-4000-8000-000000000001', 'save_product', gen_random_uuid(),
+    jsonb_build_object('products', jsonb_build_array(jsonb_build_object('id', '30000000-0000-4000-8000-000000000001',
+      'set', jsonb_build_object('title', 'Solo título')))), 'título');
+  raise notice 'PASS IMG-03 changing a product image clears its thumbnail (regenerated by the owner, never stale)';
 end $$;
 rollback;

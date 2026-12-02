@@ -1,8 +1,10 @@
 import { BazarImage } from './BazarImage';
+import { BazarProductImage } from './BazarProductImage';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   fetchBazarStoreBySlug,
+  fetchBazarStoreProducts,
   formatConvertedPrice,
   placeBazarStoreOrder,
   resolveBusinessCurrencies,
@@ -43,6 +45,9 @@ export function BazarStorefrontPage() {
   const [loadError, setLoadError] = useState(false);
   const [categories, setCategories] = useState<BazarStoreCategory[]>([]);
   const [products, setProducts] = useState<BazarProduct[]>([]);
+  const [hasMoreProducts, setHasMoreProducts] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [activeCatId, setActiveCatId] = useState<string>('all');
@@ -77,6 +82,7 @@ export function BazarStorefrontPage() {
         setPaused(res.paused);
         setCategories(res.categories);
         setProducts(res.products);
+        setHasMoreProducts(res.hasMoreProducts);
         if (res.business && !res.business.delivery_enabled && res.business.pickup_enabled) {
           setFulfillment('recogida');
         }
@@ -104,6 +110,23 @@ export function BazarStorefrontPage() {
       { code: 'CUP', symbol: '$', name: 'Peso Cubano', rate_to_cup: 1, active: true, is_default: true },
     [storeCurrencies, selectedCurCode],
   );
+
+  async function loadMoreProducts() {
+    if (!business || loadingMore) return;
+    setLoadingMore(true); setMoreError(false);
+    try {
+      const page = await fetchBazarStoreProducts(business.id, products.length);
+      setProducts((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...page.products.filter((p) => !seen.has(p.id))];
+      });
+      setHasMoreProducts(page.hasMore);
+    } catch {
+      setMoreError(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const filteredProducts = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -512,8 +535,8 @@ export function BazarStorefrontPage() {
                     return (
                       <article key={p.id} className="bazar-product-card">
                         <div className="bazar-product-card__media">
-                          {p.image_url ? (
-                            <BazarImage src={p.image_url} alt={p.title} loading="lazy" />
+                          {p.thumb_url || p.image_url || p.has_image ? (
+                            <BazarProductImage product={p} alt={p.title} loading="lazy" />
                           ) : business.logo_url && business.logo_url !== 'none' ? (
                             <BazarImage src={business.logo_url} alt={p.title} loading="lazy" className="is-logo-fallback" />
                           ) : (
@@ -568,6 +591,14 @@ export function BazarStorefrontPage() {
                       </article>
                     );
                   })}
+                </div>
+              )}
+              {hasMoreProducts && (
+                <div className="bazar-load-more">
+                  <button type="button" className="btn btn--ghost" disabled={loadingMore} onClick={() => void loadMoreProducts()}>
+                    {loadingMore ? 'Cargando…' : 'Ver más productos'}
+                  </button>
+                  {moreError && <p role="alert">No pudimos cargar más productos. Inténtalo de nuevo.</p>}
                 </div>
               )}
             </>
