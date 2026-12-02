@@ -7,6 +7,8 @@
 //
 // Env (from `supabase status -o env`): API_URL, ANON_KEY, SERVICE_ROLE_KEY, INBUCKET_URL (Mailpit).
 import assert from 'node:assert/strict';
+// Real decodable 1x1 PNG: the app correctly replaces undecodable images with its placeholder.
+const VALID_THUMB = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -166,11 +168,11 @@ try {
   pass('E2E-05', 'paid save_product with real JWT: one 10 BAZ debit, same-id retry replayed without a second charge');
 
   // ---------------------------------------------------------------- E2E-06 thumbnails and list columns
-  const thumb = await A.client.rpc('bazar_set_product_thumbs', { p_business_id: biz.id, p_items: [{ id: productId, thumb_url: 'data:image/webp;base64,UklGRg==' }] });
+  const thumb = await A.client.rpc('bazar_set_product_thumbs', { p_business_id: biz.id, p_items: [{ id: productId, thumb_url: VALID_THUMB }] });
   assert.ifError(thumb.error);
   assert.equal(thumb.data, 1);
   const list = await anon.from('bazar_products').select('id,thumb_url,has_image').eq('business_id', biz.id);
-  assert.deepEqual(list.data, [{ id: productId, thumb_url: 'data:image/webp;base64,UklGRg==', has_image: true }]);
+  assert.deepEqual(list.data, [{ id: productId, thumb_url: VALID_THUMB, has_image: true }]);
   const { data: walletAfterThumb } = await A.client.from('bazar_businesses').select('baz_credits').eq('id', biz.id).single();
   assert.equal(Number(walletAfterThumb.baz_credits), 7000 - 10);
   pass('E2E-06', 'thumbnail stored for free by the owner; anon list reads thumb_url/has_image only');

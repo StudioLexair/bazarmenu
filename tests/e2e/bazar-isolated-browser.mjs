@@ -2,6 +2,8 @@
 // created by bazar-isolated.mjs, shows the thumbnail, and places a real order confirmed by the server.
 // BAZAR_E2E_URL=http://localhost:4173 BAZAR_E2E_SLUG=<slug> node tests/e2e/bazar-isolated-browser.mjs
 import assert from 'node:assert/strict';
+// Real decodable 1x1 PNG: the app correctly replaces undecodable images with its placeholder.
+const VALID_THUMB = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 import { chromium } from 'playwright';
 
 const base = process.env.BAZAR_E2E_URL ?? '';
@@ -25,7 +27,10 @@ try {
   await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 30000 });
   const card = page.locator('article.bazar-product-card', { hasText: 'Gorra E2E' });
   await card.waitFor({ timeout: 20000 });
-  assert.equal(await card.locator('img').first().getAttribute('src'), 'data:image/webp;base64,UklGRg==');
+  const img = card.locator('img').first();
+  await img.evaluate((el) => (el.complete ? undefined : new Promise((r) => { el.onload = r; el.onerror = r; })));
+  assert.equal(await img.getAttribute('src'), VALID_THUMB);
+  assert.ok(await img.evaluate((el) => el.naturalWidth > 0), 'thumbnail did not decode');
   assert.ok(imageRequests.length > 0 && imageRequests.every((u) => !/select=[^&]*image_url/.test(u)), 'public list requested image_url');
   console.log('PASS E2E-B1 built app renders the store from the local stack with the thumbnail; list query excludes image_url');
 
