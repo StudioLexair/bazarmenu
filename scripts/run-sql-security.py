@@ -205,9 +205,16 @@ select pg_sleep(1); commit;"""
     query("delete from public.bazar_order_events; delete from public.bazar_orders; "
           "update public.bazar_order_limits set max_orders_per_phone=5, max_orders_per_business=60 where scope='global'")
 
-GRANT_SNAPSHOT = """select string_agg(p.oid::regprocedure::text || ':' || has_function_privilege('anon', p.oid, 'EXECUTE')::text
-  || has_function_privilege('authenticated', p.oid, 'EXECUTE')::text, ',' order by p.oid::regprocedure::text)
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'"""
+GRANT_SNAPSHOT = """select concat_ws(E'\n',
+  (select string_agg(format('fn %s secdef=%s cfg=%s body=%s anon=%s auth=%s', p.oid::regprocedure, p.prosecdef, p.proconfig, md5(p.prosrc),
+          has_function_privilege('anon', p.oid, 'EXECUTE'), has_function_privilege('authenticated', p.oid, 'EXECUTE')), E'\n' order by p.oid::regprocedure::text)
+     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'),
+  (select string_agg(format('tbl %s %s %s', c.relname, r.rolname, (select string_agg(pr, '' order by pr) from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) pr
+          where has_table_privilege(r.rolname, c.oid, pr))), E'\n' order by c.relname, r.rolname)
+     from pg_class c join pg_namespace n on n.oid = c.relnamespace cross join (values ('anon'), ('authenticated')) r(rolname)
+    where n.nspname = 'public' and c.relkind in ('r', 'v')),
+  (select string_agg(format('pol %s %s %s %s %s', tablename, policyname, cmd, roles, md5(coalesce(qual, '') || coalesce(with_check, ''))), E'\n' order by tablename, policyname)
+     from pg_policies where schemaname = 'public'))"""
 
 def drift(biz, wallet):
     out = session(ADMIN, f"select drift from public.bazar_wallet_reconciliation('{biz}') where wallet='{wallet}'")
@@ -228,10 +235,10 @@ def migration_safety():
     for path in migrations:
         sql_file(path.relative_to(root))
         after = query(GRANT_SNAPSHOT)
-        assert after == before, (path.name, sorted(set(before.split(',')) ^ set(after.split(','))))
+        assert after == before, (path.name, sorted(set(before.splitlines()) ^ set(after.splitlines())))
     assert query("select has_function_privilege('authenticated','public.bazar_provision_business(uuid,jsonb,text,text)','EXECUTE')") == 't'
     assert query("select has_function_privilege('authenticated','public.bazar_set_product_thumbs(uuid,jsonb)','EXECUTE')") == 't'
-    print(f'PASS MIG-02 re-applying each migration alone ({len(migrations)}) leaves the EXECUTE grants of all functions unchanged', flush=True)
+    print(f'PASS MIG-02 re-applying each migration alone ({len(migrations)}) leaves functions (body, SECURITY mode, search_path, EXECUTE), table privileges and policies unchanged', flush=True)
 
     # MIG-03 (M-03): a discrepancy introduced after the first run is NOT absorbed by re-applying 002.
     late = query("select b.id from public.bazar_businesses b where not exists (select 1 from public.bazar_wallet_baselines w where w.business_id=b.id) order by b.created_at limit 1")

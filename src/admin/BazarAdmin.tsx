@@ -13,7 +13,7 @@ import {
   newBazarOperationId,
   permanenceSummary,
   publicStoreUrl,
-  updateBazarBusiness,
+  setBazarBusinessFlags,
   type BazarBusiness,
   type BazarCreditEntry,
   type BazarWalletReconciliationRow,
@@ -353,7 +353,7 @@ export function BazarAdmin() {
                           type="button"
                           className="btn btn--ghost btn--small"
                           onClick={async () => {
-                            await updateBazarBusiness(b.id, { verified: !b.verified });
+                            await setBazarBusinessFlags(b.id, { verified: !b.verified });
                             await loadAll();
                           }}
                         >
@@ -364,7 +364,7 @@ export function BazarAdmin() {
                           className="btn btn--ghost btn--small"
                           onClick={async () => {
                             const next = b.status === 'suspendido' ? 'activo' : 'suspendido';
-                            await updateBazarBusiness(b.id, { status: next });
+                            await setBazarBusinessFlags(b.id, { status: next });
                             await loadAll();
                           }}
                         >

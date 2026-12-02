@@ -23,7 +23,7 @@ import {
   productChangeSet,
   publicStoreUrl,
   resolveBusinessCurrencies,
-  saveBazarProduct,
+  adjustBazarStock,
   signOutBazarMerchant,
   updateBazarOrderStatus,
   updateBazarPassword,
@@ -1842,7 +1842,8 @@ export function BazarPanelPage() {
                             type="button"
                             className="btn btn--ghost btn--small"
                             onClick={async () => {
-                              await deleteStoreCategory(c.id);
+                              try { await deleteStoreCategory(c.id); }
+                              catch (err) { flash('err', err instanceof Error ? err.message : 'No pudimos borrar la categoría.'); }
                               await reloadStoreData(biz.id);
                             }}
                           >
@@ -1919,8 +1920,8 @@ export function BazarPanelPage() {
                             type="button"
                             className="btn btn--ghost btn--small"
                             onClick={async () => {
-                              const next = p.stock_qty === null ? 10 : Math.max(0, p.stock_qty - 1);
-                              await saveBazarProduct(biz.id, { ...p, stock_qty: next });
+                              try { await adjustBazarStock(p.id, -1, p.stock_qty === null ? 10 : undefined); }
+                              catch (err) { flash('err', err instanceof Error ? err.message : 'No pudimos actualizar las existencias.'); }
                               await reloadStoreData(biz.id);
                             }}
                           >
@@ -1930,8 +1931,8 @@ export function BazarPanelPage() {
                             type="button"
                             className="btn btn--ghost btn--small"
                             onClick={async () => {
-                              const next = p.stock_qty === null ? 1 : p.stock_qty + 1;
-                              await saveBazarProduct(biz.id, { ...p, stock_qty: next });
+                              try { await adjustBazarStock(p.id, 1, p.stock_qty === null ? 1 : undefined); }
+                              catch (err) { flash('err', err instanceof Error ? err.message : 'No pudimos actualizar las existencias.'); }
                               await reloadStoreData(biz.id);
                             }}
                           >

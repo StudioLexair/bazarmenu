@@ -371,9 +371,12 @@ begin
 end $$;
 
 -- Public entry point: validate shape → claim+debit → apply → record, all in ONE transaction.
+-- SECURITY DEFINER (M-01): owners have no direct write privileges on businesses/products/categories, so every paid
+-- change must pass through here. Authorization is enforced by bazar_charge_action (owner/admin, before any write);
+-- bazar__apply_changes scopes every row to p_business_id.
 create or replace function public.bazar_apply_paid_changes(p_business_id uuid, p_action text, p_operation_id uuid,
   p_changes jsonb default '{}'::jsonb, p_note text default '')
-returns jsonb language plpgsql security invoker
+returns jsonb language plpgsql security definer
 set search_path = pg_catalog, public, pg_temp as $function$
 declare
   v_charge jsonb;
@@ -424,8 +427,9 @@ begin
   return jsonb_build_object('replayed', false, 'changes', v_op.undo);
 end $$;
 
+-- SECURITY DEFINER for the same reason; bazar__claim_undo checks ownership before anything is applied.
 create or replace function public.bazar_undo_operation(p_business_id uuid, p_operation_id uuid, p_undo_operation_id uuid)
-returns jsonb language plpgsql security invoker
+returns jsonb language plpgsql security definer
 set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_claim jsonb;
@@ -744,13 +748,14 @@ insert into public.bazar_function_grants (signature, grantees, note) values
   ('public.bazar_admin_apply_credit(uuid,numeric,text,uuid,uuid,text,text)', array['authenticated'], 'admin (role checked inside)'),
   ('public.bazar_admin_reject_recharge(uuid,uuid,text)', array['authenticated'], 'admin (role checked inside)'),
   ('public.bazar_admin_set_wallets(uuid,numeric,numeric,numeric,numeric,uuid,text)', array['authenticated'], 'admin (role checked inside)'),
-  ('public.bazar_wallet_reconciliation(uuid)', array['authenticated'], 'admin (role checked inside)'),
-  -- Internal steps called by the invoker entry points; each re-checks authorization itself.
-  ('public.bazar__record_operation(uuid,jsonb,jsonb)', array['authenticated'], 'internal step'),
-  ('public.bazar__apply_changes(uuid,jsonb)', array['authenticated'], 'internal step'),
-  ('public.bazar__validate_changes(text,jsonb)', array['authenticated'], 'internal step'),
-  ('public.bazar__claim_undo(uuid,uuid,uuid)', array['authenticated'], 'internal step')
+  ('public.bazar_wallet_reconciliation(uuid)', array['authenticated'], 'admin (role checked inside)')
 on conflict (signature) do update set grantees = excluded.grantees, note = excluded.note;
+-- Internal steps (bazar__apply_changes, __validate_changes, __record_operation, __claim_undo) are only reachable
+-- through the SECURITY DEFINER entry points above: no EXECUTE for API roles (M-01).
+delete from public.bazar_function_grants
+ where signature in ('public.bazar__record_operation(uuid,jsonb,jsonb)',
+                     'public.bazar__apply_changes(uuid,jsonb)', 'public.bazar__validate_changes(text,jsonb)',
+                     'public.bazar__claim_undo(uuid,uuid,uuid)');
 select public.bazar__apply_function_grants();
 
 commit;

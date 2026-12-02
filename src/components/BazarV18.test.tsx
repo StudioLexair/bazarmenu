@@ -126,9 +126,9 @@ vi.mock('../lib/bazar', async (importOriginal) => {
       createdCategoryIds: [],
       undoAvailable: true,
     })),
-    updateBazarBusiness: vi.fn(async (_id: string, patch: Partial<BazarBusiness>) => ({
-      ...MOCK_BIZ,
-      ...patch,
+    saveBazarAgentConfig: vi.fn(async (biz: BazarBusiness, config: BazarBusiness['agent_config_json']) => ({
+      ...biz,
+      agent_config_json: config,
     })),
   };
 });

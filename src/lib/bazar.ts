@@ -918,21 +918,24 @@ export async function fetchMerchantBusinesses(): Promise<BazarBusiness[]> {
     configs?.find((c) => c.business_id === b.id)?.config ?? {} }));
 }
 
-export async function updateBazarBusiness(id: string, patch: Partial<BazarBusiness>): Promise<BazarBusiness> {
+/** Private agent configuration (no tariff, no financial effect): owner RLS on bazar_agent_settings. */
+export async function saveBazarAgentConfig(business: BazarBusiness, config: BazarAgentConfig): Promise<BazarBusiness> {
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
-  const { agent_config_json: config, ...publicPatch } = patch;
-  if (config !== undefined) {
-    const { error } = await sb.from('bazar_agent_settings')
-      .upsert({ business_id: id, config, updated_at: new Date().toISOString() });
-    if (error) throw new Error('No pudimos guardar la configuración privada del agente.');
-  }
-  const query = Object.keys(publicPatch).length
-    ? sb.from('bazar_businesses').update(publicPatch).eq('id', id).select('*')
-    : sb.from('bazar_businesses').select('*').eq('id', id);
-  const { data, error } = await query.single();
-  if (error || !data) throw new Error(error?.message || 'No pudimos guardar los cambios.');
-  return { ...data, ...(config !== undefined ? { agent_config_json: config } : {}) } as BazarBusiness;
+  const { error } = await sb.from('bazar_agent_settings')
+    .upsert({ business_id: business.id, config, updated_at: new Date().toISOString() });
+  if (error) throw new Error('No pudimos guardar la configuración privada del agente.');
+  return { ...business, agent_config_json: config };
+}
+
+/** Admin only (verified badge, suspend/reactivate). Owners cannot change these fields. */
+export async function setBazarBusinessFlags(id: string, flags: { verified?: boolean; status?: 'activo' | 'suspendido' }): Promise<void> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Sin conexión.');
+  const { error } = await sb.rpc('bazar_admin_set_business_flags', {
+    p_business_id: id, p_verified: flags.verified ?? null, p_status: flags.status ?? null,
+  });
+  if (error) throw ownerRpcError(error, 'No pudimos cambiar el estado del negocio.');
 }
 
 export async function fetchMerchantStoreData(businessId: string): Promise<{
@@ -959,39 +962,22 @@ export async function fetchMerchantStoreData(businessId: string): Promise<{
   };
 }
 
-export async function saveStoreCategory(
-  businessId: string,
-  payload: { id?: string; name: string; active: boolean; sort_order?: number },
-): Promise<BazarStoreCategory> {
-  const sb = getSupabase();
-  if (!sb) throw new Error('Sin conexión.');
-  if (payload.id) {
-    const { data, error } = await sb
-      .from('bazar_store_categories')
-      .update({ name: payload.name.trim(), active: payload.active, sort_order: payload.sort_order ?? 0 })
-      .eq('id', payload.id)
-      .select('*')
-      .single();
-    if (error || !data) throw new Error(error?.message || 'No pudimos actualizar la categoría.');
-    return data as BazarStoreCategory;
-  }
-  const { data, error } = await sb
-    .from('bazar_store_categories')
-    .insert({ business_id: businessId, name: payload.name.trim(), active: payload.active, sort_order: payload.sort_order ?? 0 })
-    .select('*')
-    .single();
-  if (error || !data) throw new Error(error?.message || 'No pudimos crear la categoría.');
-  return data as BazarStoreCategory;
+/** Owner writes on catalog tables are revoked (M-01): free operations use ownership-checked RPCs. */
+function ownerRpcError(error: { code?: string; message?: string }, fallback: string): Error {
+  if (error.code === '22023' && error.message) return new Error(error.message);
+  if (error.code === '42501') return new Error('No tienes permisos sobre este elemento.');
+  return new Error(fallback);
 }
 
+/** Free (no tariff): delete a category; its products stay, without category. */
 export async function deleteStoreCategory(id: string): Promise<void> {
   const sb = getSupabase();
-  if (!sb) return;
-  const { error } = await sb.from('bazar_store_categories').delete().eq('id', id);
-  if (error) throw new Error(error.message);
+  if (!sb) throw new Error('Sin conexión.');
+  const { error } = await sb.rpc('bazar_delete_category', { p_category_id: id });
+  if (error) throw ownerRpcError(error, 'No pudimos borrar la categoría.');
 }
 
-/** Normalized product fields for a paid change (same rules as saveBazarProduct; products are stored in CUP). */
+/** Normalized product fields for a paid change (products are stored in CUP). */
 export function productChangeSet(payload: Partial<BazarProduct> & { title: string }): BazarChangeSet {
   return {
     store_category_id: payload.store_category_id || null,
@@ -1008,43 +994,26 @@ export function productChangeSet(payload: Partial<BazarProduct> & { title: strin
   };
 }
 
-export async function saveBazarProduct(
-  businessId: string,
-  payload: Partial<BazarProduct> & { id?: string; title: string },
-): Promise<BazarProduct> {
+/**
+ * Free (no tariff, as before): stock +1/-1 from the stock list. The server clamps at 0 and locks the row, so it
+ * composes with concurrent orders. For unlimited products the panel starts tracking at 1 (+1) or 10 (-1).
+ */
+export async function adjustBazarStock(productId: string, delta: 1 | -1, ifUnlimited?: 1 | 10): Promise<number> {
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
-  const body = {
-    business_id: businessId,
-    store_category_id: payload.store_category_id || null,
-    bazar_category: payload.bazar_category || 'Tienda general',
-    title: payload.title.trim(),
-    description: (payload.description ?? '').trim(),
-    price_cup: Math.max(0, Number(payload.price_cup ?? 0)),
-    compare_price_cup: payload.compare_price_cup ? Math.max(0, Number(payload.compare_price_cup)) : null,
-    currency: payload.currency || 'CUP',
-    image_url: payload.image_url ?? '',
-    stock_qty: payload.stock_qty === null || payload.stock_qty === undefined ? null : Math.max(0, Math.round(Number(payload.stock_qty))),
-    variants: payload.variants ?? [],
-    is_featured: Boolean(payload.is_featured),
-    active: payload.active !== false,
-    sort_order: payload.sort_order ?? 0,
-  };
-  if (payload.id) {
-    const { data, error } = await sb.from('bazar_products').update(body).eq('id', payload.id).select('*').single();
-    if (error || !data) throw new Error(error?.message || 'No pudimos actualizar el producto.');
-    return data as BazarProduct;
-  }
-  const { data, error } = await sb.from('bazar_products').insert(body).select('*').single();
-  if (error || !data) throw new Error(error?.message || 'No pudimos crear el producto.');
-  return data as BazarProduct;
+  const { data, error } = await sb.rpc('bazar_adjust_stock', { p_product_id: productId, p_delta: delta, p_if_unlimited: ifUnlimited ?? null });
+  if (error) throw ownerRpcError(error, 'No pudimos actualizar las existencias.');
+  const stock = Number((data as { stock_qty?: unknown } | null)?.stock_qty);
+  if (!Number.isFinite(stock)) throw new Error('No pudimos actualizar las existencias.');
+  return stock;
 }
 
+/** Free (no tariff, as before): delete a product of an owned business. */
 export async function deleteBazarProduct(id: string): Promise<void> {
   const sb = getSupabase();
-  if (!sb) return;
-  const { error } = await sb.from('bazar_products').delete().eq('id', id);
-  if (error) throw new Error(error.message);
+  if (!sb) throw new Error('Sin conexión.');
+  const { error } = await sb.rpc('bazar_delete_product', { p_product_id: id });
+  if (error) throw ownerRpcError(error, 'No pudimos borrarlo. Inténtalo de nuevo.');
 }
 
 /**

@@ -7,7 +7,7 @@ import {
   newBazarOperationId,
   publicStoreUrl,
   undoBazarOperation,
-  updateBazarBusiness,
+  saveBazarAgentConfig,
   type BazarAgentConfig,
   type BazarBusiness,
   type BazarProduct,
@@ -184,7 +184,7 @@ export function BazarAgentPanel({
         api_model: apiModel.trim() || 'gpt-4o-mini',
         api_key: apiKey.trim(),
       };
-      const updated = await updateBazarBusiness(biz.id, { agent_config_json: cfg });
+      const updated = await saveBazarAgentConfig(biz, cfg);
       onBusinessUpdated(updated);
       onFlash('ok', 'Configuración privada de API guardada.');
     } catch (err) {
