@@ -28,12 +28,13 @@ vi.mock('../admin/AdminToast', () => ({ notifyAdminToast: mocks.toast }));
 
 import { BazarWallet } from './BazarWallet';
 import { BazarAdmin } from '../admin/BazarAdmin';
+import { makeBusiness } from '../test/fixtures';
 
-const business = {
+const business: BazarBusiness = makeBusiness({
   id: 'biz-1', name: 'Tienda Uno', slug: 'tienda-uno', categories: [], province: '', municipality: '', country: 'Cuba',
   contact_email: 'a@example.invalid', whatsapp_phone: '', bazr_credits: 75012.3, baz_credits: 749472, bazr_daily_rate: 100,
   status: 'activo', active_until: '2027-01-01T00:00:00Z', catalog_mode: 'bazar', verified: false,
-} as unknown as BazarBusiness;
+});
 const pending = (id: string): BazarCreditEntry => ({
   id, business_id: 'biz-1', wallet: 'bazr', kind: 'solicitud_recarga', amount_cup: 300, days_delta: 3, balance_after_cup: 0,
   cycle_id: 'tokens_custom', reference: `BZR-${id}`, note: '', status: 'pendiente', created_at: '2026-12-01T00:00:00Z',

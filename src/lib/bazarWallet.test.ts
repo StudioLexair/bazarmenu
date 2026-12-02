@@ -22,6 +22,7 @@ import {
   type BazarProduct,
 } from './bazar';
 import { agentPlanExecution, buildAgentPlan } from './bazarAgent';
+import { makeBusiness, makeProduct } from '../test/fixtures';
 
 beforeEach(() => rpc.mockReset());
 
@@ -105,11 +106,11 @@ describe('admin wallet operations', () => {
 });
 
 describe('agent plans become one exact paid operation', () => {
-  const biz = { id: 'b', slug: 's', name: 'Tienda', categories: ['Ropa y Moda'], store_style: 'clasico', marquee_text: 'Viejo', description: '', specialty_badge: '', delivery_enabled: true, province: 'La Habana', municipality: '' } as unknown as BazarBusiness;
-  const products = [
-    { id: 'p1', title: 'Camisa', price_cup: 100, is_featured: true, active: true, stock_qty: 0, bazar_category: 'Ropa y Moda' },
-    { id: 'p2', title: 'Gorra', price_cup: 50, is_featured: false, active: false, stock_qty: 0, bazar_category: 'Ropa y Moda' },
-  ] as unknown as BazarProduct[];
+  const biz: BazarBusiness = makeBusiness({ id: 'b', slug: 's', name: 'Tienda', categories: ['Ropa y Moda'], store_style: 'clasico', marquee_text: 'Viejo', description: '', specialty_badge: '', delivery_enabled: true, province: 'La Habana', municipality: '' });
+  const products: BazarProduct[] = [
+    makeProduct({ id: 'p1', title: 'Camisa', price_cup: 100, is_featured: true, active: true, stock_qty: 0, bazar_category: 'Ropa y Moda' }),
+    makeProduct({ id: 'p2', title: 'Gorra', price_cup: 50, is_featured: false, active: false, stock_qty: 0, bazar_category: 'Ropa y Moda' }),
+  ];
 
   it('price changes carry the previous price so stale proposals are rejected', () => {
     const exec = agentPlanExecution(buildAgentPlan('Sube 10% todos los productos', biz, products), biz);

@@ -11,17 +11,18 @@ vi.mock('../lib/bazar', async (importOriginal) => {
 
 import { BazarAgentPanel } from './BazarAgentPanel';
 import { agentPlanExecution, buildAgentPlan } from '../lib/bazarAgent';
+import { makeBusiness, makeProduct } from '../test/fixtures';
 
-const BIZ = {
+const BIZ: BazarBusiness = makeBusiness({
   id: 'biz-a', owner_id: 'o', slug: 'tienda-a', name: 'Tienda A', description: '', categories: ['Ropa y Moda'], catalog_mode: 'bazar',
   external_url: '', province: 'Villa Clara', municipality: 'Santa Clara', marquee_text: '', specialty_badge: '', store_style: 'clasico',
   baz_credits: 7000, bazr_credits: 700, delivery_enabled: true, agent_config_json: {},
-} as unknown as BazarBusiness;
+});
 
-const PRODUCTS = [
-  { id: 'p1', business_id: 'biz-a', title: 'Blusa', price_cup: 1000, bazar_category: 'Ropa y Moda', stock_qty: 0, active: true, is_featured: false },
-  { id: 'p2', business_id: 'biz-a', title: 'Jeans', price_cup: 2000, bazar_category: 'Ropa y Moda', stock_qty: 9, active: true, is_featured: false },
-] as unknown as BazarProduct[];
+const PRODUCTS: BazarProduct[] = [
+  makeProduct({ id: 'p1', business_id: 'biz-a', title: 'Blusa', price_cup: 1000, bazar_category: 'Ropa y Moda', stock_qty: 0, active: true, is_featured: false }),
+  makeProduct({ id: 'p2', business_id: 'biz-a', title: 'Jeans', price_cup: 2000, bazar_category: 'Ropa y Moda', stock_qty: 9, active: true, is_featured: false }),
+];
 
 function paidResult(cost: number, over: Partial<BazarPaidResult> = {}): BazarPaidResult {
   return { operationId: 'x', replayed: false, costBaz: cost, bazBalance: 7000 - cost, business: null, createdProductIds: [],
