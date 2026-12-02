@@ -50,3 +50,15 @@
 - Se eliminan las gráficas de cotización y visitas con puntos inventados. La actividad muestra solo movimientos persistidos; el directorio no afirma tendencias/demanda sin analítica.
 - El borrado de un producto confirma la operación remota y retira solo esa tarjeta. Las recargas de datos posteriores preservan la interfaz, sin sustituirla por una pantalla de carga.
 - Mantener `migration_bazar_v5_tokenomics.sql` sin repetir: sigue conteniendo asignaciones históricas de saldos.
+
+## v24 · Pipeline de fotos (2026-12-01)
+
+- Auditados todos los puntos de selección de fotos del comercio: producto, logo y portada. Comparten `bazarImages.ts` y `BazarPhotoUpload`; se mantiene el export `compressBazarImage` por compatibilidad. EditorPage/AdsAdmin pertenecen a Studio, y no se modifican.
+- Conversión local asíncrona `toBlob`, orientación EXIF vía decodificador, WebP con calidad .94/.88/.82, reducción proporcional adaptativa, sin ampliación. Si WebP no está disponible, PNG conserva alfa. Se cierra el bitmap, se revocan URLs temporales y se libera canvas.
+- No es compresión matemáticamente sin pérdida: las fotos HD pueden reducir dimensiones. Una imagen pequeña dentro de límites se conserva byte a byte. Nunca se elige una salida mayor que un original que ya cabe en el presupuesto.
+- Objetivo inicial: producto 1400 px / 260000 caracteres; logo 768 px / 180000; portada 1920 px / 320000. Son máximos: el límite de persistencia puede requerir menos resolución. No se alteran límites ni datos reales de la BD.
+- Entrada JPG/PNG/WebP/AVIF, hasta 25 MiB y 60 MP decodificados. GIF, WebP/APNG/AVIF animados detectados se rechazan con aviso para evitar aplanarlos silenciosamente; HEIC/SVG muestran conversión requerida. No se promete HDR, metadatos ni perfil ICC idénticos al exportar canvas.
+- Estados reales por etapa (no porcentaje de red ficticio), cancelar, sustituir y reintentar el archivo en memoria, error local, bytes/formato/resolución/ahorro reales. La imagen anterior permanece hasta éxito. Guardar se bloquea durante el proceso; cerrar/cambiar negocio cancela y descarta resultados obsoletos. Preparar no publica ni cobra BAZ.
+- Imágenes del catálogo y tienda con decodificación asíncrona; productos conservan lazy loading y la portada principal usa eager/high. Fallback visual en imágenes públicas rotas.
+- Arquitectura actual: imágenes como data URL en registros existentes. Lazy loading evita decodificar imágenes lejanas, pero **no** evita recibir su base64 en JSON. No se afirma lo contrario. El siguiente salto de escalabilidad es Storage/CDN con miniaturas y `srcset`; requiere migración gradual, políticas de acceso y limpieza transaccional, no una recompresión masiva destructiva.
+- Investigación: MDN `HTMLCanvasElement/toBlob`, MDN `Window/createImageBitmap`, Google WebP (`https://developers.google.com/speed/webp`). WebP del canvas no equivale a un codificador lossless; se valida MIME de salida. AVIF se admite de entrada si el navegador lo decodifica, pero no se presupone codificación AVIF por canvas.

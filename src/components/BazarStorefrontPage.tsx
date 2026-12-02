@@ -1,3 +1,4 @@
+import { BazarImage } from './BazarImage';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -248,7 +249,7 @@ export function BazarStorefrontPage() {
           <section className="bazar-store-hero">
             <div className="bazar-store-hero__cover">
               {business.cover_url ? (
-                <img src={business.cover_url} alt={business.name} />
+                <BazarImage src={business.cover_url} alt={business.name} fetchPriority="high" loading="eager" />
               ) : (
                 <div
                   className="bazar-store-hero__backdrop"
@@ -265,7 +266,7 @@ export function BazarStorefrontPage() {
             </div>
             <div className="bazar-store-hero__info">
               {business.logo_url !== 'none' && (
-                <img
+                <BazarImage
                   src={business.logo_url || '/brand/logo-bazar-192.png'}
                   alt={business.name}
                   className="bazar-store-hero__avatar"
@@ -468,9 +469,9 @@ export function BazarStorefrontPage() {
                       <article key={p.id} className="bazar-product-card">
                         <div className="bazar-product-card__media">
                           {p.image_url ? (
-                            <img src={p.image_url} alt={p.title} loading="lazy" />
+                            <BazarImage src={p.image_url} alt={p.title} loading="lazy" />
                           ) : business.logo_url && business.logo_url !== 'none' ? (
-                            <img src={business.logo_url} alt={p.title} loading="lazy" className="is-logo-fallback" />
+                            <BazarImage src={business.logo_url} alt={p.title} loading="lazy" className="is-logo-fallback" />
                           ) : (
                             <div className="bazar-prod-placeholder" aria-hidden="true">
                               <Icon name="shopbag" size={28} />

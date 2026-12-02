@@ -115,3 +115,16 @@
 .bazar-draft-recovery p{font-size:.875rem;line-height:1.5;margin:6px 0 12px}
 .bazar-draft-recovery>div{display:flex;gap:8px;flex-wrap:wrap}
 .bazar-draft-recovery button{min-height:44px}
+
+.bazar-photo-upload{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;max-width:100%;flex:1}
+.bazar-photo-upload>small,.bazar-photo-result{color:#496578;font-size:.78rem;line-height:1.6;margin:0;overflow-wrap:anywhere}
+.bazar-photo-progress{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#234c66;font-size:.85rem}
+.bazar-photo-spinner{width:18px;height:18px;flex:none;border:2px solid #c8dae6;border-top-color:#03699c;border-radius:50%;animation:bazar-photo-spin .8s linear infinite}
+.bazar-photo-error{padding:10px 12px;border:1px solid #efb7b7;background:#fff5f5;border-radius:12px;color:#943434;font-size:.85rem;line-height:1.5;display:flex;flex-direction:column;align-items:flex-start;gap:8px;overflow-wrap:anywhere}
+.bazar-photo-upload .btn{min-height:44px;white-space:normal;text-align:center}
+.bazar-photo-upload label:focus-within{outline:2px solid #03699c;outline-offset:3px}
+.bazar-media-uploads .bazar-row-actions{flex-wrap:wrap;align-items:flex-start}
+@keyframes bazar-photo-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.bazar-photo-spinner{animation:none}}
+.bazar-market .bazar-tag-chip.is-active{background:#075f8a;color:#fff;border-color:#075f8a}
+.bazar-market .bazar-tag-chip.is-active>span{color:inherit}

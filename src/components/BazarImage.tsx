@@ -7,6 +7,6 @@ const FALLBACK = 'data:image/svg+xml,' + encodeURIComponent(
 /** Avoid broken-image text or collapsed cards when a merchant's image is unavailable. */
 export function BazarImage({ src, onError, ...props }: ImgHTMLAttributes<HTMLImageElement>) {
   const [failedSource, setFailedSource] = useState<string | undefined>();
-  return <img {...props} src={!src || src === failedSource ? FALLBACK : src}
+  return <img decoding="async" {...props} src={!src || src === failedSource ? FALLBACK : src}
     onError={(event) => { setFailedSource(src); onError?.(event); }} />;
 }

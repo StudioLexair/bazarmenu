@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
@@ -10,7 +10,6 @@ import {
   BAZAR_CURRENCY_PRESETS,
   BAZAR_STORE_STYLES,
   CUBA_PROVINCES,
-  compressBazarImage,
   consumeBazarBaz,
   deleteBazarProduct,
   deleteStoreCategory,
@@ -42,6 +41,7 @@ import {
 import { getSupabase } from '../lib/supabase';
 import { bazarPath } from '../lib/bazarHost';
 import { useBazarProductDraft, type BazarProductDraft } from '../lib/useBazarProductDraft';
+import { BazarPhotoUpload } from './BazarPhotoUpload';
 import { BazarDialog } from './BazarDialog';
 import { BazarProducts } from './BazarProducts';
 import { BazarTokenLabel } from './BazarTokenLabel';
@@ -277,21 +277,9 @@ export function BazarPanelPage() {
     setBusinesses((prev) => prev.map((b) => (b.id === updatedBiz.id ? updatedBiz : b)));
   };
 
-  const handleImageUpload = async (
-    e: ChangeEvent<HTMLInputElement>,
-    field: 'logo_url' | 'cover_url',
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const maxSide = field === 'logo_url' ? 512 : 1200;
-      const dataUrl = await compressBazarImage(file, maxSide, field === 'logo_url' ? 180_000 : 320_000);
-      setInfoForm((prev) => ({ ...prev, [field]: dataUrl }));
-      flash('ok', 'Imagen lista. Pulsa "Guardar cambios" para publicarla.');
-    } catch (err) {
-      flash('err', err instanceof Error ? err.message : 'No pudimos cargar esa imagen.');
-    }
-  };
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   const toggleCategoryTag = (cat: string) => {
     setInfoForm((prev) => {
@@ -309,7 +297,7 @@ export function BazarPanelPage() {
 
   const saveBusinessInfo = async (e: FormEvent) => {
     e.preventDefault();
-    if (!biz) return;
+    if (!biz || logoBusy || coverBusy || savingInfo) return;
     setSavingInfo(true);
     try {
       await spendBaz(BAZ_ACTION_COSTS.save_info, 'save_info', 'Actualización de ficha / ajustes del negocio');
@@ -485,22 +473,11 @@ export function BazarPanelPage() {
     setProdModalOpen(true);
   };
 
-  const handleProductPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const url = await compressBazarImage(file, 900, 260_000);
-      setProdDraft((prev) => ({ ...prev, image_url: url }));
-    } catch (err) {
-      flash('err', err instanceof Error ? err.message : 'No se pudo procesar la foto.');
-    }
-  };
-
   const productSaveLock = useRef(false);
   const [savingProduct, setSavingProduct] = useState(false);
   const handleSaveProduct = async (e: FormEvent) => {
     e.preventDefault();
-    if (!biz || productDraft.pending || !prodDraft.title.trim() || productSaveLock.current) return;
+    if (!biz || photoBusy || productDraft.pending || !prodDraft.title.trim() || productSaveLock.current) return;
     productSaveLock.current = true; setSavingProduct(true);
     try {
       await spendBaz(BAZ_ACTION_COSTS.save_product, 'save_product', `Producto: ${prodDraft.title.trim()}`);
@@ -1037,14 +1014,12 @@ export function BazarPanelPage() {
                         <img src={infoForm.logo_url || '/brand/logo-bazar-192.png'} alt="Logo del negocio" />
                       )}
                       <div className="bazar-row-actions">
-                        <label className="btn btn--ghost btn--small">
-                          Subir logo
-                          <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'logo_url')} />
-                        </label>
+                        <BazarPhotoUpload key={`logo-${biz.id}`} label="Subir logo" maxSide={768} maxChars={180000} disabled={savingInfo} onBusy={setLogoBusy} onReady={url => setInfoForm(p => ({ ...p, logo_url: url }))}/>
                         {infoForm.logo_url !== 'none' && (
                           <button
                             type="button"
                             className="btn btn--ghost btn--small"
+                            disabled={logoBusy || savingInfo}
                             onClick={() => {
                               setInfoForm((p) => ({ ...p, logo_url: 'none' }));
                               flash('ok', 'Logo quitado. Pulsa "Guardar cambios" para confirmar.');
@@ -1072,14 +1047,12 @@ export function BazarPanelPage() {
                         </div>
                       )}
                       <div className="bazar-row-actions">
-                        <label className="btn btn--ghost btn--small">
-                          Subir portada
-                          <input type="file" accept="image/*" hidden onChange={(e) => void handleImageUpload(e, 'cover_url')} />
-                        </label>
+                        <BazarPhotoUpload key={`cover-${biz.id}`} label="Subir portada" maxSide={1920} maxChars={320000} disabled={savingInfo} onBusy={setCoverBusy} onReady={url => setInfoForm(p => ({ ...p, cover_url: url }))}/>
                         {infoForm.cover_url && (
                           <button
                             type="button"
                             className="btn btn--ghost btn--small"
+                            disabled={coverBusy || savingInfo}
                             onClick={() => setInfoForm((p) => ({ ...p, cover_url: '' }))}
                           >
                             Quitar foto
@@ -1115,8 +1088,9 @@ export function BazarPanelPage() {
 
                 <div className="bazar-field-row">
                   <div className="bazar-field">
-                    <label>Nombre del negocio *</label>
+                    <label htmlFor="bz-info-name">Nombre del negocio *</label>
                     <input
+                      id="bz-info-name"
                       type="text"
                       required
                       value={infoForm.name ?? ''}
@@ -1124,8 +1098,9 @@ export function BazarPanelPage() {
                     />
                   </div>
                   <div className="bazar-field">
-                    <label>Modo de catálogo</label>
+                    <label htmlFor="bz-info-catalog_mode">Modo de catálogo</label>
                     <select
+                      id="bz-info-catalog_mode"
                       value={infoForm.catalog_mode ?? 'bazar'}
                       onChange={(e) => setInfoForm((p) => ({ ...p, catalog_mode: e.target.value as 'bazar' | 'external' }))}
                     >
@@ -1137,8 +1112,9 @@ export function BazarPanelPage() {
 
                 {infoForm.catalog_mode === 'external' && (
                   <div className="bazar-field">
-                    <label>Enlace de tu tienda externa</label>
+                    <label htmlFor="bz-info-external_url">Enlace de tu tienda externa</label>
                     <input
+                      id="bz-info-external_url"
                       type="url"
                       value={infoForm.external_url ?? ''}
                       onChange={(e) => setInfoForm((p) => ({ ...p, external_url: e.target.value }))}
@@ -1190,8 +1166,9 @@ export function BazarPanelPage() {
 
                 <div className="bazar-field-row">
                   <div className="bazar-field">
-                    <label>Etiqueta / Especialidad visible (opcional)</label>
+                    <label htmlFor="bz-info-specialty_badge">Etiqueta / Especialidad visible (opcional)</label>
                     <input
+                      id="bz-info-specialty_badge"
                       type="text"
                       maxLength={40}
                       value={infoForm.specialty_badge ?? ''}
@@ -1217,9 +1194,10 @@ export function BazarPanelPage() {
                 </div>
 
                 <div className="bazar-field">
-                  <label>Descripción del negocio</label>
+                  <label htmlFor="bz-info-description">Descripción del negocio</label>
                   <textarea
-                    rows={3}
+                      id="bz-info-description"
+                      rows={3}
                     value={infoForm.description ?? ''}
                     onChange={(e) => setInfoForm((p) => ({ ...p, description: e.target.value }))}
                     placeholder="Qué vendes, horarios de entrega o métodos de pago..."
@@ -1242,10 +1220,11 @@ export function BazarPanelPage() {
                     />
                   </div>
                   <div className="bazar-field">
-                    <label>Provincia / Estado</label>
+                    <label htmlFor="bz-info-province">Provincia / Estado</label>
                     {(infoForm.country ?? 'Cuba') === 'Cuba' ? (
                       <select
-                        value={infoForm.province ?? 'Villa Clara'}
+                      id="bz-info-province"
+                      value={infoForm.province ?? 'Villa Clara'}
                         onChange={(e) => setInfoForm((p) => ({ ...p, province: e.target.value }))}
                       >
                         {CUBA_PROVINCES.map((p) => (
@@ -1254,7 +1233,8 @@ export function BazarPanelPage() {
                       </select>
                     ) : (
                       <input
-                        type="text"
+                      id="bz-info-province"
+                      type="text"
                         value={infoForm.province ?? ''}
                         onChange={(e) => setInfoForm((p) => ({ ...p, province: e.target.value }))}
                       />
@@ -1264,16 +1244,18 @@ export function BazarPanelPage() {
 
                 <div className="bazar-field-row">
                   <div className="bazar-field">
-                    <label>Municipio / Zona</label>
+                    <label htmlFor="bz-info-municipality">Municipio / Zona</label>
                     <input
+                      id="bz-info-municipality"
                       type="text"
                       value={infoForm.municipality ?? ''}
                       onChange={(e) => setInfoForm((p) => ({ ...p, municipality: e.target.value }))}
                     />
                   </div>
                   <div className="bazar-field">
-                    <label>Dirección exacta</label>
+                    <label htmlFor="bz-info-address">Dirección exacta</label>
                     <input
+                      id="bz-info-address"
                       type="text"
                       value={infoForm.address ?? ''}
                       onChange={(e) => setInfoForm((p) => ({ ...p, address: e.target.value }))}
@@ -1296,28 +1278,30 @@ export function BazarPanelPage() {
                 <h3 className="bazar-form-subhead">Contactos del negocio</h3>
                 <div className="bazar-field-row">
                   <div className="bazar-field">
-                    <label>Para recibir pedidos</label>
+                    <label htmlFor="bz-info-orders_phone">Para recibir pedidos</label>
                     <div className="bazar-phone-input">
                       <span className="bazar-phone-prefix">
                         <CountryFlagIcon code={selectedDialCountry.code} size={18} />
                         <strong>{selectedDialCountry.dial}</strong>
                       </span>
                       <input
-                        type="tel"
+                      id="bz-info-orders_phone"
+                      type="tel"
                         value={infoForm.orders_phone ?? ''}
                         onChange={(e) => setInfoForm((p) => ({ ...p, orders_phone: e.target.value }))}
                       />
                     </div>
                   </div>
                   <div className="bazar-field">
-                    <label>Contacto vía WhatsApp</label>
+                    <label htmlFor="bz-info-whatsapp_phone">Contacto vía WhatsApp</label>
                     <div className="bazar-phone-input">
                       <span className="bazar-phone-prefix">
                         <CountryFlagIcon code={selectedDialCountry.code} size={18} />
                         <strong>{selectedDialCountry.dial}</strong>
                       </span>
                       <input
-                        type="tel"
+                      id="bz-info-whatsapp_phone"
+                      type="tel"
                         value={infoForm.whatsapp_phone ?? ''}
                         onChange={(e) => setInfoForm((p) => ({ ...p, whatsapp_phone: e.target.value }))}
                       />
@@ -1327,22 +1311,24 @@ export function BazarPanelPage() {
 
                 <div className="bazar-field-row">
                   <div className="bazar-field">
-                    <label>Contacto para llamadas</label>
+                    <label htmlFor="bz-info-calls_phone">Contacto para llamadas</label>
                     <div className="bazar-phone-input">
                       <span className="bazar-phone-prefix">
                         <CountryFlagIcon code={selectedDialCountry.code} size={18} />
                         <strong>{selectedDialCountry.dial}</strong>
                       </span>
                       <input
-                        type="tel"
+                      id="bz-info-calls_phone"
+                      type="tel"
                         value={infoForm.calls_phone ?? ''}
                         onChange={(e) => setInfoForm((p) => ({ ...p, calls_phone: e.target.value }))}
                       />
                     </div>
                   </div>
                   <div className="bazar-field">
-                    <label>Email de contacto</label>
+                    <label htmlFor="bz-info-contact_email">Email de contacto</label>
                     <input
+                      id="bz-info-contact_email"
                       type="email"
                       value={infoForm.contact_email ?? ''}
                       onChange={(e) => setInfoForm((p) => ({ ...p, contact_email: e.target.value }))}
@@ -1409,7 +1395,7 @@ export function BazarPanelPage() {
 
                 <div className="bazar-field-row">
                   <div className="bazar-field">
-                    <label>Web principal</label>
+                    <label htmlFor="bz-info-website">Web principal</label>
                     <input
                       type="url"
                       value={socials.website ?? ''}
@@ -1429,9 +1415,10 @@ export function BazarPanelPage() {
                 </div>
 
                 <div className="bazar-field">
-                  <label>Horario de atención</label>
+                  <label htmlFor="bz-info-schedule_text">Horario de atención</label>
                   <input
-                    type="text"
+                      id="bz-info-schedule_text"
+                      type="text"
                     value={infoForm.schedule_text ?? ''}
                     onChange={(e) => setInfoForm((p) => ({ ...p, schedule_text: e.target.value }))}
                     placeholder="Ej. Lunes a Sábado · 9:00 AM - 6:00 PM"
@@ -1466,7 +1453,7 @@ export function BazarPanelPage() {
                 </div>
 
                 <div className="bazar-form-actions">
-                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo || logoBusy || coverBusy}>
                     {savingInfo ? 'Guardando...' : `Guardar cambios · ${BAZ_ACTION_COSTS.save_info} BAZ`}
                   </button>
                 </div>
@@ -1532,7 +1519,8 @@ export function BazarPanelPage() {
                 <div className="bazar-field">
                   <label>Horario personalizado visible en tu tienda</label>
                   <input
-                    type="text"
+                      id="bz-info-schedule_text"
+                      type="text"
                     value={infoForm.schedule_text ?? ''}
                     onChange={(e) => setInfoForm((p) => ({ ...p, schedule_text: e.target.value }))}
                     placeholder="Ej. Lunes a Domingo · 8:30 AM - 7:30 PM"
@@ -1559,7 +1547,7 @@ export function BazarPanelPage() {
                 </div>
 
                 <div className="bazar-form-actions">
-                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo || logoBusy || coverBusy}>
                     {savingInfo ? 'Guardando...' : `Guardar horario · ${BAZ_ACTION_COSTS.save_schedule} BAZ`}
                   </button>
                 </div>
@@ -1671,7 +1659,7 @@ export function BazarPanelPage() {
                   <button
                     type="button"
                     className="btn bazar-btn-sky"
-                    disabled={savingInfo}
+                    disabled={savingInfo || logoBusy || coverBusy}
                     onClick={() => void saveCurrenciesConfig(currenciesList)}
                   >
                     Guardar configuración de monedas · {BAZ_ACTION_COSTS.save_currency} BAZ
@@ -1728,7 +1716,7 @@ export function BazarPanelPage() {
                   </div>
                 </div>
                 <div className="bazar-form-actions">
-                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo || logoBusy || coverBusy}>
                     + Añadir moneda personalizada
                   </button>
                 </div>
@@ -1751,7 +1739,7 @@ export function BazarPanelPage() {
                   />
                 </div>
                 <div className="bazar-form-actions">
-                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo || logoBusy || coverBusy}>
                     Guardar aviso · {BAZ_ACTION_COSTS.save_promo} BAZ
                   </button>
                 </div>
@@ -2049,7 +2037,7 @@ export function BazarPanelPage() {
                   />
                 </div>
                 <div className="bazar-form-actions">
-                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo || logoBusy || coverBusy}>
                     {savingInfo ? 'Guardando...' : 'Guardar datos de facturación'}
                   </button>
                 </div>
@@ -2094,7 +2082,7 @@ export function BazarPanelPage() {
                 </label>
 
                 <div className="bazar-form-actions">
-                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo}>
+                  <button type="submit" className="btn bazar-btn-sky" disabled={savingInfo || logoBusy || coverBusy}>
                     {savingInfo ? 'Guardando...' : 'Guardar preferencias'}
                   </button>
                 </div>
@@ -2220,10 +2208,7 @@ export function BazarPanelPage() {
                     <span>Sin foto aún</span>
                   </div>
                 )}
-                <label className="btn btn--ghost btn--small">
-                  Subir foto del producto
-                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Foto del producto" className="bazar-visually-hidden" onChange={(e) => void handleProductPhoto(e)} />
-                </label>
+                <BazarPhotoUpload label="Foto del producto" maxSide={1400} maxChars={260000} disabled={savingProduct} onBusy={setPhotoBusy} onReady={url => setProdDraft(p => ({ ...p, image_url: url }))}/>
               </div>
 
               <div className="bazar-field">
@@ -2338,8 +2323,8 @@ export function BazarPanelPage() {
                 </label>
               </div>
 
-              <button type="submit" className="btn bazar-btn-sky bazar-btn-block" disabled={savingProduct}>
-                {savingProduct ? 'Guardando…' : <><Icon name="check" size={17}/> Guardar producto <span className="bazar-action-cost">{BAZ_ACTION_COSTS.save_product} <BazarTokenLabel code="BAZ" size={18}/></span></>}
+              <button type="submit" className="btn bazar-btn-sky bazar-btn-block" disabled={savingProduct || photoBusy}>
+                {photoBusy ? 'Preparando foto…' : savingProduct ? 'Guardando…' : <><Icon name="check" size={17}/> Guardar producto <span className="bazar-action-cost">{BAZ_ACTION_COSTS.save_product} <BazarTokenLabel code="BAZ" size={18}/></span></>}
               </button>
               </fieldset>
             </form>

@@ -513,30 +513,7 @@ export function publicStoreUrl(biz: Pick<BazarBusiness, 'slug' | 'catalog_mode' 
   return bazarExternalUrl(`/${biz.slug}`);
 }
 
-export async function compressBazarImage(file: File, maxSide = 900, maxChars = 280_000): Promise<string> {
-  if (!/^image\/(png|jpeg|webp|gif)$/i.test(file.type)) {
-    throw new Error('Selecciona una imagen PNG, JPG o WEBP.');
-  }
-  const bmp = await createImageBitmap(file).catch(() => {
-    throw new Error('No pudimos leer esa imagen. Prueba con otro archivo.');
-  });
-  const encode = (side: number, quality: number) => {
-    const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bmp.width * scale));
-    canvas.height = Math.max(1, Math.round(bmp.height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('El navegador no pudo procesar la imagen.');
-    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const webp = canvas.toDataURL('image/webp', quality);
-    return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', quality);
-  };
-  let out = encode(maxSide, 0.84);
-  if (out.length > maxChars) out = encode(Math.round(maxSide * 0.72), 0.72);
-  if (out.length > maxChars) out = encode(Math.round(maxSide * 0.55), 0.62);
-  if (out.length > maxChars) throw new Error('La imagen pesa demasiado. Usa una foto más ligera.');
-  return out;
-}
+export { compressBazarImage } from './bazarImages';
 
 export async function checkBazarSlug(slug: string): Promise<{ slug: string; available: boolean; reason?: string }> {
   const clean = slugifyBazar(slug);

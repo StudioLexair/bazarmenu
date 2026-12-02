@@ -1,15 +1,16 @@
 {
-  "version": "2026.12.01-bazar-v23.0",
-  "releasedAt": "2026-12-01T20:37:41.240776+00:00",
+  "version": "2026.12.01-bazar-v24.0",
+  "releasedAt": "2026-12-01T21:15:00+00:00",
   "mandatory": false,
-  "title": "Tus productos, sin perder cambios",
-  "description": "Borradores locales con recuperación explícita y sin publicar por accidente.",
+  "title": "Fotos más ligeras, mejor control",
+  "description": "Optimización adaptativa de productos, logos y portadas, con estados reales y reintento.",
   "features": [
-    "Guardado automático de cambios en productos en este dispositivo",
-    "Recupera o descarta borradores al volver al editor",
-    "Borradores separados por cuenta, negocio y producto",
-    "Si falla la publicación, el borrador se conserva",
-    "Aviso cuando el navegador no permite guardar localmente",
-    "Recuperar un borrador no publica ni consume BAZ"
+    "Conversión local asíncrona a WebP con calidad alta y transparencia",
+    "Las fotos pequeñas ya optimizadas se conservan sin recomprimir",
+    "Fotos HD con resolución proporcional y límites de peso adaptativos",
+    "Indicador por etapas, cancelar, errores locales y reintento",
+    "Tamaño, formato, resolución y ahorro reales al preparar cada foto",
+    "Resultados obsoletos cancelados y guardado bloqueado mientras se procesa",
+    "Carga diferida de productos, portada prioritaria y decodificación asíncrona"
   ]
 }
