@@ -38,7 +38,10 @@ export interface AgentPlan {
   actionKind: 'style' | 'catalog' | 'prices' | 'audit' | 'promo' | 'stock' | 'guide';
   costBaz: number;
   title: string;
+  /** Diagnosis + proposal shown BEFORE anything changes. Never claims that something was applied. */
   reply: string;
+  /** Shown only after the owner approved and the server confirmed the change. */
+  doneText: string;
   targetStyle?: BazarStoreStyle;
   draftProducts?: AgentDraftProduct[];
   priceChanges?: AgentPriceChange[];
@@ -92,8 +95,8 @@ function inferCategoryFromTitle(title: string, fallback: string): string {
 
 function buildProductDescription(title: string, price: number): string {
   const clean = title.trim();
-  const tier = price >= 5000 ? 'Calidad seleccionada' : 'Excelente relación calidad-precio';
-  return `${clean} disponible para entrega rápida o recogida en tienda. ${tier}, listo para pedir por WhatsApp.`;
+  const tier = price >= 5000 ? 'Artículo de gama alta' : 'Buena opción para el día a día';
+  return `${clean}. ${tier}. Pídelo por WhatsApp y consulta disponibilidad, entrega o recogida.`;
 }
 
 export function parseCatalogTextList(rawText: string, defaultCategory: string): AgentDraftProduct[] {
@@ -153,8 +156,11 @@ export function buildAgentPlan(
         ? `Crear ${parsedProducts.length} productos y aplicar ${styleInfo.label}`
         : `Crear ${parsedProducts.length} productos desde tu texto`,
       reply: styleInfo
-        ? `Detecté ${parsedProducts.length} productos con precios y creé sus descripciones y categorías con diseño ${styleInfo.label} (${styleInfo.tagline}).`
-        : `Detecté ${parsedProducts.length} productos listos con descripción comercial y categoría sugerida. Puedes también pedir un diseño (Shein, Temu, Amazon o Boutique) cuando quieras:`,
+        ? `Propuesta: crear ${parsedProducts.length} productos con descripción y categoría sugeridas y cambiar la vitrina a ${styleInfo.label} (${styleInfo.tagline}). Revisa la lista: no se cambia nada ni se cobra hasta que la apruebes.`
+        : `Propuesta: crear ${parsedProducts.length} productos con descripción y categoría sugeridas. Revisa la lista: no se cambia nada ni se cobra hasta que la apruebes.`,
+      doneText: styleInfo
+        ? `Listo: se crearon ${parsedProducts.length} productos y la vitrina usa ${styleInfo.label}.`
+        : `Listo: se crearon ${parsedProducts.length} productos en tu catálogo.`,
       targetStyle: styleWanted,
       draftProducts: parsedProducts,
       suggestions: [
@@ -173,7 +179,8 @@ export function buildAgentPlan(
       actionKind: 'style',
       costBaz: BAZ_ACTION_COSTS.agent_style,
       title: `Transformar vitrina a ${styleInfo.label}`,
-      reply: `¡Listo! Rediseñé ${bazarPath(`/${biz.slug}`)} con el formato ${styleInfo.label}: ${styleInfo.tagline}. Tus productos y enlaces siguen intactos, solo cambió la vitrina para tus clientes.`,
+      reply: `Propuesta: cambiar la vitrina ${bazarPath(`/${biz.slug}`)} al formato ${styleInfo.label}: ${styleInfo.tagline}. Tus productos y enlaces no cambian. Apruébala para aplicarla.`,
+      doneText: `Listo: tu vitrina usa ahora ${styleInfo.label}. Tus productos y enlaces siguen igual.`,
       targetStyle: styleWanted,
       suggestions: [
         'Agrega productos pegando lista con precios',
@@ -193,7 +200,8 @@ export function buildAgentPlan(
         actionKind: 'guide',
         costBaz: 0,
         title: 'Asistente de precios en lote',
-        reply: 'Dime exactamente qué ajuste quieres hacer y lo aplicaré al instante en tu catálogo. Ejemplos:\n• "Sube 10% todos los productos"\n• "Aplica 15% de descuento a Destacados"\n• "Baja 200 CUP a todo"',
+        reply: 'Dime exactamente qué ajuste quieres y te mostraré una propuesta con cada precio antes de cambiar nada. Ejemplos:\n• "Sube 10% todos los productos"\n• "Aplica 15% de descuento a Destacados"\n• "Baja 200 CUP a todo"',
+        doneText: '',
         suggestions: [
           'Sube 10% todos los productos',
           'Aplica 15% de descuento a Destacados',
@@ -238,8 +246,9 @@ export function buildAgentPlan(
       costBaz: BAZ_ACTION_COSTS.agent_prices,
       title: `Ajuste de precios en ${changes.length} producto(s)`,
       reply: changes.length > 0
-        ? `Ajusté los precios de ${changes.length} producto(s). Aquí tienes el detalle anterior y nuevo aplicado:`
-        : 'No encontré productos activos que coincidan con ese filtro para modificar el precio.',
+        ? `Propuesta de ajuste para ${changes.length} producto(s). Revisa el precio actual y el propuesto; solo se aplica si lo apruebas:`
+        : 'No encontré productos activos que coincidan con ese filtro. No hay cambios que proponer.',
+      doneText: `Listo: precios actualizados en ${changes.length} producto(s).`,
       priceChanges: changes,
       suggestions: [
         'Generar promo anunciando los nuevos precios',
@@ -255,13 +264,18 @@ export function buildAgentPlan(
     const lowStock = products.filter((p) => p.stock_qty !== null && p.stock_qty > 0 && p.stock_qty <= 3);
     const unlimited = products.filter((p) => p.stock_qty === null).length;
     const hidden = products.filter((p) => !p.active).length;
+    const visibleOut = outOfStock.filter((p) => p.active).length;
 
     return {
       id,
       actionKind: 'stock',
       costBaz: BAZ_ACTION_COSTS.agent_stock,
       title: 'Diagnóstico inteligente de inventario',
-      reply: `Analicé tus ${products.length} productos: ${outOfStock.length} agotado(s), ${lowStock.length} con stock crítico (≤ 3 uds), ${unlimited} ilimitado(s) y ${hidden} oculto(s). Puedes ocultar los agotados con 1 clic para evitar pedidos cancelados:`,
+      reply: `Diagnóstico de tus ${products.length} productos: ${outOfStock.length} agotado(s), ${lowStock.length} con stock crítico (≤ 3 uds), ${unlimited} ilimitado(s) y ${hidden} oculto(s).` +
+        (visibleOut > 0
+          ? ` Propuesta: ocultar ${visibleOut} producto(s) agotado(s) visibles para evitar pedidos que no puedes atender.`
+          : ' No hay cambios que proponer.'),
+      doneText: `Listo: se ocultaron ${visibleOut} producto(s) agotado(s).`,
       stockReport: { outOfStock, lowStock, unlimited, hidden },
       suggestions: [
         'Crear promo para productos con más stock',
@@ -287,8 +301,9 @@ export function buildAgentPlan(
       id,
       actionKind: 'promo',
       costBaz: BAZ_ACTION_COSTS.agent_promo,
-      title: 'Campaña y cintillo promocional listo',
-      reply: 'Redacté un cintillo superior para tu tienda y dos mensajes listos para compartir hoy en WhatsApp y Telegram:',
+      title: 'Campaña y cintillo promocional',
+      reply: 'Propuesta: un cintillo superior para tu tienda y dos mensajes para compartir en WhatsApp y Telegram. Si la apruebas, se publica el cintillo y podrás copiar los mensajes.',
+      doneText: 'Listo: cintillo publicado. Ya puedes copiar los mensajes.',
       promoCopy: {
         marquee: `¡Nuevas ofertas en ${biz.name}! Pide hoy ${sampleList} ${deliveryTag}.`,
         whatsappStatus: `🔥 *${biz.name}* · Catálogo actualizado!\nDescubre ${sampleList} y haz tu pedido en segundos.\n📲 Mira precios y stock aquí:\n${url}`,
@@ -311,10 +326,10 @@ export function buildAgentPlan(
     const patch: Partial<BazarBusiness> = {};
 
     if (needsDesc) {
-      patch.description = `En ${biz.name} encuentras ${catTxt.toLowerCase()} en ${biz.municipality || biz.province} con precios actualizados en múltiples monedas, atención directa por WhatsApp y ${biz.delivery_enabled ? 'servicio a domicilio rápido' : 'recogida ágil en tienda'}.`;
+      patch.description = `En ${biz.name} encuentras ${catTxt.toLowerCase()} en ${biz.municipality || biz.province}, con precios en varias monedas, atención por WhatsApp y ${biz.delivery_enabled ? 'entrega a domicilio' : 'recogida en tienda'}.`;
     }
     if (needsSpec) {
-      patch.specialty_badge = biz.delivery_enabled ? 'Envíos rápidos · Atención directa' : 'Calidad verificada · Stock real';
+      patch.specialty_badge = biz.delivery_enabled ? 'Entrega a domicilio · Atención por WhatsApp' : 'Recogida en tienda · Atención por WhatsApp';
     }
     if (needsMarquee) {
       patch.marquee_text = `Bienvenido a ${biz.name} · Haz tu pedido directo por WhatsApp sin comisiones.`;
@@ -325,10 +340,11 @@ export function buildAgentPlan(
       id,
       actionKind: 'audit',
       costBaz: BAZ_ACTION_COSTS.agent_audit,
-      title: improvedCount > 0 ? `Optimización automática (${improvedCount} mejoras)` : 'Ficha optimizada al 100%',
+      title: improvedCount > 0 ? `Mejoras sugeridas para tu ficha (${improvedCount})` : 'Ficha completa',
       reply: improvedCount > 0
-        ? `Revisé tu ficha y apliqué ${improvedCount} mejora(s) automática(s) para convertir más visitas en pedidos:`
-        : '¡Tu ficha ya está muy completa! Tiene buena descripción, especialidad visible y cintillo activo.',
+        ? `Revisé tu ficha y propongo ${improvedCount} mejora(s). Revisa los textos: solo se guardan si los apruebas.`
+        : 'Tu ficha ya está completa: tiene descripción, especialidad visible y cintillo. No hay cambios que proponer.',
+      doneText: `Listo: se guardaron ${improvedCount} mejora(s) en tu ficha.`,
       businessPatch: patch,
       suggestions: [
         'Cambiar vitrina a estilo Amazon',
@@ -344,8 +360,9 @@ export function buildAgentPlan(
     actionKind: 'guide',
     costBaz: 0,
     title: 'Asistente Bazar listo para ayudarte',
+    doneText: '',
     reply:
-      `Puedo diseñar tu tienda y ejecutar cambios por ti usando BAZ. Prueba escribirme cualquiera de estas instrucciones:\n` +
+      `Preparo propuestas de cambios para tu tienda. Tú las revisas y, solo si las apruebas, se aplican y se descuentan los BAZ indicados. Prueba con:\n` +
       `• "Estilo Shein con: Blusa satinada 3200, Jeans wide leg 6800, Tenis blancos 5500"\n` +
       `• "Cambia el diseño a estilo Temu" (o Amazon / Boutique / Clásico)\n` +
       `• "Sube 10% a todos los productos"\n` +

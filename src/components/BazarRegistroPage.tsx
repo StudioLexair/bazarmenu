@@ -158,7 +158,7 @@ export function BazarRegistroPage() {
         const biz = await provisionBazarBusiness(draft, requestId.current);
         clearBazarBusinessDraft();
         requestId.current = '';
-        navigate(bazarPath(`/bienvenida?s=${encodeURIComponent(biz.slug)}&n=${encodeURIComponent(biz.name)}`));
+        navigate(bazarPath(`/bienvenida?s=${encodeURIComponent(biz.slug)}&n=${encodeURIComponent(biz.name)}&bono=${biz.welcome_bonus === false ? 0 : 1}`));
         return;
       }
       // Nothing is provisioned before the e-mail is verified: the form waits locally (without the password).

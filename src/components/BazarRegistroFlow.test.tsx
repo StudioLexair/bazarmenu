@@ -111,3 +111,17 @@ describe('Registro: verified e-mail first, atomic provisioning after', () => {
     await waitFor(() => expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull());
   });
 });
+
+describe('Bienvenida does not promise a second welcome bonus', () => {
+  it('additional businesses (bono=0) are told the bonus is once per account', async () => {
+    const { BazarBienvenidaPage } = await import('./BazarBienvenidaPage');
+    render(
+      <MemoryRouter initialEntries={['/bienvenida?s=segunda&n=Segunda&bono=0']}>
+        <BazarBienvenidaPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/sin bono de bienvenida/)).toBeInTheDocument();
+    expect(screen.getByText(/una sola vez por cuenta/)).toBeInTheDocument();
+    expect(screen.queryByText(/7,000 BAZ/)).not.toBeInTheDocument();
+  });
+});

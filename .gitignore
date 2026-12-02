@@ -10,3 +10,4 @@ ci-results/
 .DS_Store
 .wrangler/
 bazar-app/.wrangler/
+__pycache__/

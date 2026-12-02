@@ -654,7 +654,9 @@ export async function registerBazarMerchant(payload: BazarSignupPayload): Promis
  * Atomic, idempotent provisioning for a verified session (business + welcome ledger + category + legal acceptance).
  * Retrying with the same requestId returns the same business instead of creating another one.
  */
-export async function provisionBazarBusiness(draft: BazarBusinessDraft, requestId: string): Promise<BazarBusiness> {
+export type BazarProvisionedBusiness = BazarBusiness & { welcome_bonus?: boolean; replayed?: boolean };
+
+export async function provisionBazarBusiness(draft: BazarBusinessDraft, requestId: string): Promise<BazarProvisionedBusiness> {
   const sb = getSupabase();
   if (!sb) throw new Error('Sin conexión.');
   if (!requestId) throw new Error('Referencia de solicitud requerida.');
@@ -671,13 +673,13 @@ export async function provisionBazarBusiness(draft: BazarBusinessDraft, requestI
   } catch {
     throw new Error('Sin conexión. Tus datos siguen aquí; vuelve a pulsar cuando tengas internet.');
   }
-  const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; business?: BazarBusiness };
+  const j = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; business?: BazarProvisionedBusiness };
   if (!r.ok || !j.business) throw new Error(j.error || 'No pudimos crear el negocio. No se creó nada; inténtalo de nuevo.');
   return j.business;
 }
 
 /** Kept for existing callers: a signed-in owner creates another business through the same atomic path. */
-export async function createBazarBusinessForSession(draft: BazarBusinessDraft, requestId: string): Promise<BazarBusiness> {
+export async function createBazarBusinessForSession(draft: BazarBusinessDraft, requestId: string): Promise<BazarProvisionedBusiness> {
   return provisionBazarBusiness(draft, requestId);
 }
 
@@ -1039,6 +1041,14 @@ function walletRpcError(error: { code?: string; message?: string } | null, fallb
   return new Error(fallback);
 }
 
+/** The request may or may not have committed; retry with the same operation id to learn the outcome safely. */
+export class BazarUncertainOperationError extends Error {
+  constructor() {
+    super('No pudimos confirmar la operación por un problema de conexión. Reintenta: si ya se aplicó, no se cobrará dos veces.');
+    this.name = 'BazarUncertainOperationError';
+  }
+}
+
 export async function requestBazarRecharge(params: {
   businessId: string;
   amount: number;
@@ -1130,8 +1140,11 @@ export async function applyBazarPaidChanges(
     p_note: note.slice(0, 240),
   });
   const parsed = error ? null : parsePaidResult(data);
-  if (!parsed) throw walletRpcError(error, 'No pudimos completar la operación. No se descontaron BAZ.');
-  return parsed;
+  if (parsed) return parsed;
+  // A PostgreSQL error code means the transaction was rolled back. Without one (network, timeout) the outcome is
+  // unknown: retrying with the same operationId is safe and never charges twice.
+  if (error?.code && /^[0-9A-Z]{5}$/.test(error.code)) throw walletRpcError(error, 'No pudimos completar la operación. No se descontaron BAZ.');
+  throw new BazarUncertainOperationError();
 }
 
 /** Debit for a paid action without database changes (e.g. CSV export); idempotent by operationId. */

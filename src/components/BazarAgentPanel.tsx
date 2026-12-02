@@ -6,26 +6,50 @@ import {
   formatBaz,
   newBazarOperationId,
   publicStoreUrl,
+  undoBazarOperation,
   updateBazarBusiness,
   type BazarAgentConfig,
   type BazarBusiness,
   type BazarProduct,
   type BazarStoreStyle,
 } from '../lib/bazar';
-import { agentPlanExecution, buildAgentPlan, enhanceTextWithUserApi, type AgentPlan } from '../lib/bazarAgent';
+import { agentPlanExecution, buildAgentPlan, enhanceTextWithUserApi, type AgentExecution, type AgentPlan } from '../lib/bazarAgent';
 import { formatCup } from '../lib/formatCup';
 import { BazarTokenLabel } from './BazarTokenLabel';
 import { BazarIcon as Icon } from './BazarIcon';
+
+/**
+ * Agent flow: diagnosis → proposal → owner approval → atomic execution → record.
+ * - Writing a prompt or tapping a chip only builds a proposal locally: nothing changes and nothing is charged.
+ * - "Aprobar" sends ONE server transaction (change + BAZ debit). If it fails, nothing is applied or charged.
+ * - The operation id is fixed when the proposal is created, so a retry after an uncertain failure never charges twice.
+ * - An applied proposal can be undone once (compensation); the BAZ of the operation are not refunded.
+ */
+type ProposalStatus = 'propuesta' | 'aplicando' | 'aplicada' | 'descartada' | 'error' | 'caducada' | 'deshecha';
+
+interface Proposal {
+  plan: AgentPlan;
+  execution: AgentExecution | null;
+  operationId: string;
+  undoOperationId: string;
+  status: ProposalStatus;
+  insufficientBaz?: boolean;
+  error?: string;
+  chargedBaz?: number;
+  undoAvailable?: boolean;
+  undoing?: boolean;
+}
 
 interface ChatTurn {
   id: string;
   role: 'user' | 'agent';
   text: string;
-  plan?: AgentPlan;
-  applied?: boolean;
-  insufficientBaz?: boolean;
+  proposal?: Proposal;
   extraNote?: string;
 }
+
+let turnSeq = 0;
+const nextTurnId = (prefix: string) => `${prefix}-${Date.now()}-${++turnSeq}`;
 
 export function BazarAgentPanel({
   biz,
@@ -45,8 +69,8 @@ export function BazarAgentPanel({
   const bazBalance = Math.max(0, Number(biz.baz_credits ?? 0));
   const currentStyle: BazarStoreStyle = biz.store_style || 'clasico';
   const [input, setInput] = useState('');
-  const [thinking, setThinking] = useState(false);
-  const executionLock = useRef(false);
+  // Synchronous guard: one server call per proposal at a time, even with double clicks.
+  const busy = useRef(new Set<string>());
 
   const [apiCfgOpen, setApiCfgOpen] = useState(false);
   const [apiEndpoint, setApiEndpoint] = useState(biz.agent_config_json?.api_endpoint || '');
@@ -58,92 +82,98 @@ export function BazarAgentPanel({
       id: 'welcome-agent',
       role: 'agent',
       text:
-        `Hola, ${biz.name}. ¿Qué cambiamos hoy en tu tienda?`,
+        `Hola, ${biz.name}. ¿Qué cambiamos hoy en tu tienda? Te mostraré una propuesta y solo se aplica si la apruebas.`,
     },
   ]);
 
-  const executePlanImmediately = async (plan: AgentPlan): Promise<{ latestBiz: BazarBusiness; applied: boolean; insufficientBaz: boolean }> => {
-    const execution = agentPlanExecution(plan, biz);
-    if (!execution) {
-      return { latestBiz: biz, applied: true, insufficientBaz: false };
-    }
-
-    if (bazBalance < plan.costBaz) {
-      onFlash('err', `Necesitas ${plan.costBaz} BAZ (tienes ${formatBaz(bazBalance)}). Compra BAZ para continuar.`);
-      return { latestBiz: biz, applied: false, insufficientBaz: true };
-    }
-
-    // Changes and debit commit together on the server; if any change fails nothing is charged.
-    const result = await applyBazarPaidChanges(biz.id, execution.action, newBazarOperationId(), execution.changes, plan.title);
-    const latestBiz = result.business ? { ...biz, ...result.business } : biz;
-    onBusinessUpdated(latestBiz);
-    if (execution.changes.products?.length) await onReloadStore(biz.id);
-    onFlash('ok', `Aplicado al instante (-${result.costBaz} BAZ).`);
-    return { latestBiz, applied: true, insufficientBaz: false };
+  const patchProposal = (turnId: string, patch: Partial<Proposal>) => {
+    setTurns((prev) => prev.map((t) => (t.id === turnId && t.proposal ? { ...t, proposal: { ...t.proposal, ...patch } } : t)));
   };
 
-  const sendPrompt = async (rawPrompt: string) => {
+  /** Diagnosis + proposal only. Never writes to the database and never charges. */
+  const sendPrompt = (rawPrompt: string) => {
     const clean = rawPrompt.trim();
-    if (!clean || executionLock.current) return;
-    executionLock.current = true;
-
-    const userTurn: ChatTurn = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      text: clean,
-    };
-
+    if (!clean) return;
+    const plan = buildAgentPlan(clean, biz, products);
+    const execution = plan.costBaz > 0 ? agentPlanExecution(plan, biz) : null;
+    const agentTurnId = nextTurnId('a');
     setInput('');
-    setThinking(true);
-    setTurns((prev) => [...prev, userTurn]);
+    setTurns((prev) => [
+      ...prev,
+      { id: nextTurnId('u'), role: 'user', text: clean },
+      {
+        id: agentTurnId,
+        role: 'agent',
+        text: plan.reply,
+        proposal: { plan, execution, operationId: newBazarOperationId(), undoOperationId: newBazarOperationId(), status: 'propuesta' },
+      },
+    ]);
+    if (apiKey.trim() && apiEndpoint.trim()) {
+      // Optional advice arrives independently; it never delays the proposal or the next prompt.
+      void enhanceTextWithUserApi(
+        `Tienda: ${biz.name} (${biz.categories[0] || 'General'}). Solicitud del dueño: ${clean}`,
+        { api_endpoint: apiEndpoint, api_model: apiModel, api_key: apiKey }, biz.id,
+      ).then((extraNote) => setTurns((prev) => prev.map((turn) => turn.id === agentTurnId
+        ? { ...turn, extraNote: extraNote || 'El proveedor externo no está disponible; la propuesta del motor incluido sigue vigente.' }
+        : turn)));
+    }
+  };
 
+  /** Owner approval: one atomic server transaction (change + debit), idempotent by the proposal's operation id. */
+  const approve = async (turnId: string, proposal: Proposal) => {
+    const { plan, execution } = proposal;
+    if (!execution || busy.current.has(turnId) || !(proposal.status === 'propuesta' || proposal.status === 'error')) return;
+    if (bazBalance < plan.costBaz && proposal.status === 'propuesta') {
+      patchProposal(turnId, { insufficientBaz: true });
+      onFlash('err', `Necesitas ${plan.costBaz} BAZ (tienes ${formatBaz(bazBalance)}). No se aplicó ningún cambio.`);
+      return;
+    }
+    busy.current.add(turnId);
+    patchProposal(turnId, { status: 'aplicando', error: undefined, insufficientBaz: false });
     try {
-      const plan = buildAgentPlan(clean, biz, products);
-      // Execute before contacting an optional external service.
-      const exec = await executePlanImmediately(plan);
-      const agentTurnId = `a-${Date.now()}`;
-      setTurns((prev) => [
-        ...prev,
-        {
-          id: agentTurnId,
-          role: 'agent',
-          text: exec.insufficientBaz
-            ? `No cuentas con suficientes BAZ para "${plan.title}" (${plan.costBaz} BAZ requeridos).`
-            : plan.reply,
-          plan,
-          applied: exec.applied,
-          insufficientBaz: exec.insufficientBaz,
-        },
-      ]);
-      if (exec.applied && apiKey.trim() && apiEndpoint.trim()) {
-        // Optional advice arrives independently; never delay the action or next prompt.
-        void enhanceTextWithUserApi(
-          `Tienda: ${biz.name} (${biz.categories[0] || 'General'}). Solicitud del dueño: ${clean}`,
-          { api_endpoint: apiEndpoint, api_model: apiModel, api_key: apiKey }, biz.id,
-        ).then((extraNote) => setTurns((prev) => prev.map((turn) => turn.id === agentTurnId
-          ? { ...turn, extraNote: extraNote || 'El proveedor externo no está disponible; el motor incluido ya procesó la instrucción.' }
-          : turn)));
-      }
+      const result = await applyBazarPaidChanges(biz.id, execution.action, proposal.operationId, execution.changes, plan.title);
+      const latestBiz = result.business ? { ...biz, ...result.business } : biz;
+      onBusinessUpdated(latestBiz);
+      if (execution.changes.products?.length) await onReloadStore(biz.id);
+      patchProposal(turnId, { status: 'aplicada', chargedBaz: result.costBaz, undoAvailable: result.undoAvailable });
+      onFlash('ok', `${plan.doneText} (-${result.costBaz} BAZ)`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'No se pudo ejecutar la instrucción.';
+      const msg = err instanceof Error ? err.message : 'No se pudo aplicar la propuesta.';
+      const stale = /cambi[óo] desde la propuesta/i.test(msg);
+      patchProposal(turnId, { status: stale ? 'caducada' : 'error', error: msg });
       onFlash('err', msg);
-      setTurns((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'agent',
-          text: msg,
-        },
-      ]);
     } finally {
-      executionLock.current = false;
-      setThinking(false);
+      busy.current.delete(turnId);
+    }
+  };
+
+  const discard = (turnId: string, proposal: Proposal) => {
+    if (busy.current.has(turnId) || proposal.status !== 'propuesta') return;
+    patchProposal(turnId, { status: 'descartada' });
+  };
+
+  /** Compensation: restores the previous values once. The BAZ of the operation are not refunded. */
+  const undo = async (turnId: string, proposal: Proposal) => {
+    if (busy.current.has(turnId) || proposal.status !== 'aplicada' || !proposal.undoAvailable) return;
+    busy.current.add(turnId);
+    patchProposal(turnId, { undoing: true });
+    try {
+      const business = await undoBazarOperation(biz.id, proposal.operationId, proposal.undoOperationId);
+      if (business) onBusinessUpdated({ ...biz, ...business });
+      if (proposal.execution?.changes.products?.length) await onReloadStore(biz.id);
+      patchProposal(turnId, { status: 'deshecha', undoing: false });
+      onFlash('ok', 'Cambios revertidos. Los BAZ de la operación no se devuelven.');
+    } catch (err) {
+      patchProposal(turnId, { undoing: false });
+      onFlash('err', err instanceof Error ? err.message : 'No pudimos deshacer la operación.');
+    } finally {
+      busy.current.delete(turnId);
     }
   };
 
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
-    void sendPrompt(input);
+    sendPrompt(input);
   };
 
   const handleSaveApiConfig = async () => {
@@ -202,7 +232,7 @@ export function BazarAgentPanel({
                 key={st.id}
                 type="button"
                 className={`bazar-style-card ${active ? 'is-active' : ''}`}
-                onClick={() => void sendPrompt(`Cambiar mi vitrina a estilo ${st.id}`)}
+                onClick={() => sendPrompt(`Cambiar mi vitrina a estilo ${st.id}`)}
               >
                 <span className="bazar-style-card__dot" style={{ background: st.accent }} />
                 <div>
@@ -223,7 +253,7 @@ export function BazarAgentPanel({
               key={qa.label}
               type="button"
               className="bazar-tag-chip"
-              onClick={() => void sendPrompt(qa.prompt)}
+              onClick={() => sendPrompt(qa.prompt)}
             >
               <Icon name="sparkle" size={12} />
               <span>{qa.label}</span>
@@ -243,16 +273,16 @@ export function BazarAgentPanel({
                   </div>
                 )}
 
-                {turn.plan && turn.plan.costBaz > 0 && (
+                {turn.proposal && turn.proposal.plan.costBaz > 0 && (() => { const pr = turn.proposal; if (!pr) return null; const plan = pr.plan; return (
                   <div className="bazar-agent-plancard">
                     <div className="bazar-agent-plancard__head">
-                      <strong>{turn.plan.title}</strong>
-                      <span className="bazar-pill-sky">{turn.plan.costBaz} BAZ</span>
+                      <strong>{plan.title}</strong>
+                      <span className="bazar-pill-sky">{pr.execution ? `${plan.costBaz} BAZ` : 'Sin coste'}</span>
                     </div>
 
-                    {turn.plan.draftProducts && turn.plan.draftProducts.length > 0 && (
+                    {plan.draftProducts && plan.draftProducts.length > 0 && (
                       <ul className="bazar-agent-previewlist">
-                        {turn.plan.draftProducts.map((dp, i) => (
+                        {plan.draftProducts.map((dp, i) => (
                           <li key={i}>
                             <span>{dp.title} <small>({dp.bazar_category})</small></span>
                             <strong>{formatCup(dp.price_cup)}</strong>
@@ -261,9 +291,9 @@ export function BazarAgentPanel({
                       </ul>
                     )}
 
-                    {turn.plan.priceChanges && turn.plan.priceChanges.length > 0 && (
+                    {plan.priceChanges && plan.priceChanges.length > 0 && (
                       <ul className="bazar-agent-previewlist">
-                        {turn.plan.priceChanges.slice(0, 8).map((pc) => (
+                        {plan.priceChanges.slice(0, 8).map((pc) => (
                           <li key={pc.id}>
                             <span>{pc.title}</span>
                             <strong>{formatCup(pc.oldPrice)} → {formatCup(pc.newPrice)}</strong>
@@ -272,62 +302,94 @@ export function BazarAgentPanel({
                       </ul>
                     )}
 
-                    {turn.plan.businessPatch && Object.keys(turn.plan.businessPatch).length > 0 && (
+                    {plan.businessPatch && Object.keys(plan.businessPatch).length > 0 && (
                       <div className="bazar-agent-auditbox">
-                        {turn.plan.businessPatch.description && <p><strong>Descripción:</strong> {turn.plan.businessPatch.description}</p>}
-                        {turn.plan.businessPatch.specialty_badge && <p><strong>Especialidad:</strong> {turn.plan.businessPatch.specialty_badge}</p>}
-                        {turn.plan.businessPatch.marquee_text && <p><strong>Cintillo:</strong> {turn.plan.businessPatch.marquee_text}</p>}
+                        {plan.businessPatch.description && <p><strong>Descripción:</strong> {plan.businessPatch.description}</p>}
+                        {plan.businessPatch.specialty_badge && <p><strong>Especialidad:</strong> {plan.businessPatch.specialty_badge}</p>}
+                        {plan.businessPatch.marquee_text && <p><strong>Cintillo:</strong> {plan.businessPatch.marquee_text}</p>}
                       </div>
                     )}
 
-                    {turn.plan.promoCopy && (
+                    {plan.promoCopy && (
                       <div className="bazar-agent-auditbox">
-                        <p><strong>Cintillo propuesto:</strong> {turn.plan.promoCopy.marquee}</p>
-                        <p style={{ whiteSpace: 'pre-line' }}><strong>Estado WhatsApp:</strong> {turn.plan.promoCopy.whatsappStatus}</p>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--small"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(turn.plan!.promoCopy!.whatsappStatus);
-                            onFlash('ok', 'Texto de WhatsApp copiado al portapapeles.');
-                          }}
-                        >
-                          <Icon name="copy" size={13} /> Copiar WhatsApp
-                        </button>
+                        <p><strong>Cintillo propuesto:</strong> {plan.promoCopy.marquee}</p>
+                        <p style={{ whiteSpace: 'pre-line' }}><strong>Estado WhatsApp:</strong> {plan.promoCopy.whatsappStatus}</p>
+                        {pr.status === 'aplicada' && (
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            onClick={() => {
+                              const text = plan.promoCopy?.whatsappStatus ?? '';
+                              navigator.clipboard?.writeText(text).then(
+                                () => onFlash('ok', 'Texto de WhatsApp copiado al portapapeles.'),
+                                () => onFlash('err', 'No se pudo copiar; selecciona el texto y cópialo manualmente.'),
+                              );
+                            }}
+                          >
+                            <Icon name="copy" size={13} /> Copiar WhatsApp
+                          </button>
+                        )}
                       </div>
                     )}
 
-                    {turn.plan.stockReport && (
+                    {plan.stockReport && (
                       <div className="bazar-agent-auditbox">
                         <p>
-                          Agotados: <strong>{turn.plan.stockReport.outOfStock.length}</strong> · Stock bajo:{' '}
-                          <strong>{turn.plan.stockReport.lowStock.length}</strong> · Ilimitados:{' '}
-                          <strong>{turn.plan.stockReport.unlimited}</strong>
+                          Agotados: <strong>{plan.stockReport.outOfStock.length}</strong> · Stock bajo:{' '}
+                          <strong>{plan.stockReport.lowStock.length}</strong> · Ilimitados:{' '}
+                          <strong>{plan.stockReport.unlimited}</strong>
                         </p>
                       </div>
                     )}
 
-                    <div className="bazar-agent-plancard__actions">
-                      {turn.insufficientBaz ? (
+                    <div className="bazar-agent-plancard__actions" data-status={pr.status}>
+                      {pr.status === 'propuesta' && !pr.execution && (
+                        <span className="bazar-pill-sky">Solo diagnóstico · sin coste</span>
+                      )}
+                      {pr.status === 'propuesta' && pr.execution && pr.insufficientBaz && (
                         <button type="button" className="btn bazar-btn-sky btn--small" onClick={onGoRecharge}>
-                          Comprar BAZ ({turn.plan.costBaz} BAZ)
+                          Comprar BAZ ({plan.costBaz} BAZ)
                         </button>
-                      ) : (
+                      )}
+                      {(pr.status === 'propuesta' || pr.status === 'error') && pr.execution && !pr.insufficientBaz && (
+                        <button type="button" className="btn bazar-btn-sky btn--small" onClick={() => void approve(turn.id, pr)}>
+                          {pr.status === 'error' ? `Reintentar (${plan.costBaz} BAZ)` : `Aprobar y aplicar (${plan.costBaz} BAZ)`}
+                        </button>
+                      )}
+                      {pr.status === 'propuesta' && pr.execution && (
+                        <button type="button" className="btn btn--ghost btn--small" onClick={() => discard(turn.id, pr)}>
+                          Descartar
+                        </button>
+                      )}
+                      {pr.status === 'aplicando' && <span className="bazar-pill-sky" role="status">Aplicando…</span>}
+                      {pr.status === 'descartada' && <span className="bazar-muted-note">Propuesta descartada. No se cambió nada ni se cobró.</span>}
+                      {pr.status === 'caducada' && (
+                        <span className="bazar-muted-note">Tu tienda cambió desde esta propuesta. No se aplicó ni se cobró; pide una nueva.</span>
+                      )}
+                      {pr.status === 'error' && pr.error && <span className="bazar-muted-note" role="alert">{pr.error}</span>}
+                      {pr.status === 'aplicada' && (
                         <>
-                          <span className="bazar-pill-green">Aplicado · -{turn.plan.costBaz} BAZ</span>
+                          <span className="bazar-pill-green">Aplicado · -{pr.chargedBaz ?? plan.costBaz} BAZ</span>
                           <a href={publicStoreUrl(biz)} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--small">
                             Ver tienda actualizada <Icon name="external" size={12} />
                           </a>
+                          {pr.undoAvailable && (
+                            <button type="button" className="btn btn--ghost btn--small" disabled={pr.undoing} onClick={() => void undo(turn.id, pr)}>
+                              {pr.undoing ? 'Deshaciendo…' : 'Deshacer (sin reembolso de BAZ)'}
+                            </button>
+                          )}
                         </>
                       )}
+                      {pr.status === 'deshecha' && <span className="bazar-muted-note">Cambios revertidos. Los BAZ de la operación no se devuelven.</span>}
                     </div>
+                    {pr.status === 'aplicada' && plan.doneText && <p className="bazar-muted-note" role="status">{plan.doneText}</p>}
                   </div>
-                )}
+                ); })()}
 
-                {turn.plan?.suggestions && (
+                {turn.proposal?.plan.suggestions && (
                   <div className="bazar-agent-suggestions">
-                    {turn.plan.suggestions.map((sg) => (
-                      <button key={sg} type="button" onClick={() => void sendPrompt(sg)}>
+                    {turn.proposal.plan.suggestions.map((sg) => (
+                      <button key={sg} type="button" onClick={() => sendPrompt(sg)}>
                         {sg}
                       </button>
                     ))}
@@ -336,11 +398,6 @@ export function BazarAgentPanel({
               </div>
             </div>
           ))}
-          {thinking && (
-            <div className="bazar-agent-msg is-agent">
-              <div className="bazar-agent-bubble">Aplicando cambios en tu tienda...</div>
-            </div>
-          )}
         </div>
 
         <form onSubmit={handleFormSubmit} className="bazar-agent-composer">
@@ -352,11 +409,11 @@ export function BazarAgentPanel({
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                void sendPrompt(input);
+                sendPrompt(input);
               }
             }}
           />
-          <button type="submit" className="btn bazar-btn-sky" disabled={!input.trim() || thinking}>
+          <button type="submit" className="btn bazar-btn-sky" disabled={!input.trim()}>
             <Icon name="send" size={15} /> Enviar
           </button>
         </form>

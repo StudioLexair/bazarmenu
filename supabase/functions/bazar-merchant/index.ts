@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
         const content = String(result?.choices?.[0]?.message?.content ?? '').slice(0, 8000);
         return json({ choices: [{ message: { content } }] }, 200, origin);
       } catch {
-        return json({ error: 'No se pudo contactar con el proveedor. Los cambios locales ya se ejecutaron.' }, 502, origin);
+        return json({ error: 'No se pudo contactar con el proveedor. La propuesta del motor incluido sigue disponible.' }, 502, origin);
       }
     }
 

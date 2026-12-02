@@ -209,7 +209,8 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     expect(promoPlan.costBaz).toBe(50);
   });
 
-  it('BazarAgentPanel ejecuta al instante sin pedir confirmación, muestra iconos y descuenta BAZ', async () => {
+  it('BazarAgentPanel propone primero, muestra iconos y solo descuenta BAZ tras la aprobación del dueño', async () => {
+    vi.mocked(applyBazarPaidChanges).mockClear();
     const onBiz = vi.fn();
     const starterBiz = { ...MOCK_BIZ, baz_credits: 7000, store_style: 'clasico' as const };
     const { container } = render(
@@ -234,13 +235,25 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     fireEvent.change(input, { target: { value: 'Cambia mi tienda a estilo Temu' } });
     fireEvent.submit(input.closest('form')!);
 
-    await waitFor(() => {
-      expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument();
-    });
-    expect(screen.queryByText(/Aplicar cambios/i)).not.toBeInTheDocument();
+    // Diagnosis + proposal: nothing applied, nothing charged.
+    expect(await screen.findByText(/Propuesta: cambiar la vitrina/)).toBeInTheDocument();
+    expect(screen.queryByText(/Aplicado · -100 BAZ/i)).not.toBeInTheDocument();
+    expect(applyBazarPaidChanges).not.toHaveBeenCalled();
+    expect(onBiz).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aprobar y aplicar (100 BAZ)' }));
+    await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
+    expect(applyBazarPaidChanges).toHaveBeenCalledTimes(1);
+    const [bizId, action, operationId, changes] = vi.mocked(applyBazarPaidChanges).mock.calls[0];
+    expect(bizId).toBe('biz-18');
+    expect(action).toBe('agent_style');
+    expect(operationId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(changes).toEqual({ business: { store_style: 'temu' }, business_expect: { store_style: 'clasico' } });
+    expect(onBiz).toHaveBeenCalledTimes(1);
   });
 
-  it('never waits for the optional external API before showing an applied action', async () => {
+  it('never waits for the optional external API before showing a proposal or applying it', async () => {
+    vi.mocked(applyBazarPaidChanges).mockClear();
     const enhance = vi.spyOn(agentApi, 'enhanceTextWithUserApi').mockImplementation(() => new Promise(() => {}));
     try {
       render(<BazarAgentPanel biz={{ ...MOCK_BIZ, agent_config_json: {
@@ -250,20 +263,25 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
       const input = screen.getByPlaceholderText(/Estilo Shein con:/i);
       fireEvent.change(input, { target: { value: 'Cambia a estilo Temu' } });
       fireEvent.submit(input.closest('form')!);
-      await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
+      expect(await screen.findByRole('button', { name: 'Aprobar y aplicar (100 BAZ)' })).toBeInTheDocument();
       expect(enhance).toHaveBeenCalled();
       expect(input).not.toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Aprobar y aplicar (100 BAZ)' }));
+      await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
+      expect(applyBazarPaidChanges).toHaveBeenCalledTimes(1);
     } finally { enhance.mockRestore(); }
   });
 
-  it('locks duplicate submissions synchronously so an action is charged only once', async () => {
+  it('locks duplicate approvals synchronously so an approved proposal is charged only once', async () => {
     vi.mocked(applyBazarPaidChanges).mockClear();
     render(<BazarAgentPanel biz={MOCK_BIZ} products={MOCK_PRODUCTS} onBusinessUpdated={vi.fn()}
       onReloadStore={vi.fn(async () => {})} onFlash={vi.fn()} onGoRecharge={vi.fn()} />);
     const input = screen.getByPlaceholderText(/Estilo Shein con:/i);
     fireEvent.change(input, { target: { value: 'Cambia a estilo Temu' } });
     fireEvent.submit(input.closest('form')!);
-    fireEvent.submit(input.closest('form')!);
+    const approve = await screen.findByRole('button', { name: 'Aprobar y aplicar (100 BAZ)' });
+    fireEvent.click(approve);
+    fireEvent.click(approve);
     await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
     expect(applyBazarPaidChanges).toHaveBeenCalledTimes(1);
   });

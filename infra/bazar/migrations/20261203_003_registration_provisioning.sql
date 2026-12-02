@@ -107,6 +107,8 @@ declare v_ip integer; v_email integer;
 begin
   if not public.bazar__is_service() then raise exception 'Solo servicio.' using errcode = '42501'; end if;
   perform pg_advisory_xact_lock(hashtextextended('bazar_signup:' || coalesce(p_ip_hash, ''), 0));
+  -- Retention: throttle fingerprints are kept at most 7 days (documented in the privacy policy).
+  delete from public.bazar_signup_attempts where created_at < now() - interval '7 days';
   insert into public.bazar_signup_attempts (ip_hash, email_hash) values (p_ip_hash, p_email_hash);
   select count(*) into v_ip from public.bazar_signup_attempts where ip_hash = p_ip_hash and created_at > now() - interval '1 hour';
   select count(*) into v_email from public.bazar_signup_attempts where email_hash = p_email_hash and created_at > now() - interval '24 hours';
