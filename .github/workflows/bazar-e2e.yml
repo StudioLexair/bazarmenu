@@ -61,7 +61,7 @@ jobs:
         run: |
           supabase status -o env | grep -E '^(API_URL|DB_URL|ANON_KEY|SERVICE_ROLE_KEY|INBUCKET_URL|MAILPIT_URL|LOCAL_SMTP_URL)=' | sed 's/"//g' >> "$GITHUB_ENV"
           supabase status -o env | grep -oE '^[A-Z_]+=' | tr '\n' ' '
-      - name: Aplicar esquema canónico y migraciones 001→004 (dos veces, idempotentes)
+      - name: Aplicar esquema canónico y migraciones 001→006 (dos veces, idempotentes)
         run: |
           psql "$DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -q -f infra/bazar/core-schema.sql
           for pass in 1 2; do
@@ -70,7 +70,9 @@ jobs:
           psql "$DB_URL" --no-psqlrc -c "notify pgrst, 'reload schema'"
       - name: Servir la Edge Function bazar-merchant (local, sin desplegar)
         run: |
-          nohup supabase functions serve bazar-merchant > /tmp/functions.log 2>&1 &
+          # Local stack has no Cloudflare: the client address is the x-real-ip set by the local gateway (C5).
+          printf 'BAZAR_CLIENT_IP_HEADER=x-real-ip\n' > /tmp/bazar-functions.env
+          nohup supabase functions serve bazar-merchant --env-file /tmp/bazar-functions.env > /tmp/functions.log 2>&1 &
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/functions/v1/bazar-merchant?action=nada" -H "apikey: $ANON_KEY" -H "authorization: Bearer $ANON_KEY" -H 'content-type: application/json' -d '{}' || true)
             if [ "$code" = "400" ]; then echo "Edge Function lista"; break; fi

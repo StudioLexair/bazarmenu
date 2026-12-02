@@ -6,12 +6,13 @@
 //                                     (negocio + saldo de bienvenida una sola vez + categoría + aceptación legal versionada).
 // - POST ?action=agent_enhance     -> Proxy con lista blanca de proveedores para el Modo Agente.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { clientIp, GENERIC_ERROR, handleProvision, handleSignup, signupRedirect } from './signup.ts';
+import { clientIp, GENERIC_ERROR, handleProvision, handleSignup, signupRedirect, trustedIpHeader } from './signup.ts';
 import { bazarSlugBase } from './slug.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+const CLIENT_IP_HEADER = trustedIpHeader(Deno.env.get('BAZAR_CLIENT_IP_HEADER'));
 
 const ALLOWED_ORIGINS = new Set([
   'https://bazarmenu.pages.dev',
@@ -184,7 +185,7 @@ Deno.serve(async (req: Request) => {
     if (action === 'signup') {
       if (!ANON_KEY) return json({ error: GENERIC_ERROR }, 503, origin);
       const anon = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-      const result = await handleSignup(body, clientIp(req.headers), signupRedirect(origin, isAllowedOrigin), {
+      const result = await handleSignup(body, clientIp(req.headers, CLIENT_IP_HEADER), signupRedirect(origin, isAllowedOrigin), {
         legalVersions: async () => {
           const { data, error } = await admin.from('bazar_legal_versions').select('kind, version');
           if (error) throw new Error('legal_versions');

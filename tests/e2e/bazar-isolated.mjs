@@ -31,9 +31,11 @@ const anonOpts = { auth: { persistSession: false, autoRefreshToken: false, detec
 const service = createClient(API, SERVICE, anonOpts);
 
 async function edge(action, body, { jwt = ANON, ip = `198.51.100.${Math.floor(Math.random() * 200) + 1}` } = {}) {
+  // Every request forges all three client-address headers with a fresh value (C5); only the gateway-set one may count.
   const res = await fetch(`${FN}?action=${action}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', apikey: ANON, authorization: `Bearer ${jwt}`, origin: ORIGIN, 'x-forwarded-for': ip },
+    headers: { 'content-type': 'application/json', apikey: ANON, authorization: `Bearer ${jwt}`, origin: ORIGIN,
+      'x-forwarded-for': ip, 'x-real-ip': ip, 'cf-connecting-ip': ip },
     body: JSON.stringify(body),
   });
   const text = await res.text();
@@ -105,13 +107,14 @@ try {
   const stale = await edge('signup', { email: `stale-${run}@e2e.test`, password, terms_version: '2020-01-01', privacy_version: '2020-01-01', elapsed_ms: 6000 });
   assert.equal(stale.status, 409);
   // Throttled attempts so far from this runner: sign-up A, sign-up B, bot, repeated A (the stale one is rejected
-  // before the throttle). The gateway sets x-real-ip, so a spoofed X-Forwarded-For per request must not reset the count.
+  // before the throttle). The gateway sets x-real-ip, so spoofed X-Forwarded-For, X-Real-IP and CF-Connecting-IP
+  // values (different on every request) must not reset the count.
   const statuses = [];
   for (let i = 0; i < 2; i += 1) {
     statuses.push((await edge('signup', { email: `throttle-${i}-${run}@e2e.test`, password, ...LEGAL, elapsed_ms: 6000, website: 'x' }, { ip: `203.0.113.${i + 10}` })).status);
   }
   assert.deepEqual(statuses, [200, 429]);
-  pass('E2E-02', 'Edge: honeypot creates no user and sends no mail; identical answer for existing e-mail; stale legal version 409; 6th attempt per IP/hour 429 even with a different spoofed X-Forwarded-For');
+  pass('E2E-02', 'Edge: honeypot creates no user and sends no mail; identical answer for existing e-mail; stale legal version 409; 6th attempt per IP/hour 429 even with different spoofed X-Forwarded-For, X-Real-IP and CF-Connecting-IP');
 
   // ---------------------------------------------------------------- E2E-03 atomic idempotent provisioning via Edge + real JWT
   const requestId = randomUUID();

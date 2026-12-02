@@ -37,8 +37,33 @@ export function signupRedirect(origin: string | null, allowed: (o: string | null
   return `${base}/registro?verificado=1`;
 }
 
-export function clientIp(headers: { get(name: string): string | null }): string {
-  return (headers.get('cf-connecting-ip') || headers.get('x-real-ip') || (headers.get('x-forwarded-for') ?? '').split(',')[0] || 'desconocida').trim();
+/** Headers that a platform proxy sets and overwrites; anything else is caller-controlled and never trusted. */
+export const TRUSTED_IP_HEADERS = ['cf-connecting-ip', 'x-real-ip', 'x-forwarded-for'] as const;
+export type TrustedIpHeader = (typeof TRUSTED_IP_HEADERS)[number];
+export const UNKNOWN_IP = 'desconocida';
+
+/** BAZAR_CLIENT_IP_HEADER: Supabase Cloud = cf-connecting-ip (default, set by Cloudflare); local stack = x-real-ip (set by Kong). */
+export function trustedIpHeader(configured: string | undefined | null): TrustedIpHeader {
+  const v = String(configured ?? '').trim().toLowerCase();
+  return (TRUSTED_IP_HEADERS as readonly string[]).includes(v) ? (v as TrustedIpHeader) : 'cf-connecting-ip';
+}
+
+const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+const IPV6 = /^[0-9a-f:]+(%[0-9a-z]+)?$/i;
+
+/**
+ * Client address for the per-IP sign-up limit (M-02/C5). Only the ONE configured platform header is read; other headers
+ * are ignored even when present (they can be forged). For x-forwarded-for the right-most hop (appended by the proxy) is
+ * used, never the left-most one the caller writes. A missing or malformed value falls into the shared, still limited,
+ * 'desconocida' bucket; the per-e-mail limit never depends on the address.
+ */
+export function clientIp(headers: { get(name: string): string | null }, header: TrustedIpHeader = 'cf-connecting-ip'): string {
+  const raw = headers.get(header);
+  if (!raw) return UNKNOWN_IP;
+  const candidate = (header === 'x-forwarded-for' ? raw.split(',').at(-1) ?? '' : raw).trim();
+  if (IPV4.test(candidate)) return candidate;
+  if (candidate.includes(':') && IPV6.test(candidate) && candidate.length <= 45) return candidate.toLowerCase();
+  return UNKNOWN_IP;
 }
 
 export function isBotSubmission(body: Record<string, unknown>): boolean {
