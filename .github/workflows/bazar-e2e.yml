@@ -101,10 +101,14 @@ jobs:
           if grep -q 'fqlmqdahkximswkknddd' dist-e2e-local/assets/*.js; then echo 'build E2E apunta a producción'; exit 1; fi
           nohup npx vite preview --config vite.config.bazar.ts --host 127.0.0.1 --port 4173 --strictPort > /tmp/preview.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
-      - name: E2E navegador (Chromium)
+      - name: E2E navegador (Chromium y Firefox, L-04)
         run: |
-          npx playwright install --with-deps chromium
-          BAZAR_E2E_URL=http://127.0.0.1:4173 node tests/e2e/bazar-isolated-browser.mjs
+          npx playwright install --with-deps chromium firefox
+          for browser in chromium firefox; do
+            # The API leg leaves 1 unit; each browser orders 1, so restock the disposable product before each run.
+            psql "$DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -qc "update public.bazar_products set stock_qty = 1 where title = 'Gorra E2E'"
+            BAZAR_E2E_BROWSER=$browser BAZAR_E2E_URL=http://127.0.0.1:4173 node tests/e2e/bazar-isolated-browser.mjs
+          done
       - name: Registros para diagnóstico
         if: failure()
         run: |
