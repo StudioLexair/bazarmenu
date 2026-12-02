@@ -37,6 +37,8 @@ jobs:
           npm test -- --reporter=default --reporter=junit --outputFile.junit=ci-results/vitest.xml
       - name: Compilar solo la aplicación independiente Bazar
         run: npm run build:bazar
+      - name: Auditar inventario exclusivo de Bazar
+        run: node scripts/audit-bazar-build.mjs
       - name: Comprobar aislamiento del artefacto publicado
         run: |
           node --input-type=module <<'NODE'

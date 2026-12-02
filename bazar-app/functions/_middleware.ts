@@ -2,7 +2,9 @@ type Context={request:Request;next:()=>Promise<Response>};
 export async function onRequest({request,next}:Context){
  const url=new URL(request.url);
  if(url.pathname==='/manifest.webmanifest')return Response.redirect(new URL('/bazar.webmanifest',url.origin),302);
- if(/^\/(?:bazar|stockdesk|editor)(?:\/|$)/i.test(url.pathname))return new Response('No encontrado',{status:404,headers:{'x-robots-tag':'noindex, nofollow'}});
+ const knownBrandFiles=new Set(['/brand/logo-bazar-192.png','/brand/logo-bazar-512.png','/brand/logo-bazar-square-256.webp']);
+ const retired=/^\/(?:bazar|stockdesk|editor|lexairdownload|portfolio|plantillas|downloads|avs|icons)(?:\/|$)/i.test(url.pathname);
+ if(retired||(url.pathname.startsWith('/brand/')&&!knownBrandFiles.has(url.pathname)))return new Response('No encontrado',{status:404,headers:{'x-robots-tag':'noindex, nofollow'}});
  if(url.pathname==='/robots.txt')return new Response('User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /panel\nDisallow: /api/\n',{headers:{'content-type':'text/plain'}});
  const response=await next();const headers=new Headers(response.headers);
  headers.set('x-content-type-options','nosniff');headers.set('referrer-policy','strict-origin-when-cross-origin');headers.set('permissions-policy','camera=(), microphone=()');

@@ -21,3 +21,10 @@
 - Comandos npm, TypeScript y Vitest exclusivos de Bazar. Las pruebas de Bazar se conservan; la prueba middleware se adapta al middleware realmente publicado.
 - Actions amplía la prueba de navegador al build generado en el runner, además de producción. El resultado de la revisión nueva se consulta en la ejecución del commit correspondiente.
 - La limpieza no modifica bases de datos ni sus saldos. La historia Git remota se conserva, sin reescritura forzada.
+
+## Auditoría del frontend servido por Cloudflare
+- El despliegue anterior al saneamiento aún servía logos de Studio, imágenes de portales y plantillas por la copia antigua de carpetas completas.
+- El build copia ahora solo tres recursos de marca de Bazar, su manifiesto y las notas de versión. Inventario estricto con hashes SHA-256 antes de publicar.
+- Las rutas de aplicaciones/recursos retirados y las marcas ajenas devuelven 404, no HTML de la SPA simulando archivos presentes.
+- Publicación manual desde GitHub Actions, con suite completa y Chromium/Firefox antes y después; conserva los diez bindings D1 y los secretos del servidor. No migra ni modifica datos.
+- La verificación compara todos los archivos servidos con el inventario del artefacto en los dos dominios públicos y el proyecto secundario.

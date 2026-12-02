@@ -6,11 +6,14 @@ function request(host: string, path: string) {
 }
 describe('Bazar Pages security and route isolation', () => {
   it('retains 404 + noindex for routes outside the independent app', async () => {
-    for (const path of ['/bazar', '/bazar/panel', '/stockdesk', '/editor']) {
+    for (const path of ['/bazar', '/bazar/panel', '/stockdesk', '/editor', '/lexairdownload/', '/portfolio/old.webp', '/plantillas/ropa.jpg', '/downloads/old.apk', '/avs/', '/brand/logo-wolf-studio-lexair.png', '/brand/portal-colab.webp']) {
       const response = await request('bazarmenu.pages.dev', path);
       expect(response.status).toBe(404);
       expect(response.headers.get('x-robots-tag')).toContain('noindex');
     }
+  });
+  it('keeps the Bazar branding files available', async () => {
+    for(const path of ['/brand/logo-bazar-192.png','/brand/logo-bazar-512.png','/brand/logo-bazar-square-256.webp']) expect((await request('bazarmenu.pages.dev',path)).status).toBe(200);
   });
   it('uses only the official core in CSP and keeps registration private on both domains', async () => {
     for (const host of ['bazarmenu.pages.dev', 'bazarmenu.ddns.net', 'test.bazarmenu.pages.dev']) {

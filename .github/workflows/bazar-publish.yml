@@ -1,0 +1,99 @@
+name: Bazar - publicar frontend limpio
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Escribe PUBLICAR_BAZARMENU para publicar ambos proyectos Bazar
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bazar-production-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLICAR_BAZARMENU'
+    name: Validar y publicar solo Bazar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: TypeScript y toda la suite Bazar
+        run: |
+          npm run typecheck
+          mkdir -p ci-results
+          npm test -- --reporter=default --reporter=junit --outputFile.junit=ci-results/vitest.xml
+      - name: Compilar y auditar todos los archivos
+        run: |
+          npm run build:bazar
+          node scripts/audit-bazar-build.mjs
+      - name: Preparar los navegadores
+        run: npx playwright install --with-deps chromium firefox
+      - name: Verificar el artefacto nuevo antes de publicar
+        env:
+          BAZAR_QA_URL: http://localhost:4173
+          BAZAR_QA_MODE: local
+        run: |
+          npm run preview > /tmp/bazarmenu-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          node --input-type=module <<'NODE'
+          for (let attempt=0; attempt<60; attempt++) {
+            try { const response=await fetch('http://localhost:4173'); if(response.ok)process.exit(0); } catch {}
+            await new Promise(resolve=>setTimeout(resolve,1000));
+          }
+          throw new Error('El preview no inició');
+          NODE
+          set -o pipefail
+          BAZAR_BROWSER=chromium node tests/e2e/bazar-canonical.mjs | tee ci-results/preview-chromium.json
+          BAZAR_BROWSER=firefox node tests/e2e/bazar-canonical.mjs | tee ci-results/preview-firefox.json
+      - name: Publicar proyecto secundario conservando sus diez bindings D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.BAZAR_CF_DATA_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: a7e93af0db87714fb10d144fe12eda57
+        run: node scripts/deploy-bazar.mjs --secondary --production --skip-build
+      - name: Publicar el dominio principal conservando configuración y secretos de servidor
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.BAZAR_CF_SITE_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 46f1f1c09abc3ea9814aa53265eac007
+        run: node scripts/deploy-bazar.mjs --production --skip-build
+      - name: Comparar todos los archivos publicados y comprobar rutas retiradas
+        run: node scripts/verify-bazar-deployment.mjs
+      - name: Verificar ambos dominios en ambos navegadores
+        run: |
+          set -o pipefail
+          for HOST in bazarmenu.pages.dev bazarmenu.ddns.net; do
+            for BROWSER in chromium firefox; do
+              BAZAR_QA_URL="https://$HOST" BAZAR_BROWSER="$BROWSER" node tests/e2e/bazar-canonical.mjs | tee "ci-results/$HOST-$BROWSER.json"
+            done
+          done
+      - name: Resumen del inventario publicado
+        run: |
+          node --input-type=module <<'NODE' >> "$GITHUB_STEP_SUMMARY"
+          import { readFileSync } from 'node:fs';
+          const report=JSON.parse(readFileSync('ci-results/bazar-build-inventory.json','utf8'));
+          console.log('## Frontend exclusivo de Bazarmenu');
+          console.log(`${report.file_count} archivos; ${report.total_bytes} bytes sin comprimir.`);
+          console.log('Hashes comprobados en ambos dominios y el proyecto secundario. Recursos retirados: HTTP 404.');
+          NODE
+      - name: Conservar inventarios y resultados, nunca credenciales
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bazar-publication-audit
+          path: ci-results/
+          retention-days: 7
+          if-no-files-found: ignore

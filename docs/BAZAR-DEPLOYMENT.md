@@ -79,3 +79,11 @@ Las pruebas de disponibilidad del slug en `tests/e2e/bazar-canonical.mjs` no reg
 El Supabase antiguo `ywrspyrplgwxkwdboaiz` no fue eliminado ni modificado por el cambio. Los despliegues previos de Pages siguen en el historial; el previo de producción era `3289025f-0093-4848-9714-7366ba08b7a5`.
 
 **No restaurar a ciegas la aplicación antigua ni repetir la importación.** Después del cambio, las altas y operaciones nuevas se producen en core oficial. Una reversión al backend antiguo requiere detener escrituras y conciliar los cambios posteriores para evitar pérdida de operaciones o divergencia de saldos. No hay replicación automática hacia el origen legado.
+
+## Publicación limpia mediante Actions
+
+Workflow manual `bazar-publish.yml`: escribir `PUBLICAR_BAZARMENU` para confirmar. Solo se ejecuta sobre `main`, nunca automáticamente en pull requests. Los tokens Cloudflare se guardan cifrados como secretos Actions y solo se inyectan en el paso de despliegue correspondiente; no forman parte del artefacto.
+
+Antes de publicar ejecuta TypeScript, la suite completa Bazar, build, inventario por lista permitida y navegador del build nuevo. Publica primero el proyecto secundario con sus D1 (`--secondary`) y luego `bazarmenu`. Después compara los hashes de todos los archivos realmente servidos y prueba ambos dominios con Chromium/Firefox.
+
+`scripts/audit-bazar-build.mjs` genera el inventario en `ci-results/bazar-build-inventory.json`; `scripts/verify-bazar-deployment.mjs` verifica bytes, rutas retiradas y salud. Los resultados quedan 7 días en GitHub, no en el workspace. Los despliegues previos se conservan como historial, pero no se mezclan con el nuevo artefacto activo.
