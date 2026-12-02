@@ -519,7 +519,7 @@ on conflict (signature) do update set grantees = excluded.grantees, note = exclu
 do $$ declare f text; begin
   foreach f in array array['public.bazar_consume_baz(uuid,numeric,text,text)', 'public.bazar_request_recharge(uuid,numeric,text,text,text)',
                            'public.bazar_admin_apply_credit(uuid,numeric,text,text,uuid,text)', 'public.bazar_admin_set_wallets(uuid,numeric,numeric,text)'] loop
-    if to_regprocedure(f) is not null and not exists (select 1 from pg_proc where oid = to_regprocedure(f) and prosrc like '%BAZAR_LEGACY_STUB%') then
+    if to_regprocedure(f) is not null then
       insert into public.bazar_function_grants (signature, grantees, note) values (f, array['authenticated'], 'legacy, replaced by 002')
       on conflict (signature) do nothing;
     end if;

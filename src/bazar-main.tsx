@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import './bazar-base.css';
 import { syncRoutePwaContext } from './lib/bazarPwa';
+import { BazarVersionGuard } from './components/BazarVersionGuard';
 import './bazar-interface.css';
 import './bazar-wallet.css';
 import './bazar-panel-polish.css';
@@ -19,4 +20,4 @@ const Store=lazy(()=>import('./components/BazarStorefrontPage').then(m=>({defaul
 document.documentElement.dataset.theme='light';
 syncRoutePwaContext();
 // Deliberately no Studio lead sync, referral tracker, advertising bridge or StockDesk bootstrap.
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><Suspense fallback={<main className="bazar-market container" role="status" style={{padding:'48px 24px'}}>Preparando Bazar…</main>}><Routes><Route path="/" element={<Directory/>}/><Route path="/registro" element={<Register/>}/><Route path="/acceder" element={<Login/>}/><Route path="/bienvenida" element={<Welcome/>}/><Route path="/ayuda" element={<Help/>}/><Route path="/soporte" element={<Help/>}/><Route path="/condiciones" element={<LegalPage/>}/><Route path="/privacidad" element={<LegalPage privacy/>}/><Route path="/panel" element={<Panel/>}/><Route path="/admin" element={<Admin/>}/><Route path="/:slug" element={<Store/>}/><Route path="*" element={<main className="bazar-market container"><h1>Página no encontrada</h1><Link to="/">Volver a Bazar</Link></main>}/></Routes></Suspense></BrowserRouter></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode><BazarVersionGuard/><BrowserRouter><Suspense fallback={<main className="bazar-market container" role="status" style={{padding:'48px 24px'}}>Preparando Bazar…</main>}><Routes><Route path="/" element={<Directory/>}/><Route path="/registro" element={<Register/>}/><Route path="/acceder" element={<Login/>}/><Route path="/bienvenida" element={<Welcome/>}/><Route path="/ayuda" element={<Help/>}/><Route path="/soporte" element={<Help/>}/><Route path="/condiciones" element={<LegalPage/>}/><Route path="/privacidad" element={<LegalPage privacy/>}/><Route path="/panel" element={<Panel/>}/><Route path="/admin" element={<Admin/>}/><Route path="/:slug" element={<Store/>}/><Route path="*" element={<main className="bazar-market container"><h1>Página no encontrada</h1><Link to="/">Volver a Bazar</Link></main>}/></Routes></Suspense></BrowserRouter></StrictMode>);

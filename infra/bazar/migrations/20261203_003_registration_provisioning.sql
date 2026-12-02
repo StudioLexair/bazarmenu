@@ -152,6 +152,14 @@ begin
   if not found or v_confirmed is null then
     raise exception 'Confirma tu correo electrónico antes de crear el negocio.' using errcode = '42501';
   end if;
+  -- H-02: accounts created AFTER this migration by the previous Edge Function (admin createUser with email_confirm=true,
+  -- metadata role=bazar_merchant, confirmed at creation) never proved ownership of the e-mail: no business, no bonus.
+  if exists (select 1 from auth.users u, public.bazar_migration_markers m
+              where u.id = v_uid and m.name = 'registration_v2' and u.created_at > m.applied_at
+                and coalesce(u.raw_user_meta_data ->> 'role', '') = 'bazar_merchant'
+                and u.email_confirmed_at - u.created_at < interval '5 seconds') then
+    raise exception 'No pudimos verificar el correo de esta cuenta. Escríbenos desde Ayuda para activarla.' using errcode = '42501';
+  end if;
   -- One provisioning at a time per owner: limits and the welcome bonus cannot be raced.
   perform pg_advisory_xact_lock(hashtextextended('bazar_provision:' || v_uid::text, 0));
 
@@ -214,6 +222,8 @@ begin
     v_baz := case when v_admin then 750000 else 7000 end;
   end if;
 
+  -- Businesses can only be created here (see bazar__guard_business_insert).
+  perform set_config('bazar.provisioning', 'on', true);
   begin
     insert into public.bazar_businesses (owner_id, slug, name, description, categories, catalog_mode, external_url, country, province,
       municipality, orders_phone, whatsapp_phone, contact_email, plan_tier, credits_cup, daily_rate_cup, bazr_credits, bazr_daily_rate,
@@ -229,6 +239,7 @@ begin
   exception when unique_violation then
     raise exception 'El enlace /% ya está en uso. Elige otro nombre o agrega tu ciudad.', v_slug using errcode = '22023';
   end;
+  perform set_config('bazar.provisioning', 'off', true);
 
   if v_welcome then
     update public.bazar_welcome_grants set business_id = v_biz.id where owner_id = v_uid;
@@ -274,6 +285,27 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 5. Grants.
 -- ---------------------------------------------------------------------------
+-- H-02: a business can only be created through bazar_provision_business (verified e-mail, welcome bonus once,
+-- server balances). Blocks the previous Edge Function, which inserted businesses and balances directly as
+-- service_role, and any other API role. The database owner (migrations, SQL console) is not affected.
+create or replace function public.bazar__guard_business_insert() returns trigger language plpgsql
+set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if current_user in ('anon', 'authenticated', 'service_role')
+     and coalesce(current_setting('bazar.provisioning', true), '') <> 'on' then
+    raise exception 'El alta de negocios requiere la versión actual de Bazar. Recarga la página e inténtalo de nuevo.' using errcode = 'PT426';
+  end if;
+  return new;
+end $$;
+drop trigger if exists bazar_guard_business_insert on public.bazar_businesses;
+create trigger bazar_guard_business_insert before insert on public.bazar_businesses
+  for each row execute function public.bazar__guard_business_insert();
+
+-- Moment from which accounts auto-confirmed by the previous Edge Function are rejected (first application only).
+insert into public.bazar_migration_markers (name, detail)
+values ('registration_v2', jsonb_build_object('note', 'verified-email provisioning only'))
+on conflict (name) do nothing;
+
 insert into public.bazar_function_grants (signature, grantees, note) values
   ('public.bazar_provision_business(uuid,jsonb,text,text)', array['authenticated'], 'verified owner provisioning'),
   ('public.bazar_accept_legal(text,text)', array['authenticated'], 'legal re-acceptance')

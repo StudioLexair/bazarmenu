@@ -291,11 +291,18 @@ reset role;
 -- A per-business override replaces the global value; orders outside the window no longer count.
 insert into public.bazar_order_limits values ('10000000-0000-4000-8000-000000000001', 60, 4, 5, 20, now());
 set local role anon;
-select pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5000 0010', '[{"productId":"30000000-0000-4000-8000-000000000005","qty":1}]') is not null as ord06_override;
+do $$ begin
+  if pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5000 0010', '[{"productId":"30000000-0000-4000-8000-000000000005","qty":1}]') is null then
+    raise exception 'FAIL ORD-06: per-business override not applied'; end if;
+end $$;
 reset role;
 update public.bazar_orders set created_at = now() - interval '2 hours';
 set local role anon;
-select pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5000 0011', '[{"productId":"30000000-0000-4000-8000-000000000005","qty":1}]') is not null as ord06_window;
+do $$ begin
+  if pg_temp.order_as_anon('10000000-0000-4000-8000-000000000001', '+53 5000 0011', '[{"productId":"30000000-0000-4000-8000-000000000005","qty":1}]') is null then
+    raise exception 'FAIL ORD-06: orders outside the window still counted'; end if;
+  raise notice 'PASS ORD-06 per-business override and sliding window';
+end $$;
 rollback;
 
 -- ORD-07 configurable unit cap per product and order (also when split across lines); stock exhausted; never negative.
@@ -992,5 +999,96 @@ do $$ declare r jsonb; b public.bazar_businesses; begin
      or (select bazr_credits from public.bazar_businesses where id = '10000000-0000-4000-8000-000000000002') <> 700 then raise exception 'FAIL L-03: business B balance changed'; end if;
   if exists (select 1 from public.bazar_wallet_operations where business_id = '10000000-0000-4000-8000-000000000002') then raise exception 'FAIL L-03: operation recorded for B'; end if;
   raise notice 'PASS L-03 operation ids are bound to their business (charge, admin credit, undo)';
+end $$;
+rollback;
+
+-- ===========================================================================
+-- C2 / H-02: transition. Calls of the PREVIOUS SPA/Edge (contract 1) fail closed against the new schema.
+-- ===========================================================================
+-- TRN-01 v1 RPC calls exactly as the previous SPA sent them (named arguments, like PostgREST): no function, no effect.
+begin; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ begin
+  perform pg_temp.expect_error($q$select public.bazar_consume_baz(p_business_id => '10000000-0000-4000-8000-000000000001', p_amount => 1, p_action => 'save_product', p_note => 'v1')$q$, '42883', 'does not exist', 'TRN-01 consume_baz v1');
+  perform pg_temp.expect_error($q$select public.bazar_request_recharge(p_business_id => '10000000-0000-4000-8000-000000000001', p_amount_cup => 100, p_cycle_id => 'tokens_bazr', p_note => '', p_wallet => 'bazr')$q$, '42883', 'does not exist', 'TRN-01 request_recharge v1');
+  if (select baz_credits from public.bazar_businesses where id = '10000000-0000-4000-8000-000000000001') <> 7000
+     or exists (select 1 from public.bazar_credit_ledger where business_id = '10000000-0000-4000-8000-000000000001') then raise exception 'FAIL TRN-01: v1 call had an effect'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-000000000003');
+do $$ begin
+  perform pg_temp.expect_error($q$select public.bazar_admin_apply_credit(p_business_id => '10000000-0000-4000-8000-000000000001', p_amount_cup => 100, p_cycle_id => 'tokens_bazr', p_note => '', p_request_id => null, p_wallet => 'bazr')$q$, '42883', 'does not exist', 'TRN-01 admin_apply_credit v1');
+  perform pg_temp.expect_error($q$select public.bazar_admin_set_wallets(p_business_id => '10000000-0000-4000-8000-000000000001', p_bazr => 1, p_baz => 1, p_note => 'v1')$q$, '42883', 'does not exist', 'TRN-01 admin_set_wallets v1');
+end $$;
+reset role; set local role anon;
+do $$ begin
+  perform pg_temp.expect_error($q$select public.bazar_place_order(p_business_id => '10000000-0000-4000-8000-000000000001', p_customer_name => 'Old tab', p_customer_phone => '+53 5555 0000', p_fulfillment => 'recogida', p_delivery_address => '', p_notes => '', p_items => '[{"productId":"30000000-0000-4000-8000-000000000005","title":"x","qty":1,"priceCup":0}]', p_total_cup => 0)$q$, '42883', 'does not exist', 'TRN-01 place_order v1');
+  begin perform 1 from public.bazar_businesses limit 1; raise exception 'FAIL TRN-01: v1 storefront read of bazar_businesses';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.bazar_orders) or exists (select 1 from public.bazar_wallet_operations) then raise exception 'FAIL TRN-01: v1 calls left rows'; end if;
+  raise notice 'PASS TRN-01 v1 SPA calls (consume_baz, recharge, admin credit/set, priced checkout, direct read) fail closed without effect';
+end $$;
+rollback;
+
+-- TRN-02 the previous Edge Function inserted businesses and balances directly as service_role: blocked by the database.
+begin;
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-4000-8000-0000000000e1', 'old-edge@test.invalid', now());
+set local role service_role;
+do $$ begin
+  insert into public.bazar_businesses (owner_id, slug, name, bazr_credits, baz_credits, credits_cup, active_until)
+  values ('00000000-0000-4000-8000-0000000000e1', 'old-edge-store', 'Old edge', 75000, 750000, 75000, now() + interval '750 days');
+  raise exception 'FAIL TRN-02: old Edge direct business insert accepted';
+exception when sqlstate 'PT426' then raise notice 'PASS TRN-02 direct business inserts by service_role (previous Edge) rejected; no bonus outside provisioning';
+end $$;
+reset role; set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-000000000001');
+do $$ begin
+  insert into public.bazar_businesses (owner_id, slug, name) values ('00000000-0000-4000-8000-000000000001', 'x-owner', 'x');
+  raise exception 'FAIL TRN-02: owner insert accepted';
+exception when insufficient_privilege or sqlstate 'PT426' then null;
+end $$;
+rollback;
+
+-- TRN-03 accounts auto-confirmed by the previous Edge AFTER the cutover cannot provision (no unverified business/bonus);
+-- verified accounts created after the cutover and accounts without the old marker are unaffected.
+begin;
+insert into auth.users (id, email, email_confirmed_at, created_at, raw_user_meta_data) values
+  ('00000000-0000-4000-8000-0000000000e2', 'autoconfirmed@test.invalid', now(), now(), '{"role":"bazar_merchant","full_name":"x"}'),
+  ('00000000-0000-4000-8000-0000000000e3', 'verified-later@test.invalid', now() + interval '3 minutes', now(), '{"full_name":"y","terms_version":"2026-12-01"}'),
+  ('00000000-0000-4000-8000-0000000000e4', 'old-before@test.invalid', now() - interval '20 days', now() - interval '20 days', '{"role":"bazar_merchant"}');
+update public.bazar_migration_markers set applied_at = now() - interval '1 day' where name = 'registration_v2';
+set local role authenticated; select pg_temp.as_user('00000000-0000-4000-8000-0000000000e2');
+do $$ begin
+  perform pg_temp.provision('70000000-0000-4000-8000-0000000000e2', '{"name":"Cuenta sin verificar","phone":"+53 5555 1111"}');
+  raise exception 'FAIL TRN-03: auto-confirmed old-Edge account provisioned';
+exception when insufficient_privilege then
+  if sqlerrm not like 'No pudimos verificar el correo%' then raise exception 'FAIL TRN-03: wrong error %', sqlerrm; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-0000000000e3');
+do $$ begin
+  if (pg_temp.provision('70000000-0000-4000-8000-0000000000e3', '{"name":"Cuenta verificada","phone":"+53 5555 2222"}') ->> 'baz_credits')::numeric <> 7000 then
+    raise exception 'FAIL TRN-03: verified account did not receive the standard welcome balance'; end if;
+end $$;
+select pg_temp.as_user('00000000-0000-4000-8000-0000000000e4');
+do $$ begin
+  if (pg_temp.provision('70000000-0000-4000-8000-0000000000e4', '{"name":"Cuenta antigua","phone":"+53 5555 3333"}') ->> 'id') is null then
+    raise exception 'FAIL TRN-03: pre-cutover account blocked'; end if;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.bazar_businesses where owner_id = '00000000-0000-4000-8000-0000000000e2')
+     or exists (select 1 from public.bazar_welcome_grants where owner_id = '00000000-0000-4000-8000-0000000000e2') then raise exception 'FAIL TRN-03: business or bonus for unverified account'; end if;
+  if (select count(*) from public.bazar_businesses where owner_id in ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-8000-0000000000e4')) <> 2 then raise exception 'FAIL TRN-03: legitimate accounts blocked'; end if;
+  raise notice 'PASS TRN-03 old-Edge auto-confirmed accounts after cutover rejected; verified and pre-cutover accounts provision normally';
+end $$;
+rollback;
+
+-- TRN-04 the current SPA can read the contract version (no data, no table access).
+begin; set local role anon;
+do $$ declare c jsonb := public.bazar_api_contract(); begin
+  if (c->>'contract')::int <> 2 or (c->>'min_client')::int <> 2 then raise exception 'FAIL TRN-04: contract %', c; end if;
+  begin perform 1 from public.bazar_api_contract; raise exception 'FAIL TRN-04: anon reads contract table';
+  exception when insufficient_privilege then null; end;
+  raise notice 'PASS TRN-04 contract version readable by the SPA (contract 2, min_client 2)';
 end $$;
 rollback;

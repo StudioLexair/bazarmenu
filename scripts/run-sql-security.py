@@ -269,6 +269,12 @@ def migration_safety():
     assert query('select count(*) from public.bazar_wallet_baselines') == baselines
     assert query("select count(*) from public.bazar_migration_markers where name='wallet_baseline_v1'") == '1'
     print('PASS MIG-03 drift introduced after the first run stays visible after re-applying 002 (business with and without baseline); baselines captured once', flush=True)
+    # MIG-04 (C2): a contract migration that raises min_client is not undone by re-applying 006.
+    query("update public.bazar_api_contract set contract = 3, min_client = 3")
+    sql_file(Path('infra/bazar/migrations/20261206_006_api_contract_version.sql'))
+    assert query("select public.bazar_api_contract()->>'min_client'") == '3'
+    query("update public.bazar_api_contract set contract = 2, min_client = 2")
+    print('PASS MIG-04 re-applying 006 keeps a raised client contract (min_client never lowered)', flush=True)
 
 sql_file(Path('tests/sql/bootstrap.sql'))
 sql_file(Path('infra/bazar/core-schema.sql'))
