@@ -122,3 +122,23 @@ Se restauró la copia completa del 2026-12-02 en una base local. Se ejecutó la 
 - **No se envió ningún correo** y no se cambió ninguna configuración.
 - La credencial no aparece en ningún archivo del repo ni en esta evidencia.
 - La entrega real desde Supabase Auth queda PENDIENTE DE VENTANA.
+
+## 7. CI en GitHub Actions para `8b76066879ba1ffb56745b769d4fc05028968ad1`
+
+Las ejecuciones se filtraron por el `head_sha` completo.
+
+| Workflow | Ejecución | Evento | Resultado |
+|---|---|---|---|
+| Bazar - auditoría aislada de seguridad | 46951750563 | pull_request | success (intento 2, ver nota) |
+| Bazar - auditoría aislada de seguridad | 46951862569 | workflow_dispatch (baseline) | success |
+| Bazar - calidad, dependencias y secretos (gitleaks, historial completo) | 46951750559 / 46951866549 | pull_request / workflow_dispatch | success / success |
+| Bazar - pruebas completas | 46951750630 / 46951870380 | pull_request / workflow_dispatch | success / success |
+| Bazar - E2E aislado (Supabase local desechable) | 46951750556 / 46951874246 | pull_request / workflow_dispatch | success / success |
+
+- **Job `PostgreSQL aislado - recovery`:** `PASS RST-01` … `PASS RST-11` y 0 FAIL.
+- **Job `baseline-and-unit`:** `PASS MNT-SELF`, `PASS MNT-bazarmenu` y `PASS MNT-bazar-menu-oficial`.
+- **Nota sobre el intento 1 de 46951750563:**
+  - Falló un test de UI que depende del tiempo: `BazarProductActions.test.tsx › … restores focus after deletion`, en `toHaveFocus`.
+  - Este commit no toca TypeScript ni UI. El test pasa en local (9/9) y en el intento 2, y no se ha modificado.
+  - Queda anotado como test inestable.
+- La ejecución `push` 46951733696 quedó cancelada por la regla de concurrencia del workflow (`cancel-in-progress`).
