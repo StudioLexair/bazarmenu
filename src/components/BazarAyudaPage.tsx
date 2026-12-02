@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { whatsappLink } from '../content';
+import { bazarSupportLink as whatsappLink, isOfficialBazar } from '../lib/bazarSupport';
 import {
   BAZ_PER_BAZR_RATIO,
   BAZ_STARTER_TOKENS,
@@ -76,7 +76,7 @@ export function BazarAyudaPage() {
               rel="noopener noreferrer"
               className="btn btn--ghost"
             >
-              Escribir por WhatsApp
+              {isOfficialBazar ? "Contactar soporte de Bazar" : "Escribir por WhatsApp"}
             </a>
           </div>
         </div>

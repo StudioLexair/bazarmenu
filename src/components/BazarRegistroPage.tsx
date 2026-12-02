@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
-import { whatsappLink } from '../content';
+import { bazarSupportLink as whatsappLink, isOfficialBazar } from '../lib/bazarSupport';
 import { BAZAR_CATEGORIES, type BazarCategory } from '../data/solutions';
 import {
   BAZAR_COUNTRIES,
@@ -188,7 +188,7 @@ export function BazarRegistroPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Hablar con soporte por WhatsApp
+                  {isOfficialBazar ? "Soporte oficial de Bazar" : "Hablar con soporte por WhatsApp"}
                 </a>
               </div>
 

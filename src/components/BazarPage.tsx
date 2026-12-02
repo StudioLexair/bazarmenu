@@ -128,7 +128,7 @@ export function BazarPage() {
   const allStores = useMemo(() => {
     const bySlug = new Map<string, BazarStoreItem>();
     for (const s of liveStores) bySlug.set(s.slug, s);
-    for (const s of BAZAR_INITIAL_STORES) {
+    for (const s of (import.meta.env.VITE_BAZAR_OFFICIAL === '1' ? [] : BAZAR_INITIAL_STORES)) {
       if (!bySlug.has(s.slug)) bySlug.set(s.slug, s);
     }
     return Array.from(bySlug.values());
@@ -137,7 +137,7 @@ export function BazarPage() {
   const allDemandProducts = useMemo(() => {
     const byId = new Map<string, BazarDemandProduct>();
     for (const p of liveProducts) byId.set(p.id, p);
-    for (const p of BAZAR_DEMAND_PRODUCTS) {
+    for (const p of (import.meta.env.VITE_BAZAR_OFFICIAL === '1' ? [] : BAZAR_DEMAND_PRODUCTS)) {
       if (!byId.has(p.id)) byId.set(p.id, p);
     }
     return Array.from(byId.values());

@@ -1,16 +1,14 @@
 {
-  "version": "2026.12.01-bazar-v24.0",
-  "releasedAt": "2026-12-01T21:15:00+00:00",
+  "version": "2026.12.01-bazar-v25.0",
+  "releasedAt": "2026-12-01T22:00:00+00:00",
   "mandatory": false,
-  "title": "Fotos más ligeras, mejor control",
-  "description": "Optimización adaptativa de productos, logos y portadas, con estados reales y reintento.",
+  "title": "Infraestructura oficial e independiente",
+  "description": "Bazar opera con sus propios proyectos Supabase y su propia cuenta Cloudflare.",
   "features": [
-    "Conversión local asíncrona a WebP con calidad alta y transparencia",
-    "Las fotos pequeñas ya optimizadas se conservan sin recomprimir",
-    "Fotos HD con resolución proporcional y límites de peso adaptativos",
-    "Indicador por etapas, cancelar, errores locales y reintento",
-    "Tamaño, formato, resolución y ahorro reales al preparar cada foto",
-    "Resultados obsoletos cancelados y guardado bloqueado mientras se procesa",
-    "Carga diferida de productos, portada prioritaria y decodificación asíncrona"
+    "Identidad, comercios y billetera en Supabase Core oficial",
+    "Segundo proyecto real para soporte y servicios",
+    "Diez bases D1 con funciones separadas y permisos del servidor",
+    "Despliegue independiente, sin arranque ni sincronizaciones de Studio",
+    "Migración verificada de cuentas, saldos e historial sin reinicios"
   ]
 }

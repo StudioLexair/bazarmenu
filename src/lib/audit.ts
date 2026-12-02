@@ -14,6 +14,11 @@ export async function logAdminAction(section: string, action: string, detail = '
   const sb = getSupabase();
   if (!sb) return;
   try {
+    if (import.meta.env.VITE_BAZAR_OFFICIAL === '1') {
+      const { data } = await sb.auth.getSession();
+      if (data.session) await fetch('/api/audit', { method:'POST', headers:{'content-type':'application/json',Authorization:`Bearer ${data.session.access_token}`},body:JSON.stringify({section,action,detail}) });
+      return;
+    }
     const auth = sb.auth as { getUser?: () => Promise<{ data?: { user?: { email?: string | null } } }> };
     const u = typeof auth.getUser === 'function' ? await auth.getUser().catch(() => null) : null;
     const actorEmail = u?.data?.user?.email ?? null;

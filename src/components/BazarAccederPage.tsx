@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
-import { whatsappLink } from '../content';
+import { bazarSupportLink as whatsappLink } from '../lib/bazarSupport';
 import { signInBazarMerchant, signOutBazarMerchant } from '../lib/bazar';
 import { bazarPath } from '../lib/bazarHost';
 import { getSupabase } from '../lib/supabase';

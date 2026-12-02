@@ -1,0 +1,48 @@
+{
+  "at": "2026-12-02T11:35:01.406503+00:00",
+  "source": "ywrspyrplgwxkwdboaiz",
+  "target": "fqlmqdahkximswkknddd",
+  "checks": {
+    "auth.users": {
+      "rows": 1,
+      "equal": true
+    },
+    "auth.identities": {
+      "rows": 1,
+      "equal": true
+    },
+    "public.profiles": {
+      "rows": 1,
+      "equal": true
+    },
+    "public.bazar_businesses": {
+      "rows": 1,
+      "equal": true
+    },
+    "public.bazar_store_categories": {
+      "rows": 2,
+      "equal": true
+    },
+    "public.bazar_products": {
+      "rows": 0,
+      "equal": true
+    },
+    "public.bazar_orders": {
+      "rows": 0,
+      "equal": true
+    },
+    "public.bazar_credit_ledger": {
+      "rows": 9,
+      "equal": true
+    },
+    "public.bazar_agent_settings": {
+      "rows": 0,
+      "equal": true
+    },
+    "public.bazar_wallet_exchanges": {
+      "rows": 1,
+      "equal": true
+    }
+  },
+  "source_backup_file": "bazar-migration-20261202T113505.json"
+}

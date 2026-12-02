@@ -1,0 +1,62 @@
+{
+  "name": "bazar-menu-oficial",
+  "pages_build_output_dir": "../dist-bazar",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DIRECTORY",
+      "database_name": "bazar-directory",
+      "database_id": "f9b64095-75d5-4865-bea5-d2b00a555cf0"
+    },
+    {
+      "binding": "SEARCH",
+      "database_name": "bazar-search",
+      "database_id": "42b50fce-27e4-4b85-bca0-dfdb13accfe4"
+    },
+    {
+      "binding": "ANALYTICS",
+      "database_name": "bazar-analytics",
+      "database_id": "54b16319-0620-442c-9c44-0c191b3a18dc"
+    },
+    {
+      "binding": "AUDIT",
+      "database_name": "bazar-operations",
+      "database_id": "addc247b-7fda-4865-a1db-42b320112097"
+    },
+    {
+      "binding": "NOTIFICATIONS",
+      "database_name": "bazar-notifications",
+      "database_id": "1b777935-d10e-45c6-b1e6-1dc7087d170e"
+    },
+    {
+      "binding": "AGENT_HISTORY",
+      "database_name": "bazar-agent-history",
+      "database_id": "c1a75790-2e71-4588-94d4-5d4ac8dd3129"
+    },
+    {
+      "binding": "IMPORTS",
+      "database_name": "bazar-import-jobs",
+      "database_id": "c9607264-d4a9-4da6-b8ee-7fae1ebcbef3"
+    },
+    {
+      "binding": "EXPORTS",
+      "database_name": "bazar-export-jobs",
+      "database_id": "a69d14e2-1b95-4fd7-85c3-3c9fea190898"
+    },
+    {
+      "binding": "WEBHOOKS",
+      "database_name": "bazar-webhooks",
+      "database_id": "0bbdbf9b-581a-4b09-a82e-a68b11cfbee4"
+    },
+    {
+      "binding": "ARCHIVE",
+      "database_name": "bazar-archive",
+      "database_id": "2d97b8fa-fd20-4bec-8099-35de19302f24"
+    }
+  ],
+  "vars": {
+    "CORE_URL": "https://fqlmqdahkximswkknddd.supabase.co",
+    "CORE_PUBLIC_KEY": "sb_publishable_CafVVdltoL96J5G-_67gCA_yVovuEQl",
+    "SERVICES_URL": "https://bsguhtreavrciurjkhpp.supabase.co"
+  }
+}

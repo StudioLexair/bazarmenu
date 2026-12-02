@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
-import { whatsappLink } from '../content';
+import { bazarSupportLink as whatsappLink, isOfficialBazar } from '../lib/bazarSupport';
 import { bazarPath, isStandaloneBazarHost } from '../lib/bazarHost';
 import { BazarIcon as Icon } from './BazarIcon';
 import { SiteAds } from './SiteAds';
@@ -63,7 +63,7 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
   const standalone = isStandaloneBazarHost();
   return (
     <>
-      {showAds && <SiteAds projectSlug="bazarmenu" slot="inline" />}
+      {showAds && !isOfficialBazar && <SiteAds projectSlug="bazarmenu" slot="inline" />}
 
       <footer className="bazar-footer bazar-footer--rich">
         <div className="container bazar-footer__grid">
@@ -87,7 +87,7 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
               <li><Link to={bazarPath('/acceder')}>Acceder a mi panel</Link></li>
               <li>
                 <a href={whatsappLink('Hola Studio Lexair, quiero asesoría para publicar mi negocio en el Bazar.')} target="_blank" rel="noopener noreferrer">
-                  Contacta por WhatsApp
+                  {isOfficialBazar ? 'Soporte de Bazar' : 'Contacta por WhatsApp'}
                 </a>
               </li>
               <li><Link to={bazarPath('/ayuda')}>Créditos de permanencia</Link></li>
@@ -100,7 +100,7 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
               <li><Link to={bazarPath('/ayuda')}>Guía para gestionar tu negocio</Link></li>
               <li><Link to="/condiciones">Condiciones del servicio</Link></li>
               <li>
-                {standalone ? (
+                {isOfficialBazar ? <Link to="/soporte">Soporte oficial de Bazar</Link> : standalone ? (
                   <a href="https://studiolexair.ddns.net/" target="_blank" rel="noopener noreferrer">
                     Desarrollado por Studio Lexair
                   </a>
@@ -123,12 +123,12 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
         href={whatsappLink('Hola Yolexis, quiero publicar mi tienda en Bazar.')}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Escribir a Bazar por WhatsApp"
+        aria-label={isOfficialBazar ? "Contactar soporte de Bazar" : "Escribir a Bazar por WhatsApp"}
       >
-        <Icon name="whatsapp" size={22} /> <span className="wa-float__label">WhatsApp</span>
+        <Icon name={isOfficialBazar ? "mail" : "whatsapp"} size={22} /> <span className="wa-float__label">{isOfficialBazar ? "Soporte" : "WhatsApp"}</span>
       </a>
 
-      {showAds && <SiteAds projectSlug="bazarmenu" slot="floating" />}
+      {showAds && !isOfficialBazar && <SiteAds projectSlug="bazarmenu" slot="floating" />}
     </>
   );
 }

@@ -11,3 +11,7 @@ coverage/
 # Documentación interna (no se publica)
 documentacion studiolexair.zip
 .vercel
+
+# Bazar official deployment artifacts; credentials are never stored in the repo.
+dist-bazar/
+bazar-app/.wrangler/
