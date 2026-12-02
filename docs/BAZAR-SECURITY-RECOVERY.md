@@ -199,7 +199,7 @@ Nueva firma `bazar_place_order(..., p_items jsonb, p_request_id uuid) → jsonb`
 
 **Orden de despliegue:**
 1. Publicar la SPA y la Edge Function de esta rama. Mientras la base no esté migrada, la SPA nueva **no funciona** en panel, pedidos ni billetera, porque llama a RPC que aún no existen.
-2. Aplicar 001→006 inmediatamente después, en la misma ventana corta.
+2. Aplicar 001→007 inmediatamente después, en la misma ventana corta.
 
 ### 7.2 Pasos
 1. Revisar y aprobar el PR. No fusionar sin revisar §5.
@@ -216,11 +216,12 @@ Nueva firma `bazar_place_order(..., p_items jsonb, p_request_id uuid) → jsonb`
    4. `20261204_004_images_pagination.sql`: solo columnas, índices, trigger y función aditivos.
    5. `20261205_005_owner_writes_via_rpc.sql`: escrituras del dueño solo por RPC.
    6. `20261206_006_api_contract_version.sql`: versión del contrato cliente/API.
+   7. `20261207_007_views_cap_legacy_cleanup.sql`: tope de visitas por tienda y minuto (L-06). Repara el stock negativo heredado, dejándolo en 0 con registro en `bazar_data_repairs`, y valida los checks de 001 (L-07). **Modifica datos reales de stock**: revisar antes con `select id, stock_qty from bazar_products where stock_qty < 0`.
 6. Verificar:
    - `psql -f infra/bazar/verify-security-invariants.sql` → `BAZAR SECURITY INVARIANTS OK`;
    - `select * from bazar_wallet_reconciliation() where drift <> 0` (como admin) → 0 filas;
    - saldos iguales a los anotados.
-7. Opcional, tras limpiar datos: `alter table bazar_products validate constraint bazar_products_stock_nonnegative;` y lo mismo para `bazar_products_price_nonnegative`.
+7. Los checks de stock y precio quedan validados por 007, así que ya no hace falta un paso manual.
 
 ## 8. Recuperación ante incidentes (solo hacia delante)
 > **Prohibido** «revertir» restaurando políticas, grants o funciones desde `infra/bazar/core-schema.sql` o desde migraciones históricas.
@@ -242,16 +243,16 @@ Primero hay que clasificar el incidente:
 | **B. Fallo al aplicar una migración** | `psql` aborta. Cada migración es una transacción, así que no queda nada a medias | Corregir el error y **reaplicar** desde esa migración. Todas son reaplicables (MIG-02). Si el fallo viene de datos heredados (p. ej. stock negativo), corregir primero esos datos con una migración correctiva revisada | **No** |
 | **C. Error lógico tras migrar** | Una regla de negocio está mal, pero los controles de seguridad están intactos (invariantes OK) | **Migración correctiva hacia delante** (`2026MMDD_NNN_fix_*.sql`), revisada y probada en PostgreSQL local con `scripts/run-sql-security.py recovery` + invariantes. Nunca se edita la base a mano | **No** |
 | **D. Corrupción de datos** | Saldos o ledger incoherentes (`drift <> 0`, `chain_breaks > 0`), filas borradas o alteradas | 1) Pausar las escrituras. 2) Acotar el alcance con la conciliación y `bazar_wallet_operations`. 3) Si la corrección puede expresarse como operaciones auditadas (ajuste admin con `operation_id`), usar una **migración o operaciones correctivas** que dejen rastro en el ledger. 4) Solo si la pérdida no se puede reconstruir: **restauración desde copia** (siguiente bloque) | Solo como último recurso |
-| **E. Controles de seguridad degradados** | `verify-security-invariants.sql` falla (RLS desactivado, grants públicos, función insegura) | **Reaplicar 001→006 en orden** sobre la base actual. Esto rehabilita RLS, revoca los grants indebidos, elimina las funciones inseguras y vuelve a dejar exactamente los mismos grants, políticas y funciones, sin tocar saldos (REC-02). Investigar el origen | **No** |
+| **E. Controles de seguridad degradados** | `verify-security-invariants.sql` falla (RLS desactivado, grants públicos, función insegura) | **Reaplicar 001→007 en orden** sobre la base actual. Esto rehabilita RLS, revoca los grants indebidos, elimina las funciones inseguras y vuelve a dejar exactamente los mismos grants, políticas y funciones, sin tocar saldos (REC-02). Investigar el origen | **No** |
 
 **Restauración desde copia (solo en el caso D, con autorización de Studio Lexair):**
 1. Restaurar primero en una base **local o desechable** con `pg_restore` **con privilegios** (sin `--no-privileges` ni `--no-acl`).
-2. Si la copia es anterior a esta rama, aplicar 001→006 encima.
+2. Si la copia es anterior a esta rama, aplicar 001→007 encima.
 3. Ejecutar `verify-security-invariants.sql` y la conciliación. Solo si ambos dan OK y 0 filas, restaurar en el proyecto.
 4. Después, volver a ejecutar los invariantes y la conciliación en el proyecto. Una restauración sin ACL deja los invariantes en FAIL (REC-03) y **no** se da por terminada.
 
 **Pruebas que respaldan este procedimiento** (`scripts/run-sql-security.py`):
 - **REC-01:** los invariantes pasan tras las migraciones.
 - **NEG-02:** los invariantes fallan sobre el esquema original.
-- **REC-02:** se simula la antigua «reversión»: RLS desactivado, lectura anónima, `TRUNCATE`, escrituras del dueño, `consume_baz` con importe del cliente, `search_path` mutable y RPC admin para anon. Todo se detecta. Reaplicar 001→006 deja grants, políticas y funciones idénticos, los saldos iguales y 0 drift.
+- **REC-02:** se simula la antigua «reversión»: RLS desactivado, lectura anónima, `TRUNCATE`, escrituras del dueño, `consume_baz` con importe del cliente, `search_path` mutable y RPC admin para anon. Todo se detecta. Reaplicar 001→007 deja grants, políticas y funciones idénticos, los saldos iguales y 0 drift.
 - **REC-03:** `pg_dump`/`pg_restore` con privilegios conserva todo; sin privilegios, se detecta.

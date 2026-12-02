@@ -61,7 +61,7 @@ jobs:
         run: |
           supabase status -o env | grep -E '^(API_URL|DB_URL|ANON_KEY|SERVICE_ROLE_KEY|INBUCKET_URL|MAILPIT_URL|LOCAL_SMTP_URL)=' | sed 's/"//g' >> "$GITHUB_ENV"
           supabase status -o env | grep -oE '^[A-Z_]+=' | tr '\n' ' '
-      - name: Aplicar esquema canónico y migraciones 001→006 (dos veces, idempotentes)
+      - name: Aplicar esquema canónico y migraciones 001→007 (dos veces, idempotentes)
         run: |
           psql "$DB_URL" --no-psqlrc -v ON_ERROR_STOP=1 -q -f infra/bazar/core-schema.sql
           for pass in 1 2; do

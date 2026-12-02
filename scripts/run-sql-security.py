@@ -205,6 +205,23 @@ select pg_sleep(1); commit;"""
     query("delete from public.bazar_order_events; delete from public.bazar_orders; "
           "update public.bazar_order_limits set max_orders_per_phone=5, max_orders_per_business=60 where scope='global'")
 
+def view_concurrency():
+    # VIEW-02: 8 sessions x 10 simultaneous views against a cap of 25 per minute -> exactly 25 counted.
+    query("update public.bazar_view_limits set per_minute = 25; delete from public.bazar_view_windows")
+    before = int(query(f"select views_count from public.bazar_businesses where id='{BIZ}'"))
+    def one(_):
+        script = "begin; set local role anon; select pg_sleep(0.2);\n" + "select public.bazar_increment_view('test-store-one');\n" * 10 + "commit;"
+        subprocess.run(PSQL + ['-Atq'], input=script, capture_output=True, text=True, check=True)
+    threads = [threading.Thread(target=one, args=(i,)) for i in range(8)]
+    [t.start() for t in threads]; [t.join() for t in threads]
+    after = int(query(f"select views_count from public.bazar_businesses where id='{BIZ}'"))
+    if query("select count(distinct window_start) from public.bazar_view_windows") == '1':
+        assert after - before == 25, (before, after)
+    else:  # the run crossed a minute boundary: each window is capped independently
+        assert after - before <= 50, (before, after)
+    query("update public.bazar_view_limits set per_minute = 30; delete from public.bazar_view_windows")
+    print(f'PASS VIEW-02 80 concurrent anonymous views vs cap 25/min: {after - before} counted (atomic cap)', flush=True)
+
 def slug_vectors():
     # SLUG-01 (L-01): SQL slug equals the shared golden vectors under every available collation (locale independent).
     vectors = json.loads((root / 'tests/fixtures/slug-vectors.json').read_text(encoding='utf-8'))
@@ -324,7 +341,7 @@ def recovery_procedure():
     assert money_snapshot() == money_before
     rec = session(ADMIN, "select count(*) from public.bazar_wallet_reconciliation() where drift <> 0 or chain_breaks <> 0")
     assert rec['rc'] == 0 and rec['out'].splitlines()[-1].strip() == '0', rec
-    print('PASS REC-02 unsafe rollback (RLS off, anon read, TRUNCATE, owner writes, client-amount function, mutable search_path, anon admin RPC) is detected; forward recovery 001..006 restores identical grants/policies/functions; balances unchanged; 0 drift', flush=True)
+    print('PASS REC-02 unsafe rollback (RLS off, anon read, TRUNCATE, owner writes, client-amount function, mutable search_path, anon admin RPC) is detected; forward recovery 001..007 restores identical grants/policies/functions; balances unchanged; 0 drift', flush=True)
 
     # REC-03: a backup restore keeps RLS and privileges only when ACLs are restored; restoring without them is detected.
     restore_db = 'bazar_security_ci_restore'
@@ -357,6 +374,7 @@ if mode == 'baseline':
     assert not ok and 'I-02 anon can SELECT bazar_businesses' in out, ('invariants did not detect the original schema', out[-2000:])
     print('PASS NEG-02 security invariants script fails on the original schema', flush=True)
 else:
+    sql_file(Path('tests/sql/legacy-data.sql'))
     migrations = sorted((root / 'infra/bazar/migrations').glob('*.sql'))
     for path in migrations:
         sql_file(path.relative_to(root))
@@ -368,6 +386,7 @@ else:
     wallet_concurrency()
     registration_concurrency()
     order_limit_concurrency()
+    view_concurrency()
     slug_vectors()
     migration_safety()
     recovery_procedure()

@@ -18,7 +18,8 @@ begin
   -- I-02 anon never reads private tables (public data only through bazar_public_businesses and policies).
   for r in select t from unnest(array['bazar_businesses', 'bazar_orders', 'bazar_credit_ledger', 'bazar_wallet_operations',
                                       'bazar_agent_settings', 'bazar_wallet_exchanges', 'bazar_order_events', 'bazar_order_limits',
-                                      'bazar_wallet_baselines', 'bazar_function_grants', 'bazar_api_contract', 'profiles']) t
+                                      'bazar_wallet_baselines', 'bazar_function_grants', 'bazar_api_contract', 'bazar_view_windows',
+                                      'bazar_view_limits', 'bazar_data_repairs', 'profiles']) t
             where to_regclass('public.' || t) is not null and has_table_privilege('anon', 'public.' || t, 'SELECT') loop
     v := v || format('I-02 anon can SELECT %s', r.t);
   end loop;

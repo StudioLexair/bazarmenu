@@ -1092,3 +1092,48 @@ do $$ declare c jsonb := public.bazar_api_contract(); begin
   raise notice 'PASS TRN-04 contract version readable by the SPA (contract 2, min_client 2)';
 end $$;
 rollback;
+
+-- ===========================================================================
+-- L-06 view counter cap, L-07 legacy cleanup
+-- ===========================================================================
+-- VIEW-01 anonymous view inflation is capped per store and minute; unknown slugs are ignored; other stores unaffected.
+begin;
+update public.bazar_view_limits set per_minute = 5;
+delete from public.bazar_view_windows;
+create temp table v0 as select id, views_count from public.bazar_businesses;
+grant select on v0 to anon;
+set local role anon;
+do $$ begin
+  for i in 1..40 loop perform public.bazar_increment_view('test-store-one'); end loop;
+  perform public.bazar_increment_view('TEST-STORE-TWO ');
+  perform public.bazar_increment_view('no-such-store');
+  perform public.bazar_increment_view(null);
+end $$;
+reset role;
+do $$ begin
+  if (select b.views_count - v0.views_count from public.bazar_businesses b join v0 using (id) where id = '10000000-0000-4000-8000-000000000001') <> 5 then
+    raise exception 'FAIL VIEW-01: cap not applied'; end if;
+  if (select b.views_count - v0.views_count from public.bazar_businesses b join v0 using (id) where id = '10000000-0000-4000-8000-000000000002') <> 1 then
+    raise exception 'FAIL VIEW-01: other store not counted independently'; end if;
+  if (select sum(b.views_count - v0.views_count) from public.bazar_businesses b join v0 using (id)) <> 6 then raise exception 'FAIL VIEW-01: unexpected increments'; end if;
+  raise notice 'PASS VIEW-01 40 anonymous views in one minute counted as 5 (cap); other store counted separately; unknown/null slug ignored';
+end $$;
+set local role anon;
+do $$ begin
+  begin perform 1 from public.bazar_view_windows; raise exception 'FAIL VIEW-01: anon reads view windows'; exception when insufficient_privilege then null; end;
+  begin update public.bazar_view_limits set per_minute = 10000; raise exception 'FAIL VIEW-01: anon changes the cap'; exception when insufficient_privilege then null; end;
+end $$;
+rollback;
+
+-- STOCK-01 legacy negative stock repaired once with an audit trail; checks validated; stock never negative.
+do $$ begin
+  if (select stock_qty from public.bazar_products where id = '30000000-0000-4000-8000-0000000000f1') <> 0 then raise exception 'FAIL STOCK-01: negative stock not repaired'; end if;
+  if (select count(*) from public.bazar_data_repairs where row_id = '30000000-0000-4000-8000-0000000000f1') <> 1 then
+    raise exception 'FAIL STOCK-01: repairs not logged exactly once (migrations ran twice)'; end if;
+  if exists (select 1 from public.bazar_data_repairs where row_id = '30000000-0000-4000-8000-0000000000f1' and (old_value <> '-2' or new_value <> '0')) then raise exception 'FAIL STOCK-01: audit values'; end if;
+  if exists (select 1 from pg_constraint where conname in ('bazar_products_stock_nonnegative', 'bazar_products_price_nonnegative') and not convalidated) then
+    raise exception 'FAIL STOCK-01: checks not validated'; end if;
+  begin update public.bazar_products set stock_qty = -1 where id = '30000000-0000-4000-8000-0000000000f1'; raise exception 'FAIL STOCK-01: negative stock accepted';
+  exception when check_violation then null; end;
+  raise notice 'PASS STOCK-01 legacy stock -2 -> 0, logged once in bazar_data_repairs; both checks validated; negative stock rejected';
+end $$;
