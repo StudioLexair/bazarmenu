@@ -13,7 +13,7 @@ import { createClient } from '@supabase/supabase-js';
 const API = process.env.API_URL ?? '';
 const ANON = process.env.ANON_KEY ?? '';
 const SERVICE = process.env.SERVICE_ROLE_KEY ?? '';
-const MAIL = process.env.INBUCKET_URL ?? process.env.MAILPIT_URL ?? '';
+const MAIL = process.env.INBUCKET_URL || process.env.MAILPIT_URL || process.env.LOCAL_SMTP_URL || '';
 for (const [name, url] of [['API_URL', API], ['INBUCKET_URL', MAIL]]) {
   assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/, `${name} must be a local URL (never production)`);
 }

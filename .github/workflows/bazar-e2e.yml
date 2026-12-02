@@ -34,6 +34,9 @@ jobs:
       - name: Configurar stack local (confirmación de correo obligatoria; sin proyecto remoto)
         run: |
           supabase init --force
+          # CLI >= 3.4 writes config.jsonc; keep the documented TOML format for the edits below.
+          if [ ! -f supabase/config.toml ]; then supabase config convert --to toml; fi
+          ls supabase
           python3 - <<'PY'
           import re, pathlib
           p = pathlib.Path('supabase/config.toml'); s = p.read_text()
@@ -56,7 +59,7 @@ jobs:
         run: supabase start -x studio,imgproxy,realtime,storage-api,logflare,vector
       - name: Exportar URLs y claves locales desechables
         run: |
-          supabase status -o env | grep -E '^(API_URL|DB_URL|ANON_KEY|SERVICE_ROLE_KEY|INBUCKET_URL|MAILPIT_URL)=' | sed 's/"//g' >> "$GITHUB_ENV"
+          supabase status -o env | grep -E '^(API_URL|DB_URL|ANON_KEY|SERVICE_ROLE_KEY|INBUCKET_URL|MAILPIT_URL|LOCAL_SMTP_URL)=' | sed 's/"//g' >> "$GITHUB_ENV"
           supabase status -o env | grep -oE '^[A-Z_]+=' | tr '\n' ' '
       - name: Aplicar esquema canónico y migraciones 001→004 (dos veces, idempotentes)
         run: |
