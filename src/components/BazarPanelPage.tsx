@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import QRCode from 'qrcode';
 import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
-import { formatCup } from '../data/repo';
-import { BAZAR_CATEGORIES, type BazarCategory } from '../data/solutions';
+import { formatCup } from '../lib/formatCup';
+import { BAZAR_CATEGORIES, type BazarCategory } from '../data/bazarCategories';
 import {
   BAZ_ACTION_COSTS,
   BAZAR_COUNTRIES,

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { bazarSupportLink as whatsappLink, isOfficialBazar } from '../lib/bazarSupport';
-import { BAZAR_CATEGORIES, type BazarCategory } from '../data/solutions';
+import { BAZAR_CATEGORIES, type BazarCategory } from '../data/bazarCategories';
 import {
   BAZAR_COUNTRIES,
   CUBA_PROVINCES,

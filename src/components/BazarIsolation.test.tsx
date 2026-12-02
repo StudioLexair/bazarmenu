@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { BazarFooter } from './BazarChrome';
 import { BazarLegalPage } from './BazarLegalPage';
 import { isStandaloneBazarHost } from '../lib/bazarHost';
-import { syncRoutePwaContext } from '../pwa';
+import { syncRoutePwaContext } from '../lib/bazarPwa';
 
 describe('Bazar standalone branding and PWA isolation', () => {
   it('recognizes only the production hosts and genuine Pages previews', () => {

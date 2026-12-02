@@ -1,6 +1,6 @@
 import { getSupabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './supabase';
 import { bazarExternalUrl } from './bazarHost';
-import type { BazarCategory } from '../data/solutions';
+import type { BazarCategory } from '../data/bazarCategories';
 
 export const BAZAR_FN_URL = `${SUPABASE_URL}/functions/v1/bazar-merchant`;
 

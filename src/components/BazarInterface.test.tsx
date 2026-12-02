@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { BAZAR_CATEGORIES } from '../data/solutions';
+import { BAZAR_CATEGORIES } from '../data/bazarCategories';
 import { BazarPage } from './BazarPage';
 import { BAZAR_ICON_PATHS, BazarIcon } from './BazarIcon';
 import { PATHS } from './Icon';
@@ -10,7 +10,6 @@ vi.mock('../lib/bazar', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/bazar')>(),
   fetchActiveBazarDirectory: vi.fn(async () => ({ businesses: [], featuredProducts: [] })),
 }));
-vi.mock('./SiteAds', () => ({ SiteAds: () => null }));
 const page = () => render(<MemoryRouter><BazarPage /></MemoryRouter>);
 describe('Bazar v19 iconography and stable discovery controls', () => {
   it('gives every category a real icon, on a consistent decorative SVG grid', () => {

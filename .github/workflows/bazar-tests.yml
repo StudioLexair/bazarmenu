@@ -80,6 +80,26 @@ jobs:
         run: npm ci
       - name: Instalar navegador y bibliotecas del runner
         run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Compilar y comprobar el código nuevo en el navegador del runner
+        env:
+          BAZAR_QA_URL: http://localhost:4173
+          BAZAR_QA_MODE: local
+          BAZAR_BROWSER: ${{ matrix.browser }}
+        run: |
+          npm run build:bazar
+          mkdir -p ci-results
+          npm run preview > /tmp/bazarmenu-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          node --input-type=module <<'NODE'
+          for (let attempt=0; attempt<60; attempt++) {
+            try { const response=await fetch('http://localhost:4173'); if(response.ok)process.exit(0); } catch {}
+            await new Promise(resolve=>setTimeout(resolve,1000));
+          }
+          throw new Error('El preview del build no inició');
+          NODE
+          set -o pipefail
+          node tests/e2e/bazar-canonical.mjs | tee ci-results/built-browser.json
       - name: Verificar producción sin modificar cuentas ni saldos
         env:
           BAZAR_QA_URL: https://${{ matrix.host }}

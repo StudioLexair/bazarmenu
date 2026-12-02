@@ -1,6 +1,6 @@
 import { lazy, type ComponentType } from 'react';
 
-const RELOAD_KEY = 'lexair_chunk_reload_at';
+const RELOAD_KEY = 'bazarmenu_chunk_reload_at';
 const RELOAD_COOLDOWN_MS = 15_000;
 
 export function isChunkLoadError(err: unknown): boolean {
@@ -15,7 +15,7 @@ export async function clearServiceWorkerCachesAndReload(): Promise<void> {
   try {
     if ('caches' in window) {
       const keys = await window.caches.keys();
-      await Promise.all(keys.filter((k) => k.startsWith('studio-lexair-')).map((k) => window.caches.delete(k)));
+      await Promise.all(keys.filter((k) => k.startsWith('bazar-')).map((k) => window.caches.delete(k)));
     }
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();

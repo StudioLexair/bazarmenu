@@ -2,12 +2,10 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import {
   BAZAR_CATEGORIES,
-  BAZAR_DEMAND_PRODUCTS,
-  BAZAR_INITIAL_STORES,
   type BazarCategory,
   type BazarDemandProduct,
   type BazarStoreItem,
-} from '../data/solutions';
+} from '../data/bazarCategories';
 import { fetchActiveBazarDirectory, publicStoreUrl } from '../lib/bazar';
 import { bazarPath } from '../lib/bazarHost';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
@@ -115,7 +113,7 @@ export function BazarPage() {
         setLiveProducts(mappedProducts);
       })
       .catch(() => {
-        // Keep the bundled directory usable if live data is temporarily unavailable.
+        // No se muestran comercios de demostración si falla la conexión.
       })
       .finally(() => {
         if (mounted) setLoadingLive(false);
@@ -128,18 +126,12 @@ export function BazarPage() {
   const allStores = useMemo(() => {
     const bySlug = new Map<string, BazarStoreItem>();
     for (const s of liveStores) bySlug.set(s.slug, s);
-    for (const s of (import.meta.env.VITE_BAZAR_OFFICIAL === '1' ? [] : BAZAR_INITIAL_STORES)) {
-      if (!bySlug.has(s.slug)) bySlug.set(s.slug, s);
-    }
     return Array.from(bySlug.values());
   }, [liveStores]);
 
   const allDemandProducts = useMemo(() => {
     const byId = new Map<string, BazarDemandProduct>();
     for (const p of liveProducts) byId.set(p.id, p);
-    for (const p of (import.meta.env.VITE_BAZAR_OFFICIAL === '1' ? [] : BAZAR_DEMAND_PRODUCTS)) {
-      if (!byId.has(p.id)) byId.set(p.id, p);
-    }
     return Array.from(byId.values());
   }, [liveProducts]);
 

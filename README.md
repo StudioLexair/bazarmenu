@@ -1,77 +1,70 @@
-# Bazar Menu
+# Bazarmenu
 
-[![Pruebas de Bazar](https://github.com/StudioLexair/bazarmenu/actions/workflows/bazar-tests.yml/badge.svg)](https://github.com/StudioLexair/bazarmenu/actions/workflows/bazar-tests.yml)
+[![Pruebas](https://github.com/StudioLexair/bazarmenu/actions/workflows/bazar-tests.yml/badge.svg)](https://github.com/StudioLexair/bazarmenu/actions/workflows/bazar-tests.yml)
 
-Código completo e historial de los avances de Bazar, conservados desde el repositorio de origen StudioLexair. La aplicación publicada utiliza una entrada, compilación, autenticación y bases de datos independientes de Studio y StockDesk.
+Aplicación independiente para descubrir negocios, publicar catálogos, gestionar productos y pedidos, administrar billeteras BAZR/BAZ y trabajar con el Modo Agente.
 
-- **Sitio principal:** https://bazarmenu.pages.dev
-- **Dominio No-IP:** https://bazarmenu.ddns.net (CNAME al sitio principal, activo en Cloudflare Pages)
-- **Repositorio:** https://github.com/StudioLexair/bazarmenu
+- **Aplicación:** https://bazarmenu.pages.dev
+- **Dominio No-IP:** https://bazarmenu.ddns.net
+- **Repositorio público:** https://github.com/StudioLexair/bazarmenu
+
+## Solo Bazar
+
+Este árbol de código contiene exclusivamente Bazarmenu. No incluye Lexair Download, StockDesk, el sitio corporativo, bots Telegram, el editor de catálogos de otras aplicaciones, APKs ni sus portfolios. Los pequeños componentes visuales reutilizados forman parte de las dependencias reales de Bazar. Se conserva la atribución del desarrollador.
 
 ## Pruebas en GitHub Actions
 
-La ejecución habitual de pruebas y compilaciones se realiza en [GitHub Actions](https://github.com/StudioLexair/bazarmenu/actions/workflows/bazar-tests.yml), no en el espacio de trabajo de Arena. Se activa con cada push o pull request a `main`, y manualmente mediante **Run workflow**.
+[Acceder a las ejecuciones](https://github.com/StudioLexair/bazarmenu/actions/workflows/bazar-tests.yml). El workflow se activa con push o pull request a `main`, y manualmente mediante **Run workflow**.
 
-Incluye comprobación TypeScript, toda la suite Vitest, compilación independiente y aislamiento del artefacto, más pruebas de navegador de solo lectura con Chromium y Firefox sobre ambos dominios públicos. Los resultados se conservan como artefactos durante 7 días. No requiere secretos de producción ni despliega cambios.
+- TypeScript y todas las pruebas unitarias/de integración de Bazar, sin conexión a cuentas reales.
+- Compilación independiente y comprobación de ausencia de backends ajenos.
+- Chromium y Firefox: prueba del **build recién generado dentro del runner**, más comprobaciones de solo lectura de ambos dominios públicos.
+- Resultados como artefactos durante 7 días, sin secretos de producción ni despliegue automático.
 
-Las pruebas históricas de interfaz del editor Studio no se ejecutan contra Bazar: sus rutas `/editor` están bloqueadas intencionalmente. La suite unitaria completa del repositorio sí se ejecuta sin filtrar.
+Las suites de aplicaciones retiradas se eliminan junto con esas aplicaciones; no se cuentan como cobertura de Bazar.
 
-## Desarrollo y comandos de referencia
+## Comandos
 
-Requiere Node.js 20.19 o superior.
+Requiere Node.js 22 (mínimo admitido 20.19).
 
 ```sh
 npm ci
+npm run dev           # Bazar en desarrollo
 npm run typecheck
-npm test
-npm run build:bazar
+npm test              # suite exclusiva de Bazar
+npm run build         # artefacto dist-bazar/
+npm run build:bazar   # alias de build
+npm run preview      # preview de Bazar
 ```
 
-La compilación independiente está en `dist-bazar/` (no se versiona). No usar `npm run build` para publicar Bazar: ese comando conserva la compilación histórica de Studio.
+La política de trabajo es ejecutar las verificaciones en Actions; los comandos anteriores documentan cómo reproducirlas.
 
-Prueba de navegador de solo lectura:
-
-```sh
-BAZAR_QA_URL=https://bazarmenu.pages.dev node tests/e2e/bazar-canonical.mjs
-BAZAR_QA_URL=https://bazarmenu.ddns.net node tests/e2e/bazar-canonical.mjs
-```
-
-## Estructura principal
+## Estructura
 
 | Ruta | Contenido |
 |---|---|
-| `src/bazar-main.tsx` | Entrada y rutas independientes de Bazar |
-| `src/components/Bazar*` | Directorio, registro, acceso, panel, billetera, administración y tiendas |
-| `src/lib/bazar*` | Lógica de negocio, saldos, agente, productos, borradores y soporte |
-| `bazar-app/` | HTML, Pages Functions y configuración de infraestructura |
-| `vite.config.bazar.ts` | Compilación sin arranque ni sincronizaciones de Studio |
-| `supabase/functions/bazar-merchant/` | Registro y creación de negocios en el núcleo oficial |
-| `infra/bazar/` | Esquemas SQL, identidades públicas de infraestructura y verificaciones de migración |
-| `scripts/deploy-bazar.mjs` | Despliegue reproducible al proyecto `bazarmenu` |
-| `docs/BAZAR-DEPLOYMENT.md` | Arquitectura, requisitos, verificación y reversión |
+| `src/bazar-main.tsx` | Entrada y rutas de Bazar |
+| `src/components/Bazar*` | Directorio, registro, acceso, panel, billetera, administración, fotos y vitrinas |
+| `src/admin/` | Administración y notificaciones de Bazar |
+| `src/data/bazarCategories.ts` | Categorías y tipos del directorio |
+| `src/lib/` | Negocio, saldos, agente, imágenes, borradores y soporte |
+| `src/bazar-*.css` | Estilos de Bazar y base visual necesaria |
+| `bazar-app/` | HTML, Pages Functions y configuraciones de despliegue |
+| `public/` | Logos, manifiesto y notas de versión de Bazar |
+| `supabase/functions/bazar-merchant/` | Registro, negocios y proxy del agente |
+| `infra/bazar/` | Esquemas, identidades de infraestructura y comprobaciones sin datos personales |
+| `scripts/deploy-bazar.mjs` | Publicación explícita de Bazar |
+| `docs/BAZAR-DEPLOYMENT.md` | Operación, arquitectura y reversión |
 
-## Infraestructura
+## Publicación e infraestructura
 
-- **Core:** `bazar-menu-core` — identidad, perfiles, negocios, categorías, productos, pedidos, billetera y libro de movimientos.
-- **Servicios:** `bazar-menu-servicios` — soporte, incorporación y eventos; tablas no expuestas al cliente.
-- **10 bases D1:** pertenecen a la cuenta oficial de Bazar. Auditoría y estado se consultan desde Pages mediante un enlace servidor a servidor con autorización del administrador.
-- **R2:** no activado; no se presupone almacenamiento ni facturación adicional.
+Core oficial: identidad, negocios, pedidos, billeteras y libro de movimientos. Servicios oficial: soporte e incorporación. Diez D1 en la cuenta de datos de Bazar, accesibles desde los endpoints administrativos mediante relay autenticado de servidor a servidor.
 
-Para conservar exactamente `bazarmenu.pages.dev`, ese proyecto permanece en la cuenta Cloudflare que posee el nombre. Su aplicación utiliza los Supabase oficiales nuevos. `bazar-menu-oficial.pages.dev` se conserva como endpoint secundario y de acceso a D1, **no como URL principal que se deba compartir**.
-
-## Publicación
-
-Configura las variables del servidor y las credenciales en el entorno siguiendo `docs/BAZAR-DEPLOYMENT.md`. Nunca se guardan tokens ni claves privadas en Git.
+Se conserva el proyecto Pages que posee `bazarmenu.pages.dev` para no romper el CNAME de No-IP. El proyecto secundario `bazar-menu-oficial` sirve el acceso a D1; no es el enlace público principal. R2 continúa sin activarse.
 
 ```sh
-# Vista previa por defecto
-node scripts/deploy-bazar.mjs
-# Producción, solo después de verificar la vista previa
-node scripts/deploy-bazar.mjs --production
+node scripts/deploy-bazar.mjs                 # vista previa
+node scripts/deploy-bazar.mjs --production    # publicación explícita
 ```
 
-## Historial y datos
-
-Se conserva el historial Git anterior, así como el código compartido histórico, para no perder ningún avance. La documentación original de Studio está en `docs/README-STUDIO-LEGACY.md`. La presencia de ese código no implica que se ejecute en la compilación independiente de Bazar.
-
-El repositorio contiene código, esquemas y comprobaciones sin datos personales. Los respaldos de clientes, contraseñas, tokens, sesiones y claves de servicio quedan fuera de Git. Los saldos reales se migraron sin reiniciarlos; las cuentas temporales usadas para QA se eliminaron tras las pruebas.
+Consultar `docs/BAZAR-DEPLOYMENT.md` antes de publicar. No repetir migraciones históricas ni reimportar balances a ciegas. Los tokens y respaldos privados quedan fuera del repositorio.

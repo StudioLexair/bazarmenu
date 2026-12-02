@@ -42,7 +42,7 @@ Supabase core: `site_url=https://bazarmenu.pages.dev`, redirecciones autorizadas
 
 ## Despliegue reproducible
 
-Instalar dependencias y ejecutar `npm run typecheck`, `npm test`, `npm run build:bazar`.
+Ejecutar las verificaciones mediante GitHub Actions: TypeScript, suite completa de Bazar, build y navegador del build nuevo. Los comandos equivalentes son `npm run typecheck`, `npm test` y `npm run build:bazar`.
 
 Inyectar mediante un entorno seguro:
 
@@ -56,7 +56,7 @@ node scripts/deploy-bazar.mjs --production    # rama de producción main
 
 El script prepara temporalmente una carpeta con un `wrangler.jsonc` estándar para evitar mezclar configuraciones de cuentas. No escribe tokens ni claves privadas. `--skip-build` reutiliza el artefacto existente y solo debe usarse si se ha comprobado que corresponde al código actual.
 
-Este repositorio conserva toda la fuente heredada; el comando de publicación solo incluye la entrada independiente de Bazar. No publica Studio ni StockDesk. La subida del código a GitHub no configura por sí sola un despliegue automático: actualmente la publicación es explícita mediante Wrangler.
+Este repositorio contiene únicamente la aplicación Bazar y sus dependencias reales; los comandos `build` y `build:bazar` compilan esa única aplicación. No publica Studio ni StockDesk. La subida del código a GitHub no configura por sí sola un despliegue automático: actualmente la publicación es explícita mediante Wrangler.
 
 ## Verificación del cambio
 
@@ -69,7 +69,7 @@ Producción verificada: despliegue `4ce54963-c0ac-407f-ab0a-cf4951adccc9`.
 - Borradores nuevos/editados, recuperación, descarte y edición sin conexión correctos; sin publicación ni débitos.
 - API de infraestructura: 10/10 D1 listas, core y servicios accesibles; comerciante sin permiso de administración.
 - Soporte restringido al propietario y auditoría en D1 oficial comprobados en producción.
-- 581 pruebas en 74 archivos, comprobación TypeScript y compilación correctas.
+- La validación anterior a la poda del código compartido aprobó 581 pruebas en 74 archivos. La suite actual conserva las pruebas de Bazar, no las de aplicaciones retiradas; consultar el conteo y resultado de la ejecución actual en Actions.
 - Paridad final de datos reales en `infra/bazar/cutover-checks.json`; cuentas y fixtures de QA eliminados.
 
 Las pruebas de disponibilidad del slug en `tests/e2e/bazar-canonical.mjs` no registran usuarios ni alteran datos.

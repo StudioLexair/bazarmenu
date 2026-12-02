@@ -1,17 +1,12 @@
 node_modules/
 dist/
+dist-bazar/
 coverage/
+ci-results/
 .env
 .env.*
 !.env.example
 *.log
 .DS_Store
-.vercel/
-
-# Documentación interna (no se publica)
-documentacion studiolexair.zip
-.vercel
-
-# Bazar official deployment artifacts; credentials are never stored in the repo.
-dist-bazar/
+.wrangler/
 bazar-app/.wrangler/

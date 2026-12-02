@@ -2,9 +2,8 @@ import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { bazarSupportLink as whatsappLink, isOfficialBazar } from '../lib/bazarSupport';
-import { bazarPath, isStandaloneBazarHost } from '../lib/bazarHost';
+import { bazarPath } from '../lib/bazarHost';
 import { BazarIcon as Icon } from './BazarIcon';
-import { SiteAds } from './SiteAds';
 
 export function useBazarHead(title: string) {
   useEffect(() => {
@@ -18,8 +17,8 @@ export function useBazarHead(title: string) {
     if (touchLink) touchLink.href = '/brand/logo-bazar-192.png';
     return () => {
       html.style.colorScheme = prevScheme;
-      if (iconLink) iconLink.href = '/icons/icon-192.png';
-      if (touchLink) touchLink.href = '/icons/icon-192.png';
+      if (iconLink) iconLink.href = '/brand/logo-bazar-192.png';
+      if (touchLink) touchLink.href = '/brand/logo-bazar-192.png';
     };
   }, [title]);
 }
@@ -59,11 +58,9 @@ export function BazarSubHeader({
   );
 }
 
-export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
-  const standalone = isStandaloneBazarHost();
+export function BazarFooter(_props: { showAds?: boolean } = {}) {
   return (
     <>
-      {showAds && !isOfficialBazar && <SiteAds projectSlug="bazarmenu" slot="inline" />}
 
       <footer className="bazar-footer bazar-footer--rich">
         <div className="container bazar-footer__grid">
@@ -86,7 +83,7 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
               <li><Link to={bazarPath('/registro')}>Registra tu negocio ahora</Link></li>
               <li><Link to={bazarPath('/acceder')}>Acceder a mi panel</Link></li>
               <li>
-                <a href={whatsappLink('Hola Studio Lexair, quiero asesoría para publicar mi negocio en el Bazar.')} target="_blank" rel="noopener noreferrer">
+                <a href={whatsappLink('Hola Bazar, quiero asesoría para publicar mi negocio en el Bazar.')} target="_blank" rel="noopener noreferrer">
                   {isOfficialBazar ? 'Soporte de Bazar' : 'Contacta por WhatsApp'}
                 </a>
               </li>
@@ -100,13 +97,7 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
               <li><Link to={bazarPath('/ayuda')}>Guía para gestionar tu negocio</Link></li>
               <li><Link to="/condiciones">Condiciones del servicio</Link></li>
               <li>
-                {isOfficialBazar ? <Link to="/soporte">Soporte oficial de Bazar</Link> : standalone ? (
-                  <a href="https://studiolexair.ddns.net/" target="_blank" rel="noopener noreferrer">
-                    Desarrollado por Studio Lexair
-                  </a>
-                ) : (
-                  <Link to="/">Desarrollado por Studio Lexair</Link>
-                )}
+                <Link to="/soporte">Soporte oficial de Bazar</Link>
               </li>
             </ul>
           </div>
@@ -115,12 +106,13 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
         <div className="container bazar-footer__bottom">
           <span>© {new Date().getFullYear()} Bazar · Todos los derechos reservados</span>
           <span>Sin comisiones por venta · Tu vitrina propia</span>
+          <span>Desarrollado por Studio Lexair</span>
         </div>
       </footer>
 
       <a
         className="wa-float wa-float--compact"
-        href={whatsappLink('Hola Yolexis, quiero publicar mi tienda en Bazar.')}
+        href={whatsappLink('Hola Bazar, quiero publicar mi tienda en Bazar.')}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={isOfficialBazar ? "Contactar soporte de Bazar" : "Escribir a Bazar por WhatsApp"}
@@ -128,7 +120,6 @@ export function BazarFooter({ showAds = true }: { showAds?: boolean }) {
         <Icon name={isOfficialBazar ? "mail" : "whatsapp"} size={22} /> <span className="wa-float__label">{isOfficialBazar ? "Soporte" : "WhatsApp"}</span>
       </a>
 
-      {showAds && !isOfficialBazar && <SiteAds projectSlug="bazarmenu" slot="floating" />}
     </>
   );
 }

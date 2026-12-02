@@ -8,7 +8,7 @@ export interface AdminToastMessage {
   text: string;
 }
 
-const EVENT_NAME = 'lexair:admin-toast';
+const EVENT_NAME = 'bazarmenu:admin-toast';
 let nextToastId = 1;
 
 export function notifyAdminToast(kind: 'ok' | 'err' | 'info', text: string): void {

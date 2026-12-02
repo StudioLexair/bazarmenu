@@ -17,7 +17,7 @@ export default defineConfig({
     closeBundle() {
       const dest = resolve('dist-bazar'); mkdirSync(dest, { recursive: true });
       // No Studio app, StockDesk, trackers or unrelated service workers in this artifact.
-      for (const name of ['brand','plantillas','bazar.webmanifest']) cpSync(resolve('public',name),resolve(dest,name),{recursive:true});
+      for (const name of ['brand','bazar.webmanifest']) cpSync(resolve('public',name),resolve(dest,name),{recursive:true});
       cpSync(resolve('public/release-notes.json'),resolve(dest,'release-notes.json'));
       const manifest = JSON.parse(readFileSync(resolve(dest,'bazar.webmanifest'),'utf8'));
       manifest.name='Bazar Menu Oficial'; manifest.start_url='/'; manifest.scope='/';

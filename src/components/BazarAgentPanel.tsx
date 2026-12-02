@@ -13,7 +13,7 @@ import {
   type BazarStoreStyle,
 } from '../lib/bazar';
 import { buildAgentPlan, enhanceTextWithUserApi, type AgentPlan } from '../lib/bazarAgent';
-import { formatCup } from '../data/repo';
+import { formatCup } from '../lib/formatCup';
 import { BazarTokenLabel } from './BazarTokenLabel';
 import { BazarIcon as Icon } from './BazarIcon';
 

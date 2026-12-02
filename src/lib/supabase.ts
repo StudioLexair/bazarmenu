@@ -1,13 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// Proyecto Supabase «Studio Lexair». La clave publicable es pública por diseño:
-// la seguridad real está en las políticas RLS (ver supabase/supabase_schema.sql).
-// Nunca poner aquí la clave secreta (sb_secret_...) ni la service_role.
-const officialBazar = import.meta.env.VITE_BAZAR_OFFICIAL === '1';
-export const SUPABASE_URL: string =
-  import.meta.env.VITE_SUPABASE_URL || (officialBazar ? '' : 'https://ywrspyrplgwxkwdboaiz.supabase.co');
-export const SUPABASE_PUBLISHABLE_KEY: string =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || (officialBazar ? '' : 'sb_publishable_wX4mqmMp8mb0C_mc0YwbJw_vprpzMXr');
+// Núcleo oficial de Bazarmenu. No hay conexión alternativa a otras apps.
+// La clave publicable no sustituye las políticas RLS del servidor.
+export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || '';
+export const SUPABASE_PUBLISHABLE_KEY: string = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 
 let client: SupabaseClient | null = null;
 

@@ -30,7 +30,7 @@ export function BazarAdmin() {
   const [setTarget, setSetTarget] = useState<BazarBusiness | null>(null);
   const [directBazr, setDirectBazr] = useState('75000');
   const [directBaz, setDirectBaz] = useState('750000');
-  const [directNote, setDirectNote] = useState('Ajuste admin Studio Lexair');
+  const [directNote, setDirectNote] = useState('Ajuste admin Bazar');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
