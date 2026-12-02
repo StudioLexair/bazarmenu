@@ -360,6 +360,155 @@ def recovery_procedure():
         subprocess.run(['psql', admin, '--no-psqlrc', '-qc', f'drop database if exists {restore_db}'], check=False)
     print('PASS REC-03 pg_dump/pg_restore with privileges keeps every invariant; a restore with --no-privileges is detected by the invariants script', flush=True)
 
+RESET_DIR = 'infra/bazar/reset'
+RESET_ROLE = 'bazar_reset_rehearsal'
+BAZAR_USERS = ("select count(*) from auth.users u where exists (select 1 from public.profiles p where p.id = u.id) "
+               "or exists (select 1 from public.bazar_businesses b where b.owner_id = u.id)")
+USER_DATA = ['profiles', 'bazar_businesses', 'bazar_products', 'bazar_store_categories', 'bazar_orders', 'bazar_order_events',
+             'bazar_credit_ledger', 'bazar_wallet_exchanges', 'bazar_wallet_operations', 'bazar_wallet_baselines',
+             'bazar_agent_settings', 'bazar_view_windows', 'bazar_provisioning_requests', 'bazar_terms_acceptances',
+             'bazar_welcome_grants', 'bazar_signup_attempts', 'bazar_data_repairs']
+
+def reset_file(name, variables, as_role=True):
+    """Run a reset script the way the operator would (psql -v …), as a NON-superuser role with the powers of the
+    Supabase 'postgres' role (BYPASSRLS, owner privileges, pg_read_all_data) — see infra/bazar/reset/rehearsal-role.sql."""
+    env = dict(os.environ)
+    if as_role:
+        env['PGOPTIONS'] = f'-c role={RESET_ROLE}'
+    args = ['psql', url, '--no-psqlrc', '--set', 'ON_ERROR_STOP=1']
+    for k, v in variables.items():
+        args += ['-v', f'{k}={v}']
+    r = subprocess.run(args + ['--file', str(root / RESET_DIR / name)], capture_output=True, text=True, env=env)
+    return r.returncode, r.stdout + r.stderr
+
+def fingerprint():
+    r = subprocess.run(PSQL + ['-Atq', '--file', str(root / RESET_DIR / 'structure-fingerprint.sql')], check=True,
+                       capture_output=True, text=True)
+    return r.stdout.strip().splitlines()[-1]
+
+def user_data_counts():
+    return query("select concat_ws(',', " + ', '.join(f"(select count(*) from public.{t})" for t in USER_DATA) + ")")
+
+def anon_order(biz, product, qty, request_id):
+    script = f"""begin; set local role anon;
+select public.bazar_place_order('{biz}','Comprador Ficticio','+53 5555 0199','recogida','','',
+ '[{{"productId":"{product}","qty":{qty}}}]','{request_id}')->>'order_id';
+commit;"""
+    r = subprocess.run(PSQL + ['-Atq'], input=script, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return [l for l in r.stdout.splitlines() if l.strip() and l.strip() not in ('BEGIN', 'COMMIT', 'SET')][-1].strip()
+
+def last(out):
+    assert out['rc'] == 0, out
+    return out['out'].splitlines()[-1].strip()
+
+def reset_procedure():
+    """Controlled reset (docs/BAZAR-RESET-AND-VALIDATION-REPORT.md): Bazar-scoped, idempotent, structure untouched,
+    followed by the post-reset scenario on the migrated 001→007 schema. Fictitious data only."""
+    sql_file(Path(RESET_DIR) / 'rehearsal-role.sql')
+    assert query(f"select rolsuper::text || rolbypassrls::text from pg_roles where rolname = '{RESET_ROLE}'") == 'falsetrue'
+    # Data that is NOT Bazar's and must survive: another app's row and an auth user with no Bazar profile/business.
+    query("insert into public.other_app_notes (body) values ('rst-other-app-row')")
+    other_user = 'b0000000-0000-4000-8000-0000000000e1'
+    query(f"insert into auth.users (id, email, email_confirmed_at) values ('{other_user}', 'other-app@test.invalid', now())")
+    users, businesses = int(query(BAZAR_USERS)), int(query('select count(*) from public.bazar_businesses'))
+    assert users >= 3 and businesses >= 2, (users, businesses)
+    fp_before, grants_before, data_before = fingerprint(), query(GRANT_SNAPSHOT), user_data_counts()
+    costs_before = query("select count(*) || ':' || sum(cost_baz) from public.bazar_action_costs")
+
+    # RST-01 guards: missing inventory, a stale inventory or the wrong database abort without deleting anything.
+    for variables, expected in (({}, 'expected_bazar_users'),
+                                ({'expected_bazar_users': users + 1, 'expected_bazar_businesses': businesses}, 'inventory changed'),
+                                ({'expected_bazar_users': users, 'expected_bazar_businesses': businesses + 1}, 'inventory changed')):
+        rc, out = reset_file('bazar-reset-core.sql', variables)
+        assert rc != 0 and expected in out, (variables, out[-1500:])
+    rc, out = reset_file('bazar-reset-services.sql', {'expected_onboarding_events': 0, 'expected_support_tickets': 0})
+    assert rc != 0 and 'not the Bazar SERVICES database' in out, out[-1500:]
+    assert user_data_counts() == data_before and int(query(BAZAR_USERS)) == users
+    print('PASS RST-01 reset aborts (rc != 0, nothing deleted) without an explicit inventory, with a stale inventory and on the wrong project', flush=True)
+
+    # RST-02 the reset removes every Bazar user and all Bazar data, and nothing else.
+    rc, out = reset_file('bazar-reset-core.sql', {'expected_bazar_users': users, 'expected_bazar_businesses': businesses})
+    assert rc == 0 and 'BAZAR CORE RESET COMMITTED' in out, out[-3000:]
+    assert user_data_counts() == ','.join(['0'] * len(USER_DATA)), user_data_counts()
+    assert int(query(BAZAR_USERS)) == 0 and query('select count(*) from auth.users') == '1'
+    assert query(f"select count(*) from auth.users where id = '{other_user}'") == '1'
+    assert query("select count(*) from public.other_app_notes where body = 'rst-other-app-row'") == '1'
+    assert query("select count(*) from public.bazar_order_limits where scope = 'global'") == '1'
+    assert query("select count(*) from public.bazar_order_limits where scope <> 'global'") == '0'
+    print(f'PASS RST-02 reset deleted {users} Bazar users and {businesses} businesses with all their data (17 tables at 0); another app\'s row and a non-Bazar auth user untouched', flush=True)
+
+    # RST-03 structure, privileges, configuration and security invariants are byte-identical.
+    assert fingerprint() == fp_before, (fp_before, fingerprint())
+    assert query(GRANT_SNAPSHOT) == grants_before
+    assert query("select count(*) || ':' || sum(cost_baz) from public.bazar_action_costs") == costs_before
+    ok, out = invariants()
+    assert ok, out[-3000:]
+    fp_structure = fp_before.split('|')[0]
+    rc, out = reset_file('bazar-reset-verify.sql', {'expected_fp_structure': fp_structure})
+    assert rc != 0 and 'auth.users=1' in out, ('verify must flag the remaining non-Bazar auth user', out[-1500:])
+    query(f"delete from auth.users where id = '{other_user}'")   # operator review of the flagged account (fictitious)
+    rc, out = reset_file('bazar-reset-verify.sql', {'expected_fp_structure': fp_structure})
+    assert rc == 0 and 'BAZAR RESET VERIFY OK' in out, out[-3000:]
+    print('PASS RST-03 functions, policies, RLS, grants, triggers, constraints and kept configuration unchanged (fingerprint + grant snapshot); invariants OK; verify flags leftover auth users', flush=True)
+
+    # RST-04 idempotent: re-running on the empty state is a no-op.
+    rc, out = reset_file('bazar-reset-core.sql', {'expected_bazar_users': 0, 'expected_bazar_businesses': 0})
+    assert rc == 0 and 'deleted auth.users: 0' in out and fingerprint() == fp_before, out[-1500:]
+    print('PASS RST-04 re-running the reset on the clean state commits nothing new and keeps the fingerprint', flush=True)
+
+    # RST-05 admin recreation: verified e-mail + operator script; no self-promotion, no e-mail privilege.
+    admin, client = 'a1000000-0000-4000-8000-0000000000a1', 'a1000000-0000-4000-8000-0000000000b2'
+    query(f"insert into auth.users (id, email, email_confirmed_at) values ('{admin}', 'admin.reinicio@test.invalid', null), "
+          f"('{client}', 'cliente.reinicio@test.invalid', now())")
+    payload = '{"name":"Tienda Ficticia Reinicio","phone":"+53 5555 0101"}'
+    out = session(admin, f"select public.bazar_provision_business('71000000-0000-4000-8000-000000000001', '{payload}', '2026-12-01', '2026-12-01')")
+    assert out['rc'] != 0 and 'Confirma tu correo' in out['err'], out
+    grant = {'admin_user_id': admin, 'admin_email': 'admin.reinicio@test.invalid', 'expected_existing_admins': 0}
+    rc, out = reset_file('bazar-grant-admin.sql', grant)
+    assert rc != 0 and 'not verified' in out, out[-1500:]
+    query(f"update auth.users set email_confirmed_at = now() where id = '{admin}'")   # GoTrue e-mail confirmation
+    for stmt in (f"insert into public.profiles (id, role) values ('{admin}', 'ADMIN')", "update public.profiles set role = 'ADMIN'"):
+        out = session(admin, stmt)
+        assert out['rc'] != 0 and 'permission denied' in out['err'], out
+    rc, out = reset_file('bazar-grant-admin.sql', dict(grant, admin_email='cliente.reinicio@test.invalid'))
+    assert rc != 0 and 'does not match' in out, out[-1500:]
+    rc, out = reset_file('bazar-grant-admin.sql', grant)
+    assert rc == 0 and 'AUDIT bazar-grant-admin' in out and 'BAZAR ADMIN GRANTED' in out, out[-1500:]
+    rc, out = reset_file('bazar-grant-admin.sql', dict(grant, expected_existing_admins=0))
+    assert rc != 0 and '1 admin account(s) exist, expected 0' in out, out[-1500:]
+    assert last(session(admin, 'select public.is_admin()')) == 't' and last(session(client, 'select public.is_admin()')) == 'f'
+    print('PASS RST-05 admin recreated only after e-mail verification via the operator script (uid+e-mail cross-check, admin-count guard, AUDIT line); self-promotion denied; second admin not added silently', flush=True)
+
+    # RST-06 post-reset scenario: business, product, order, BAZ charge, idempotency, cancel/restock, zero drift.
+    last(session(admin, f"select public.bazar_provision_business('71000000-0000-4000-8000-000000000002', '{payload}', '2026-12-01', '2026-12-01')"))
+    biz = query(f"select id from public.bazar_businesses where owner_id = '{admin}'")
+    assert biz and query('select count(*) from public.bazar_businesses') == '1'
+    out = session(client, f"select public.bazar_admin_set_business_flags('{biz}', true, null)")
+    assert out['rc'] != 0, ('non-admin changed business flags', out)
+    baz0 = float(query(f"select baz_credits from public.bazar_businesses where id = '{biz}'"))
+    cost_product = float(query("select cost_baz from public.bazar_action_costs where action = 'save_product'"))
+    cost_stock = float(query("select cost_baz from public.bazar_action_costs where action = 'agent_stock'"))
+    changes = '{"products":[{"set":{"title":"Producto Ficticio","price_cup":100,"stock_qty":5}}]}'
+    last(session(admin, f"select public.bazar_apply_paid_changes('{biz}', 'save_product', '72000000-0000-4000-8000-000000000001', '{changes}', 'rst-06')"))
+    product = query(f"select id from public.bazar_products where business_id = '{biz}'")
+    assert product and query(f"select stock_qty from public.bazar_products where id = '{product}'") == '5'
+    order = anon_order(biz, product, 2, '73000000-0000-4000-8000-000000000001')
+    assert query(f"select stock_qty from public.bazar_products where id = '{product}'") == '3'
+    op = '72000000-0000-4000-8000-000000000002'
+    for _ in range(2):   # replaying the same operation id charges once
+        last(session(admin, f"select public.bazar_charge_action('{biz}', 'agent_stock', '{op}', 'rst-06')"))
+    baz1 = float(query(f"select baz_credits from public.bazar_businesses where id = '{biz}'"))
+    assert abs(baz0 - cost_product - cost_stock - baz1) < 0.001, (baz0, cost_product, cost_stock, baz1)
+    last(session(admin, f"select public.bazar_set_order_status('{order}', 'cancelado')"))
+    assert query(f"select stock_qty from public.bazar_products where id = '{product}'") == '5'
+    assert query(f"select status from public.bazar_orders where id = '{order}'") == 'cancelado'
+    assert last(session(admin, "select count(*) from public.bazar_wallet_reconciliation() where drift <> 0 or chain_breaks <> 0")) == '0'
+    assert query("select count(*) from public.bazar_products where stock_qty < 0") == '0'
+    ok, out = invariants()
+    assert ok, out[-3000:]
+    print(f'PASS RST-06 post-reset: new admin business, product, anon order (stock 5→3), BAZ charge {cost_product:g}+{cost_stock:g} (replay charged once), cancel restocks (→5), reconciliation 0 drift / 0 chain breaks, invariants OK', flush=True)
+
 sql_file(Path('tests/sql/bootstrap.sql'))
 sql_file(Path('infra/bazar/core-schema.sql'))
 sql_file(Path('tests/sql/seed.sql'))
@@ -390,4 +539,5 @@ else:
     slug_vectors()
     migration_safety()
     recovery_procedure()
+    reset_procedure()
     print('RECOVERY SQL SUITE COMPLETE', flush=True)
