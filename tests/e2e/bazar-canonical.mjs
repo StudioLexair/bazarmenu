@@ -14,10 +14,17 @@ try {
   const home = await page.goto(base + '/'); assert.equal(home.status(), 200);
   assert.match(home.headers()['content-security-policy'], /fqlmqdahkximswkknddd\.supabase\.co/);
   assert.doesNotMatch(home.headers()['content-security-policy'], /ywrspyrplgwxkwdboaiz|bfuywgwaabzigghhonyq/);
-  await page.goto(base + '/registro'); await page.locator('#bz-slug').waitFor();
+  // Isolate the registration document from the homepage's asynchronous startup.
+  // Firefox can abort an immediate second navigation on the same fresh page.
+  const registration = await page.context().newPage();
+  registration.on('pageerror', e => errors.push(e.message));
+  registration.on('request', r => requests.push(r.url()));
+  const registerResponse = await registration.goto(base + '/registro');
+  assert.equal(registerResponse.status(), 200);
+  await registration.locator('#bz-slug').waitFor();
   const slug = 'qa-readonly-' + Date.now().toString(36);
-  await page.locator('#bz-slug').fill(slug);
-  await page.getByText('Disponible · /' + slug, { exact: true }).waitFor({ timeout: 30000 });
+  await registration.locator('#bz-slug').fill(slug);
+  await registration.getByText('Disponible · /' + slug, { exact: true }).waitFor({ timeout: 30000 });
   const health = await page.request.get(base + '/api/health');
   assert.equal(health.status(), 200); assert.equal((await health.json()).infrastructure, 'owned');
   for (const path of ['/stockdesk', '/editor', '/bazar']) {
