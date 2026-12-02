@@ -106,3 +106,45 @@ export async function optimizeBazarImage(file: File, { maxSide = 1400, maxChars 
 export async function compressBazarImage(file: File, maxSide = 900, maxChars = 280000): Promise<string> {
   return (await optimizeBazarImage(file, { maxSide, maxChars })).url;
 }
+
+export const BAZAR_THUMB_MAX_CHARS = 20000;
+const THUMB_PATTERN = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** Server-compatible thumbnail check (same rule as the bazar_products_thumb_url_check constraint). */
+export function isValidBazarThumb(url: string): boolean {
+  return url.length <= BAZAR_THUMB_MAX_CHARS && THUMB_PATTERN.test(url);
+}
+
+/**
+ * Small list thumbnail derived from an existing product image (data URL or same-origin URL).
+ * Returns null when this browser cannot decode/encode it; the caller keeps the full image as fallback.
+ */
+export async function makeBazarThumbnail(source: string, maxSide = 320): Promise<string | null> {
+  if (!source || typeof document === 'undefined') return null;
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = source;
+  const loaded = await new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(false), 8000);
+    img.onload = () => { clearTimeout(timer); resolve(true); };
+    img.onerror = () => { clearTimeout(timer); resolve(false); };
+  });
+  if (!loaded || !img.naturalWidth || !img.naturalHeight) return null;
+  const canvas = document.createElement('canvas');
+  try {
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    for (const side of [maxSide, 240, 180]) {
+      const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
+      context.drawImage(img, 0, 0, canvas.width, canvas.height);
+      for (const [type, quality] of [['image/webp', .72], ['image/webp', .55], ['image/jpeg', .6]] as const) {
+        const url = canvas.toDataURL(type, quality);
+        if (isValidBazarThumb(url)) return url;
+      }
+    }
+    return null;
+  } finally { canvas.width = 0; canvas.height = 0; }
+}

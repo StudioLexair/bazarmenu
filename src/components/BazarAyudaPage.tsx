@@ -36,7 +36,7 @@ export function BazarAyudaPage() {
                 <BazrTokenIcon size={20} /> 1. Bono inicial doble (700 BAZR + 7,000 BAZ)
               </h2>
               <p>
-                Al registrar tu negocio recibes automáticamente <strong>{BAZAR_STARTER_TOKENS.toLocaleString('es-ES')} BAZR</strong> (7 días de visibilidad a <strong>{BAZAR_DAILY_RATE} BAZR/día</strong>) más <strong>{BAZ_STARTER_TOKENS.toLocaleString('es-ES')} BAZ</strong> acumulativos para herramientas y Modo Agente Pro.
+                Al crear tu primer negocio, tras verificar tu correo, recibes una sola vez <strong>{BAZAR_STARTER_TOKENS.toLocaleString('es-ES')} BAZR</strong> (7 días de visibilidad a <strong>{BAZAR_DAILY_RATE} BAZR/día</strong>) más <strong>{BAZ_STARTER_TOKENS.toLocaleString('es-ES')} BAZ</strong> acumulativos para herramientas y Modo Agente Pro.
               </p>
             </article>
 
@@ -63,7 +63,7 @@ export function BazarAyudaPage() {
             <article className="bazar-help-card">
               <h2>4. Catálogo propio, Modo Agente o enlace externo</h2>
               <p>
-                Puedes usar el catálogo nativo del Bazar (categorías, variantes, múltiples monedas, carrito con envío a WhatsApp + copia en tu panel), personalizar tu vitrina al instante con Modo Agente Pro o conectar tu tienda web externa.
+                Puedes usar el catálogo nativo del Bazar (categorías, variantes, múltiples monedas, carrito con envío a WhatsApp + copia en tu panel), preparar cambios con Modo Agente Pro (tú revisas y apruebas cada propuesta antes de que se aplique o se cobre) o conectar tu tienda web externa.
               </p>
             </article>
           </div>

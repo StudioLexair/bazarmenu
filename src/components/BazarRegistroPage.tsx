@@ -1,15 +1,21 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import logoBazarInline from '../assets/logo-bazar-square-256.webp?inline';
 import { bazarSupportLink as whatsappLink, isOfficialBazar } from '../lib/bazarSupport';
 import { BAZAR_CATEGORIES, type BazarCategory } from '../data/bazarCategories';
 import {
   BAZAR_COUNTRIES,
+  BAZAR_PRIVACY_VERSION,
+  BAZAR_TERMS_VERSION,
   CUBA_PROVINCES,
   checkBazarSlug,
-  createBazarBusinessForSession,
+  clearBazarBusinessDraft,
+  loadBazarBusinessDraft,
+  provisionBazarBusiness,
   registerBazarMerchant,
+  saveBazarBusinessDraft,
   slugifyBazar,
+  type BazarBusinessDraft,
 } from '../lib/bazar';
 import { bazarPath } from '../lib/bazarHost';
 import { getSupabase } from '../lib/supabase';
@@ -46,15 +52,41 @@ export function BazarRegistroPage() {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [verificationSent, setVerificationSent] = useState('');
+  const [resumed, setResumed] = useState(false);
+  const startedAt = useRef(Date.now());
+  // One provisioning reference per business attempt: retries after a network error reuse it (no duplicate business).
+  const requestId = useRef<string>('');
 
   useEffect(() => {
+    const pending = loadBazarBusinessDraft();
+    if (pending) {
+      const d = pending.draft;
+      requestId.current = pending.requestId;
+      setName(d.name);
+      if (d.slug) { setSlug(d.slug); setSlugEdited(true); }
+      setCategory(d.category);
+      setCatalogMode(d.catalog_mode);
+      setExternalUrl(d.external_url ?? '');
+      setCountry(d.country);
+      const match = BAZAR_COUNTRIES.find((c) => c.name === d.country);
+      if (match) { setDial(match.dial); setCountryCode(match.code); }
+      setProvince(d.province);
+      setMunicipality(d.municipality);
+      const digits = match && d.phone.startsWith(match.dial) ? d.phone.slice(match.dial.length) : d.phone;
+      setPhoneDigits(digits.replace(/[^\d]/g, ''));
+    }
     const sb = getSupabase();
     if (!sb) return;
     sb.auth.getUser().then(({ data }) => {
-      if (data.user?.email) setSessionEmail(data.user.email);
+      if (data.user?.email) {
+        setSessionEmail(data.user.email);
+        if (pending) setResumed(true);
+      }
     });
   }, []);
 
@@ -102,41 +134,45 @@ export function BazarRegistroPage() {
       return;
     }
     if (!acceptTerms) {
-      setError('Acepta las condiciones del servicio para continuar.');
+      setError('Acepta las condiciones del servicio y la política de privacidad para continuar.');
       return;
     }
 
     const fullPhone = `${dial} ${phoneDigits.replace(/[^\d]/g, '')}`.trim();
+    const draft: BazarBusinessDraft = {
+      name: name.trim(),
+      slug: slugifyBazar(slug) || undefined,
+      category,
+      catalog_mode: catalogMode,
+      external_url: externalUrl.trim(),
+      country,
+      province: province.trim() || 'Cuba',
+      municipality: municipality.trim(),
+      phone: fullPhone,
+    };
+    if (!requestId.current) requestId.current = crypto.randomUUID();
 
     setSubmitting(true);
     try {
-      const biz = sessionEmail
-        ? await createBazarBusinessForSession({
-            name: name.trim(),
-            slug: slugifyBazar(slug) || undefined,
-            category,
-            catalog_mode: catalogMode,
-            external_url: externalUrl.trim(),
-            country,
-            province: province.trim() || 'Cuba',
-            municipality: municipality.trim(),
-            phone: fullPhone,
-          })
-        : await registerBazarMerchant({
-            name: name.trim(),
-            slug: slugifyBazar(slug) || undefined,
-            category,
-            catalog_mode: catalogMode,
-            external_url: externalUrl.trim(),
-            country,
-            province: province.trim() || 'Cuba',
-            municipality: municipality.trim(),
-            phone: fullPhone,
-            email: email.trim(),
-            password,
-          });
-
-      navigate(bazarPath(`/bienvenida?s=${encodeURIComponent(biz.slug)}&n=${encodeURIComponent(biz.name)}`));
+      if (sessionEmail) {
+        const biz = await provisionBazarBusiness(draft, requestId.current);
+        clearBazarBusinessDraft();
+        requestId.current = '';
+        navigate(bazarPath(`/bienvenida?s=${encodeURIComponent(biz.slug)}&n=${encodeURIComponent(biz.name)}&bono=${biz.welcome_bonus === false ? 0 : 1}`));
+        return;
+      }
+      // Nothing is provisioned before the e-mail is verified: the form waits locally (without the password).
+      saveBazarBusinessDraft(draft, requestId.current);
+      const sent = await registerBazarMerchant({
+        email: email.trim(),
+        password,
+        name: name.trim(),
+        phone: fullPhone,
+        website: honeypot,
+        elapsed_ms: Date.now() - startedAt.current,
+      });
+      setPassword('');
+      setVerificationSent(sent.message);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos completar el registro.');
     } finally {
@@ -253,7 +289,7 @@ export function BazarRegistroPage() {
                   <Icon name="whatsapp" size={18} />
                   <div>
                     <strong>Bono doble acumulativo (700 BAZR + 7,000 BAZ)</strong>
-                    <small>700 BAZR de visibilidad (100/día · 7 días) y 7,000 BAZ acumulativos para personalizar, crear catálogo y usar el Modo Agente.</small>
+                    <small>700 BAZR de visibilidad (100/día · 7 días) y 7,000 BAZ acumulativos para personalizar, crear catálogo y usar el Modo Agente. Se entrega una sola vez por cuenta, con tu primer negocio verificado.</small>
                   </div>
                 </div>
               </div>
@@ -269,8 +305,21 @@ export function BazarRegistroPage() {
                   <Icon name="store" size={14} /> ALTA RÁPIDA DE NEGOCIO
                 </span>
                 <h2>Registra tu negocio</h2>
-                <p>Completa estos datos y tendrás tu enlace directo {brandUrlSample} listo al instante.</p>
+                <p>Completa estos datos, verifica tu correo y tendrás tu enlace directo {brandUrlSample}.</p>
               </div>
+
+              {verificationSent && (
+                <div className="bazar-info-banner" role="status" id="bz-verify-sent">
+                  <Icon name="user" size={16} />
+                  <span><strong>Revisa tu correo.</strong> {verificationSent}</span>
+                </div>
+              )}
+              {resumed && (
+                <div className="bazar-info-banner" role="status" id="bz-verified">
+                  <Icon name="user" size={16} />
+                  <span>Correo verificado. Revisa los datos y pulsa <strong>Crear mi negocio</strong> para terminar.</span>
+                </div>
+              )}
 
               {sessionEmail && (
                 <div className="bazar-info-banner">
@@ -279,7 +328,12 @@ export function BazarRegistroPage() {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="bazar-form">
+              <form onSubmit={handleSubmit} className="bazar-form" hidden={Boolean(verificationSent)}>
+                <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+                  <label htmlFor="bz-website">Sitio web</label>
+                  <input id="bz-website" name="website" type="text" tabIndex={-1} autoComplete="off"
+                    value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
+                </div>
                 <div className="bazar-field">
                   <label htmlFor="bz-name">Nombre del catálogo *</label>
                   <input
@@ -459,7 +513,8 @@ export function BazarRegistroPage() {
                     onChange={(e) => setAcceptTerms(e.target.checked)}
                   />
                   <span>
-                    Acepto las <Link to="/condiciones" target="_blank">condiciones del servicio</Link> de Bazar.
+                    Acepto las <Link to="/condiciones" target="_blank">condiciones del servicio</Link> (versión {BAZAR_TERMS_VERSION}) y
+                    la <Link to="/privacidad" target="_blank">política de privacidad</Link> (versión {BAZAR_PRIVACY_VERSION}) de Bazar.
                   </span>
                 </label>
 
@@ -470,7 +525,7 @@ export function BazarRegistroPage() {
                   className="btn bazar-btn-sky bazar-btn-block"
                   disabled={submitting || slugStatus === 'taken'}
                 >
-                  {submitting ? 'Activando tu catálogo...' : 'Registrar mi negocio'}
+                  {submitting ? 'Procesando…' : sessionEmail ? 'Crear mi negocio' : 'Registrarme y verificar correo'}
                 </button>
 
                 <p className="bazar-auth-switch">

@@ -1,18 +1,22 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { BAZAR_PRIMARY_URL } from '../lib/bazarHost';
 import { BazarIcon as Icon } from '../components/BazarIcon';
 import {
   adminApplyBazarCredit,
   adminListBazarBusinesses,
   adminListBazarRecharges,
+  adminRejectBazarRecharge,
   adminSetBazarWallets,
+  adminWalletReconciliation,
   formatBaz,
   formatBazr,
+  newBazarOperationId,
   permanenceSummary,
   publicStoreUrl,
-  updateBazarBusiness,
+  setBazarBusinessFlags,
   type BazarBusiness,
   type BazarCreditEntry,
+  type BazarWalletReconciliationRow,
 } from '../lib/bazar';
 import { logAdminAction } from '../lib/audit';
 import { notifyAdminToast } from './AdminToast';
@@ -28,9 +32,35 @@ export function BazarAdmin() {
   const [creditCycle, setCreditCycle] = useState('tokens_3000');
   const [creditNote, setCreditNote] = useState('');
   const [setTarget, setSetTarget] = useState<BazarBusiness | null>(null);
-  const [directBazr, setDirectBazr] = useState('75000');
-  const [directBaz, setDirectBaz] = useState('750000');
-  const [directNote, setDirectNote] = useState('Ajuste admin Bazar');
+  const [directBazr, setDirectBazr] = useState('');
+  const [directBaz, setDirectBaz] = useState('');
+  const [directNote, setDirectNote] = useState('');
+  // One wallet mutation at a time; each intent keeps its operation id across retries (server replays, no double credit).
+  const walletLock = useRef(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const operations = useRef(new Map<string, string>());
+  const operationFor = (intent: string) => {
+    const known = operations.current.get(intent);
+    if (known) return known;
+    const id = newBazarOperationId();
+    operations.current.set(intent, id);
+    return id;
+  };
+  const [reconciliation, setReconciliation] = useState<BazarWalletReconciliationRow[] | null>(null);
+
+  const runWalletAction = async (key: string, action: () => Promise<void>) => {
+    if (walletLock.current) return;
+    walletLock.current = true;
+    setBusyKey(key);
+    try {
+      await action();
+    } catch (err) {
+      notifyAdminToast('err', err instanceof Error ? err.message : 'Operación no completada.');
+    } finally {
+      walletLock.current = false;
+      setBusyKey(null);
+    }
+  };
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -60,41 +90,80 @@ export function BazarAdmin() {
   const handleApplyCredit = async (e: FormEvent) => {
     e.preventDefault();
     if (!creditTarget) return;
+    const target = creditTarget;
     const amt = Number(creditAmount);
-    if (!Number.isFinite(amt) || amt <= 0) return;
-    try {
+    const intent = `credit:${target.id}:${creditWallet}:${amt}:${creditCycle}`;
+    await runWalletAction('credit', async () => {
       await adminApplyBazarCredit({
-        businessId: creditTarget.id,
-        amountCup: amt,
+        businessId: target.id,
+        amount: amt,
+        wallet: creditWallet,
+        operationId: operationFor(intent),
         cycleId: creditCycle,
         note: creditNote.trim() || `Recarga aprobada (${creditWallet.toUpperCase()} · ${creditCycle})`,
-        wallet: creditWallet,
       });
-      void logAdminAction('bazar', 'acreditar_saldo', `${creditTarget.slug}: +${amt} ${creditWallet.toUpperCase()}`);
-      notifyAdminToast('ok', `Acreditados ${amt} ${creditWallet.toUpperCase()} a ${creditTarget.name}.`);
+      operations.current.delete(intent);
+      void logAdminAction('bazar', 'acreditar_saldo', `${target.slug}: +${amt} ${creditWallet.toUpperCase()}`);
+      notifyAdminToast('ok', `Acreditados ${amt} ${creditWallet.toUpperCase()} a ${target.name}.`);
       setCreditTarget(null);
       setCreditNote('');
       await loadAll();
-    } catch (err) {
-      notifyAdminToast('err', err instanceof Error ? err.message : 'Error acreditando saldo');
-    }
+    });
   };
 
   const handleDirectWallets = async (e: FormEvent) => {
     e.preventDefault();
     if (!setTarget) return;
-    const bazr = Math.max(0, Number(directBazr || 0));
-    const baz = Math.max(0, Number(directBaz || 0));
-    try {
-      await adminSetBazarWallets(setTarget.id, bazr, baz, directNote.trim() || 'Ajuste admin');
-      void logAdminAction('bazar', 'ajustar_billeteras', `${setTarget.slug}: BAZR=${bazr}, BAZ=${baz}`);
-      notifyAdminToast('ok', `Saldos de ${setTarget.name} fijados en ${bazr} BAZR y ${baz} BAZ.`);
+    const target = setTarget;
+    const bazr = Number(directBazr);
+    const baz = Number(directBaz);
+    const expectedBazr = Number(target.bazr_credits ?? 0);
+    const expectedBaz = Number(target.baz_credits ?? 0);
+    const intent = `set:${target.id}:${expectedBazr}:${expectedBaz}:${bazr}:${baz}`;
+    await runWalletAction('set', async () => {
+      await adminSetBazarWallets({
+        businessId: target.id, bazr, baz, expectedBazr, expectedBaz, operationId: operationFor(intent), note: directNote,
+      });
+      operations.current.delete(intent);
+      void logAdminAction('bazar', 'ajustar_billeteras', `${target.slug}: BAZR ${expectedBazr}→${bazr}, BAZ ${expectedBaz}→${baz}`);
+      const delta = (next: number, prev: number) => { const d = Math.round((next - prev) * 100) / 100; return `${d >= 0 ? '+' : ''}${d}`; };
+      notifyAdminToast('ok', `Saldos de ${target.name}: BAZR ${delta(bazr, expectedBazr)}, BAZ ${delta(baz, expectedBaz)} (registrados en el libro).`);
       setSetTarget(null);
+      setDirectNote('');
       await loadAll();
-    } catch (err) {
-      notifyAdminToast('err', err instanceof Error ? err.message : 'Error ajustando billeteras');
-    }
+    });
   };
+
+  const approveRecharge = (r: BazarCreditEntry & { business_name?: string }) => runWalletAction(`approve:${r.id}`, async () => {
+    const wallet = r.wallet === 'baz' ? 'baz' : 'bazr';
+    await adminApplyBazarCredit({
+      businessId: r.business_id,
+      amount: Number(r.amount_cup),
+      wallet,
+      operationId: operationFor(`approve:${r.id}`),
+      requestId: r.id,
+      cycleId: r.cycle_id || 'libre',
+      note: `Recarga aprobada ${r.reference}`,
+    });
+    void logAdminAction('bazar', 'aprobar_recarga', `${r.reference}: +${r.amount_cup} ${wallet.toUpperCase()}`);
+    notifyAdminToast('ok', `Recarga ${r.reference} acreditada (${wallet.toUpperCase()}).`);
+    await loadAll();
+  });
+
+  const rejectRecharge = (r: BazarCreditEntry) => runWalletAction(`reject:${r.id}`, async () => {
+    const reason = window.prompt(`Motivo del rechazo de ${r.reference} (mínimo 5 caracteres):`)?.trim() ?? '';
+    if (!reason) return;
+    await adminRejectBazarRecharge(r.id, operationFor(`reject:${r.id}`), reason);
+    void logAdminAction('bazar', 'rechazar_recarga', `${r.reference}: ${reason}`);
+    notifyAdminToast('ok', `Solicitud ${r.reference} rechazada.`);
+    await loadAll();
+  });
+
+  const runReconciliation = () => runWalletAction('reconcile', async () => {
+    setReconciliation(await adminWalletReconciliation());
+  });
+  const driftRows = (reconciliation ?? []).filter((row) => Number(row.drift) !== 0 || Number(row.chain_breaks) !== 0);
+  const businessName = (id: string) => businesses.find((b) => b.id === id)?.name ?? id;
 
   return (
     <section className="adm-card">
@@ -112,8 +181,19 @@ export function BazarAdmin() {
           <button type="button" className="btn btn--ghost btn--small" onClick={() => void loadAll()}>
             Recargar
           </button>
+          <button type="button" className="btn btn--ghost btn--small" disabled={busyKey !== null} onClick={() => void runReconciliation()}>
+            {busyKey === 'reconcile' ? 'Conciliando…' : 'Conciliar libro'}
+          </button>
         </div>
       </div>
+
+      {reconciliation && (
+        <div role="status" className="adm-small" style={{ marginBottom: 16 }}>
+          {driftRows.length === 0
+            ? `Libro conciliado: ${reconciliation.length} billeteras sin diferencias.`
+            : `${driftRows.length} billetera(s) con diferencias: ${driftRows.map((row) => `${businessName(row.business_id)} ${row.wallet.toUpperCase()} ${Number(row.drift) >= 0 ? '+' : ''}${row.drift}`).join(' · ')}`}
+        </div>
+      )}
 
       <div className="adm-mini-stats">
         <div className="adm-mini-stat">
@@ -151,7 +231,7 @@ export function BazarAdmin() {
               </thead>
               <tbody>
                 {pendingRecharges.map((r) => {
-                  const targetWallet = r.wallet === 'baz' || r.cycle_id === 'baz_pack' ? 'baz' : 'bazr';
+                  const targetWallet = r.wallet === 'baz' ? 'baz' : 'bazr';
                   return (
                     <tr key={r.id}>
                       <td><strong>{r.reference}</strong></td>
@@ -160,24 +240,25 @@ export function BazarAdmin() {
                       <td>{r.cycle_id || 'libre'}</td>
                       <td className="adm-small">{r.note || '-'}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="btn btn--primary btn--small"
-                          onClick={async () => {
-                            await adminApplyBazarCredit({
-                              businessId: r.business_id,
-                              amountCup: Number(r.amount_cup),
-                              cycleId: r.cycle_id || 'libre',
-                              note: `Recarga aprobada ${r.reference}`,
-                              requestId: r.id,
-                              wallet: targetWallet,
-                            });
-                            notifyAdminToast('ok', `Recarga ${r.reference} acreditada (${targetWallet.toUpperCase()}).`);
-                            await loadAll();
-                          }}
-                        >
-                          Aprobar y acreditar
-                        </button>
+                        <div className="adm-row-actions">
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--small"
+                            disabled={busyKey !== null}
+                            aria-busy={busyKey === `approve:${r.id}`}
+                            onClick={() => void approveRecharge(r)}
+                          >
+                            {busyKey === `approve:${r.id}` ? 'Acreditando…' : 'Aprobar y acreditar'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small"
+                            disabled={busyKey !== null}
+                            onClick={() => void rejectRecharge(r)}
+                          >
+                            Rechazar
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -260,8 +341,10 @@ export function BazarAdmin() {
                           className="btn btn--ghost btn--small"
                           onClick={() => {
                             setSetTarget(b);
-                            setDirectBazr(String(Math.round(Number(b.bazr_credits ?? b.credits_cup ?? 700))));
-                            setDirectBaz(String(Math.round(Number(b.baz_credits ?? 7000))));
+                            // Start from the exact current balances (no rounding, no preset amounts).
+                            setDirectBazr(String(Number(b.bazr_credits ?? 0)));
+                            setDirectBaz(String(Number(b.baz_credits ?? 0)));
+                            setDirectNote('');
                           }}
                         >
                           Fijar saldos
@@ -270,7 +353,7 @@ export function BazarAdmin() {
                           type="button"
                           className="btn btn--ghost btn--small"
                           onClick={async () => {
-                            await updateBazarBusiness(b.id, { verified: !b.verified });
+                            await setBazarBusinessFlags(b.id, { verified: !b.verified });
                             await loadAll();
                           }}
                         >
@@ -281,7 +364,7 @@ export function BazarAdmin() {
                           className="btn btn--ghost btn--small"
                           onClick={async () => {
                             const next = b.status === 'suspendido' ? 'activo' : 'suspendido';
-                            await updateBazarBusiness(b.id, { status: next });
+                            await setBazarBusinessFlags(b.id, { status: next });
                             await loadAll();
                           }}
                         >
@@ -310,7 +393,7 @@ export function BazarAdmin() {
             </label>
             <label className="adm-field">
               <span>Cantidad de {creditWallet.toUpperCase()}</span>
-              <input type="number" min="1" step="1" required value={creditAmount} onChange={(e) => setCreditAmount(e.target.value)} />
+              <input type="number" min="1" max="10000000" step="0.01" required value={creditAmount} onChange={(e) => setCreditAmount(e.target.value)} />
             </label>
             {creditWallet === 'bazr' && (
               <label className="adm-field">
@@ -328,7 +411,7 @@ export function BazarAdmin() {
               <input type="text" value={creditNote} onChange={(e) => setCreditNote(e.target.value)} placeholder="Transferencia verificada..." />
             </label>
             <div className="btn-row" style={{ marginTop: 12 }}>
-              <button type="submit" className="btn btn--primary">Acreditar {creditWallet.toUpperCase()}</button>
+              <button type="submit" className="btn btn--primary" disabled={busyKey !== null}>{busyKey === 'credit' ? 'Acreditando…' : `Acreditar ${creditWallet.toUpperCase()}`}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setCreditTarget(null)}>Cancelar</button>
             </div>
           </form>
@@ -339,20 +422,24 @@ export function BazarAdmin() {
         <div className="adm-modal-backdrop" onClick={() => setSetTarget(null)}>
           <form className="adm-card adm-modal" onSubmit={handleDirectWallets} onClick={(e) => e.stopPropagation()}>
             <h3>Fijar saldos exactos · {setTarget.name}</h3>
+            <p className="adm-small adm-muted">
+              Saldo actual: {formatBazr(Number(setTarget.bazr_credits ?? 0))} · {formatBaz(Number(setTarget.baz_credits ?? 0))}.
+              Se registra la diferencia de cada billetera en el libro contable; si el saldo cambió mientras editabas, se rechaza.
+            </p>
             <label className="adm-field">
               <span>BAZR (Permanencia)</span>
-              <input type="number" min="0" step="1" required value={directBazr} onChange={(e) => setDirectBazr(e.target.value)} />
+              <input type="number" min="0" max="10000000" step="0.01" required value={directBazr} onChange={(e) => setDirectBazr(e.target.value)} />
             </label>
             <label className="adm-field">
               <span>BAZ (Uso y Modo Agente)</span>
-              <input type="number" min="0" step="1" required value={directBaz} onChange={(e) => setDirectBaz(e.target.value)} />
+              <input type="number" min="0" max="100000000" step="0.01" required value={directBaz} onChange={(e) => setDirectBaz(e.target.value)} />
             </label>
             <label className="adm-field">
-              <span>Motivo en libro contable</span>
-              <input type="text" value={directNote} onChange={(e) => setDirectNote(e.target.value)} />
+              <span>Motivo en libro contable (obligatorio)</span>
+              <input type="text" required minLength={5} maxLength={240} value={directNote} onChange={(e) => setDirectNote(e.target.value)} />
             </label>
             <div className="btn-row" style={{ marginTop: 12 }}>
-              <button type="submit" className="btn btn--primary">Guardar saldos</button>
+              <button type="submit" className="btn btn--primary" disabled={busyKey !== null}>{busyKey === 'set' ? 'Guardando…' : 'Guardar saldos'}</button>
               <button type="button" className="btn btn--ghost" onClick={() => setSetTarget(null)}>Cancelar</button>
             </div>
           </form>

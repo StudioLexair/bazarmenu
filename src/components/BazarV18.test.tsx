@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BAZ_ACTION_COSTS,
-  consumeBazarBaz,
+  applyBazarPaidChanges,
   BAZ_PER_BAZR_RATIO,
   BAZ_STARTER_TOKENS,
   BAZAR_BAZ_PACKAGES,
@@ -115,13 +115,20 @@ vi.mock('../lib/bazar', async (importOriginal) => {
         products: MOCK_PRODUCTS,
       };
     }),
-    consumeBazarBaz: vi.fn(async (_id: string, amount: number) => ({
-      ...MOCK_BIZ,
-      baz_credits: Math.max(0, 7000 - amount),
+    applyBazarPaidChanges: vi.fn(async (_id: string, action: keyof typeof actual.BAZ_ACTION_COSTS, operationId: string, changes: import('../lib/bazar').BazarPaidChanges) => ({
+      operationId,
+      replayed: false,
+      costBaz: actual.BAZ_ACTION_COSTS[action],
+      bazBalance: 7000 - actual.BAZ_ACTION_COSTS[action],
+      business: { ...MOCK_BIZ, ...(changes.business ?? {}), baz_credits: 7000 - actual.BAZ_ACTION_COSTS[action] },
+      createdProductIds: [],
+      updatedProductIds: [],
+      createdCategoryIds: [],
+      undoAvailable: true,
     })),
-    updateBazarBusiness: vi.fn(async (_id: string, patch: Partial<BazarBusiness>) => ({
-      ...MOCK_BIZ,
-      ...patch,
+    saveBazarAgentConfig: vi.fn(async (biz: BazarBusiness, config: BazarBusiness['agent_config_json']) => ({
+      ...biz,
+      agent_config_json: config,
     })),
   };
 });
@@ -202,7 +209,8 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     expect(promoPlan.costBaz).toBe(50);
   });
 
-  it('BazarAgentPanel ejecuta al instante sin pedir confirmación, muestra iconos y descuenta BAZ', async () => {
+  it('BazarAgentPanel propone primero, muestra iconos y solo descuenta BAZ tras la aprobación del dueño', async () => {
+    vi.mocked(applyBazarPaidChanges).mockClear();
     const onBiz = vi.fn();
     const starterBiz = { ...MOCK_BIZ, baz_credits: 7000, store_style: 'clasico' as const };
     const { container } = render(
@@ -227,13 +235,25 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
     fireEvent.change(input, { target: { value: 'Cambia mi tienda a estilo Temu' } });
     fireEvent.submit(input.closest('form')!);
 
-    await waitFor(() => {
-      expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument();
-    });
-    expect(screen.queryByText(/Aplicar cambios/i)).not.toBeInTheDocument();
+    // Diagnosis + proposal: nothing applied, nothing charged.
+    expect(await screen.findByText(/Propuesta: cambiar la vitrina/)).toBeInTheDocument();
+    expect(screen.queryByText(/Aplicado · -100 BAZ/i)).not.toBeInTheDocument();
+    expect(applyBazarPaidChanges).not.toHaveBeenCalled();
+    expect(onBiz).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aprobar y aplicar (100 BAZ)' }));
+    await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
+    expect(applyBazarPaidChanges).toHaveBeenCalledTimes(1);
+    const [bizId, action, operationId, changes] = vi.mocked(applyBazarPaidChanges).mock.calls[0];
+    expect(bizId).toBe('biz-18');
+    expect(action).toBe('agent_style');
+    expect(operationId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(changes).toEqual({ business: { store_style: 'temu' }, business_expect: { store_style: 'clasico' } });
+    expect(onBiz).toHaveBeenCalledTimes(1);
   });
 
-  it('never waits for the optional external API before showing an applied action', async () => {
+  it('never waits for the optional external API before showing a proposal or applying it', async () => {
+    vi.mocked(applyBazarPaidChanges).mockClear();
     const enhance = vi.spyOn(agentApi, 'enhanceTextWithUserApi').mockImplementation(() => new Promise(() => {}));
     try {
       render(<BazarAgentPanel biz={{ ...MOCK_BIZ, agent_config_json: {
@@ -243,22 +263,27 @@ describe('Bazar v18 + v5 Tokenómica Acumulativa (BAZR/BAZ), Modo Agente Pro y f
       const input = screen.getByPlaceholderText(/Estilo Shein con:/i);
       fireEvent.change(input, { target: { value: 'Cambia a estilo Temu' } });
       fireEvent.submit(input.closest('form')!);
-      await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
+      expect(await screen.findByRole('button', { name: 'Aprobar y aplicar (100 BAZ)' })).toBeInTheDocument();
       expect(enhance).toHaveBeenCalled();
       expect(input).not.toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Aprobar y aplicar (100 BAZ)' }));
+      await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
+      expect(applyBazarPaidChanges).toHaveBeenCalledTimes(1);
     } finally { enhance.mockRestore(); }
   });
 
-  it('locks duplicate submissions synchronously so an action is charged only once', async () => {
-    vi.mocked(consumeBazarBaz).mockClear();
+  it('locks duplicate approvals synchronously so an approved proposal is charged only once', async () => {
+    vi.mocked(applyBazarPaidChanges).mockClear();
     render(<BazarAgentPanel biz={MOCK_BIZ} products={MOCK_PRODUCTS} onBusinessUpdated={vi.fn()}
       onReloadStore={vi.fn(async () => {})} onFlash={vi.fn()} onGoRecharge={vi.fn()} />);
     const input = screen.getByPlaceholderText(/Estilo Shein con:/i);
     fireEvent.change(input, { target: { value: 'Cambia a estilo Temu' } });
     fireEvent.submit(input.closest('form')!);
-    fireEvent.submit(input.closest('form')!);
+    const approve = await screen.findByRole('button', { name: 'Aprobar y aplicar (100 BAZ)' });
+    fireEvent.click(approve);
+    fireEvent.click(approve);
     await waitFor(() => expect(screen.getByText(/Aplicado · -100 BAZ/i)).toBeInTheDocument());
-    expect(consumeBazarBaz).toHaveBeenCalledTimes(1);
+    expect(applyBazarPaidChanges).toHaveBeenCalledTimes(1);
   });
 
   it('/bazar/ayuda muestra iconos BAZR/BAZ, relación 1 BAZR = 10 BAZ y cero menciones a CUP', () => {

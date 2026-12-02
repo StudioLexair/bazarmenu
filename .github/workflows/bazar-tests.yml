@@ -35,6 +35,11 @@ jobs:
         run: |
           mkdir -p ci-results
           npm test -- --reporter=default --reporter=junit --outputFile.junit=ci-results/vitest.xml
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - name: Comprobar tipos de la Edge Function (Deno, sin desplegar)
+        run: deno check supabase/functions/bazar-merchant/index.ts
       - name: Compilar solo la aplicación independiente Bazar
         run: npm run build:bazar
       - name: Auditar inventario exclusivo de Bazar

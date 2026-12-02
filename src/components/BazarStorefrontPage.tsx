@@ -1,14 +1,16 @@
 import { BazarImage } from './BazarImage';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { BazarProductImage } from './BazarProductImage';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   fetchBazarStoreBySlug,
+  fetchBazarStoreProducts,
   formatConvertedPrice,
-  permanenceSummary,
   placeBazarStoreOrder,
   resolveBusinessCurrencies,
-  type BazarBusiness,
   type BazarCurrencyEntry,
+  type BazarPlacedOrder,
+  type BazarPublicBusiness,
   type BazarProduct,
   type BazarStoreCategory,
 } from '../lib/bazar';
@@ -23,11 +25,29 @@ interface CartRow {
   qty: number;
 }
 
+/** Client-side cap mirrors the server rule (1–99 per product, never above known stock). */
+export function maxQtyFor(product: Pick<BazarProduct, 'stock_qty'>): number {
+  return product.stock_qty === null ? 99 : Math.max(0, Math.min(99, product.stock_qty));
+}
+
+function newCheckoutId(): string {
+  return crypto.randomUUID();
+}
+
+function cupLabel(value: number): string {
+  return `${value.toLocaleString('es-ES', { maximumFractionDigits: 2 })} CUP`;
+}
+
 export function BazarStorefrontPage() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const [business, setBusiness] = useState<BazarBusiness | null>(null);
+  const [business, setBusiness] = useState<BazarPublicBusiness | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [categories, setCategories] = useState<BazarStoreCategory[]>([]);
   const [products, setProducts] = useState<BazarProduct[]>([]);
+  const [hasMoreProducts, setHasMoreProducts] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [activeCatId, setActiveCatId] = useState<string>('all');
@@ -42,22 +62,35 @@ export function BazarStorefrontPage() {
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [sending, setSending] = useState(false);
-  const [orderDoneId, setOrderDoneId] = useState<string | null>(null);
+  const [placedOrder, setPlacedOrder] = useState<BazarPlacedOrder | null>(null);
+  const [whatsappUrl, setWhatsappUrl] = useState('');
+  const [orderError, setOrderError] = useState('');
+  const [variantChoice, setVariantChoice] = useState<Record<string, string>>({});
+  // One idempotency key per checkout attempt; retries after a network error reuse it.
+  const checkoutIdRef = useRef<string>(newCheckoutId());
+  /** Content the current idempotency key belongs to: the server rejects a reused key with different content (L-02). */
+  const checkoutContentRef = useRef<string>('');
 
   useBazarHead(business ? `${business.name} · Bazar` : 'Tienda · Bazar');
 
   useEffect(() => {
     let mounted = true;
     setLoading(true);
+    setLoadError(false);
     fetchBazarStoreBySlug(slug)
       .then((res) => {
         if (!mounted) return;
         setBusiness(res.business);
+        setPaused(res.paused);
         setCategories(res.categories);
         setProducts(res.products);
+        setHasMoreProducts(res.hasMoreProducts);
         if (res.business && !res.business.delivery_enabled && res.business.pickup_enabled) {
           setFulfillment('recogida');
         }
+      })
+      .catch(() => {
+        if (mounted) setLoadError(true);
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -80,6 +113,23 @@ export function BazarStorefrontPage() {
     [storeCurrencies, selectedCurCode],
   );
 
+  async function loadMoreProducts() {
+    if (!business || loadingMore) return;
+    setLoadingMore(true); setMoreError(false);
+    try {
+      const page = await fetchBazarStoreProducts(business.id, products.length);
+      setProducts((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...page.products.filter((p) => !seen.has(p.id))];
+      });
+      setHasMoreProducts(page.hasMore);
+    } catch {
+      setMoreError(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   const filteredProducts = useMemo(() => {
     const term = q.trim().toLowerCase();
     return products.filter((p) => {
@@ -92,8 +142,18 @@ export function BazarStorefrontPage() {
   const cartCount = cart.reduce((sum, r) => sum + r.qty, 0);
   const cartTotal = cart.reduce((sum, r) => sum + r.qty * Number(r.product.price_cup || 0), 0);
 
-  const addToCart = (product: BazarProduct, variant = '') => {
+  const qtyInCart = (rows: CartRow[], productId: string) =>
+    rows.filter((r) => r.product.id === productId).reduce((sum, r) => sum + r.qty, 0);
+
+  const resetCheckoutAttempt = () => {
+    checkoutIdRef.current = newCheckoutId();
+    setOrderError('');
+  };
+
+  const addToCart = (product: BazarProduct, variant: string) => {
+    if (product.variants.length > 0 && !product.variants.includes(variant)) return;
     setCart((prev) => {
+      if (qtyInCart(prev, product.id) >= maxQtyFor(product)) return prev;
       const idx = prev.findIndex((r) => r.product.id === product.id && r.variant === variant);
       if (idx >= 0) {
         const next = [...prev];
@@ -102,58 +162,75 @@ export function BazarStorefrontPage() {
       }
       return [...prev, { product, variant, qty: 1 }];
     });
-    setOrderDoneId(null);
+    setPlacedOrder(null);
+    resetCheckoutAttempt();
   };
 
   const changeQty = (idx: number, delta: number) => {
     setCart((prev) =>
       prev
-        .map((r, i) => (i === idx ? { ...r, qty: r.qty + delta } : r))
+        .map((r, i) => {
+          if (i !== idx) return r;
+          if (delta > 0 && qtyInCart(prev, r.product.id) >= maxQtyFor(r.product)) return r;
+          return { ...r, qty: r.qty + delta };
+        })
         .filter((r) => r.qty > 0),
     );
+    resetCheckoutAttempt();
   };
 
   const handleCheckout = async (e: FormEvent) => {
     e.preventDefault();
-    if (!business || cart.length === 0) return;
+    if (!business || cart.length === 0 || sending) return;
     setSending(true);
+    setOrderError('');
+    const items = cart.map((r) => ({ productId: r.product.id, qty: r.qty, ...(r.variant ? { variant: r.variant } : {}) }));
+    const deliveryAddress = fulfillment === 'domicilio' ? address.trim() : '';
+    const content = JSON.stringify([custName.trim(), custPhone.trim(), fulfillment, deliveryAddress, notes.trim(), items]);
+    // Same content = retry of the same attempt (replayed, never duplicated); edited content = a new attempt.
+    if (checkoutContentRef.current && checkoutContentRef.current !== content) checkoutIdRef.current = newCheckoutId();
+    checkoutContentRef.current = content;
     try {
-      const items = cart.map((r) => ({
-        productId: r.product.id,
-        title: r.product.title,
-        variant: r.variant || undefined,
-        qty: r.qty,
-        priceCup: Number(r.product.price_cup),
-      }));
-
-      const orderId = await placeBazarStoreOrder({
+      // Only identifiers, variant and quantity are sent; the server prices the order.
+      const order = await placeBazarStoreOrder({
         businessId: business.id,
         customerName: custName.trim(),
         customerPhone: custPhone.trim(),
         fulfillment,
-        deliveryAddress: fulfillment === 'domicilio' ? address.trim() : 'Recogida en tienda',
+        deliveryAddress,
         notes: notes.trim(),
         items,
-        totalCup: cartTotal,
+        requestId: checkoutIdRef.current,
       });
 
-      const phoneDigits = (business.whatsapp_phone || business.orders_phone || '+5354218939').replace(/\D/g, '');
+      const phoneDigits = (business.whatsapp_phone || business.orders_phone || '').replace(/\D/g, '');
       const lines = [
         `Hola *${business.name}*, nuevo pedido desde Bazar:`,
-        ...items.map(
-          (it) =>
-            `• ${it.qty}x ${it.title}${it.variant ? ` (${it.variant})` : ''} — ${(it.qty * it.priceCup).toLocaleString('es-ES')} CUP`,
+        ...order.items.map(
+          (it) => `• ${it.qty}x ${it.title}${it.variant ? ` (${it.variant})` : ''} — ${cupLabel(it.lineTotalCup ?? it.qty * it.priceCup)}`,
         ),
-        `*Total:* ${cartTotal.toLocaleString('es-ES')} ${business.currency || 'CUP'}`,
+        `*Total:* ${cupLabel(order.totalCup)}${activeCurrency.code !== 'CUP' ? ` (≈ ${formatConvertedPrice(order.totalCup, activeCurrency)})` : ''}`,
         `*Cliente:* ${custName.trim()} (${custPhone.trim()})`,
         `*Modalidad:* ${fulfillment === 'domicilio' ? `Domicilio · ${address.trim()}` : 'Recogida en tienda'}`,
         notes.trim() ? `*Nota:* ${notes.trim()}` : '',
-        orderId ? `Ref: #${orderId.slice(0, 6).toUpperCase()}` : '',
+        `Ref: #${order.orderId.slice(0, 8).toUpperCase()}`,
       ].filter(Boolean);
+      const url = phoneDigits ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(lines.join('\n'))}` : '';
 
-      window.open(`https://wa.me/${phoneDigits}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
-      setOrderDoneId(orderId || 'ENVIADO');
+      // The order is confirmed by the server before any success state is shown.
+      setPlacedOrder(order);
+      setWhatsappUrl(url);
       setCart([]);
+      setProducts((prev) => prev.map((p) => {
+        const bought = order.items.filter((it) => it.productId === p.id).reduce((sum, it) => sum + it.qty, 0);
+        return bought && p.stock_qty !== null ? { ...p, stock_qty: Math.max(0, p.stock_qty - bought) } : p;
+      }));
+      checkoutIdRef.current = newCheckoutId();
+      checkoutContentRef.current = '';
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      // Keep the cart and the same idempotency key so a retry cannot duplicate the order.
+      setOrderError(err instanceof Error ? err.message : 'No pudimos registrar el pedido.');
     } finally {
       setSending(false);
     }
@@ -177,13 +254,13 @@ export function BazarStorefrontPage() {
   if (!business) {
     return (
       <div className="bazar-market">
-        <BazarSubHeader title="Bazar" subtitle="Tienda no encontrada" />
+        <BazarSubHeader title="Bazar" subtitle={loadError ? 'Error de conexión' : 'Tienda no encontrada'} />
         <main className="bazar-main">
           <div className="container">
-            <section className="bazar-empty-state">
+            <section className="bazar-empty-state" role={loadError ? 'alert' : undefined}>
               <div className="bazar-empty-state__icon"><Icon name="store" size={34} /></div>
-              <h2>Todavía no hay datos aquí</h2>
-              <p>Este negocio aún no está publicado o cambió su enlace.</p>
+              <h2>{loadError ? 'No pudimos cargar esta tienda' : 'Todavía no hay datos aquí'}</h2>
+              <p>{loadError ? 'Revisa tu conexión e inténtalo de nuevo.' : 'Este negocio aún no está publicado o cambió su enlace.'}</p>
               <div className="bazar-empty-state__actions">
                 <Link to={bazarPath('/')} className="btn btn--ghost">Volver al Bazar</Link>
                 <Link to={bazarPath('/registro')} className="btn bazar-btn-sky">Publicar mi negocio</Link>
@@ -196,13 +273,12 @@ export function BazarStorefrontPage() {
     );
   }
 
-  const perm = permanenceSummary(business);
   const storeStyle = business.store_style || 'clasico';
   const accentHex = business.accent_color || '#0284c7';
   const styleRibbonText =
     business.marquee_text ||
     (storeStyle === 'amazon'
-      ? `Marketplace ${business.name} · Envío rápido y compra verificada por WhatsApp`
+      ? `Marketplace ${business.name} · Pedidos directos por WhatsApp`
       : storeStyle === 'shein'
         ? `${business.name.toUpperCase()} · NUEVOS INGRESOS Y TENDENCIAS`
         : storeStyle === 'temu'
@@ -387,7 +463,7 @@ export function BazarStorefrontPage() {
             </div>
           </section>
 
-          {perm.isPaused ? (
+          {paused ? (
             <section className="bazar-empty-state">
               <div className="bazar-empty-state__icon"><Icon name="clock" size={34} /></div>
               <h2>Este catálogo está temporalmente pausado</h2>
@@ -468,8 +544,8 @@ export function BazarStorefrontPage() {
                     return (
                       <article key={p.id} className="bazar-product-card">
                         <div className="bazar-product-card__media">
-                          {p.image_url ? (
-                            <BazarImage src={p.image_url} alt={p.title} loading="lazy" />
+                          {p.thumb_url || p.image_url || p.has_image ? (
+                            <BazarProductImage product={p} alt={p.title} loading="lazy" />
                           ) : business.logo_url && business.logo_url !== 'none' ? (
                             <BazarImage src={business.logo_url} alt={p.title} loading="lazy" className="is-logo-fallback" />
                           ) : (
@@ -485,12 +561,6 @@ export function BazarStorefrontPage() {
                           )}
                         </div>
                         <div className="bazar-product-card__body">
-                          {storeStyle === 'amazon' && (
-                            <div className="bazar-amz-meta">
-                              <span className="bazar-amz-stars">★★★★★</span>
-                              <span className="bazar-amz-prime">Envío rápido</span>
-                            </div>
-                          )}
                           {storeStyle === 'temu' && !soldOut && (
                             <span className="bazar-temu-deal">Precio directo · Top tienda</span>
                           )}
@@ -507,19 +577,37 @@ export function BazarStorefrontPage() {
                           </div>
 
                           <div className="bazar-product-card__actions">
+                            {p.variants.length > 0 && !soldOut && (
+                              <select
+                                aria-label={`Variante de ${p.title}`}
+                                value={variantChoice[p.id] ?? ''}
+                                onChange={(e) => setVariantChoice((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                              >
+                                <option value="">Elige una opción</option>
+                                {p.variants.map((v) => <option key={v} value={v}>{v}</option>)}
+                              </select>
+                            )}
                             <button
                               type="button"
-                              disabled={soldOut}
+                              disabled={soldOut || (p.variants.length > 0 && !variantChoice[p.id]) || qtyInCart(cart, p.id) >= maxQtyFor(p)}
                               className="btn bazar-btn-sky btn--small bazar-btn-block"
-                              onClick={() => addToCart(p, p.variants[0] || '')}
+                              onClick={() => addToCart(p, variantChoice[p.id] ?? '')}
                             >
-                              {soldOut ? 'Sin stock' : ctaLabel}
+                              {soldOut ? 'Sin stock' : p.variants.length > 0 && !variantChoice[p.id] ? 'Elige una opción' : ctaLabel}
                             </button>
                           </div>
                         </div>
                       </article>
                     );
                   })}
+                </div>
+              )}
+              {hasMoreProducts && (
+                <div className="bazar-load-more">
+                  <button type="button" className="btn btn--ghost" disabled={loadingMore} onClick={() => void loadMoreProducts()}>
+                    {loadingMore ? 'Cargando…' : 'Ver más productos'}
+                  </button>
+                  {moreError && <p role="alert">No pudimos cargar más productos. Inténtalo de nuevo.</p>}
                 </div>
               )}
             </>
@@ -532,7 +620,7 @@ export function BazarStorefrontPage() {
           <div className="container bazar-cart-bar__inner">
             <div>
               <strong>{cartCount} {cartCount === 1 ? 'producto' : 'productos'}</strong>
-              <span> · Total: {cartTotal.toLocaleString('es-ES')} {business.currency || 'CUP'}</span>
+              <span> · Total estimado: {formatConvertedPrice(cartTotal, activeCurrency)}</span>
             </div>
             <button type="button" className="btn bazar-btn-sky btn--small" onClick={() => setCartOpen(true)}>
               Finalizar pedido por WhatsApp
@@ -549,12 +637,18 @@ export function BazarStorefrontPage() {
               <button type="button" onClick={() => setCartOpen(false)} aria-label="Cerrar">×</button>
             </div>
 
-            {orderDoneId ? (
+            {placedOrder ? (
               <div className="bazar-order-done">
                 <Icon name="check" size={32} />
-                <h3>¡Pedido enviado!</h3>
-                <p>Registramos tu orden en el panel del negocio y abrimos WhatsApp para confirmarla.</p>
-                <button type="button" className="btn bazar-btn-sky" onClick={() => setCartOpen(false)}>Cerrar</button>
+                <h3>Pedido registrado</h3>
+                <p>
+                  Referencia #{placedOrder.orderId.slice(0, 8).toUpperCase()} · Total {cupLabel(placedOrder.totalCup)}.
+                  {whatsappUrl ? ' Confirma tu pedido con el negocio por WhatsApp.' : ' El negocio lo verá en su panel.'}
+                </p>
+                {whatsappUrl && (
+                  <a className="btn bazar-btn-sky" href={whatsappUrl} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+                )}
+                <button type="button" className="btn btn--ghost" onClick={() => setCartOpen(false)}>Cerrar</button>
               </div>
             ) : (
               <form onSubmit={handleCheckout} className="bazar-form">
@@ -562,19 +656,24 @@ export function BazarStorefrontPage() {
                   {cart.map((r, i) => (
                     <div key={`${r.product.id}-${r.variant}`} className="bazar-cart-row">
                       <div>
-                        <strong>{r.product.title}</strong>
-                        <small>{Number(r.product.price_cup).toLocaleString('es-ES')} {business.currency || 'CUP'}</small>
+                        <strong>{r.product.title}{r.variant ? ` · ${r.variant}` : ''}</strong>
+                        <small>{formatConvertedPrice(Number(r.product.price_cup || 0), activeCurrency)}</small>
                       </div>
                       <div className="bazar-qty-ctrl">
                         <button type="button" onClick={() => changeQty(i, -1)}>-</button>
                         <span>{r.qty}</span>
-                        <button type="button" onClick={() => changeQty(i, 1)}>+</button>
+                        <button
+                          type="button"
+                          aria-label={`Añadir otra unidad de ${r.product.title}`}
+                          disabled={qtyInCart(cart, r.product.id) >= maxQtyFor(r.product)}
+                          onClick={() => changeQty(i, 1)}
+                        >+</button>
                       </div>
                     </div>
                   ))}
                   <div className="bazar-cart-total">
-                    <span>Total estimado</span>
-                    <strong>{cartTotal.toLocaleString('es-ES')} {business.currency || 'CUP'}</strong>
+                    <span>Total estimado (el negocio confirma con precios vigentes)</span>
+                    <strong>{formatConvertedPrice(cartTotal, activeCurrency)}</strong>
                   </div>
                 </div>
 
@@ -614,6 +713,9 @@ export function BazarStorefrontPage() {
                   <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Talla, color, horario..." />
                 </div>
 
+                {orderError && (
+                  <p className="bazar-alert bazar-alert--error" role="alert">{orderError} Tu carrito se conserva.</p>
+                )}
                 <button type="submit" className="btn bazar-btn-sky bazar-btn-block" disabled={sending || cart.length === 0}>
                   {sending ? 'Enviando pedido...' : 'Enviar pedido por WhatsApp'}
                 </button>

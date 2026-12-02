@@ -1,0 +1,97 @@
+name: Bazar - calidad, dependencias y secretos
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bazar-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: ESLint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: ESLint (los errores fallan el job; los avisos se informan)
+        run: npm run lint
+
+  npm-audit:
+    name: npm audit (dependencias de producción y desarrollo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Vulnerabilidades altas o críticas fallan el job
+        run: |
+          npm audit --package-lock-only --audit-level=high
+          echo "Resumen completo (incluye severidad baja/moderada):"
+          npm audit --package-lock-only --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const m=JSON.parse(s).metadata?.vulnerabilities??{};console.log(JSON.stringify(m));})"
+
+  # actions/dependency-review-action is not used: the repository Dependency graph is disabled (API 403/404) and
+  # enabling it is an owner setting change outside this PR. npm audit above covers known vulnerabilities, and the
+  # lockfile diff of every dependency change is listed here for the reviewer.
+  dependency-diff:
+    name: Cambios de dependencias del PR (lockfile)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Listar paquetes añadidos, eliminados o con versión distinta respecto a la rama base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git show "$BASE_SHA:package-lock.json" > /tmp/base-lock.json
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const base = JSON.parse(readFileSync('/tmp/base-lock.json', 'utf8')).packages;
+          const head = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages;
+          const rows = [];
+          for (const [k, v] of Object.entries(head)) if (k && (!base[k] || base[k].version !== v.version)) rows.push(`${base[k] ? 'cambiado' : 'añadido '} ${k.replace(/^node_modules\//, '')} ${base[k]?.version ?? ''} -> ${v.version}${v.dev ? ' (dev)' : ''}`);
+          for (const k of Object.keys(base)) if (k && !head[k]) rows.push(`eliminado ${k.replace(/^node_modules\//, '')} ${base[k].version}`);
+          console.log(rows.length ? rows.join('\n') : 'Sin cambios de dependencias.');
+          const prodAdded = rows.filter(r => r.startsWith('añadido') && !r.endsWith('(dev)'));
+          console.log(`Total: ${rows.length}; nuevas dependencias de producción: ${prodAdded.length}`);
+          NODE
+
+  secrets:
+    name: Escaneo de secretos (gitleaks, historial completo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Instalar gitleaks 8.30.1 (checksum verificado)
+        run: |
+          curl -sSfL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+          rm gitleaks.tgz
+      - name: gitleaks (cualquier hallazgo falla el job; valores redactados)
+        run: ./gitleaks git --redact --verbose --no-banner .
