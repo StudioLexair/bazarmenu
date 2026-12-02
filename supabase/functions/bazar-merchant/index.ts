@@ -11,10 +11,12 @@ const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 
 const ALLOWED_ORIGINS = new Set([
+  'https://bazarmenu.pages.dev',
+  'https://bazarmenu.ddns.net',
   'https://bazar-menu-oficial.pages.dev',
   'https://bazar.ddns.net',
 ]);
-const PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.bazar-menu-oficial\.pages\.dev$/;
+const PREVIEW_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.(bazarmenu|bazar-menu-oficial)\.pages\.dev$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,48}$/;
 const RESERVED_SLUGS = new Set([
   'registro', 'acceder', 'login', 'panel', 'admin', 'tienda', 'bienvenida', 'ayuda', 'planes',
@@ -30,7 +32,7 @@ function isAllowedOrigin(origin: string | null): origin is string {
 }
 
 function corsHeaders(origin: string | null): Record<string, string> {
-  const allow = isAllowedOrigin(origin) ? origin : 'https://bazar-menu-oficial.pages.dev';
+  const allow = isAllowedOrigin(origin) ? origin : 'https://bazarmenu.pages.dev';
   return {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',

@@ -658,3 +658,11 @@ Cada entrada: fecha, agente, commit, qué cambia, cómo se verificó, pendientes
   - `/stockdesk` consume en vivo `catalogo_con_descuentos`, muestra banner promocional con contador regresivo, barra de cupones, precios tachados y calculador interactivo mensual vs. vitalicio (`#calculador-stockdesk`).
   - `/stockdesk/app/` (`studiolexair-cloud.js`, `licencia.js`, `index.html?v=1003`) apunta toda la sincronización POS y lectura de precios/descuentos directamente a `bfuywgwaabzigghhonyq`.
 - **Verificación:** `node --check`, `npx tsc --noEmit`, `npx vitest run` (55 archivos, 455 pruebas incluyendo `StockDeskAppAdmin.test.tsx` y `stockdeskCatalog.test.ts`), `npm run build`, pruebas en vivo sobre ambas Edge Functions y despliegue a Cloudflare Pages preservando AVS `2.1.0` y `/stockdesk/app/`.
+
+## 2026-12-01 · Bazar: URLs definitivas y repositorio propio · agente Arena
+- **Solicitud:** conservar `bazarmenu.pages.dev` y `bazarmenu.ddns.net`; crear `StudioLexair/bazarmenu` y subir todo el código y los avances.
+- **Cambios:** URL canónica corregida en la compilación, reconocimiento del dominio No-IP y CORS/auth del núcleo nuevo. Configuración Pages separada para conservar el nombre existente. Relay autenticado de estado/auditoría a D1 en la cuenta oficial, sin claves de servicio en el navegador ni redirecciones de sesiones.
+- **Archivos:** `vite.config.bazar.ts`, `src/lib/bazarHost.ts`, `supabase/functions/bazar-merchant/index.ts`, `bazar-app/functions/api/[[path]].ts`, `bazar-app/wrangler.bazarmenu.jsonc`, pruebas de aislamiento/API, script de despliegue y documentación.
+- **Verificación:** TypeScript y compilación correctos; 581 pruebas / 74 archivos; API de producción con 10 D1 disponibles, permisos y soporte aislados. Registro temporal en producción, billetera desde No-IP, borradores y smoke de ambos dominios correctos. Fixtures eliminados; paridad real final preservada.
+- **Despliegue:** `4ce54963-c0ac-407f-ab0a-cf4951adccc9`, proyecto `bazarmenu`. No-IP activo sin cambiar su configuración. El código completo conserva el historial previo en el repositorio propio privado. No se ha cambiado el sitio Studio ni StockDesk.
+- **Pendientes:** R2 sigue sin activarse. No hay réplica automática de escrituras hacia el backend antiguo; cualquier reversión requiere conciliación. La segunda revisión humana/por otro agente no se ha realizado.

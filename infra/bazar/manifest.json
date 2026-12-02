@@ -78,17 +78,27 @@
     }
   ],
   "r2_status": "requires_dashboard_enablement",
-  "cutover": "production_live_new_domain_dns_pending",
+  "cutover": "complete_canonical_host_verified",
   "pages": {
     "name": "bazar-menu-oficial",
     "subdomain": "bazar-menu-oficial.pages.dev",
     "production_deployment": "5583db37-5053-4997-8b42-ce2baaa8f53e",
-    "custom_domain": "bazar.ddns.net",
-    "custom_domain_status": "initializing (activates when bazar.ddns.net DNS points to bazar-menu-oficial.pages.dev)"
+    "purpose": "Official account D1 API and secondary independent app; not the canonical user-facing URL"
   },
   "legacy": {
-    "bazarmenu_pages_project": "kept_as_rollback_until_dns_cutover",
-    "old_supabase": "ywrspyrplgwxkwdboaiz (read-only source, untouched)",
-    "note": "bazar.ddns.net DNS zone is not in either Cloudflare account; user controls ddns.net DNS"
+    "prior_production_deployment": "3289025f-0093-4848-9714-7366ba08b7a5",
+    "prior_source_project": "ywrspyrplgwxkwdboaiz",
+    "status": "Data retained untouched for rollback; canonical Pages deployment now uses new core. No automatic replication from legacy source."
+  },
+  "repository": "https://github.com/StudioLexair/bazarmenu",
+  "canonical_pages": {
+    "account_id": "46f1f1c09abc3ea9814aa53265eac007",
+    "project": "bazarmenu",
+    "url": "https://bazarmenu.pages.dev",
+    "custom_domain": "bazarmenu.ddns.net",
+    "custom_domain_status": "active",
+    "production_deployment": "4ce54963-c0ac-407f-ab0a-cf4951adccc9",
+    "data_backend": "official core and services projects",
+    "d1_access": "authenticated server-to-server relay to official Bazar account"
   }
 }

@@ -1,70 +1,67 @@
-# Studio Lexair · Sitio oficial
+# Bazar Menu
 
-Sitio comercial de **Studio Lexair** (*Desarrollo digital a tu medida*): páginas web, aplicaciones y sistemas a medida.
-Hecho con React, Vite y TypeScript, con PWA instalable y estado sin conexión básico.
+Código completo e historial de los avances de Bazar, conservados desde el repositorio de origen StudioLexair. La aplicación publicada utiliza una entrada, compilación, autenticación y bases de datos independientes de Studio y StockDesk.
 
-## Requisitos
+- **Sitio principal:** https://bazarmenu.pages.dev
+- **Dominio No-IP:** https://bazarmenu.ddns.net (CNAME al sitio principal, activo en Cloudflare Pages)
+- **Repositorio:** https://github.com/StudioLexair/bazarmenu
 
-- Node.js 20.19 o superior
-- npm 10 o superior
+## Desarrollo y pruebas
 
-## Instalación y desarrollo
+Requiere Node.js 20.19 o superior.
 
-```bash
-npm ci          # instala exactamente las versiones del archivo de bloqueo
-npm run dev     # servidor de desarrollo en http://localhost:5173
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build:bazar
 ```
 
-## Comandos
+La compilación independiente está en `dist-bazar/` (no se versiona). No usar `npm run build` para publicar Bazar: ese comando conserva la compilación histórica de Studio.
 
-| Comando | Qué hace |
+Prueba de navegador de solo lectura:
+
+```sh
+BAZAR_QA_URL=https://bazarmenu.pages.dev node tests/e2e/bazar-canonical.mjs
+BAZAR_QA_URL=https://bazarmenu.ddns.net node tests/e2e/bazar-canonical.mjs
+```
+
+## Estructura principal
+
+| Ruta | Contenido |
 |---|---|
-| `npm run dev` | Desarrollo local |
-| `npm run typecheck` | Comprobación de TypeScript en modo estricto |
-| `npm test` | Pruebas con Vitest y Testing Library |
-| `npm run build` | Comprobación de tipos y compilación de producción en `dist/` |
-| `npm run preview` | Sirve `dist/` para revisarlo antes de publicar |
+| `src/bazar-main.tsx` | Entrada y rutas independientes de Bazar |
+| `src/components/Bazar*` | Directorio, registro, acceso, panel, billetera, administración y tiendas |
+| `src/lib/bazar*` | Lógica de negocio, saldos, agente, productos, borradores y soporte |
+| `bazar-app/` | HTML, Pages Functions y configuración de infraestructura |
+| `vite.config.bazar.ts` | Compilación sin arranque ni sincronizaciones de Studio |
+| `supabase/functions/bazar-merchant/` | Registro y creación de negocios en el núcleo oficial |
+| `infra/bazar/` | Esquemas SQL, identidades públicas de infraestructura y verificaciones de migración |
+| `scripts/deploy-bazar.mjs` | Despliegue reproducible al proyecto `bazarmenu` |
+| `docs/BAZAR-DEPLOYMENT.md` | Arquitectura, requisitos, verificación y reversión |
 
-## Estructura
+## Infraestructura
 
+- **Core:** `bazar-menu-core` — identidad, perfiles, negocios, categorías, productos, pedidos, billetera y libro de movimientos.
+- **Servicios:** `bazar-menu-servicios` — soporte, incorporación y eventos; tablas no expuestas al cliente.
+- **10 bases D1:** pertenecen a la cuenta oficial de Bazar. Auditoría y estado se consultan desde Pages mediante un enlace servidor a servidor con autorización del administrador.
+- **R2:** no activado; no se presupone almacenamiento ni facturación adicional.
+
+Para conservar exactamente `bazarmenu.pages.dev`, ese proyecto permanece en la cuenta Cloudflare que posee el nombre. Su aplicación utiliza los Supabase oficiales nuevos. `bazar-menu-oficial.pages.dev` se conserva como endpoint secundario y de acceso a D1, **no como URL principal que se deba compartir**.
+
+## Publicación
+
+Configura las variables del servidor y las credenciales en el entorno siguiendo `docs/BAZAR-DEPLOYMENT.md`. Nunca se guardan tokens ni claves privadas en Git.
+
+```sh
+# Vista previa por defecto
+node scripts/deploy-bazar.mjs
+# Producción, solo después de verificar la vista previa
+node scripts/deploy-bazar.mjs --production
 ```
-public/            Recursos estáticos: manifest, service worker, iconos, robots, sitemap
-src/
-  content.ts       Contenido comercial (servicios, planes, condiciones, FAQ, portafolio)
-  App.tsx          Rutas y límite de errores
-  Pages.tsx        Páginas
-  components/      Cabecera/pie, acordeón, formulario de contacto, iconos, estado PWA
-  pwa.ts           Registro del service worker y actualización controlada
-  styles.css       Sistema de diseño (variables CSS, componentes, adaptación)
-  test/            Configuración de pruebas
-```
 
-## Contenido pendiente de verificación
+## Historial y datos
 
-El contenido comercial se tomó de la **Guía Visual de Studio Lexair**. El archivo
-`documentacion studiolexair.zip` no estaba disponible durante la construcción, por lo que
-los precios, condiciones y datos de contacto deben contrastarse con la documentación oficial antes de publicar.
+Se conserva el historial Git anterior, así como el código compartido histórico, para no perder ningún avance. La documentación original de Studio está en `docs/README-STUDIO-LEGACY.md`. La presencia de ese código no implica que se ejecute en la compilación independiente de Bazar.
 
-- Logotipo: se usa un recorte de la guía visual de baja resolución. Sustitúyelo por el logotipo original en alta resolución.
-- Política de privacidad y condiciones: texto preliminar pendiente de revisión legal.
-
-## Formulario de contacto
-
-El formulario **no envía datos a un servidor**. Valida los campos y prepara un mensaje que se abre en WhatsApp.
-Si se necesita un envío real (correo o base de datos), hay que añadir un servicio autorizado.
-
-## PWA
-
-- Manifest en `public/manifest.webmanifest`.
-- Service worker en `public/sw.js`, activo solo en producción.
-- Caché prudente: la cáscara pública, los recursos con hash y los iconos. Nunca se cachean datos privados ni peticiones de otros orígenes.
-- Actualización controlada: la nueva versión se aplica cuando el usuario pulsa «Actualizar».
-- Una PWA no es una APK nativa.
-
-## Variables de entorno
-
-Este proyecto no requiere variables secretas. Ver `.env.example`. Nunca subas archivos `.env` ni tokens al repositorio.
-
-## Despliegue en Vercel
-
-`vercel.json` define el framework Vite, el comando de compilación, el directorio de salida, las reglas de reescritura para la navegación de la SPA y las cabeceras de seguridad (CSP, `X-Frame-Options`, etc.).
+El repositorio contiene código, esquemas y comprobaciones sin datos personales. Los respaldos de clientes, contraseñas, tokens, sesiones y claves de servicio quedan fuera de Git. Los saldos reales se migraron sin reiniciarlos; las cuentas temporales usadas para QA se eliminaron tras las pruebas.

@@ -8,7 +8,7 @@ if (!deployment.vars?.CORE_URL || !deployment.vars?.CORE_PUBLIC_KEY) throw new E
 export default defineConfig({
   define: {
     'import.meta.env.VITE_BAZAR_OFFICIAL': JSON.stringify('1'),
-    'import.meta.env.VITE_BAZAR_PRIMARY_URL': JSON.stringify('https://bazar-menu-oficial.pages.dev'),
+    'import.meta.env.VITE_BAZAR_PRIMARY_URL': JSON.stringify(process.env.BAZAR_PRIMARY_URL || 'https://bazarmenu.pages.dev'),
     'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(deployment.vars.CORE_URL),
     'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(deployment.vars.CORE_PUBLIC_KEY),
   },

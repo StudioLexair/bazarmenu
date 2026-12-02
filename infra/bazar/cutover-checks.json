@@ -1,0 +1,43 @@
+{
+  "canonical_url": "https://bazarmenu.pages.dev",
+  "custom_domain": "https://bazarmenu.ddns.net",
+  "custom_domain_active": true,
+  "production_deployment": "4ce54963-c0ac-407f-ab0a-cf4951adccc9",
+  "real_data_checks": {
+    "profiles": {
+      "rows": 1,
+      "equal": true
+    },
+    "bazar_businesses": {
+      "rows": 1,
+      "equal": true
+    },
+    "bazar_store_categories": {
+      "rows": 2,
+      "equal": true
+    },
+    "bazar_products": {
+      "rows": 0,
+      "equal": true
+    },
+    "bazar_orders": {
+      "rows": 0,
+      "equal": true
+    },
+    "bazar_credit_ledger": {
+      "rows": 9,
+      "equal": true
+    },
+    "bazar_agent_settings": {
+      "rows": 0,
+      "equal": true
+    },
+    "bazar_wallet_exchanges": {
+      "rows": 1,
+      "equal": true
+    }
+  },
+  "temporary_qa_accounts_removed": true,
+  "d1_checks": "10/10 ready via authenticated server relay",
+  "r2": "not_enabled"
+}

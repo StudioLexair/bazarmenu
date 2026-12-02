@@ -1,4 +1,4 @@
-// Utilidades de host para la plataforma independiente Bazar (bazarmenu.pages.dev / bazar.ddns.net)
+// Utilidades de host para la plataforma independiente Bazar (bazarmenu.pages.dev / bazarmenu.ddns.net)
 
 export const BAZAR_PRIMARY_URL = import.meta.env.VITE_BAZAR_PRIMARY_URL || 'https://bazarmenu.pages.dev';
 
@@ -8,6 +8,7 @@ export function isStandaloneBazarHost(hostname?: string): boolean {
     .toLowerCase();
   if (!h) return false;
   return (
+    h === 'bazarmenu.ddns.net' ||
     h === 'bazar.ddns.net' ||
     h === 'bazar-menu-oficial.pages.dev' ||
     /^[a-z0-9-]+\.bazar-menu-oficial\.pages\.dev$/.test(h) ||

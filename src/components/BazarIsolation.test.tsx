@@ -8,10 +8,10 @@ import { syncRoutePwaContext } from '../pwa';
 
 describe('Bazar standalone branding and PWA isolation', () => {
   it('recognizes only the production hosts and genuine Pages previews', () => {
-    for (const host of ['bazarmenu.pages.dev', 'bazar.ddns.net', 'branch-12.bazarmenu.pages.dev']) {
+    for (const host of ['bazarmenu.pages.dev', 'bazarmenu.ddns.net', 'bazar.ddns.net', 'branch-12.bazarmenu.pages.dev']) {
       expect(isStandaloneBazarHost(host)).toBe(true);
     }
-    for (const host of ['bazar.attacker.example', 'bazarmenu.pages.dev.evil.test', 'studiolexair.ddns.net']) {
+    for (const host of ['bazar.attacker.example', 'bazarmenu.pages.dev.evil.test', 'bazarmenu.ddns.net.evil.test', 'studiolexair.ddns.net']) {
       expect(isStandaloneBazarHost(host)).toBe(false);
     }
   });

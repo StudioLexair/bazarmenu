@@ -448,3 +448,10 @@ El usuario solicita `studiolexair.ddns.net/lexairdownload`. Se prepara la integr
 - Creado en `/admin` el módulo separado `Apps conectadas (DB aparte) → App StockDesk` para editar los 6 planes CUP, precios USD, campañas/cupones de descuento con contador regresivo, pedidos/licencias e importación aislada de datos POS sin mezclar tablas con Studio Lexair.
 - Actualizados `/stockdesk`, `/stockdesk/panel` y `/stockdesk/app/` (`?v=1003`) para consumir en vivo precios, promociones, cupones y sincronización desde la BD de StockDesk.
 
+
+## 2026-12-01 · Bazar: publicación canónica y repositorio propio
+- El usuario corrigió el enlace: `bazarmenu.pages.dev`, con No-IP `bazarmenu.ddns.net` apuntando al mismo. No se debe cambiar por `bazar-menu-oficial.pages.dev` ni confundirlo con `bazar.ddns.net`.
+- Creado el repositorio privado `StudioLexair/bazarmenu` para conservar todo el código y el historial de avances; README específico y documentación de infraestructura añadidos. Se mantiene el código histórico compartido sin ejecutarlo en el arranque independiente de Bazar.
+- Publicada y verificada la aplicación independiente sobre el proyecto Pages `bazarmenu`: despliegue `4ce54963-c0ac-407f-ab0a-cf4951adccc9`. Ambos dominios devuelven 200 con el núcleo oficial nuevo y no contienen conexiones a los Supabase de Studio/StockDesk en el runtime.
+- Por pertenecer el nombre Pages a la cuenta anterior, D1 permanece en la cuenta oficial y los endpoints administrativos usan un relay servidor a servidor con autorización del administrador. Verificados 10/10 bindings, soporte aislado y auditoría en D1.
+- 581 pruebas en 74 archivos, TypeScript, build y navegador correctos; paridad de datos reales preservada y datos temporales de QA retirados. Infraestructura antigua retenida sin reimportación automática. Sin cambios de facturación ni activación de R2.

@@ -1,0 +1,31 @@
+// Read-only production smoke test. Does not register users or modify balances.
+// BAZAR_QA_URL=https://bazarmenu.ddns.net node tests/e2e/bazar-canonical.mjs
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+const base = process.env.BAZAR_QA_URL || 'https://bazarmenu.pages.dev';
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 960 } });
+const errors = []; const requests = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('request', r => requests.push(r.url()));
+try {
+  const home = await page.goto(base + '/'); assert.equal(home.status(), 200);
+  assert.match(home.headers()['content-security-policy'], /fqlmqdahkximswkknddd\.supabase\.co/);
+  assert.doesNotMatch(home.headers()['content-security-policy'], /ywrspyrplgwxkwdboaiz|bfuywgwaabzigghhonyq/);
+  await page.goto(base + '/registro'); await page.locator('#bz-slug').waitFor();
+  const slug = 'qa-readonly-' + Date.now().toString(36);
+  await page.locator('#bz-slug').fill(slug);
+  await page.getByText('Disponible · /' + slug, { exact: true }).waitFor({ timeout: 30000 });
+  const health = await page.request.get(base + '/api/health');
+  assert.equal(health.status(), 200); assert.equal((await health.json()).infrastructure, 'owned');
+  for (const path of ['/stockdesk', '/editor', '/bazar']) {
+    const result = await page.request.get(base + path); assert.equal(result.status(), 404);
+    assert.match(result.headers()['x-robots-tag'], /noindex/);
+  }
+  assert.deepEqual(errors, []);
+  assert.ok(requests.some(url => url.includes('fqlmqdahkximswkknddd.supabase.co')));
+  assert.ok(!requests.some(url => /ywrspyrplgwxkwdboaiz\.supabase\.co|bfuywgwaabzigghhonyq\.supabase\.co/.test(url)));
+  console.log(JSON.stringify({ base, result: 'PASS', checks: ['canonical site', 'new core CSP', 'slug availability and CORS', 'API health', 'blocked legacy routes', 'no old backend requests', 'no browser errors'] }, null, 2));
+} finally {
+  await browser.close();
+}

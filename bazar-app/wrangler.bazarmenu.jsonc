@@ -1,0 +1,11 @@
+{
+  "name": "bazarmenu",
+  "pages_build_output_dir": "../dist-bazar",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "CORE_URL": "https://fqlmqdahkximswkknddd.supabase.co",
+    "CORE_PUBLIC_KEY": "sb_publishable_CafVVdltoL96J5G-_67gCA_yVovuEQl",
+    "SERVICES_URL": "https://bsguhtreavrciurjkhpp.supabase.co",
+    "D1_API_ORIGIN": "https://bazar-menu-oficial.pages.dev"
+  }
+}
