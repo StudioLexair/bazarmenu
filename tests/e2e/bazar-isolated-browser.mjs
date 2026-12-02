@@ -34,7 +34,8 @@ try {
   assert.ok(imageRequests.length > 0 && imageRequests.every((u) => !/select=[^&]*image_url/.test(u)), 'public list requested image_url');
   console.log('PASS E2E-B1 built app renders the store from the local stack with the thumbnail; list query excludes image_url');
 
-  await card.getByRole('button', { name: 'Agregar al carrito' }).click();
+  // Provisioned stores use the 'clasico' style, whose call to action is '+ Añadir al pedido'.
+  await card.getByRole('button', { name: '+ Añadir al pedido' }).click();
   await page.getByRole('button', { name: /Pedido \(1\)/ }).click();
   const modal = page.locator('.bazar-modal-card');
   await modal.getByRole('button', { name: /Recoger en tienda/ }).click();
